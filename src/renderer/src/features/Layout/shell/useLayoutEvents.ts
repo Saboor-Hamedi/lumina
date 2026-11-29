@@ -31,7 +31,7 @@ export interface UseLayoutEventsOptions {
   handleNewCanvas: () => void
   handleOpenTheme: () => void
   handleToggleTerminal: () => void
-  showToast: (message: string, type?: ToastType) => void
+  showToast: (message: string, type?: ToastType, duration?: number) => void
   clearToast: () => void
 }
 
@@ -67,9 +67,9 @@ export function useLayoutEvents({
   // Global toast events
   useEffect(() => {
     const handleGlobalToast = (e: any) => {
-      const { message, type = 'info' } = e.detail || {}
+      const { message, type = 'info', duration } = e.detail || {}
       if (message) {
-        showToast(message, type)
+        showToast(message, type, duration)
       }
     }
     const handleClearToast = () => clearToast()

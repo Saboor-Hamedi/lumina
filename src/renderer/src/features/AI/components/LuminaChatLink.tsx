@@ -21,13 +21,20 @@ export interface ChatLinkProps extends React.AnchorHTMLAttributes<HTMLAnchorElem
  * External links invoke native OS browser navigation; internal workspace entities
  * render with their semantic icon (folder, note, PDF, image, diagram, code) and open on click.
  */
+const extractNodeText = (node: React.ReactNode): string => {
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(extractNodeText).join('')
+  if (React.isValidElement(node)) return extractNodeText((node.props as any)?.children)
+  return ''
+}
+
 export const ChatLink: React.FC<ChatLinkProps> = ({ href, children, ...props }) => {
   const isExternal = Boolean(href && /^(https?|mailto):/i.test(href))
 
   if (!isExternal || href?.startsWith('wikilink:') || href?.startsWith('folder:') || href?.startsWith('note:')) {
     const rawTarget = href
       ? href.replace(/^wikilink:/i, '')
-      : String(children || '')
+      : extractNodeText(children)
     const preferFolder = Boolean(href && /^folder:/i.test(href))
 
     return (

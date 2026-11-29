@@ -469,11 +469,19 @@ export function initTauriBridge(): void {
     saveSetting: async (key: string, value: any) => {
       const res = await invoke('save_setting', { key, value })
       settingsListeners.forEach((cb) => cb({ [key]: value }))
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-setting-saved', { detail: { keys: [key] } }))
+      }
       return res
     },
     saveSettings: async (newSettings: Record<string, any>) => {
       const res = await invoke('save_settings', { newSettings })
       settingsListeners.forEach((cb) => cb(newSettings))
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('lumina-setting-saved', { detail: { keys: Object.keys(newSettings) } })
+        )
+      }
       return res
     },
     getTheme: () => invoke('get_setting', { key: 'theme' }),

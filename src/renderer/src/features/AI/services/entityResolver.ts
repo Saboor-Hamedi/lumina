@@ -686,10 +686,21 @@ export const navigateToWorkspaceEntity = (
 ): void => {
   if (!targetOrEntity) return
   try {
-    const entity =
+    let entity =
       typeof targetOrEntity === 'string'
         ? resolveWorkspaceEntity(targetOrEntity, undefined, { contextFolder })
         : targetOrEntity
+
+    if (entity && !entity.exists && (entity.navigationTarget || entity.relativePath || entity.displayName)) {
+      const reResolved = resolveWorkspaceEntity(
+        entity.navigationTarget || entity.relativePath || entity.displayName,
+        entity.displayName,
+        { contextFolder, preferFolder: entity.type === 'folder' }
+      )
+      if (reResolved.exists) {
+        entity = reResolved
+      }
+    }
 
     if (entity.type === 'external' && entity.navigationTarget) {
       if (typeof window !== 'undefined' && (window as any).api?.openExternal) {

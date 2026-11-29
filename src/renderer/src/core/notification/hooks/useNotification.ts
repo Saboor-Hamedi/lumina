@@ -13,7 +13,7 @@ export interface ToastItem {
 
 export interface UseNotificationReturn {
   toast: ToastItem | null
-  showToast: (message: string, type?: ToastType) => void
+  showToast: (message: string, type?: ToastType, duration?: number) => void
   clearToast: () => void
 }
 
@@ -24,7 +24,7 @@ export const useNotification = (): UseNotificationReturn => {
   /**
    * Displays a toast notification.
    */
-  const showToast = useCallback((message: string, type: ToastType = 'info') => {
+  const showToast = useCallback((message: string, type: ToastType = 'info', duration = 3000) => {
     if (timerRef.current) {
       clearTimeout(timerRef.current)
       timerRef.current = null
@@ -33,7 +33,7 @@ export const useNotification = (): UseNotificationReturn => {
     timerRef.current = setTimeout(() => {
       setToast(null)
       timerRef.current = null
-    }, 3000)
+    }, duration)
   }, [])
 
   /**

@@ -15,6 +15,7 @@
 import React, { useEffect, useMemo, useCallback, useRef } from 'react'
 import { Download, RotateCcw } from 'lucide-react'
 import { useUpdateStore } from '../../core/store/UpdateSetting'
+import { useSettingStore } from '../../core/store/SettingStore'
 import { PulseLoader } from '../PulseLoader'
 import ToolTip from '../atoms/ToolTip'
 import './ReleaseNotesTab.css'
@@ -35,6 +36,10 @@ export const UpdateButton: React.FC = React.memo(() => {
   const safePercent = isNaN(percentValue) ? 0 : Math.min(100, Math.max(0, Math.round(percentValue)))
 
   useEffect(() => {
+    const s = useSettingStore.getState().settings
+    const canNotify = s.notificationsEnabled !== false && s.notifyOnUpdates !== false
+    if (!canNotify) return
+
     if (status === 'available') {
       if (manualCheckTriggeredRef.current || (newVersion && notifiedVersionRef.current !== newVersion)) {
         manualCheckTriggeredRef.current = false

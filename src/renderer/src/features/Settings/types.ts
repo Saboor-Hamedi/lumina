@@ -10,6 +10,7 @@ export type SettingsTabId =
   | 'assistant'
   | 'memory'
   | 'advanced'
+  | 'notifications'
   | 'update'
   | 'meta'
 

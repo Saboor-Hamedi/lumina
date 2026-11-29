@@ -585,3 +585,226 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ============================================================
+ * Notifications Settings — Visual 6-Position Picker Grid
+ * ============================================================ */
+
+.settings-notif-pos-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.settings-notif-pos-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: color-mix(in srgb, var(--bg-editor, var(--bg-surface)) 55%, transparent);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    border-color 130ms ease,
+    background-color 130ms ease,
+    color 130ms ease,
+    transform 130ms ease,
+    box-shadow 130ms ease;
+}
+
+.settings-notif-pos-card:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.settings-notif-pos-card.active {
+  border-color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 8%, var(--bg-surface));
+  color: var(--text-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 28%, transparent);
+}
+
+.settings-notif-pos-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 62px;
+  border-radius: 6px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-dim, var(--border-color));
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.settings-notif-win-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 9px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--border-dim, var(--border-color));
+  flex-shrink: 0;
+}
+
+.settings-notif-win-dots {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.settings-notif-win-dots > span {
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  opacity: 0.45;
+}
+
+.settings-notif-win-body {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.settings-notif-win-side {
+  width: 26%;
+  border-radius: 3px;
+  background: var(--bg-sidebar, var(--bg-panel));
+  border: 0.5px solid var(--border-dim, var(--border-color));
+  padding: 4px 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+}
+
+.settings-notif-win-side > span {
+  height: 2px;
+  width: 75%;
+  border-radius: 1px;
+  background: var(--text-faint);
+  opacity: 0.35;
+}
+
+.settings-notif-win-side > span:last-child {
+  width: 55%;
+}
+
+.settings-notif-win-editor {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--bg-editor, var(--bg-surface));
+  border: 0.5px solid var(--border-dim, var(--border-color));
+  padding: 5px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3.5px;
+  box-sizing: border-box;
+}
+
+.settings-notif-win-editor .line-head {
+  width: 44%;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--text-muted);
+  opacity: 0.4;
+}
+
+.settings-notif-win-editor .line-text {
+  width: 72%;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-faint);
+  opacity: 0.3;
+}
+
+.settings-notif-pos-pill {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 11px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: var(--bg-editor, var(--bg-surface));
+  border: 1px solid var(--border-strong, var(--border-color));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transition: border-color 130ms ease, transform 130ms ease;
+}
+
+.settings-notif-pos-pill-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: background-color 130ms ease;
+}
+
+.settings-notif-pos-pill-bar {
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--text-muted);
+  opacity: 0.7;
+}
+
+.settings-notif-pos-card.active .settings-notif-pos-pill {
+  border-color: var(--text-accent);
+}
+
+.settings-notif-pos-card.active .settings-notif-pos-pill-dot {
+  background: #22c55e;
+}
+
+.settings-notif-pos-card.active .settings-notif-pos-pill-bar {
+  background: var(--text-main);
+  opacity: 0.9;
+}
+
+.settings-notif-pos-preview.pos-top-left .settings-notif-pos-pill {
+  top: 12px;
+  left: 6px;
+}
+
+.settings-notif-pos-preview.pos-top-center .settings-notif-pos-pill {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.settings-notif-pos-preview.pos-top-right .settings-notif-pos-pill {
+  top: 12px;
+  right: 6px;
+}
+
+.settings-notif-pos-preview.pos-bottom-left .settings-notif-pos-pill {
+  bottom: 6px;
+  left: 6px;
+}
+
+.settings-notif-pos-preview.pos-bottom-center .settings-notif-pos-pill {
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.settings-notif-pos-preview.pos-bottom-right .settings-notif-pos-pill {
+  bottom: 6px;
+  right: 6px;
+}
+
+.settings-notif-pos-label {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
+}

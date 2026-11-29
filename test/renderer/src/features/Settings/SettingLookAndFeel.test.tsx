@@ -87,14 +87,6 @@ describe('SettingLookAndFeel', () => {
     expect(useSettingsStore.getState().settings.typeSound).toBe(true)
   })
 
-  it('toggles Auto-Save in the store', () => {
-    render(<SettingLookAndFeel />)
-    const checkbox = switchInputFor('Auto-Save')
-    expect(checkbox.checked).toBe(true)
-    fireEvent.click(checkbox)
-    expect(useSettingsStore.getState().settings.autoSave).toBe(false)
-  })
-
   it('shows the Typing Volume slider only when typeSound is enabled', () => {
     const { rerender } = render(<SettingLookAndFeel />)
     expect(screen.queryByText('Typing Volume')).not.toBeInTheDocument()

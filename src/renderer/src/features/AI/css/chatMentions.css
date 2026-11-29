@@ -72,27 +72,27 @@
   height: 11px;
 }
 
-/* Wikilinks & Rich Workspace Entity Mentions in AI Response (Seamless Inline Paragraph Wording) */
+/* Wikilinks & Rich Workspace Entity Mentions in AI Response (Balanced Inline Pill) */
 .chat-wikilink-chip,
 .chat-entity-mention,
 .mention-chip,
 .chat-user-mention-pill {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  vertical-align: -0.18em;
-  line-height: inherit;
-  font-size: inherit;
+  gap: 4px;
+  vertical-align: -0.14em;
+  line-height: 1.35;
+  font-size: 0.9em;
   font-family: inherit;
   font-weight: 500;
-  color: var(--text-accent, #38bdf8);
+  color: var(--text-main);
   cursor: pointer;
-  background: transparent !important;
-  border: none !important;
-  border-radius: 4px;
-  padding: 0 2px;
-  margin: 0;
-  max-width: min(165px, 100%);
+  background: color-mix(in srgb, var(--text-main) 5%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--border-color, var(--border-subtle)) 88%, transparent) !important;
+  border-radius: 5px;
+  padding: 0 6px 0 5px;
+  margin: 0 1px;
+  max-width: min(240px, 100%);
   min-width: 0;
   overflow: hidden;
   box-sizing: border-box;
@@ -100,8 +100,9 @@
   white-space: nowrap;
   user-select: text;
   transition:
-    background-color 0.14s ease-out,
-    color 0.14s ease-out;
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .chat-wikilink-chip:hover,
@@ -109,18 +110,26 @@
 .mention-chip:hover,
 .chat-user-mention-pill:hover {
   background: color-mix(in srgb, var(--text-accent, #38bdf8) 12%, transparent) !important;
-  text-decoration: underline !important;
-  text-underline-offset: 2px;
+  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 38%, transparent) !important;
+  color: var(--text-main) !important;
+  text-decoration: none !important;
 }
 
-/* Folder Mentions: Sleek inline folder identity without bulky padding/font weight */
+/* Folder Mentions: Subtle warm/accent folder identity */
 .chat-entity-mention.entity-type-folder {
   font-weight: 500;
   color: var(--text-main);
+  background: color-mix(in srgb, var(--folder-color, var(--text-accent, #f59e0b)) 7%, transparent) !important;
+  border-color: color-mix(in srgb, var(--folder-color, var(--text-accent, #f59e0b)) 22%, var(--border-color)) !important;
+}
+
+.chat-entity-mention.entity-type-folder:hover {
+  background: color-mix(in srgb, var(--folder-color, var(--text-accent, #f59e0b)) 14%, transparent) !important;
+  border-color: color-mix(in srgb, var(--folder-color, var(--text-accent, #f59e0b)) 42%, transparent) !important;
 }
 
 .chat-entity-mention.entity-type-folder .chat-mention-icon.folder-icon {
-  color: var(--text-accent, #f59e0b);
+  color: var(--folder-color, var(--text-accent, #f59e0b));
 }
 
 /* Note Mentions */

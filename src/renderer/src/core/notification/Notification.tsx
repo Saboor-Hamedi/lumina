@@ -9,6 +9,7 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, XCircle, AlertTriangle, Info, X } from 'lucide-react'
+import { useSettingStore } from '../store/SettingStore'
 import type { ToastItem } from './hooks/useNotification'
 import './css/notification.css'
 
@@ -18,6 +19,10 @@ export interface NotificationProps {
 }
 
 export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) => {
+  const notificationsEnabled = useSettingStore((s) => s.settings.notificationsEnabled ?? true)
+  const notificationPosition = useSettingStore(
+    (s) => s.settings.notificationPosition || 'bottom-center'
+  )
   const [activeToast, setActiveToast] = useState<ToastItem | null>(toast || null)
   const [isVisible, setIsVisible] = useState<boolean>(Boolean(toast))
   const [isExiting, setIsExiting] = useState<boolean>(false)
@@ -39,7 +44,7 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
         setActiveToast(null)
         setIsExiting(false)
         exitTimerRef.current = null
-      }, 180)
+      }, 190)
     }
   }, [toast])
 
@@ -58,10 +63,10 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
       setActiveToast(null)
       setIsExiting(false)
       onClose?.()
-    }, 160)
+    }, 190)
   }
 
-  if (!activeToast || !isVisible) return null
+  if (!notificationsEnabled || !activeToast || !isVisible) return null
 
   const renderIcon = () => {
     switch (activeToast.type) {
@@ -78,7 +83,7 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
 
   return createPortal(
     <div
-      className={`toast-notification toast-${activeToast.type || 'info'}${isExiting ? ' toast-exiting' : ''}`}
+      className={`toast-notification toast-${activeToast.type || 'info'} toast-pos-${notificationPosition}${isExiting ? ' toast-exiting' : ''}`}
       role="status"
       aria-live="polite"
     >

@@ -238,11 +238,18 @@ export const LuminaEntityMention: React.FC<LuminaEntityMentionProps> = React.mem
     const handleClick = (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
+      const freshEntity =
+        !entity.exists && (target || labelText)
+          ? resolveWorkspaceEntity(target || labelText, labelText || undefined, {
+              contextFolder,
+              preferFolder
+            })
+          : entity
       if (onClick) {
-        onClick(entity, e)
+        onClick(freshEntity, e)
         return
       }
-      navigateToWorkspaceEntity(entity, contextFolder)
+      navigateToWorkspaceEntity(freshEntity, contextFolder)
     }
 
     const iconSize = entity.type === 'folder' ? 11 : 11.5

@@ -60,6 +60,14 @@ export interface ZenPreState {
   isRightOpen?: boolean
 }
 
+export type NotificationPosition =
+  | 'top-left'
+  | 'top-center'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-center'
+  | 'bottom-right'
+
 export interface Settings {
   theme: string
   fontSize: number
@@ -126,6 +134,14 @@ export interface Settings {
   globalShortcut: string
   windowOpacity: number
   modernUi: boolean
+
+  // Notifications
+  notificationsEnabled?: boolean
+  notificationPosition?: NotificationPosition
+  notifyOnNoteSave?: boolean
+  notifyOnSettingSave?: boolean
+  notifyOnUpdates?: boolean
+  notifyOnWorkspaceEvents?: boolean
 
   // Status Bar item visibility (VS Code-style). null = every item uses its default (visible).
   statusBarItems?: Record<string, boolean> | null
@@ -305,6 +321,14 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     windowOpacity: 1.0,
 
     modernUi: true,
+
+    // Notifications
+    notificationsEnabled: true,
+    notificationPosition: 'bottom-center',
+    notifyOnNoteSave: true,
+    notifyOnSettingSave: true,
+    notifyOnUpdates: true,
+    notifyOnWorkspaceEvents: true,
 
     // Status Bar item visibility (null = all items visible by default)
     statusBarItems: null,
@@ -864,6 +888,14 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       graphSidebarOpen: true,
       windowOpacity: 1.0,
       modernUi: true,
+
+    // Notifications
+    notificationsEnabled: true,
+    notificationPosition: 'bottom-center',
+    notifyOnNoteSave: true,
+    notifyOnSettingSave: true,
+    notifyOnUpdates: true,
+    notifyOnWorkspaceEvents: true,
       statusBarItems: null,
       shortcuts: {},
       sidebar: { width: 220, isLeftOpen: true },

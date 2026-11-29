@@ -89,6 +89,14 @@ export function useEditorState({
         }
         setIsDirty(false)
         setDirty(snippet.id, false)
+
+        const currentSettings = (useSettingsStore.getState() as any).settings
+        if (
+          currentSettings?.notificationsEnabled !== false &&
+          currentSettings?.notifyOnNoteSave !== false
+        ) {
+          showToast('Saved', 'success')
+        }
       }
     } catch (error) {
       console.error('[EditorState] Save failed:', error)

@@ -8,6 +8,7 @@ import SettingWorkspace from './SettingWorkspace'
 import SettingAdvanced from './SettingAdvanced'
 import SettingUpdate from './SettingUpdate'
 import SettingMeta from './SettingMeta'
+import SettingNotifications from './SettingNotifications'
 
 /**
  * SettingPanel Component
@@ -24,6 +25,7 @@ export const SettingPanel: React.FC<SettingPanelProps> = ({ activeTab, onOpenThe
         {activeTab === 'assistant' && <SettingAssistant />}
         {activeTab === 'memory' && <SettingMemory />}
         {activeTab === 'advanced' && <SettingAdvanced />}
+        {activeTab === 'notifications' && <SettingNotifications />}
         {activeTab === 'update' && <SettingUpdate />}
         {activeTab === 'meta' && <SettingMeta />}
       </div>

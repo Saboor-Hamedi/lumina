@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ChatPreBlock } from './LuminaChatPreBlock'
 import { ChatInlineCode } from './LuminaChatInlineCode'
@@ -29,12 +29,22 @@ export interface MessageContentProps {
 }
 
 const REMARK_PLUGINS = [remarkGfm]
+const LUMINA_INTERNAL_SCHEMES = /^(?:wikilink|folder|note):/i
+
+const luminaUrlTransform = (url: string): string => {
+  if (LUMINA_INTERNAL_SCHEMES.test(url)) return url
+  return defaultUrlTransform(url)
+}
 
 const MarkdownBlock: React.FC<{ content: string; components: any }> = React.memo(
   ({ content, components }) => {
     const processed = useMemo(() => processMarkdownContent(content), [content])
     return (
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={components}>
+      <ReactMarkdown
+        remarkPlugins={REMARK_PLUGINS}
+        urlTransform={luminaUrlTransform}
+        components={components}
+      >
         {processed}
       </ReactMarkdown>
     )

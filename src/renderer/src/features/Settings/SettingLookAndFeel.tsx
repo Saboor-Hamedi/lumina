@@ -425,17 +425,6 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
               <span>{currentFontSize}px</span>
             </div>
           </div>
-
-          <div className="settings-row">
-            <div className="row-info">
-              <div className="row-label">Auto-Save</div>
-              <div className="row-hint">Save content changes automatically as you type.</div>
-            </div>
-            <Toggle
-              checked={settings.autoSave}
-              onChange={(e) => updateSetting('autoSave', e.target.checked)}
-            />
-          </div>
         </section>
       </div>
 
