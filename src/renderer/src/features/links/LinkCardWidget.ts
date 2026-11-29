@@ -276,22 +276,25 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
     img.alt = label || 'YouTube thumbnail'
     img.decoding = 'async'
     img.loading = 'lazy'
-    let triedMqFallback = false
-    const fallbackToMq = () => {
-      if (!triedMqFallback) {
-        triedMqFallback = true
+    let fallbackStage = 0
+    const fallbackNext = () => {
+      if (fallbackStage === 0) {
+        fallbackStage = 1
         img.src = getYouTubeFallbackThumbnailUrl(youtubeId)
+      } else if (fallbackStage === 1) {
+        fallbackStage = 2
+        img.src = `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
       } else {
         img.remove()
       }
     }
     // YouTube returns a 120x90 gray placeholder when maxresdefault is unavailable
     img.onload = () => {
-      if (!triedMqFallback && img.naturalWidth > 0 && img.naturalWidth <= 120) {
-        fallbackToMq()
+      if (fallbackStage === 0 && img.naturalWidth > 0 && img.naturalWidth <= 120) {
+        fallbackNext()
       }
     }
-    img.onerror = fallbackToMq
+    img.onerror = fallbackNext
     mediaSlot.appendChild(img)
 
     const playBadge = document.createElement('span')

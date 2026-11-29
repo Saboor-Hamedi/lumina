@@ -51,7 +51,16 @@ export function useWorkspaceActions({
 
       const notes: any[] = ws?.notes || []
       const newSnippet: any = createUntitledSnippet(targetFolder, notes)
-      await saveSnippet(newSnippet)
+
+      // Reserve the unique Untitled filename immediately in store so rapid Ctrl+N presses
+      // can never collide on the same filename before disk persistence finishes.
+      useWorkspaceStore.setState((state: any) => {
+        const currentNotes = state.notes || []
+        if (currentNotes.some((n: any) => n.id === newSnippet.id)) return state
+        return { notes: [...currentNotes, newSnippet] }
+      })
+
+      const saved = (await saveSnippet(newSnippet)) || newSnippet
 
       // Activate the new note exactly like an explorer click: expand target
       // folder without marking it selected, then select the note in the tree
@@ -63,10 +72,10 @@ export function useWorkspaceActions({
         )
       }
       useWorkspaceStore.getState().setSelectedFolder(null)
-      setSelectedSnippet(newSnippet)
+      setSelectedSnippet(saved)
       window.dispatchEvent(
         new CustomEvent('select-note-in-explorer', {
-          detail: { noteId: newSnippet.id }
+          detail: { noteId: saved.id }
         })
       )
       setActiveTab('files')
@@ -83,11 +92,13 @@ export function useWorkspaceActions({
   const handleNewCanvas = useCallback(async () => {
     try {
       const existingNotes: any[] = useWorkspaceStore.getState().notes || []
-      const takenPaths = new Set(
-        existingNotes.map((n: any) =>
-          String(n?.relativePath || n?.fileName || n?.id || '').toLowerCase()
-        )
-      )
+      const takenPaths = new Set<string>()
+      for (const n of existingNotes) {
+        if (n?.relativePath) takenPaths.add(String(n.relativePath).toLowerCase())
+        if (n?.fileName) takenPaths.add(String(n.fileName).toLowerCase())
+        if (n?.title) takenPaths.add(`${String(n.title).toLowerCase()}.canvas`)
+        if (n?.id) takenPaths.add(String(n.id).toLowerCase())
+      }
       let baseTitle = 'Untitled Canvas'
       let fileName = `${baseTitle}.canvas`
       let suffix = 2
@@ -116,7 +127,6 @@ export function useWorkspaceActions({
         viewport: { x: 0, y: 0, zoom: 1 }
       }
       const newSnippet = {
-        // Canonical relativePath ID matches the disk scanner 1:1 so workspace reloads never close the tab
         id: fileName,
         title: baseTitle,
         fileName,
@@ -130,21 +140,19 @@ export function useWorkspaceActions({
         isPinned: false,
         isLearned: false
       }
-      // Optimistically insert into workspace store & open immediately (0ms perceived latency)
+      // Reserve path immediately in store so rapid creates never collide
       useWorkspaceStore.setState((state: any) => {
         const currentNotes = state.notes || []
         if (currentNotes.some((n: any) => n.id === newSnippet.id)) return state
         return { notes: [...currentNotes, newSnippet] }
       })
-      setSelectedSnippet(newSnippet)
+
+      // Persist first so the tab mounts once with its final canonical hash ID
+      // (avoids mid-edit CanvasView remount when ID migrates from fileName -> note-<hash>)
+      const saved = (await saveSnippet(newSnippet)) || newSnippet
+      setSelectedSnippet(saved)
       setActiveTab('files')
       setShowPalette(false)
-
-      // Persist to disk in the background
-      void saveSnippet(newSnippet).catch((error) => {
-        console.error('[MainLayout] Failed to persist new canvas:', error)
-        showToast('Failed to save canvas. Please try again.', 'error')
-      })
     } catch (error) {
       console.error('[MainLayout] Failed to create new canvas:', error)
       showToast('Failed to create canvas. Please try again.', 'error')

@@ -132,13 +132,13 @@ html .cm-line.lumina-link-source-line.cm-activeLine {
   cursor: pointer;
   user-select: none;
   line-height: 1.35;
-  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease, transform 160ms ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
 
 .lumina-link-card:hover {
-  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 40%, var(--border-subtle, var(--border-dim)));
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
-  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 42%, var(--border-subtle, var(--border-dim)));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
+  background: color-mix(in srgb, var(--text-main) 2.5%, var(--bg-card));
 }
 
 /* Subtle flat loading pulse (zero height shift, no flashy shimmer) */
@@ -317,18 +317,19 @@ html .cm-line.lumina-link-source-line.cm-activeLine {
 }
 
 .lumina-link-card-media img {
-  width: 100%;
-  max-width: 400px;
-  height: 100%;
-  max-height: 120px;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
   object-fit: cover;
   object-position: center;
   display: block;
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  margin: 0 !important;
+  border-radius: 0 !important;
 }
 
 .lumina-link-card:hover .lumina-link-card-media img {
-  transform: scale(1.03);
+  transform: none;
 }
 
 .lumina-yt-play-badge {

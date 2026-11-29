@@ -34,8 +34,19 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
 }) => {
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const latestDataRef = useRef<CanvasData | null>(null)
+  const lastSavedJsonRef = useRef<string>(snippet.code ?? '')
+  const hasPendingEditRef = useRef<boolean>(false)
   const snippetRef = useRef(snippet)
   snippetRef.current = snippet
+
+  // Sync lastSavedJsonRef when switching to a different canvas ID
+  const prevCanvasIdRef = useRef<string>(snippet.id)
+  if (prevCanvasIdRef.current !== snippet.id) {
+    prevCanvasIdRef.current = snippet.id
+    lastSavedJsonRef.current = snippet.code ?? ''
+    hasPendingEditRef.current = false
+    latestDataRef.current = null
+  }
 
   // Parse snippet JSON data model with fallback safe structures
   const parsedInitialData = useMemo<CanvasData>(() => {
@@ -62,33 +73,48 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
   }, [snippet.id, snippet.code])
 
   const flushSave = useCallback(() => {
-    if (!onSave || !latestDataRef.current) return
+    if (!onSave || !latestDataRef.current || !hasPendingEditRef.current) return
     const cur = snippetRef.current
-    const storeNotes = useWorkspaceStore.getState().notes || (useWorkspaceStore.getState() as any).snippets || []
+    const wsState = useWorkspaceStore.getState() as any
+    const storeNotes: any[] = wsState.notes || wsState.snippets || []
+    // Strict ID check: if the canvas was deleted or externally remapped, never overwrite disk on unmount
     const isStillInStore =
-      storeNotes.length === 0 ||
-      storeNotes.some(
-        (n) =>
-          n.id === cur.id ||
-          (cur.relativePath && n.relativePath === cur.relativePath) ||
-          (cur.fileName && n.fileName === cur.fileName)
-      )
-    if (!isStillInStore) return
+      storeNotes.length > 0 && storeNotes.some((n) => n.id === cur.id)
+    if (!isStillInStore) {
+      hasPendingEditRef.current = false
+      return
+    }
+
+    const serialized = JSON.stringify(latestDataRef.current, null, 2)
+    if (serialized === lastSavedJsonRef.current) {
+      hasPendingEditRef.current = false
+      wsState.setDirty?.(cur.id, false)
+      return
+    }
+
+    lastSavedJsonRef.current = serialized
+    hasPendingEditRef.current = false
 
     const updated = {
       ...cur,
-      code: JSON.stringify(latestDataRef.current, null, 2),
+      code: serialized,
       timestamp: Date.now()
     }
-    onSave(updated).catch((err) => {
-      console.error('[CanvasTabPane] Error saving canvas:', err)
-    })
+    onSave(updated)
+      .then(() => {
+        useWorkspaceStore.getState().setDirty?.(cur.id, false)
+      })
+      .catch((err) => {
+        console.error('[CanvasTabPane] Error saving canvas:', err)
+      })
   }, [onSave])
 
   // Debounced auto-save handler to minimize disk I/O during interactions
   const handleCanvasChange = useCallback(
     (data: CanvasData) => {
       latestDataRef.current = data
+      hasPendingEditRef.current = true
+      useWorkspaceStore.getState().setDirty?.(snippetRef.current.id, true)
 
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current)

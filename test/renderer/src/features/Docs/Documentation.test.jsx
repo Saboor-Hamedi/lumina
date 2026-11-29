@@ -14,31 +14,27 @@ describe('Documentation Component Suite', () => {
   }
 
   describe('DocSidebar.jsx', () => {
-    it('renders Technical folder before Learning Markdown containing purpose.md', () => {
+    it('renders Learning Markdown before Features and omits purpose.md', () => {
       const setSelectedDoc = vi.fn()
       render(<DocSidebar docs={mockDocs} selectedDoc="introduction.md" setSelectedDoc={setSelectedDoc} />)
 
-      const technicalFolder = screen.getByText('Technical')
       const learningFolder = screen.getByText('Learning Markdown')
-      expect(technicalFolder).toBeInTheDocument()
+      const featuresFolder = screen.getByText('Features')
       expect(learningFolder).toBeInTheDocument()
+      expect(featuresFolder).toBeInTheDocument()
 
-      expect(technicalFolder.compareDocumentPosition(learningFolder)).toBe(
+      expect(learningFolder.compareDocumentPosition(featuresFolder)).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING
       )
 
-      const purposeItem = screen.getByText('Purpose & Architecture')
-      expect(purposeItem).toBeInTheDocument()
-
-      fireEvent.click(purposeItem)
-      expect(setSelectedDoc).toHaveBeenCalledWith('purpose.md')
+      expect(screen.queryByText('Purpose & Architecture')).not.toBeInTheDocument()
     })
 
     it('renders categorized doc groups and formatted doc titles', () => {
       const setSelectedDoc = vi.fn()
       render(<DocSidebar docs={mockDocs} selectedDoc="introduction.md" setSelectedDoc={setSelectedDoc} />)
 
-      expect(screen.getByText('Introduction to Lumina')).toBeInTheDocument()
+      expect(screen.getByText('Introduction')).toBeInTheDocument()
       expect(screen.getByText('1. Basic Syntax')).toBeInTheDocument()
       expect(screen.getByText('2. Code & Syntax Highlighting')).toBeInTheDocument()
       expect(screen.getByText('Architecture')).toBeInTheDocument()
@@ -78,7 +74,7 @@ describe('Documentation Component Suite', () => {
       fireEvent.change(searchInput, { target: { value: 'Syntax' } })
 
       expect(screen.getByText('1. Basic Syntax')).toBeInTheDocument()
-      expect(screen.queryByText('Introduction to Lumina')).toBeNull()
+      expect(screen.queryByText('Introduction')).toBeNull()
     })
 
     it('calls setSelectedDoc when a document item is clicked', () => {

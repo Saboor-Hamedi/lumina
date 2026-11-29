@@ -116,7 +116,7 @@ pub fn start_workspace_watcher(app: AppHandle) {
             let same_ws = last_ws.as_ref().map(|p| p == &ws_path).unwrap_or(false);
             if same_ws && current_hash != last_hash {
                 let since_write = now_epoch_ms().saturating_sub(LAST_INTERNAL_WRITE_MS.load(Ordering::SeqCst));
-                if since_write > 1200 {
+                if since_write > 350 {
                     let _ = app.emit("workspace:updated", ());
                 }
             }

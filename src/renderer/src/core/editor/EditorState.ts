@@ -44,6 +44,7 @@ export function useEditorState({
 
   const isMountedRef = useRef<boolean>(true)
   const isSavingRef = useRef<boolean>(false)
+  const isSyncingExternalRef = useRef<boolean>(false)
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
   const handleSaveRef = useRef<((isManual?: boolean) => Promise<void>) | null>(null)
   const snippetRef = useRef<Snippet | null>(snippet)
@@ -76,7 +77,7 @@ export function useEditorState({
       const snippetToSave: Snippet = {
         ...snippetRef.current,
         code: code ?? '',
-        title: title || 'Untitled',
+        title: title.trim() || snippetRef.current.title || 'Untitled',
         timestamp: Date.now()
       }
 
@@ -122,7 +123,7 @@ export function useEditorState({
   // --- Change Handler ---
   const handleMarkdownChange = useCallback(
     (newContent: string) => {
-      if (snippet?.isOversized) return
+      if (snippet?.isOversized || isSyncingExternalRef.current) return
 
       latestCodeRef.current = newContent
       setIsDirty(true)
@@ -235,9 +236,14 @@ export function useEditorState({
           if (currentDoc !== incomingCode && currentDoc.trim() !== incomingCode.trim()) {
             const minimalChange = computeMinimalChange(currentDoc, incomingCode)
             if (minimalChange.from !== minimalChange.to || minimalChange.insert.length > 0) {
-              view.dispatch({
-                changes: minimalChange
-              })
+              isSyncingExternalRef.current = true
+              try {
+                view.dispatch({
+                  changes: minimalChange
+                })
+              } finally {
+                isSyncingExternalRef.current = false
+              }
             }
           }
         } else {
@@ -277,20 +283,30 @@ export function useEditorState({
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
 
       const currentSettings = (useSettingsStore.getState() as any).settings
-      const dirtyIds = (useWorkspaceStore.getState() as any).dirtyNoteIds || []
+      const wsState = useWorkspaceStore.getState() as any
+      const dirtyIds = wsState.dirtyNoteIds || []
+      const liveNotes = wsState.notes || []
+
+      // Only flush unmount auto-save if this note ID still exists in the live workspace store.
+      // If the note was deleted or remapped by an external write (e.g. OpenCode / git rewriting
+      // the file without Lumina's frontmatter id), NEVER clobber the external tool's new file!
+      const stillExistsInStore =
+        snippetRef.current &&
+        liveNotes.some((n: any) => n.id === snippetRef.current?.id)
 
       if (
         currentSettings?.autoSave &&
+        stillExistsInStore &&
         snippetRef.current &&
         dirtyIds.includes(snippetRef.current.id)
       ) {
         const codeToSave = latestCodeRef.current
         const snippetToSave: Snippet = {
           ...snippetRef.current,
-          code: codeToSave || '',
+          code: codeToSave ?? '',
           timestamp: Date.now()
         }
-        const saveAction = (useWorkspaceStore.getState() as any).saveNote || (useWorkspaceStore.getState() as any).saveSnippet
+        const saveAction = wsState.saveNote || wsState.saveSnippet
         if (saveAction) {
           saveAction(snippetToSave).catch((err: any) => console.error('[Unmount AutoSave] Failed:', err))
         }

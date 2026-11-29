@@ -242,26 +242,133 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
           position: 'relative',
           overflow: 'hidden',
           fontFamily: 'var(--font-editor, inherit)',
-          background: isSidebar ? 'var(--bg-sidebar)' : 'var(--bg-app)',
+          background: isSidebar ? 'var(--bg-sidebar)' : 'var(--bg-shell, var(--bg-app))',
           color: 'var(--text-main)'
         }}
       >
+        {/* Sleek AI Session Header — sits across top so History toggle is always unobstructed */}
+        <div className="lumina-session-header">
+          <div className="session-header-left">
+            <ToolTip text={showSessions ? 'Hide History' : 'Chat History'} position="bottom">
+              <button
+                type="button"
+                className={`session-header-btn ${showSessions ? 'active' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (document.body.classList.contains('is-global-resizing')) return
+                  setShowSessions((prev) => !prev)
+                }}
+                aria-label="Toggle Chat History"
+              >
+                <History size={13} />
+              </button>
+            </ToolTip>
+          </div>
+
+          <div className="session-header-right" ref={actionsMenuRef} style={{ position: 'relative' }}>
+            <ToolTip text="Chat Actions" position="bottom">
+              <button
+                type="button"
+                className={`session-header-btn ${isActionsOpen || isWorkbenchOpen ? 'active' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setIsActionsOpen((prev) => !prev)
+                }}
+                aria-label="Chat Actions"
+                aria-expanded={isActionsOpen}
+              >
+                <MoreHorizontal size={14} />
+              </button>
+            </ToolTip>
+
+            <Popover
+              isOpen={isActionsOpen}
+              onClose={() => setIsActionsOpen(false)}
+              anchorRef={actionsMenuRef}
+              placement="bottom-end"
+              className="activity-bar-help-popover"
+              role="menu"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                className="activity-bar-help-item"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setIsActionsOpen(false)
+                  createNewSession()
+                }}
+              >
+                <Plus size={13} />
+                <span>New Chat</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="activity-bar-help-item"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setIsActionsOpen(false)
+                  setIsWorkbenchOpen((prev) => !prev)
+                }}
+              >
+                <BarChart3 size={13} />
+                <span>Analytics</span>
+              </button>
+              {chatMessages.length > 0 && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="activity-bar-help-item"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setIsActionsOpen(false)
+                    if (activeSessionId) clearSessionMessages(activeSessionId)
+                  }}
+                >
+                  <Trash2 size={13} />
+                  <span>Clear Messages</span>
+                </button>
+              )}
+              {!isInTab && !isSidebar && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="activity-bar-help-item"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setIsActionsOpen(false)
+                    openLuminaTab()
+                  }}
+                >
+                  <Pin size={13} />
+                  <span>Open as Tab</span>
+                </button>
+              )}
+            </Popover>
+
+            {isWorkbenchOpen && (
+              <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
+            )}
+          </div>
+        </div>
+
         <div
           className={`chat-container ${showSessions ? 'sidebar-open' : 'sidebar-closed'}`}
           style={{
             flex: 1,
-            height: '100%',
             minHeight: 0,
             width: '100%',
             display: 'flex',
-            position: 'relative'
+            position: 'relative',
+            overflow: 'hidden'
           }}
         >
-          {/* Sessions Sidebar (rendered in docked sidebar mode) */}
+          {/* Sessions Sidebar (strictly under header; pushes chat + composer in tab mode) */}
           {!isModal && (
             <LuminaSession
               isOpen={showSessions}
-              onClose={() => setShowSessions(false)}
+              onClose={isSidebar ? () => setShowSessions(false) : null}
               sessions={sessions}
               activeSessionId={activeSessionId}
               createNewSession={() => {
@@ -280,128 +387,22 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             />
           )}
 
-          {/* Chat Main Area */}
+          {/* Chat Main Area (messages + composer — pushed cleanly when session sidebar opens) */}
           <div
             className={`chat-main ${isCenteredWelcome ? 'is-centered-welcome' : 'has-messages'}`}
             style={{
               flex: 1,
               height: '100%',
               minHeight: 0,
-              width: '100%',
+              minWidth: 0,
               display: 'flex',
               flexDirection: 'column',
               position: 'relative'
             }}
             onClick={() => {
-              if (showSessions) setShowSessions(false)
+              if (isSidebar && showSessions) setShowSessions(false)
             }}
           >
-            {/* Sleek AI Session Header */}
-            <div className="lumina-session-header">
-              <div className="session-header-left">
-                <ToolTip text={showSessions ? 'Hide History' : 'Chat History'} position="bottom">
-                  <button
-                    type="button"
-                    className={`session-header-btn ${showSessions ? 'active' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (document.body.classList.contains('is-global-resizing')) return
-                      setShowSessions((prev) => !prev)
-                    }}
-                    aria-label="Toggle Chat History"
-                  >
-                    <History size={13} />
-                  </button>
-                </ToolTip>
-              </div>
-
-              <div className="session-header-right" ref={actionsMenuRef} style={{ position: 'relative' }}>
-                <ToolTip text="Chat Actions" position="bottom">
-                  <button
-                    type="button"
-                    className={`session-header-btn ${isActionsOpen || isWorkbenchOpen ? 'active' : ''}`}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setIsActionsOpen((prev) => !prev)
-                    }}
-                    aria-label="Chat Actions"
-                    aria-expanded={isActionsOpen}
-                  >
-                    <MoreHorizontal size={14} />
-                  </button>
-                </ToolTip>
-
-                <Popover
-                  isOpen={isActionsOpen}
-                  onClose={() => setIsActionsOpen(false)}
-                  anchorRef={actionsMenuRef}
-                  placement="bottom-end"
-                  className="activity-bar-help-popover"
-                  role="menu"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="activity-bar-help-item"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setIsActionsOpen(false)
-                      createNewSession()
-                    }}
-                  >
-                    <Plus size={13} />
-                    <span>New Chat</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="activity-bar-help-item"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setIsActionsOpen(false)
-                      setIsWorkbenchOpen((prev) => !prev)
-                    }}
-                  >
-                    <BarChart3 size={13} />
-                    <span>Analytics</span>
-                  </button>
-                  {chatMessages.length > 0 && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="activity-bar-help-item"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setIsActionsOpen(false)
-                        if (activeSessionId) clearSessionMessages(activeSessionId)
-                      }}
-                    >
-                      <Trash2 size={13} />
-                      <span>Clear Messages</span>
-                    </button>
-                  )}
-                  {!isInTab && !isSidebar && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="activity-bar-help-item"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setIsActionsOpen(false)
-                        openLuminaTab()
-                      }}
-                    >
-                      <Pin size={13} />
-                      <span>Open as Tab</span>
-                    </button>
-                  )}
-                </Popover>
-
-                {isWorkbenchOpen && (
-                  <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
-                )}
-              </div>
-            </div>
 
             <div
               className={`chat-messages ${isCenteredWelcome ? 'is-centered-welcome' : ''}`}

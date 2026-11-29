@@ -54,43 +54,104 @@
   margin-left: 0 !important;
 }
 
+/* Full-tab Lumina AI layout: sits flush inside the parent .shell-center-workspace island
+   so the gap to the main Left Sidebar is 100% identical to Editor tabs, with zero gap under the header. */
+.ai-chat-content-root:not(.is-sidebar-docked) {
+  padding: 0;
+  gap: 0;
+  box-sizing: border-box;
+  background: var(--bg-surface, var(--bg-app)) !important;
+}
+
+.ai-chat-content-root:not(.is-sidebar-docked) > .lumina-session-header {
+  border: none !important;
+  border-bottom: none !important;
+  border-radius: 0;
+  background: var(--bg-surface, var(--bg-app));
+  box-shadow: none;
+}
+
+.ai-chat-content-root:not(.is-sidebar-docked) .chat-container {
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  background: var(--bg-surface, var(--bg-app));
+  overflow: hidden;
+}
+
+.ai-chat-content-root:not(.is-sidebar-docked) .chat-main {
+  background: var(--bg-surface, var(--bg-app));
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* In-flow docked Session Sidebar — flush under .lumina-session-header, smoothly pushes chat + composer */
 .lumina-session-sidebar {
-  width: 240px;
-  background: var(--bg-sidebar, #121218);
-  border: 1px solid var(--border-dim);
-  border-radius: 8px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  position: relative;
+  width: 244px;
+  min-width: 0;
+  max-width: min(260px, 34vw);
+  height: 100%;
+  margin: 0;
+  background: var(--bg-sidebar, var(--bg-panel, var(--bg-surface)));
+  border: none;
+  border-right: 1px solid var(--border-dim, var(--border-color));
+  border-radius: 0;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
-  position: absolute !important;
-  left: 14px;
-  top: 10px;
-  bottom: 14px;
-  height: calc(100% - 24px);
-  min-height: 180px;
-  z-index: 10005 !important;
+  box-sizing: border-box;
   user-select: none;
+  opacity: 1;
+  transition:
+    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease,
+    border-color 160ms ease;
 }
 
 .lumina-session-sidebar.closed {
-  transform: translateX(calc(-100% - 30px)) !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  margin: 0 !important;
+  border-right-width: 0 !important;
   opacity: 0 !important;
   pointer-events: none !important;
+  box-shadow: none !important;
 }
 
+/* Narrow docked right-inspector mode: flush slide-over so narrow inspector chat stays readable */
 .is-sidebar-docked .lumina-session-sidebar {
-  left: 8px;
-  top: 6px;
-  bottom: 6px;
-  height: calc(100% - 12px);
-  min-height: 180px;
-  width: calc(100% - 16px);
-  max-width: 280px;
-  z-index: 10005 !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  height: 100%;
+  width: min(250px, 100%);
+  max-width: 100%;
+  margin-right: 0;
+  border-radius: 0 var(--island-radius, 10px) var(--island-radius, 10px) 0;
+  border-left: none;
+  z-index: 40;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease;
+}
+
+.is-sidebar-docked .lumina-session-sidebar.closed {
+  width: min(250px, 100%) !important;
+  max-width: 100% !important;
+  border-width: 1px !important;
+  border-left-width: 0 !important;
+  transform: translateX(-100%) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .is-sidebar-docked .lumina-ai-content,
@@ -122,40 +183,46 @@
   padding: 0 !important;
 }
 
-/* Search Wrapper */
+/* Search Wrapper — distinct header surface so the search area reads clearly */
 .lumina-session-search-wrapper {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 10px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 9px 10px;
+  background: color-mix(in srgb, var(--text-main) 3.5%, var(--bg-panel, var(--bg-surface)));
+  border-bottom: 1px solid var(--border-dim, rgba(255, 255, 255, 0.08));
   flex-shrink: 0;
 }
 
 .lumina-session-search-icon {
   position: absolute;
-  left: 20px;
+  left: 19px;
   color: var(--text-muted, #888899);
   pointer-events: none;
 }
 
 .lumina-session-search-input {
   width: 100%;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  color: var(--text-main, #ffffff);
+  background: var(--bg-app, rgba(0, 0, 0, 0.16));
+  border: 1px solid var(--border-color, var(--border-dim));
+  border-radius: 7px;
+  color: var(--text-main);
   padding: 6px 26px 6px 28px;
   font-size: 11.5px;
   outline: none;
-  transition: all 0.2s ease;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
   font-family: inherit;
 }
 
+.lumina-session-search-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.78;
+}
+
 .lumina-session-search-input:focus {
-  border-color: rgba(64, 186, 250, 0.5);
-  box-shadow: 0 0 0 2px rgba(64, 186, 250, 0.15);
-  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--text-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 18%, transparent);
+  background: var(--bg-surface, var(--bg-app));
 }
 
 .lumina-session-search-clear {
@@ -201,24 +268,29 @@
 .lumina-session-new-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
+  gap: 7px;
+  padding: 6px 10px;
   margin: 8px 10px 4px 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  color: var(--text-main, #ffffff);
+  background: color-mix(in srgb, var(--text-main) 4%, var(--bg-panel, transparent));
+  border: 1px solid var(--border-dim, var(--border-color));
+  border-radius: 7px;
+  color: var(--text-main);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  flex-shrink: 0;
+}
+
+.lumina-session-new-icon {
+  color: var(--text-accent);
   flex-shrink: 0;
 }
 
 .lumina-session-new-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(64, 186, 250, 0.35);
-  color: var(--text-accent, #40bafa);
+  background: color-mix(in srgb, var(--text-accent) 10%, var(--bg-panel, transparent));
+  border-color: color-mix(in srgb, var(--text-accent) 40%, var(--border-dim));
+  color: var(--text-main);
 }
 
 /* Scrollable area */
@@ -226,56 +298,99 @@
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 6px 8px;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  padding: 6px 8px 12px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.lumina-session-scrollable:hover {
+  scrollbar-color: var(--scroll-thumb, var(--border-strong)) transparent;
 }
 
 .lumina-session-scrollable::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  width: 4px;
+}
+
+.lumina-session-scrollable::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 4px;
+}
+
+.lumina-session-scrollable:hover::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, var(--border-strong));
 }
 
 /* Groups */
 .lumina-session-group {
-  margin-bottom: 6px;
+  margin-bottom: 10px;
 }
 
 .lumina-session-group-title {
-  font-size: 9.5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
   text-transform: uppercase;
-  color: var(--text-faint, rgba(255, 255, 255, 0.4));
-  padding: 6px 8px 3px 8px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
+  color: var(--text-faint);
+  padding: 6px 8px 4px 8px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.lumina-session-group-count {
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--text-faint);
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Item */
 .lumina-session-item {
-  height: 28px;
+  height: 30px;
   padding: 0 8px;
   font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted, #888899);
+  font-weight: 450;
+  color: var(--text-muted);
   cursor: pointer;
   display: flex;
   align-items: center;
-  transition: all 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
   position: relative;
-  border-radius: 6px;
+  border-radius: 7px;
   margin: 1px 0;
 }
 
+.lumina-session-item-icon {
+  margin-right: 8px;
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.lumina-session-item-icon.is-pinned {
+  color: var(--text-accent);
+  opacity: 0.95;
+}
+
 .lumina-session-item:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-main, #ffffff);
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 6%, transparent));
+  color: var(--text-main);
+}
+
+.lumina-session-item:hover .lumina-session-item-icon {
+  opacity: 0.9;
 }
 
 .lumina-session-item.active {
-  background: rgba(64, 186, 250, 0.12);
-  color: var(--text-accent, #40bafa);
-  font-weight: 600;
+  background: color-mix(in srgb, var(--text-accent) 13%, transparent);
+  color: var(--text-main);
+  font-weight: 550;
+}
+
+.lumina-session-item.active .lumina-session-item-icon {
+  color: var(--text-accent);
+  opacity: 1;
 }
 
 .lumina-session-item-title {
@@ -293,7 +408,7 @@
   gap: 2px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.14s ease;
   margin-left: auto;
   padding-left: 4px;
 }
@@ -306,24 +421,24 @@
 .lumina-session-action-btn {
   background: transparent;
   border: none;
-  color: var(--text-muted, #888899);
+  color: var(--text-muted);
   cursor: pointer;
-  padding: 3px;
-  border-radius: 4px;
+  padding: 4px;
+  border-radius: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
 
 .lumina-session-action-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-main, #ffffff);
+  background: color-mix(in srgb, var(--text-main) 10%, transparent);
+  color: var(--text-main);
 }
 
 .lumina-session-action-btn.delete:hover {
-  color: #f87171;
-  background: rgba(239, 68, 68, 0.15);
+  color: var(--error, #f87171);
+  background: rgba(239, 68, 68, 0.14);
 }
 
 /* Inline rename */
@@ -337,10 +452,10 @@
 
 .lumina-session-rename-input {
   width: 100%;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(64, 186, 250, 0.5);
-  border-radius: 4px;
-  color: var(--text-main, #ffffff);
+  background: var(--bg-app);
+  border: 1px solid var(--text-accent);
+  border-radius: 5px;
+  color: var(--text-main);
   padding: 2px 6px;
   font-size: 11.5px;
   outline: none;

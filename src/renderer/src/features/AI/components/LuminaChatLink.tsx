@@ -1,6 +1,7 @@
 import React from 'react'
 import { navigateToWorkspaceEntity } from '../services/entityResolver'
 import { LuminaEntityMention } from './LuminaEntityMention'
+import { handleExternalLinkClick } from '../../links/mediaModal'
 import '../css/chatMentions.css'
 
 /**
@@ -53,9 +54,9 @@ export const ChatLink: React.FC<ChatLinkProps> = ({ href, children, ...props }) 
       rel="noopener noreferrer"
       className="chat-external-link"
       onClick={(e) => {
-        if (href && (window as any).api?.openExternal) {
+        if (href) {
           e.preventDefault()
-          ;(window as any).api.openExternal(href)
+          handleExternalLinkClick(href, extractNodeText(children) || undefined)
         }
       }}
       {...props}

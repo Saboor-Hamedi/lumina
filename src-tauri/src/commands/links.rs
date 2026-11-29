@@ -323,7 +323,11 @@ fn curl_fetch(url: &str, user_agent: &str, max_time: &str) -> Result<String, Str
 }
 
 fn is_social_preview_host(host: &str) -> bool {
-    host == "pin.it"
+    host == "youtube.com"
+        || host == "youtu.be"
+        || host == "m.youtube.com"
+        || host == "music.youtube.com"
+        || host == "pin.it"
         || host.contains("pinterest.")
         || host == "x.com"
         || host == "twitter.com"

@@ -130,7 +130,10 @@ describe('breadcrumbUtils', () => {
 
   describe('createUntitledSnippet', () => {
     it('creates untitled snippet avoiding title collisions', () => {
-      const existing = [{ id: 's1', title: 'Untitled' }, { id: 's2', title: 'Untitled 1' }]
+      const existing = [
+        { id: 's1', title: 'Untitled', folderId: 'docs' },
+        { id: 's2', title: 'Untitled 1', folderId: 'docs' }
+      ]
       const snippet = createUntitledSnippet('docs', existing)
       expect(snippet.title).toBe('Untitled 2')
       expect(snippet.fileName).toBe('Untitled 2.md')

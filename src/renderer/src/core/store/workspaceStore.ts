@@ -1333,11 +1333,21 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
             merged
           )
 
+          // Prune stale dirtyNoteIds & drafts for IDs that no longer exist on disk
+          // (e.g. deleted notes or notes rewritten externally by OpenCode/git with a new ID)
+          const prunedDirtyIds = (liveState.dirtyNoteIds || []).filter((dId) => noteIdSet.has(dId))
+          const prunedDrafts: Record<string, string> = {}
+          Object.entries(liveState.drafts || {}).forEach(([dId, val]) => {
+            if (noteIdSet.has(dId)) prunedDrafts[dId] = val
+          })
+
           set({
             notes: merged,
             snippets: merged,
             folders: allFolders,
             folderColors,
+            dirtyNoteIds: prunedDirtyIds,
+            drafts: prunedDrafts,
             ...syncedLayout,
             pinnedTabIds: validPinned,
             ...(syncedLayout.splitTree.kind === 'leaf'

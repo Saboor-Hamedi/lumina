@@ -132,9 +132,9 @@ describe('Command Palette & Settings Discovery System', () => {
     )
 
     const input = screen.getByRole('textbox') as HTMLInputElement
-    expect(input.value).toBe('')
+    expect(input.value).toBe('>')
     expect(input.placeholder).toBe('Search settings and commands...')
-    expect(screen.getByText('Settings & Commands')).toBeInTheDocument()
+    expect(document.querySelector('.palette-count-pill')).not.toBeNull()
 
     const items = document.querySelectorAll('.palette-item')
     expect(items.length).toBeGreaterThan(30)

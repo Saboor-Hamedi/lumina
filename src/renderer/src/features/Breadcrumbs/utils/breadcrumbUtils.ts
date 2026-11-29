@@ -238,21 +238,34 @@ export function createUntitledSnippet(
   targetFolderId = '',
   snippets: SnippetItem[] = []
 ): SnippetItem {
+  const normFolder = targetFolderId ? normalizePath(targetFolderId) : ''
   const baseName = 'Untitled'
   let name = baseName
   let counter = 1
 
-  const existingNames = new Set(
-    (snippets || []).map((s) => (s.title || s.fileName || '').toLowerCase())
-  )
+  // Match collisions within the same folder (case-insensitive) by title, fileName, and relativePath
+  const existingInFolder = new Set<string>()
+  for (const s of snippets || []) {
+    const sFolder = s.folderId ? normalizePath(s.folderId) : ''
+    if (sFolder.toLowerCase() !== normFolder.toLowerCase()) continue
+    if (s.title) existingInFolder.add(String(s.title).toLowerCase())
+    if (s.fileName) existingInFolder.add(String(s.fileName).toLowerCase())
+    const rel = (s as any).relativePath ? normalizePath((s as any).relativePath) : ''
+    if (rel) {
+      const base = rel.split('/').pop() || rel
+      existingInFolder.add(base.toLowerCase())
+    }
+  }
 
   while (
-    existingNames.has(name.toLowerCase()) ||
-    existingNames.has(`${name}.md`.toLowerCase())
+    existingInFolder.has(name.toLowerCase()) ||
+    existingInFolder.has(`${name}.md`.toLowerCase())
   ) {
     name = `${baseName} ${counter++}`
   }
 
+  const fileName = `${name}.md`
+  const relativePath = normFolder ? `${normFolder}/${fileName}` : fileName
   const id =
     typeof crypto !== 'undefined' && crypto.randomUUID
       ? crypto.randomUUID()
@@ -261,9 +274,10 @@ export function createUntitledSnippet(
   return {
     id,
     title: name,
-    fileName: `${name}.md`,
+    fileName,
+    relativePath,
     code: '',
-    folderId: targetFolderId ? normalizePath(targetFolderId) : '',
+    folderId: normFolder,
     tags: []
   }
 }

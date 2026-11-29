@@ -172,42 +172,33 @@ export const LuminaSession: React.FC<LuminaSessionProps> = ({
         <input
           type="text"
           className="lumina-session-search-input"
-          placeholder="Search chat history..."
+          placeholder="Search chats..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
         {searchQuery && (
           <button
+            type="button"
             className="lumina-session-search-clear"
             onClick={() => setSearchQuery('')}
             title="Clear search"
+            aria-label="Clear search"
           >
             <X size={12} />
           </button>
-        )}
-        {onClose && (
-          <ToolTip text="Close History" position="bottom">
-            <button
-              className="lumina-session-close-btn"
-              onClick={onClose}
-              aria-label="Close History"
-              type="button"
-            >
-              <X size={13} />
-            </button>
-          </ToolTip>
         )}
       </div>
 
       {/* New Chat Button */}
       <button
+        type="button"
         className="lumina-session-new-btn"
         onClick={() => {
           createNewSession?.()
           if (onClose) onClose()
         }}
       >
-        <Plus size={14} style={{ color: 'var(--text-accent, #40bafa)' }} />
+        <Plus size={14} className="lumina-session-new-icon" />
         <span>New Chat</span>
       </button>
 
@@ -238,20 +229,12 @@ export const LuminaSession: React.FC<LuminaSessionProps> = ({
                     {s.pinned || s.isPinned ? (
                       <Pin
                         size={12}
-                        style={{
-                          marginRight: '8px',
-                          color: 'var(--text-accent, #40bafa)',
-                          flexShrink: 0
-                        }}
+                        className="lumina-session-item-icon is-pinned"
                       />
                     ) : (
                       <MessageSquare
                         size={13}
-                        style={{
-                          marginRight: '8px',
-                          opacity: isActive ? 1 : 0.7,
-                          flexShrink: 0
-                        }}
+                        className="lumina-session-item-icon"
                       />
                     )}
 

@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { CanvasView } from '../../../../../src/renderer/src/features/canvas/CanvasView'
 import { CanvasTabPane } from '../../../../../src/renderer/src/features/canvas/CanvasTabPane'
 import { CanvasData } from '../../../../../src/renderer/src/features/canvas/types'
+import { useWorkspaceStore } from '../../../../../src/renderer/src/core/store/workspaceStore'
 
 vi.mock('../../../../../src/renderer/src/features/canvas/utils/canvasExport', () => ({
   copyCanvasAsImage: vi.fn().mockResolvedValue(true),
@@ -391,15 +392,22 @@ describe('CanvasTabPane (TypeScript)', () => {
       })
     }
 
-    render(<CanvasTabPane snippet={snippet} onSave={onSaveMock} isSelected={true} />)
-    expect(screen.getByText('Concept 1')).toBeInTheDocument()
+    const previousNotes = useWorkspaceStore.getState().notes
+    useWorkspaceStore.setState({ notes: [snippet as any], snippets: [snippet as any] } as any)
 
-    // Add sticky
-    const addStickyBtn = screen.getByLabelText('Add Sticky Note')
-    fireEvent.click(addStickyBtn)
+    try {
+      render(<CanvasTabPane snippet={snippet} onSave={onSaveMock} isSelected={true} />)
+      expect(screen.getByText('Concept 1')).toBeInTheDocument()
 
-    await waitFor(() => {
-      expect(onSaveMock).toHaveBeenCalled()
-    })
+      // Add sticky
+      const addStickyBtn = screen.getByLabelText('Add Sticky Note')
+      fireEvent.click(addStickyBtn)
+
+      await waitFor(() => {
+        expect(onSaveMock).toHaveBeenCalled()
+      })
+    } finally {
+      useWorkspaceStore.setState({ notes: previousNotes, snippets: previousNotes } as any)
+    }
   })
 })
