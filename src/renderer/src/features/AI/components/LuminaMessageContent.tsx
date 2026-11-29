@@ -11,6 +11,7 @@ import { MemoryBadge } from './LuminaMemoryBadge'
 import { LuminaAuditBadge } from './LuminaAuditBadge'
 import { LuminaHealthBadge } from './LuminaHealthBadge'
 import { LuminaIndexBadge } from './LuminaIndexBadge'
+import { LuminaSiteBadge } from './LuminaSiteBadge'
 import {
   processMarkdownContent,
   parseMessageSections,
@@ -174,6 +175,15 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
             return (
               <LuminaIndexBadge
                 key={`index-${idx}`}
+                content={block.content}
+                isStreaming={isStreaming}
+              />
+            )
+          }
+          if (block.type === 'site') {
+            return (
+              <LuminaSiteBadge
+                key={`site-${idx}`}
                 content={block.content}
                 isStreaming={isStreaming}
               />

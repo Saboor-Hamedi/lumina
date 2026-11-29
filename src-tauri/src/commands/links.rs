@@ -501,8 +501,43 @@ pub async fn fetch_link_metadata(url: String) -> Result<LinkMetadata, String> {
 }
 
 const IN_APP_BROWSER_LABEL: &str = "lumina-browser";
+const LUMINA_BROWSER_ACTION_HOST: &str = "lumina-action.invalid";
 
-/// Computes YouTube-modal-matched logical bounds (x, y, width, height) centered inside `main`.
+/// Minimal initialization script for the borderless Lumina Browser WebView:
+/// hides visible scrollbars (while preserving wheel/trackpad/keyboard scrolling)
+/// and binds Escape to close the window with zero Tauri IPC privileges.
+const LUMINA_BROWSER_CONTROLS_SCRIPT: &str = r#"(function() {
+  if (window !== window.top) return;
+  var ACTION_HOST = 'https://lumina-action.invalid/';
+  function triggerAction(name) {
+    try { window.location.assign(ACTION_HOST + name); } catch (_) {}
+  }
+
+  function injectScrollbarHide() {
+    var root = document.head || document.documentElement;
+    if (!root || document.getElementById('__lumina_hide_scrollbars')) return;
+    var style = document.createElement('style');
+    style.id = '__lumina_hide_scrollbars';
+    style.textContent =
+      'html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !important; }' +
+      'html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }';
+    root.appendChild(style);
+  }
+
+  injectScrollbarHide();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', injectScrollbarHide, { once: true });
+  }
+
+  window.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      triggerAction('close');
+    }
+  }, true);
+})();"#;
+
+/// Computes YouTube-modal-matched logical bounds (x, y, width, height) centered inside `main`,
+/// leaving a clean aligned strip directly above the browser for the external-open & close icons.
 fn compute_centered_browser_bounds(app: &tauri::AppHandle) -> (Option<(f64, f64)>, f64, f64) {
     use tauri::Manager;
     if let Some(main) = app.get_webview_window("main") {
@@ -513,18 +548,21 @@ fn compute_centered_browser_bounds(app: &tauri::AppHandle) -> (Option<(f64, f64)
             let main_w = size.width as f64 / scale;
             let main_h = size.height as f64 / scale;
             let w = (main_w * 0.90).min(1240.0).max(480.0);
-            let h = (main_h * 0.86).min(780.0).max(360.0);
+            let h = (main_h * 0.84)
+                .min(760.0)
+                .min((main_h - 92.0).max(360.0))
+                .max(360.0);
             let x = main_x + (main_w - w) / 2.0;
-            let y = main_y + (main_h - h) / 2.0;
+            let y = main_y + (main_h - h) / 2.0 + 14.0;
             return (Some((x, y)), w, h);
         }
     }
-    (None, 1140.0, 760.0)
+    (None, 1140.0, 740.0)
 }
 
-/// Opens any validated http/https website inside a borderless, sandboxed native
-/// Tauri WebView modal (`lumina-browser`, which has zero Tauri IPC capabilities),
-/// centered over Lumina's main window to match the YouTube cinema modal aesthetic.
+/// Opens any validated http/https website (or Lumina's own local demo site preview) inside
+/// a borderless, sandboxed native Tauri WebView modal (`lumina-browser`, zero Tauri IPC),
+/// centered over Lumina's main window with hover-revealed in-browser controls.
 #[tauri::command]
 pub async fn open_in_app_browser(
     app: tauri::AppHandle,
@@ -537,7 +575,8 @@ pub async fn open_in_app_browser(
     };
 
     let trimmed = url.trim().to_string();
-    if !is_valid_fetchable_url(&trimmed) {
+    let is_local_site = super::sites::is_local_demo_site_url(&trimmed);
+    if !is_local_site && !is_valid_fetchable_url(&trimmed) {
         return Err("Unsupported or invalid URL".to_string());
     }
 
@@ -564,6 +603,7 @@ pub async fn open_in_app_browser(
         return Ok(());
     }
 
+    let nav_app = app.clone();
     let mut builder =
         WebviewWindowBuilder::new(&app, IN_APP_BROWSER_LABEL, WebviewUrl::External(parsed))
             .title(&window_title)
@@ -573,7 +613,31 @@ pub async fn open_in_app_browser(
             .decorations(false)
             .shadow(true)
             .skip_taskbar(true)
-            .focused(true);
+            .focused(true)
+            .initialization_script(LUMINA_BROWSER_CONTROLS_SCRIPT)
+            .on_navigation(move |nav_url| {
+                if nav_url.host_str() == Some(LUMINA_BROWSER_ACTION_HOST) {
+                    let action = nav_url.path().trim_matches('/');
+                    let handle = nav_app.clone();
+                    if action == "external" {
+                        if let Some(win) = handle.get_webview_window(IN_APP_BROWSER_LABEL) {
+                            if let Ok(curr) = win.url() {
+                                let s = curr.to_string();
+                                if s.starts_with("http://") || s.starts_with("https://") {
+                                    let _ = open::that(&s);
+                                }
+                            }
+                            let _ = win.close();
+                        }
+                    } else if action == "close" {
+                        if let Some(win) = handle.get_webview_window(IN_APP_BROWSER_LABEL) {
+                            let _ = win.close();
+                        }
+                    }
+                    return false;
+                }
+                true
+            });
 
     builder = if let Some((x, y)) = origin {
         builder.position(x, y)

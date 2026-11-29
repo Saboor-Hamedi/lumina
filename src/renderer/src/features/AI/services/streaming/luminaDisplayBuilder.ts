@@ -84,6 +84,8 @@ export const getToolStatusDescription = (toolName: string, args: Record<string, 
       return `🔎 *Searching workspace lines for "${args.query || '...'}"${args.folder ? ' in ' + args.folder : ''}...*`
     case 'webSearch':
       return `🌐 *Searching the web for "${args.query || '...'}"...*`
+    case 'createDemoWebsite':
+      return `🌐 *Building interactive Web Canvas '${args.title || 'website'}'...*`
     default:
       return `⚙️ *Working on ${toolName}...*`
   }
@@ -103,6 +105,8 @@ export const getToolInputStartStatus = (toolName?: string): string => {
       return 'Searching workspace lines...'
     case 'webSearch':
       return 'Searching the web...'
+    case 'createDemoWebsite':
+      return 'Building interactive Web Canvas...'
     case 'createFolder':
       return 'Planning folder creation...'
     case 'createFile':
@@ -230,6 +234,8 @@ export const getToolResultThought = (toolName: string, res: any, target: string 
     case 'luminaQueryIndex':
     case 'queryIndex':
       return `Workspace index query returned matching records. Synthesizing insights...`
+    case 'createDemoWebsite':
+      return `Interactive Web Canvas '${name}' is ready to run in Lumina Browser.`
     default:
       return `Completed ${toolName}. Preparing walkthrough...`
   }
@@ -275,6 +281,11 @@ export const buildRealtimeDisplay = ({
         const indexText = (seg.content || '').trim()
         if (indexText) {
           blocks.push(`<lumina-index>\n${indexText}\n</lumina-index>`)
+        }
+      } else if (seg.type === 'site') {
+        const siteText = (seg.content || '').trim()
+        if (siteText) {
+          blocks.push(`<lumina-site>\n${siteText}\n</lumina-site>`)
         }
       } else if (seg.type === 'think') {
         const cleanThink = stripDSML(seg.content).trim()

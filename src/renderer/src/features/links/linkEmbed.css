@@ -757,14 +757,26 @@ html .cm-line.lumina-link-source-line.cm-activeLine {
   opacity: 1;
 }
 
+.native-web-frame {
+  position: relative;
+  width: clamp(480px, 90vw, 1240px);
+  height: clamp(360px, min(84vh, calc(100vh - 92px)), 760px);
+  transform: translateY(14px);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
 .yt-modal-controls.native-web-controls {
-  position: fixed;
-  top: 14px;
-  right: 16px;
-  opacity: 0.92;
-  background: rgba(18, 18, 22, 0.76);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  position: absolute;
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: 0;
+  opacity: 0.9;
+  pointer-events: auto;
+  background: rgba(18, 18, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 
 .yt-modal-controls.native-web-controls:hover {

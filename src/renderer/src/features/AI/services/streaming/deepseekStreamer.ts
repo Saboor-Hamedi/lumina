@@ -117,6 +117,7 @@ export const runDeepSeekStream = async ({
   let activeToolStatus = ''
   let streamingToolName = ''
   let streamingArgsRaw = ''
+  let lastSiteProgressAt = 0
   let recordedTarget = ''
   let isParsingModelThink = false
   let skippedThinking = false
@@ -209,6 +210,7 @@ export const runDeepSeekStream = async ({
       const isAuditTool = streamingToolName === 'auditWikilinks'
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(streamingToolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(streamingToolName)
+      const isSiteTool = streamingToolName === 'createDemoWebsite'
       if (isMemoryTool) {
         timeline.push({
           type: 'memory',
@@ -237,6 +239,14 @@ export const runDeepSeekStream = async ({
           content: JSON.stringify({ isQuerying: true, filters: {} }),
           isExecuting: true
         })
+      } else if (isSiteTool) {
+        lastSiteProgressAt = Date.now()
+        timeline.push({
+          type: 'site',
+          toolName: streamingToolName,
+          content: JSON.stringify({ isBuilding: true, title: 'Interactive Web Canvas', bytes: 0 }),
+          isExecuting: true
+        })
       } else {
         timeline.push({
           type: 'activity',
@@ -262,7 +272,23 @@ export const runDeepSeekStream = async ({
         const extractedPath = pathMatch ? pathMatch[1] : ''
         const currentTarget = extractedTitle || extractedPath
 
-        if (currentTarget && currentTarget !== recordedTarget) {
+        if (streamingToolName === 'createDemoWebsite') {
+          const now = Date.now()
+          if (now - lastSiteProgressAt >= 250) {
+            lastSiteProgressAt = now
+            const siteSeg = timeline.slice().reverse().find((s) => s.type === 'site' && s.isExecuting)
+            if (siteSeg) {
+              const titleText = extractedTitle || 'Interactive Web Canvas'
+              siteSeg.content = JSON.stringify({
+                isBuilding: true,
+                title: titleText,
+                bytes: streamingArgsRaw.length
+              })
+              updateDisplay(false)
+              onThinkingStatusUpdate(`Building "${titleText}" (${(streamingArgsRaw.length / 1024).toFixed(1)} KB)...`)
+            }
+          }
+        } else if (currentTarget && currentTarget !== recordedTarget) {
           recordedTarget = currentTarget
           activeToolStatus = getToolStatusDescription(streamingToolName, {
             title: extractedTitle || 'note',
@@ -288,6 +314,7 @@ export const runDeepSeekStream = async ({
       const isAuditTool = chunk.toolName === 'auditWikilinks'
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(chunk.toolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(chunk.toolName)
+      const isSiteTool = chunk.toolName === 'createDemoWebsite'
 
       let targetSeg = timeline.slice().reverse().find(
         (s) =>
@@ -300,7 +327,9 @@ export const runDeepSeekStream = async ({
                 ? s.type === 'health'
                 : isIndexTool
                   ? s.type === 'index'
-                  : s.type === 'activity')
+                  : isSiteTool
+                    ? s.type === 'site'
+                    : s.type === 'activity')
       )
       if (!targetSeg) {
         targetSeg = isMemoryTool
@@ -311,10 +340,18 @@ export const runDeepSeekStream = async ({
               ? { type: 'health', toolName: chunk.toolName, content: JSON.stringify({ isChecking: true }), isExecuting: true }
               : isIndexTool
                 ? { type: 'index', toolName: chunk.toolName, content: JSON.stringify({ isQuerying: true, filters: args }), isExecuting: true }
-                : { type: 'activity', toolName: chunk.toolName, summary: '', activeStatus: activeToolStatus, isExecuting: true }
+                : isSiteTool
+                  ? { type: 'site', toolName: chunk.toolName, content: JSON.stringify({ isBuilding: true, title: args.title || 'Interactive Web Canvas', bytes: streamingArgsRaw.length }), isExecuting: true }
+                  : { type: 'activity', toolName: chunk.toolName, summary: '', activeStatus: activeToolStatus, isExecuting: true }
         timeline.push(targetSeg)
       } else if (targetSeg.type === 'activity') {
         targetSeg.activeStatus = activeToolStatus
+      } else if (targetSeg.type === 'site') {
+        targetSeg.content = JSON.stringify({
+          isBuilding: true,
+          title: args.title || 'Interactive Web Canvas',
+          bytes: streamingArgsRaw.length
+        })
       }
       updateDisplay(true)
       const cleanToolStatus = activeToolStatus.replace(/[*_`]/g, '').trim()
@@ -325,6 +362,7 @@ export const runDeepSeekStream = async ({
       const isAuditTool = chunk.toolName === 'auditWikilinks'
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(chunk.toolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(chunk.toolName)
+      const isSiteTool = chunk.toolName === 'createDemoWebsite'
 
       let targetSeg = timeline.slice().reverse().find(
         (s) =>
@@ -337,7 +375,9 @@ export const runDeepSeekStream = async ({
                 ? s.type === 'health'
                 : isIndexTool
                   ? s.type === 'index'
-                  : s.type === 'activity')
+                  : isSiteTool
+                    ? s.type === 'site'
+                    : s.type === 'activity')
       )
       if (!targetSeg) {
         targetSeg = isMemoryTool
@@ -348,7 +388,9 @@ export const runDeepSeekStream = async ({
               ? { type: 'health', toolName: chunk.toolName, content: '', isExecuting: false }
               : isIndexTool
                 ? { type: 'index', toolName: chunk.toolName, content: '', isExecuting: false }
-                : { type: 'activity', toolName: chunk.toolName, summary: '', activeStatus: '', isExecuting: false }
+                : isSiteTool
+                  ? { type: 'site', toolName: chunk.toolName, content: '', isExecuting: false }
+                  : { type: 'activity', toolName: chunk.toolName, summary: '', activeStatus: '', isExecuting: false }
         timeline.push(targetSeg)
       }
 
@@ -392,6 +434,22 @@ export const runDeepSeekStream = async ({
             notes: resultObj.notes ?? res?.notes ?? [],
             foldersRepresented: resultObj.foldersRepresented ?? res?.foldersRepresented ?? [],
             isQuerying: false
+          })
+        }
+        targetSeg.isExecuting = false
+      } else if (isSiteTool) {
+        if (res && res.success === false) {
+          targetSeg.content = JSON.stringify({ error: res.error || 'Failed to build website', isBuilding: false })
+        } else {
+          targetSeg.content = JSON.stringify({
+            slug: res?.slug || '',
+            title: res?.title || 'Interactive Web Canvas',
+            description: res?.description || '',
+            fileCount: res?.fileCount ?? 1,
+            totalBytes: res?.totalBytes ?? 0,
+            totalLines: res?.totalLines ?? 0,
+            files: Array.isArray(res?.files) ? res.files : [],
+            isBuilding: false
           })
         }
         targetSeg.isExecuting = false

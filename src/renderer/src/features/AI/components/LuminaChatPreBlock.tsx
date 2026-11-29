@@ -1,7 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Folder, Code as CodeIcon, Copy, Check, ChevronDown, Image as ImageIcon, Eye } from 'lucide-react'
+import {
+  Code as CodeIcon,
+  Copy,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Image as ImageIcon,
+  Eye,
+  Play
+} from 'lucide-react'
 import hljs from '../../../core/code/hljsCore'
 import { LuminaFolderTree, isAsciiTree } from './luminaFolderTree'
+import { LuminaSiteBadge } from './LuminaSiteBadge'
 import ToolTip from '../../../components/atoms/ToolTip'
 import {
   renderMermaidToElement,
@@ -13,6 +23,7 @@ import {
 import {
   createLinkWrapperElement,
   extractYouTubeId,
+  openInLuminaBrowser,
   parseGridLinkLine,
   type LinkCardColumns,
   type LinkWrapperItem
@@ -178,6 +189,19 @@ const ChatMermaidBlock: React.FC<{ code: string }> = React.memo(({ code }) => {
 })
 ChatMermaidBlock.displayName = 'ChatMermaidBlock'
 
+interface ChatDemoSitePayload {
+  slug: string
+  title: string
+  description?: string
+  fileCount?: number
+}
+
+const ChatDemoSiteBlock: React.FC<{ payload: ChatDemoSitePayload }> = React.memo(({ payload }) => {
+  const serialized = useMemo(() => JSON.stringify({ ...payload, isBuilding: false }), [payload])
+  return <LuminaSiteBadge content={serialized} isStreaming={false} />
+})
+ChatDemoSiteBlock.displayName = 'ChatDemoSiteBlock'
+
 const ChatLinkGridBlock: React.FC<{ items: LinkWrapperItem[]; columns: LinkCardColumns }> = React.memo(
   ({ items, columns }) => {
     const hostRef = useRef<HTMLDivElement | null>(null)
@@ -220,8 +244,14 @@ export interface ChatPreBlockProps {
  * ChatPreBlock renders code blocks with syntax highlighting, language badges, line counters,
  * quick clipboard copy, and automatically extracts folder structure trees into LuminaFolderTree.
  */
+const LARGE_CODE_CHAR_LIMIT = 8000
+const LARGE_CODE_LINE_LIMIT = 220
+const COLLAPSE_LINE_THRESHOLD = 60
+
 export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children, ...props }) => {
   const [copied, setCopied] = useState<boolean>(false)
+  const [userExpanded, setUserExpanded] = useState<boolean | null>(null)
+  const [runningHtml, setRunningHtml] = useState<boolean>(false)
 
   let codeString = ''
   let className = ''
@@ -249,6 +279,24 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
   const isDelete = lang.startsWith('lumina-delete')
   const isTree = !isMermaid && (lang === 'lumina-tree' || lang === 'tree' || isAsciiTree(codeString))
   const lineCount = codeString ? codeString.split('\n').length : 0
+
+  const parsedDemoSite = useMemo<ChatDemoSitePayload | null>(() => {
+    if (lang !== 'site' && lang !== 'demo-site') return null
+    try {
+      const obj = JSON.parse(codeString.trim())
+      if (obj && typeof obj.slug === 'string' && typeof obj.title === 'string') {
+        return {
+          slug: obj.slug,
+          title: obj.title,
+          description: typeof obj.description === 'string' ? obj.description : undefined,
+          fileCount: typeof obj.fileCount === 'number' ? obj.fileCount : undefined
+        }
+      }
+    } catch {
+      // ignore malformed site payload
+    }
+    return null
+  }, [lang, codeString])
 
   const parsedChatLinks = useMemo<{ items: LinkWrapperItem[]; columns: LinkCardColumns } | null>(() => {
     const linksLangMatch = LINKS_CHAT_LANG_RE.exec(lang)
@@ -283,8 +331,19 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
     return { items, columns }
   }, [lang, codeMeta, codeString])
 
+  const isLargeCode =
+    codeString.length > LARGE_CODE_CHAR_LIMIT || lineCount > LARGE_CODE_LINE_LIMIT
+  const isCollapsed = userExpanded !== null ? !userExpanded : lineCount > COLLAPSE_LINE_THRESHOLD
+  const isRunnableHtml =
+    lang.toLowerCase() === 'html' &&
+    (/<!doctype\s+html/i.test(codeString) || /<html[\s>]/i.test(codeString))
+
   const highlightedHtml = useMemo(() => {
-    if (isMermaid || isTree || isDelete || parsedChatLinks) return ''
+    if (isMermaid || isTree || isDelete || parsedChatLinks || parsedDemoSite || isCollapsed) return ''
+    // Skip expensive synchronous hljs tokenization on huge code blocks so Lumina stays silky smooth
+    if (isLargeCode) {
+      return escapeCodeHtml(codeString)
+    }
     try {
       if (lang && lang !== 'text' && hljs.getLanguage(lang)) {
         return hljs.highlight(codeString, { language: lang }).value
@@ -296,10 +355,43 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
     } catch {
       return escapeCodeHtml(codeString)
     }
-  }, [codeString, lang, isMermaid, isTree, isDelete, parsedChatLinks])
+  }, [codeString, lang, isMermaid, isTree, isDelete, parsedChatLinks, parsedDemoSite, isCollapsed, isLargeCode])
+
+  const handleRunHtmlInBrowser = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const api = (window as any).api
+    if (!api?.saveDemoSite || !api?.getDemoSitePreviewUrl) return
+    setRunningHtml(true)
+    try {
+      const titleMatch = codeString.match(/<title[^>]*>([^<]+)<\/title>/i)
+      const title = titleMatch ? titleMatch[1].trim().slice(0, 60) : 'HTML Preview'
+      const slug =
+        title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48) || 'html-preview'
+      const saved = await api.saveDemoSite({
+        slug,
+        title,
+        description: 'Live HTML preview from chat',
+        files: [{ path: 'index.html', content: codeString }]
+      })
+      const url = saved?.previewUrl || (await api.getDemoSitePreviewUrl(saved.slug))
+      if (url) openInLuminaBrowser(url, title)
+    } catch (err) {
+      console.error('Failed to run HTML preview:', err)
+    } finally {
+      setRunningHtml(false)
+    }
+  }
 
   if (isMermaid) {
     return <ChatMermaidBlock code={codeString} />
+  }
+
+  if (parsedDemoSite) {
+    return <ChatDemoSiteBlock payload={parsedDemoSite} />
   }
 
   if (parsedChatLinks) {
@@ -322,36 +414,67 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
             {lineCount} {lineCount === 1 ? 'line' : 'lines'}
           </span>
         </div>
-        {!isDelete && (
-          <button
-            className="chat-code-copy-btn"
-            onClick={async (e) => {
-              e.stopPropagation()
-              try {
-                await navigator.clipboard.writeText(codeString)
-                setCopied(true)
-                setTimeout(() => setCopied(false), 2000)
-              } catch (err) {
-                console.error('Failed to copy: ', err)
-              }
-            }}
-            title="Copy code"
-          >
-            {copied ? (
-              <span className="copied-text">
-                <Check size={11} strokeWidth={3} /> COPIED
-              </span>
-            ) : (
-              <>
-                <Copy size={11} />
-                <span>Copy</span>
-              </>
-            )}
-          </button>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          {isRunnableHtml && (
+            <button
+              className="chat-code-copy-btn"
+              onClick={handleRunHtmlInBrowser}
+              disabled={runningHtml}
+              title="Run in Lumina Browser"
+              style={{
+                background: 'var(--accent-color, #6366f1)',
+                color: '#fff',
+                borderColor: 'transparent'
+              }}
+            >
+              <Play size={10} fill="currentColor" />
+              <span>{runningHtml ? 'Opening...' : 'Run'}</span>
+            </button>
+          )}
+          {!isDelete && lineCount > 24 && (
+            <button
+              className="chat-code-copy-btn"
+              onClick={(e) => {
+                e.stopPropagation()
+                setUserExpanded(isCollapsed)
+              }}
+              title={isCollapsed ? 'Expand code' : 'Collapse code'}
+            >
+              {isCollapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+              <span>{isCollapsed ? 'Show' : 'Hide'}</span>
+            </button>
+          )}
+          {!isDelete && (
+            <button
+              className="chat-code-copy-btn"
+              onClick={async (e) => {
+                e.stopPropagation()
+                try {
+                  await navigator.clipboard.writeText(codeString)
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 2000)
+                } catch (err) {
+                  console.error('Failed to copy: ', err)
+                }
+              }}
+              title="Copy code"
+            >
+              {copied ? (
+                <span className="copied-text">
+                  <Check size={11} strokeWidth={3} /> COPIED
+                </span>
+              ) : (
+                <>
+                  <Copy size={11} />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
       </div>
-      {!isDelete && (
-        <pre className="chat-code-pre seamless-scrollbar">
+      {!isDelete && !isCollapsed && (
+        <pre className="chat-code-pre seamless-scrollbar" style={{ contain: 'content' }}>
           <code
             className={`hljs language-${lang === 'text' ? 'markdown' : lang}`}
             dangerouslySetInnerHTML={{ __html: highlightedHtml }}

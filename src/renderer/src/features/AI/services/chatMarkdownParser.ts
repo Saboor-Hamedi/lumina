@@ -5,7 +5,7 @@
  */
 
 export interface MessageBlock {
-  type: 'think' | 'activity' | 'memory' | 'audit' | 'health' | 'index' | 'markdown'
+  type: 'think' | 'activity' | 'memory' | 'audit' | 'health' | 'index' | 'site' | 'markdown'
   content: string
 }
 
@@ -336,7 +336,7 @@ export const parseMessageBlocks = (content?: string): MessageBlock[] => {
       .replace(/<[｜|]{1,2}[\s\S]*?[｜|]{1,2}>/g, '')
       .replace(/<[^>]*(?:DSML|tool_calls?)[^>]*>/gi, '')
       .replace(
-        /<\/?(?:tool_calls?|invoke|parameter|lumina-audit|lumina-health|lumina-index|lumina-activity|lumina-memory|luminaQueryIndex|queryIndex|luminaDiagnoseSystem|diagnoseSystem|auditWikilinks)[^>]*>/gi,
+        /<\/?(?:tool_calls?|invoke|parameter|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-activity|lumina-memory|luminaQueryIndex|queryIndex|luminaDiagnoseSystem|diagnoseSystem|auditWikilinks)[^>]*>/gi,
         ''
       )
       .replace(
@@ -355,13 +355,13 @@ export const parseMessageBlocks = (content?: string): MessageBlock[] => {
 
   const blocks: MessageBlock[] = []
   const tagRegex =
-    /(?:<think[^>]*>([\s\S]*?)(?:<\/think[^>]*>|$))|(?:<lumina-activity[^>]*>([\s\S]*?)(?:<\/lumina-activity[^>]*>|$))|(?:<lumina-memory[^>]*>([\s\S]*?)(?:<\/lumina-memory[^>]*>|$))|(?:<lumina-audit[^>]*>([\s\S]*?)(?:<\/lumina-audit[^>]*>|$))|(?:<lumina-health[^>]*>([\s\S]*?)(?:<\/lumina-health[^>]*>|$))|(?:<lumina-index[^>]*>([\s\S]*?)(?:<\/lumina-index[^>]*>|$))|(?:<<<LUMINA_INDEX_QUERY:([\s\S]*?)>>>)/gi
+    /(?:<think[^>]*>([\s\S]*?)(?:<\/think[^>]*>|$))|(?:<lumina-activity[^>]*>([\s\S]*?)(?:<\/lumina-activity[^>]*>|$))|(?:<lumina-memory[^>]*>([\s\S]*?)(?:<\/lumina-memory[^>]*>|$))|(?:<lumina-audit[^>]*>([\s\S]*?)(?:<\/lumina-audit[^>]*>|$))|(?:<lumina-health[^>]*>([\s\S]*?)(?:<\/lumina-health[^>]*>|$))|(?:<lumina-index[^>]*>([\s\S]*?)(?:<\/lumina-index[^>]*>|$))|(?:<<<LUMINA_INDEX_QUERY:([\s\S]*?)>>>)|(?:<lumina-site[^>]*>([\s\S]*?)(?:<\/lumina-site[^>]*>|$))/gi
   let lastIndex = 0
   let match: RegExpExecArray | null
 
   while ((match = tagRegex.exec(content)) !== null) {
     const textBefore = content.slice(lastIndex, match.index)
-    const cleanBefore = stripDSML(textBefore).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index)[^>]*>/gi, '').trim()
+    const cleanBefore = stripDSML(textBefore).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site)[^>]*>/gi, '').trim()
     if (cleanBefore) {
       blocks.push({ type: 'markdown', content: cleanBefore })
     }
@@ -399,13 +399,18 @@ export const parseMessageBlocks = (content?: string): MessageBlock[] => {
     } else if (match[7] !== undefined) {
       const rawMarker = `<<<LUMINA_INDEX_QUERY:${match[7]}>>>`
       blocks.push({ type: 'index', content: rawMarker })
+    } else if (match[8] !== undefined) {
+      const siteText = (match[8] || '').trim()
+      if (siteText) {
+        blocks.push({ type: 'site', content: siteText })
+      }
     }
 
     lastIndex = tagRegex.lastIndex
   }
 
   const trailingText = content.slice(lastIndex)
-  const cleanTrailing = stripDSML(trailingText).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index)[^>]*>/gi, '').trim()
+  const cleanTrailing = stripDSML(trailingText).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site)[^>]*>/gi, '').trim()
   if (cleanTrailing) {
     blocks.push({ type: 'markdown', content: cleanTrailing })
   }

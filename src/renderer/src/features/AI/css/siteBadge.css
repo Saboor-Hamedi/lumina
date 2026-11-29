@@ -1,0 +1,243 @@
+/**
+ * Lumina Interactive Web Canvas Badge (<lumina-site>)
+ * Minimal single-row native badge matching Lumina's index/code headers across all themes
+ * (Dark, Light, Porcelain, Parchment).
+ */
+
+.lumina-site-card {
+  margin: 8px 0 10px;
+  border-radius: 6px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  width: 100%;
+  box-shadow: none;
+  font-family: var(--font-editor, 'Inter', sans-serif);
+}
+
+.lumina-site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  background: var(--bg-panel);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s ease;
+}
+
+.lumina-site-card.is-building .lumina-site-header {
+  cursor: default;
+}
+
+.lumina-site-card.is-ready .lumina-site-header:hover {
+  background: var(--bg-hover, var(--bg-panel));
+}
+
+.lumina-site-card.is-expanded .lumina-site-header {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.lumina-site-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lumina-site-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-accent);
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+
+.lumina-site-icon.is-spinning svg,
+.lumina-site-code-loading .is-spinning {
+  animation: luminaSiteSpin 1.1s linear infinite;
+}
+
+@keyframes luminaSiteSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lumina-site-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-site-stats {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lumina-site-error-inline {
+  font-size: 10.5px;
+  color: #dc2626;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-site-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.lumina-site-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 500;
+  font-family: var(--font-editor, 'Inter', sans-serif);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.lumina-site-action:hover:not(:disabled) {
+  background: var(--bg-hover, rgba(128, 128, 128, 0.12));
+  color: var(--text-primary);
+}
+
+.lumina-site-action.is-primary {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.lumina-site-action.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-accent) 12%, transparent);
+  color: var(--text-accent);
+}
+
+.lumina-site-action.is-active {
+  color: var(--text-primary);
+  background: var(--bg-hover, rgba(128, 128, 128, 0.12));
+  border-color: var(--border-subtle);
+}
+
+.lumina-site-action.is-icon {
+  width: 22px;
+  padding: 0;
+}
+
+.lumina-site-action:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+/* Lightweight Lazy Source Drawer */
+.lumina-site-code-drawer {
+  background: var(--bg-app);
+}
+
+.lumina-site-file-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.lumina-site-tabs-scroll {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.lumina-site-file-tab {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-family: var(--font-mono, monospace);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lumina-site-file-tab:hover {
+  color: var(--text-primary);
+}
+
+.lumina-site-file-tab.is-active {
+  color: var(--text-primary);
+  background: var(--bg-app);
+  border-color: var(--border-subtle);
+}
+
+.lumina-site-file-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.lumina-site-code-pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 300px;
+  overflow: auto;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  white-space: pre;
+  tab-size: 2;
+  contain: content;
+}
+
+.lumina-site-code-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lumina-site-load-more {
+  padding: 6px 10px 8px;
+  display: flex;
+  justify-content: center;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lumina-site-error-bar {
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #dc2626;
+  border-top: 1px solid var(--border-subtle);
+}

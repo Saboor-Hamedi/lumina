@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/s/:id",
+      "destination": "/api/serve?id=:id&trailing=0"
+    },
+    {
+      "source": "/s/:id/",
+      "destination": "/api/serve?id=:id&path=index.html"
+    },
+    {
+      "source": "/s/:id/:path*",
+      "destination": "/api/serve?id=:id&path=:path*"
+    }
+  ]
+}

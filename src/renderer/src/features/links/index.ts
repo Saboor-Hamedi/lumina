@@ -42,6 +42,8 @@ export {
 export {
   openYouTubeModal,
   openMediaPeekModal,
+  openWebModal,
+  openInLuminaBrowser,
   closeYouTubeModal,
   openExternalUrl,
   handleExternalLinkClick,

@@ -89,6 +89,9 @@ export function openInLuminaBrowser(url: string, title?: string): void {
     }
   }
 
+  const frame = document.createElement('div')
+  frame.className = 'native-web-frame'
+
   const controls = document.createElement('div')
   controls.className = 'yt-modal-controls native-web-controls'
   controls.appendChild(
@@ -100,7 +103,10 @@ export function openInLuminaBrowser(url: string, title?: string): void {
   controls.appendChild(
     createIconButton('yt-modal-ctrl-btn', LINK_ICONS.closeLg, 'Close (Esc)', closeModal)
   )
-  overlay.appendChild(controls)
+  controls.addEventListener('click', (e) => e.stopPropagation())
+  frame.appendChild(controls)
+  overlay.appendChild(frame)
+
   document.body.appendChild(overlay)
 
   activeCloseFn = closeModal

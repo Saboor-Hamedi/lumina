@@ -1,0 +1,13 @@
+{
+  "name": "lumina-share",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight Vercel + Vercel Blob static site publisher for Lumina Web Canvas (share.luminatabula.com)",
+  "dependencies": {
+    "@vercel/blob": "^0.27.0"
+  },
+  "devDependencies": {
+    "@vercel/node": "^5.0.0",
+    "typescript": "^5.7.0"
+  }
+}

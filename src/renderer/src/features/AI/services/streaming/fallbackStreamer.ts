@@ -85,6 +85,22 @@ export const runFallbackProviderStream = async ({
             isQuerying: false
           })
           specialBadges.push(`<lumina-index>\n${payload}\n</lumina-index>`)
+        } else if (toolName === 'createDemoWebsite') {
+          const payload = JSON.stringify(
+            result?.success === false
+              ? { error: result?.error || 'Failed to build website', isBuilding: false }
+              : {
+                  slug: result?.slug || '',
+                  title: result?.title || 'Interactive Web Canvas',
+                  description: result?.description || '',
+                  fileCount: result?.fileCount ?? 1,
+                  totalBytes: result?.totalBytes ?? 0,
+                  totalLines: result?.totalLines ?? 0,
+                  files: Array.isArray(result?.files) ? result.files : [],
+                  isBuilding: false
+                }
+          )
+          specialBadges.push(`<lumina-site>\n${payload}\n</lumina-site>`)
         } else if (['saveMemory', 'updateMemory', 'forgetMemory', 'forgeMemory'].includes(toolName)) {
           if (result?.summary) {
             specialBadges.push(`<lumina-memory>\n${result.summary}\n</lumina-memory>`)

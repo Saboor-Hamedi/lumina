@@ -1308,6 +1308,7 @@ export const useAIStore = create<AIStore>((set, get) => {
               .replace(/<think>[\s\S]*?<\/think>/gi, '')
               .replace(/<lumina-activity>[\s\S]*?<\/lumina-activity>/gi, '')
               .replace(/<lumina-memory>[\s\S]*?<\/lumina-memory>/gi, '')
+              .replace(/<lumina-site>[\s\S]*?<\/lumina-site>/gi, '')
               .replace(/<[^>]*[｜|][^>]*>/g, '')
               .replace(/<[^>]*(?:DSML|tool_calls?)[^>]*>/gi, '')
               .trim()
