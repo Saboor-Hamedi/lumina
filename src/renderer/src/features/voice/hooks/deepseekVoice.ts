@@ -210,13 +210,34 @@ async function ensureDeepSeekAudioBlob(
   const ctx = new AudioCtx()
   try {
     const rawBuf = await audioBlob.arrayBuffer()
-    const decoded = await Promise.race<AudioBuffer>([
-      ctx.decodeAudioData(rawBuf.slice(0)),
-      new Promise<AudioBuffer>((_, reject) =>
-        setTimeout(() => reject(new Error('Audio decode timed out')), 5000)
-      )
-    ])
+    if (!rawBuf || rawBuf.byteLength === 0) {
+      throw new Error('NO_SPEECH_DETECTED')
+    }
+    let decoded: AudioBuffer
+    try {
+      decoded = await Promise.race<AudioBuffer>([
+        ctx.decodeAudioData(rawBuf.slice(0)),
+        new Promise<AudioBuffer>((_, reject) =>
+          setTimeout(() => reject(new Error('Audio decode timed out')), 5000)
+        )
+      ])
+    } catch (decodeErr) {
+      const msg = decodeErr instanceof Error ? decodeErr.message : String(decodeErr || '')
+      if (/decode|encoding/i.test(msg)) {
+        throw new Error('NO_SPEECH_DETECTED')
+      }
+      throw decodeErr
+    }
     const channelData = decoded.getChannelData(0)
+    // Detect pure silence before sending to ASR
+    let peak = 0
+    for (let i = 0; i < channelData.length; i += 16) {
+      const v = Math.abs(channelData[i])
+      if (v > peak) peak = v
+    }
+    if (peak < 0.004) {
+      throw new Error('NO_SPEECH_DETECTED')
+    }
     const pcm16k = downsampleMono(channelData, decoded.sampleRate, 16000)
     const wavBlob = encodePcm16Wav(pcm16k, 16000)
     return { blob: wavBlob, filename: 'speech.wav' }

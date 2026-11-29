@@ -46,6 +46,7 @@ export const LuminaSession: React.FC<LuminaSessionProps> = ({
   clearSessionMessages
 }) => {
   const [searchQuery, setSearchQuery] = useState<string>('')
+  const [visibleLimit, setVisibleLimit] = useState<number>(60)
   const [editingId, setEditingId] = useState<string | number | null>(null)
   const [editTitle, setEditTitle] = useState<string>('')
   const [contextMenu, setContextMenu] = useState<{
@@ -95,23 +96,37 @@ export const LuminaSession: React.FC<LuminaSessionProps> = ({
     })
   }, [])
 
-  // Filter sessions
+  // Fast indexed session filter (scales smoothly to thousands of sessions)
   const filteredSessions = useMemo(() => {
     const q = searchQuery.toLowerCase().trim()
     if (!q) return sessions
     return sessions.filter((s: any) => {
+      if (typeof s.searchIndex === 'string' && s.searchIndex.includes(q)) {
+        return true
+      }
       const title = (s.title || '').toLowerCase()
-      const hasMatchingMsg = s.messages?.some((m: any) =>
-        (m.content || '').toLowerCase().includes(q)
-      )
-      return title.includes(q) || hasMatchingMsg
+      if (title.includes(q)) return true
+      if (Array.isArray(s.referencedEntities) && s.referencedEntities.some((e: string) => e.toLowerCase().includes(q))) {
+        return true
+      }
+      // Legacy fallback only for older sessions without searchIndex
+      if (typeof s.searchIndex !== 'string') {
+        return Boolean(s.messages?.some((m: any) => (m.content || '').toLowerCase().includes(q)))
+      }
+      return false
     })
   }, [sessions, searchQuery])
+
+  const cappedSessions = useMemo(
+    () => (filteredSessions.length > visibleLimit ? filteredSessions.slice(0, visibleLimit) : filteredSessions),
+    [filteredSessions, visibleLimit]
+  )
+  const hasMoreSessions = filteredSessions.length > visibleLimit
 
   // Group by pinned and timeframe
   const groups = useMemo(() => {
     if (searchQuery.trim()) {
-      return [{ title: `Matching Results (${filteredSessions.length})`, items: filteredSessions }]
+      return [{ title: `Matching Results (${filteredSessions.length})`, items: cappedSessions }]
     }
 
     const pinned: any[] = []
@@ -123,8 +138,8 @@ export const LuminaSession: React.FC<LuminaSessionProps> = ({
     const oneDay = 24 * 60 * 60 * 1000
     const sevenDays = 7 * oneDay
 
-    filteredSessions.forEach((s: any) => {
-      if (s.isPinned) {
+    cappedSessions.forEach((s: any) => {
+      if (s.pinned || s.isPinned) {
         pinned.push(s)
         return
       }
@@ -147,7 +162,7 @@ export const LuminaSession: React.FC<LuminaSessionProps> = ({
     if (older.length > 0) result.push({ title: 'Older', items: older })
 
     return result
-  }, [filteredSessions, searchQuery])
+  }, [cappedSessions, filteredSessions.length, searchQuery])
 
   return (
     <div className={`lumina-session-sidebar ${isOpen ? 'open' : 'closed'}`}>
@@ -220,7 +235,7 @@ export const LuminaSession: React.FC<LuminaSessionProps> = ({
                     }}
                     onContextMenu={(e) => handleContextMenu(s, e)}
                   >
-                    {s.isPinned ? (
+                    {s.pinned || s.isPinned ? (
                       <Pin
                         size={12}
                         style={{
@@ -311,6 +326,17 @@ export const LuminaSession: React.FC<LuminaSessionProps> = ({
             </div>
           </div>
         ))}
+
+        {hasMoreSessions && (
+          <button
+            type="button"
+            className="lumina-session-new-btn"
+            style={{ marginTop: 6, justifyContent: 'center', opacity: 0.85 }}
+            onClick={() => setVisibleLimit((prev) => prev + 80)}
+          >
+            <span>Show more ({filteredSessions.length - visibleLimit} remaining)</span>
+          </button>
+        )}
 
         {filteredSessions.length === 0 && (
           <div className="lumina-session-empty">

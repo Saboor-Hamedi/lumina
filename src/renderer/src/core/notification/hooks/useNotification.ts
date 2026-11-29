@@ -1,10 +1,19 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
+import { useSettingStore } from '../../store/SettingStore'
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning'
 
+const DURATION_MS_MAP: Record<string, number> = {
+  short: 1500,
+  medium: 3000,
+  long: 4500
+}
+
 export interface ToastItem {
+  id?: number
   message: string
   type: ToastType
+  duration?: number
   action?: {
     label: string
     onClick: () => void
@@ -22,18 +31,20 @@ export const useNotification = (): UseNotificationReturn => {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   /**
-   * Displays a toast notification.
+   * Displays a toast notification respecting the user's configured duration.
    */
-  const showToast = useCallback((message: string, type: ToastType = 'info', duration = 3000) => {
+  const showToast = useCallback((message: string, type: ToastType = 'info', duration?: number) => {
     if (timerRef.current) {
       clearTimeout(timerRef.current)
       timerRef.current = null
     }
-    setToast({ message, type })
+    const pref = useSettingStore.getState().settings.notificationDuration || 'medium'
+    const resolvedDuration = typeof duration === 'number' ? duration : DURATION_MS_MAP[pref] || 3000
+    setToast({ id: Date.now(), message, type, duration: resolvedDuration })
     timerRef.current = setTimeout(() => {
       setToast(null)
       timerRef.current = null
-    }, duration)
+    }, resolvedDuration)
   }, [])
 
   /**

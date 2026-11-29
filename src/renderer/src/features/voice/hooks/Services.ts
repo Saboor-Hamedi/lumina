@@ -199,6 +199,12 @@ export class VoiceService {
 
     this.isStarting = true
     try {
+      // Start actual microphone capture BEFORE showing the live recording state,
+      // so the moment VoiceCapsule appears, Lumina is already capturing speech.
+      await this.recorder.start((level) => {
+        this.updateState({ audioLevel: level })
+      })
+
       this.recordingStartTime = Date.now()
       this.updateState({
         isRecording: true,
@@ -217,10 +223,6 @@ export class VoiceService {
           void this.stopRecordingAndTranscribe()
         }
       }, 1000)
-
-      await this.recorder.start((level) => {
-        this.updateState({ audioLevel: level })
-      })
     } catch (err: unknown) {
       if (this.timerInterval) {
         clearInterval(this.timerInterval)
@@ -279,6 +281,13 @@ export class VoiceService {
       const durationMs = Date.now() - (this.recordingStartTime || 0)
       if (durationMs < 350 || audioData.size < 1800) {
         this.updateState({ isTranscribing: false, interimText: '', error: null })
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('show-toast', {
+              detail: { message: 'No speech detected', type: 'info', duration: 1800 }
+            })
+          )
+        }
         return null
       }
 
@@ -339,16 +348,32 @@ export class VoiceService {
         this.updateState({ isTranscribing: false, interimText: '', error: null })
         return null
       }
-      const message = err instanceof Error ? err.message : 'Transcription failed'
+      const rawMessage = err instanceof Error ? err.message : 'Transcription failed'
+      const isNoSpeech =
+        rawMessage === 'NO_SPEECH_DETECTED' ||
+        /unable to decode audio data|encodingerror/i.test(rawMessage)
+
+      if (isNoSpeech) {
+        this.updateState({ isTranscribing: false, interimText: '', error: null })
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('show-toast', {
+              detail: { message: 'No speech detected', type: 'info', duration: 1800 }
+            })
+          )
+        }
+        return null
+      }
+
       console.error('[VoiceService] Transcription error:', err)
       this.updateState({
         isTranscribing: false,
-        error: message
+        error: rawMessage
       })
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('show-toast', {
-            detail: { message, type: 'error' }
+            detail: { message: rawMessage, type: 'error' }
           })
         )
       }
@@ -395,5 +420,8 @@ export class VoiceService {
 }
 
 const globalVoiceHost = globalThis as unknown as { __luminaVoiceService?: VoiceService }
+if (globalVoiceHost.__luminaVoiceService) {
+  Object.setPrototypeOf(globalVoiceHost.__luminaVoiceService, VoiceService.prototype)
+}
 export const voiceService =
   globalVoiceHost.__luminaVoiceService ?? (globalVoiceHost.__luminaVoiceService = new VoiceService())

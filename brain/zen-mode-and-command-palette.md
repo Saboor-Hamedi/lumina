@@ -4,7 +4,7 @@ Lumina gives you two simple ways to stay focused and move quickly: **Zen Mode** 
 
 ---
 
-## 🧘 Zen Mode
+## Zen Mode
 
 Press `Ctrl + .` when you want nothing on screen but your writing.
 
@@ -27,7 +27,7 @@ If the title bar is hidden, you can still move the window by dragging the very t
 
 ---
 
-## ⚡ The Command Palette
+## The Command Palette
 
 Think of the Command Palette as a search box for the whole app. Instead of hunting through menus, you type what you want to do.
 
@@ -59,7 +59,7 @@ The palette can tidy your workspace too. Even while **Zen Mode** is active, you 
 
 ---
 
-## 🕸️ The Knowledge Graph
+## The Knowledge Graph
 
 Press `Ctrl + G` to see your notes as a visual map in its own tab.
 
@@ -70,7 +70,7 @@ Press `Ctrl + G` to see your notes as a visual map in its own tab.
 
 ---
 
-## 🎨 A Calmer Sidebar
+## A Calmer Sidebar
 
 When you are not in Zen Mode, press `Ctrl + B` to slide the main sidebar in or out. The movement is smooth and keeps your note in place, so you never lose your spot in the text.
 

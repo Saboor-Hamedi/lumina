@@ -18,12 +18,47 @@ export class AudioRecorder {
   private analyser: AnalyserNode | null = null
   private sourceNode: MediaStreamAudioSourceNode | null = null
   private animFrameId: number | null = null
+  private idleReleaseTimer: ReturnType<typeof setTimeout> | null = null
   private onVolumeChange: AudioVolumeCallback | null = null
   private optimalMimeType: string = ''
   private cancelled: boolean = false
 
+  private static readonly WARM_STREAM_IDLE_MS = 90_000
+
   constructor() {
     this.detectOptimalMimeType()
+  }
+
+  /**
+   * Returns true if we already hold an active, live microphone MediaStream
+   * that can be unmuted and recorded in <5ms without re-initializing WASAPI/CoreAudio.
+   */
+  private hasLiveStream(): boolean {
+    if (!this.stream || !this.stream.active) return false
+    const tracks = this.stream.getAudioTracks()
+    return tracks.length > 0 && tracks.some((t) => t.readyState === 'live')
+  }
+
+  private clearIdleReleaseTimer(): void {
+    if (this.idleReleaseTimer) {
+      clearTimeout(this.idleReleaseTimer)
+      this.idleReleaseTimer = null
+    }
+  }
+
+  private scheduleIdleRelease(): void {
+    this.clearIdleReleaseTimer()
+    this.idleReleaseTimer = setTimeout(() => {
+      this.idleReleaseTimer = null
+      this.releaseStream()
+    }, AudioRecorder.WARM_STREAM_IDLE_MS)
+  }
+
+  private releaseStream(): void {
+    if (this.stream) {
+      this.stream.getTracks().forEach((track) => track.stop())
+      this.stream = null
+    }
   }
 
   /**
@@ -50,75 +85,44 @@ export class AudioRecorder {
   }
 
   /**
-   * Starts high-fidelity microphone capture with real-time volume analysis.
+   * Starts high-fidelity microphone capture with near-zero startup latency.
+   * Reuses a warm MediaStream when available and starts MediaRecorder BEFORE
+   * initializing the visual AnalyserNode so no leading speech is lost.
    */
   async start(onVolumeChange: AudioVolumeCallback | null = null): Promise<void> {
     this.cancelled = false
     this.onVolumeChange = onVolumeChange
     this.audioChunks = []
+    this.clearIdleReleaseTimer()
 
-    try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
-        }
+    if (this.hasLiveStream() && this.stream) {
+      // Instant path (<5ms): unmute warm microphone tracks immediately
+      this.stream.getAudioTracks().forEach((track) => {
+        track.enabled = true
       })
-    } catch {
-      // Fallback for strict environments/devices
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } else {
+      this.releaseStream()
+      try {
+        this.stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        })
+      } catch {
+        // Fallback for strict environments/devices
+        this.stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      }
     }
 
-    if (this.cancelled) {
+    if (this.cancelled || !this.stream) {
       this.cleanup()
       return
     }
 
-    // Setup high-precision volume analyser
-    try {
-      const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      if (AudioContextClass) {
-        this.audioContext = new AudioContextClass()
-        if (this.audioContext.state === 'suspended') {
-          await Promise.race([
-            this.audioContext.resume().catch(() => {}),
-            new Promise<void>((r) => setTimeout(r, 300))
-          ])
-        }
-        if (this.cancelled || !this.stream) {
-          this.cleanup()
-          return
-        }
-        this.sourceNode = this.audioContext.createMediaStreamSource(this.stream)
-        this.analyser = this.audioContext.createAnalyser()
-        this.analyser.fftSize = 32 // Fast, minimal CPU calculation
-        this.analyser.smoothingTimeConstant = 0.3
-        this.sourceNode.connect(this.analyser)
-
-        const dataArray = new Uint8Array(this.analyser.frequencyBinCount)
-        const checkVolume = (): void => {
-          if (!this.analyser) return
-          this.analyser.getByteFrequencyData(dataArray)
-          let sum = 0
-          const len = dataArray.length
-          for (let i = 0; i < len; i++) {
-            sum += dataArray[i]
-          }
-          const avg = sum / len
-          const normalized = Math.min(1, avg / 128)
-          if (this.onVolumeChange) {
-            this.onVolumeChange(normalized)
-          }
-          this.animFrameId = requestAnimationFrame(checkVolume)
-        }
-        checkVolume()
-      }
-    } catch {
-      // AudioContext fallback without throwing, allowing recording to continue uninterrupted
-    }
-
+    // Start MediaRecorder FIRST so audio capture begins at T=0ms without waiting on AudioContext
     const options: MediaRecorderOptions = this.optimalMimeType ? { mimeType: this.optimalMimeType } : {}
     this.mediaRecorder = new MediaRecorder(this.stream, options)
 
@@ -128,8 +132,58 @@ export class AudioRecorder {
       }
     }
 
-    // 250ms slices balance clean container framing with immediate chunk availability
-    this.mediaRecorder.start(250)
+    // 100ms slices ensure immediate chunk capture from the first syllable
+    this.mediaRecorder.start(100)
+
+    // Setup volume analyser non-blockingly in the background so it never delays recording
+    this.setupVolumeAnalyser(this.stream)
+  }
+
+  private setupVolumeAnalyser(stream: MediaStream): void {
+    try {
+      const AudioContextClass =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      if (!AudioContextClass) return
+
+      if (!this.audioContext || this.audioContext.state === 'closed') {
+        this.audioContext = new AudioContextClass()
+      }
+      if (this.audioContext.state === 'suspended') {
+        void this.audioContext.resume().catch(() => {})
+      }
+
+      if (this.sourceNode) {
+        try {
+          this.sourceNode.disconnect()
+        } catch {}
+      }
+
+      this.sourceNode = this.audioContext.createMediaStreamSource(stream)
+      this.analyser = this.audioContext.createAnalyser()
+      this.analyser.fftSize = 32
+      this.analyser.smoothingTimeConstant = 0.3
+      this.sourceNode.connect(this.analyser)
+
+      const dataArray = new Uint8Array(this.analyser.frequencyBinCount)
+      const checkVolume = (): void => {
+        if (!this.analyser) return
+        this.analyser.getByteFrequencyData(dataArray)
+        let sum = 0
+        const len = dataArray.length
+        for (let i = 0; i < len; i++) {
+          sum += dataArray[i]
+        }
+        const avg = sum / len
+        const normalized = Math.min(1, avg / 128)
+        if (this.onVolumeChange) {
+          this.onVolumeChange(normalized)
+        }
+        this.animFrameId = requestAnimationFrame(checkVolume)
+      }
+      checkVolume()
+    } catch {
+      // AudioContext fallback without throwing, allowing recording to continue uninterrupted
+    }
   }
 
   /**
@@ -238,9 +292,10 @@ export class AudioRecorder {
   }
 
   /**
-   * Releases hardware media tracks and audio contexts cleanly.
+   * Stops active capture and keeps the MediaStream warm (muted) briefly for
+   * instant subsequent dictation, releasing hardware cleanly after idle timeout.
    */
-  cleanup(): void {
+  cleanup(forceReleaseStream = false): void {
     if (this.animFrameId) {
       cancelAnimationFrame(this.animFrameId)
       this.animFrameId = null
@@ -252,15 +307,21 @@ export class AudioRecorder {
       this.sourceNode = null
     }
     this.analyser = null
-    if (this.audioContext && this.audioContext.state !== 'closed') {
-      try {
-        this.audioContext.close()
-      } catch {}
-      this.audioContext = null
-    }
-    if (this.stream) {
-      this.stream.getTracks().forEach((track) => track.stop())
-      this.stream = null
+    if (forceReleaseStream) {
+      this.clearIdleReleaseTimer()
+      if (this.audioContext && this.audioContext.state !== 'closed') {
+        try {
+          this.audioContext.close()
+        } catch {}
+        this.audioContext = null
+      }
+      this.releaseStream()
+    } else if (this.stream) {
+      // Mute tracks immediately and release hardware after idle window
+      this.stream.getAudioTracks().forEach((track) => {
+        track.enabled = false
+      })
+      this.scheduleIdleRelease()
     }
     this.mediaRecorder = null
     this.audioChunks = []

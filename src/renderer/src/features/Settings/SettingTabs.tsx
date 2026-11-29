@@ -1,29 +1,28 @@
-import React from 'react'
-import { Folder, Palette, Keyboard, Sparkles, Brain, SlidersHorizontal, RefreshCw, Sliders, Bell } from 'lucide-react'
+import React, { useState, useMemo } from 'react'
+import { Folder, Palette, Keyboard, Sparkles, Brain, SlidersHorizontal, RefreshCw, Sliders, Bell, Search, X } from 'lucide-react'
 import type { SettingTabsProps, SettingsTabId } from './types'
 
 export interface TabItem {
   id: SettingsTabId
   label: string
   icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>
+  keywords: string[]
   dividerAfter?: boolean
 }
 
 /**
- * Clean, senior-designed tabs configuration.
- * Workspace first, followed by Look & Feel, Shortcuts, AI Assistant, AI Memory, and Advanced.
- * No bulky uppercase section headers or redundant text.
+ * Clean, senior-designed tabs configuration with search keywords for instant Settings filtering.
  */
 export const SETTINGS_TABS: TabItem[] = [
-  { id: 'workspace', label: 'Workspace', icon: Folder },
-  { id: 'look-and-feel', label: 'Look & Feel', icon: Palette },
-  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, dividerAfter: true },
-  { id: 'assistant', label: 'AI Assistant', icon: Sparkles },
-  { id: 'memory', label: 'AI Memory', icon: Brain },
-  { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'meta', label: 'Meta', icon: Sliders },
-  { id: 'update', label: 'Updates', icon: RefreshCw }
+  { id: 'workspace', label: 'Workspace', icon: Folder, keywords: ['vault', 'folder', 'location', 'recent', 'switch', 'project'] },
+  { id: 'look-and-feel', label: 'Look & Feel', icon: Palette, keywords: ['theme', 'font', 'size', 'caret', 'cursor', 'sound', 'typing', 'opacity', 'modern', 'islands', 'accent', 'color', 'link cards', 'youtube'] },
+  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, keywords: ['keybinding', 'hotkey', 'keyboard', 'ctrl', 'cmd', 'alt', 'switch workspace'], dividerAfter: true },
+  { id: 'assistant', label: 'AI Assistant', icon: Sparkles, keywords: ['deepseek', 'openai', 'anthropic', 'claude', 'ollama', 'api key', 'model', 'voice', 'quick send', 'provider'] },
+  { id: 'memory', label: 'AI Memory', icon: Brain, keywords: ['profile', 'facts', 'preferences', 'identity', 'remember'] },
+  { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal, keywords: ['graph', 'startup', 'devtools', 'developer', 'reset', 'spotlight', 'global shortcut'] },
+  { id: 'notifications', label: 'Notifications', icon: Bell, keywords: ['toast', 'alert', 'save', 'auto-save', 'autosave', 'position', 'duration', 'top', 'bottom'] },
+  { id: 'meta', label: 'Meta', icon: Sliders, keywords: ['metadata', 'cover', 'inline', 'header', 'properties'] },
+  { id: 'update', label: 'Updates', icon: RefreshCw, keywords: ['version', 'release', 'download', 'changelog', 'check'] }
 ]
 
 /** Tab IDs in navigational order */
@@ -31,21 +30,66 @@ export const SETTINGS_TAB_ORDER: SettingsTabId[] = SETTINGS_TABS.map((t) => t.id
 
 /**
  * SettingTabs Component
- * Minimalist, tactile navigation sidebar.
- * Clean, lightweight, and dry.
+ * Minimalist, tactile navigation sidebar with instant cross-tab search.
  */
 export const SettingTabs: React.FC<SettingTabsProps> = ({
   activeTab,
   setActiveTab,
   isOpen = true
 }) => {
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const visibleTabs = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim()
+    if (!q) return SETTINGS_TABS
+    return SETTINGS_TABS.filter(
+      (tab) =>
+        tab.label.toLowerCase().includes(q) ||
+        tab.keywords.some((kw) => kw.includes(q))
+    )
+  }, [searchQuery])
+
   return (
     <aside
       className={`sidebar settings-sidebar ${isOpen ? '' : 'closed'}`}
       aria-label="Settings Navigation"
     >
+      <div className="settings-sidebar-search-wrap">
+        <Search size={12} className="settings-sidebar-search-icon" />
+        <input
+          type="text"
+          className="settings-secret-input settings-sidebar-search-input"
+          placeholder="Search settings..."
+          aria-label="Search settings"
+          value={searchQuery}
+          onChange={(e) => {
+            const val = e.target.value
+            setSearchQuery(val)
+            const q = val.toLowerCase().trim()
+            if (q) {
+              const firstMatch = SETTINGS_TABS.find(
+                (t) => t.label.toLowerCase().includes(q) || t.keywords.some((kw) => kw.includes(q))
+              )
+              if (firstMatch && firstMatch.id !== activeTab) {
+                setActiveTab(firstMatch.id)
+              }
+            }
+          }}
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            className="settings-sidebar-search-clear"
+            onClick={() => setSearchQuery('')}
+            aria-label="Clear settings search"
+          >
+            <X size={11} />
+          </button>
+        )}
+      </div>
+
       <div className="settings-sidebar-scrollable seamless-scrollbar">
-        {SETTINGS_TABS.map((tab) => {
+        {visibleTabs.map((tab) => {
           const Icon = tab.icon
           const isActive = activeTab === tab.id
           return (
@@ -60,10 +104,13 @@ export const SettingTabs: React.FC<SettingTabsProps> = ({
                 <Icon size={14} style={{ flexShrink: 0 }} />
                 <span>{tab.label}</span>
               </button>
-              {tab.dividerAfter && <div className="settings-sidebar-divider" />}
+              {!searchQuery && tab.dividerAfter && <div className="settings-sidebar-divider" />}
             </React.Fragment>
           )
         })}
+        {visibleTabs.length === 0 && (
+          <div className="settings-sidebar-empty">No matching settings</div>
+        )}
       </div>
     </aside>
   )

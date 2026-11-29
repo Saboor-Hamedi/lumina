@@ -34,31 +34,49 @@ export const SplitNodeRenderer: React.FC<SplitNodeRendererProps> = React.memo(
       if (!container) return
 
       const isVertical = node.direction === 'vertical'
+      const rect = container.getBoundingClientRect()
       document.body.classList.add(isVertical ? 'is-split-resizing-v' : 'is-split-resizing-h')
 
-      const onPointerMove = (moveEvent: MouseEvent | PointerEvent) => {
-        const rect = container.getBoundingClientRect()
+      let rafId = 0
+      let pendingRatio: number | null = null
+
+      const flushResize = () => {
+        rafId = 0
+        if (pendingRatio !== null) {
+          onResizeSplit(node.id, pendingRatio)
+          pendingRatio = null
+        }
+      }
+
+      const onPointerMove = (moveEvent: PointerEvent) => {
         if (isVertical && rect.width > 0) {
-          onResizeSplit(node.id, (moveEvent.clientX - rect.left) / rect.width)
+          pendingRatio = (moveEvent.clientX - rect.left) / rect.width
         } else if (!isVertical && rect.height > 0) {
-          onResizeSplit(node.id, (moveEvent.clientY - rect.top) / rect.height)
+          pendingRatio = (moveEvent.clientY - rect.top) / rect.height
+        }
+        if (!rafId) {
+          rafId = requestAnimationFrame(flushResize)
         }
       }
 
       const onPointerUp = () => {
+        if (rafId) {
+          cancelAnimationFrame(rafId)
+          rafId = 0
+        }
+        if (pendingRatio !== null) {
+          onResizeSplit(node.id, pendingRatio)
+          pendingRatio = null
+        }
         document.body.classList.remove('is-split-resizing-v', 'is-split-resizing-h')
         window.removeEventListener('pointermove', onPointerMove)
         window.removeEventListener('pointerup', onPointerUp)
         window.removeEventListener('pointercancel', onPointerUp)
-        window.removeEventListener('mousemove', onPointerMove)
-        window.removeEventListener('mouseup', onPointerUp)
       }
 
       window.addEventListener('pointermove', onPointerMove, { passive: true })
       window.addEventListener('pointerup', onPointerUp)
       window.addEventListener('pointercancel', onPointerUp)
-      window.addEventListener('mousemove', onPointerMove, { passive: true })
-      window.addEventListener('mouseup', onPointerUp)
     }
 
     return (

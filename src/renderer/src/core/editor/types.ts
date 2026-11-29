@@ -77,7 +77,7 @@ export interface UseEditorStateReturn {
   latestCodeRef: React.MutableRefObject<string>
   lastSavedCodeRef: React.MutableRefObject<string | undefined>
   lastSaveTimeRef: React.MutableRefObject<number>
-  handleSave: () => Promise<void>
+  handleSave: (isManual?: boolean) => Promise<void>
   handleMarkdownChange: (md: string) => void
   handleOverwriteClose: () => void
   handleOverwriteConfirm: () => Promise<void>

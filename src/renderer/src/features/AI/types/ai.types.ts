@@ -59,6 +59,16 @@ export interface ChatSession {
   timestamp: number
   pinned?: boolean
   updatedAt?: number
+  /** True while title is auto-generated (allows upgrading from generic greetings like "Hello") */
+  isAutoTitle?: boolean
+  /** Compact list of PDFs, notes, and folders referenced in this session */
+  referencedEntities?: string[]
+  /** Compact rolling summary of earlier turns & referenced files for fast LLM catch-up */
+  contextSummary?: string
+  /** Pre-computed lowercase search index for sub-millisecond search across thousands of sessions */
+  searchIndex?: string
+  /** Cached message count for lightweight rendering */
+  messageCount?: number
 }
 
 export interface AIModeConfig {

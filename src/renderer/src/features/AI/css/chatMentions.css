@@ -187,14 +187,93 @@
 }
 
 .chat-entity-child-count {
-  font-size: 0.74em;
-  font-weight: 500;
+  font-size: 10px;
+  color: var(--text-faint);
+  margin-left: 1px;
+}
+
+/* Feather-light Note/Folder Hover Preview Card */
+.chat-mention-preview-card {
+  position: fixed;
+  z-index: 10025;
+  width: 248px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--bg-editor, var(--bg-surface));
+  border: 1px solid var(--border-color);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.28),
+    0 2px 6px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: mentionPreviewIn 110ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.chat-mention-preview-card.is-above {
+  transform: translateY(-100%);
+}
+
+@keyframes mentionPreviewIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.chat-mention-preview-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.chat-mention-preview-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.chat-mention-preview-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-mention-preview-type {
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.chat-mention-preview-path {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-mention-preview-excerpt {
+  font-size: 11px;
+  line-height: 1.42;
   color: var(--text-muted);
-  background: rgba(128, 128, 128, 0.12);
-  border-radius: 999px;
-  padding: 0 4px;
-  margin-left: 3px;
-  vertical-align: baseline;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 2px;
 }
 
 .chat-user-mention {

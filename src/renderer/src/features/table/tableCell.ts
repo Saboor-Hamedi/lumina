@@ -1,5 +1,7 @@
 import { undo, redo } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
+import { getActiveShortcut, matchesShortcutEvent } from '../../core/shortcuts/defaultShortcuts'
+import { useSettingsStore } from '../../core/store/SettingStore'
 import { ImageWidget } from '../media'
 import { TableAutocomplete } from './tableAutocomplete'
 import { openCellMenu, cellColIndex, cellRowIndex } from './tableMenu'
@@ -126,6 +128,17 @@ export function renderCellToken(tok: TableInlineToken, view?: EditorView): Node 
     inner.appendChild(renderTokensTo(tok.children, view))
     wrap.appendChild(inner)
     wrap.appendChild(makeCellMark('~~'))
+    return wrap
+  }
+  if (tok.type === 'highlight') {
+    const wrap = document.createElement('span')
+    wrap.className = 'cm-atomic-highlight-wrap'
+    wrap.appendChild(makeCellMark('=='))
+    const inner = document.createElement('span')
+    inner.className = 'cm-highlight'
+    inner.appendChild(renderTokensTo(tok.children, view))
+    wrap.appendChild(inner)
+    wrap.appendChild(makeCellMark('=='))
     return wrap
   }
   if (tok.type === 'wikilink') {
@@ -293,9 +306,17 @@ export function restoreFocusAfterHistory(
   source: HTMLElement | null,
   action: () => void
 ): void {
+  // Flush any pending debounced table edit before undo/redo so history operates on the latest cell edit
+  flushPendingTableDispatch()
+
   const wrap = cell?.closest
-    ? (cell.closest('.cm-atomic-table') as TableCellElement | null as TableCellElement | null)
+    ? (cell.closest('.cm-atomic-table') as TableCellElement | null)
     : null
+  const allTablesBefore = view?.dom
+    ? Array.from(view.dom.querySelectorAll<TableCellElement>('.cm-atomic-table'))
+    : []
+  const tableIdx = wrap ? Math.max(0, allTablesBefore.indexOf(wrap)) : 0
+
   const tr = cell?.closest ? cell.closest('tr') : null
   const isHeader = cell?.tagName === 'TH'
   const rows = wrap ? Array.from(wrap.querySelectorAll(isHeader ? 'thead tr' : 'tbody tr')) : []
@@ -304,52 +325,64 @@ export function restoreFocusAfterHistory(
   const colIdx = Math.max(0, cells.indexOf(cell))
   const offset = source ? getCaretCharOffset(source) || 0 : 0
 
+  // Capture BOTH CodeMirror's scrollDOM and Lumina's outer .editor-scroller container
   const scroller = view?.scrollDOM
+  const outerScroller = view?.dom?.closest?.('.editor-scroller') as HTMLElement | null
   const scrollTop = scroller ? scroller.scrollTop : 0
   const scrollLeft = scroller ? scroller.scrollLeft : 0
+  const outerScrollTop = outerScroller ? outerScroller.scrollTop : 0
+  const outerScrollLeft = outerScroller ? outerScroller.scrollLeft : 0
+
+  const restoreScroll = () => {
+    if (scroller) {
+      scroller.scrollTop = scrollTop
+      scroller.scrollLeft = scrollLeft
+    }
+    if (outerScroller) {
+      outerScroller.scrollTop = outerScrollTop
+      outerScroller.scrollLeft = outerScrollLeft
+    }
+  }
 
   action()
+  restoreScroll()
 
-  // Lock scroll position immediately to prevent jumping
-  if (scroller) {
-    scroller.scrollTop = scrollTop
-    scroller.scrollLeft = scrollLeft
+  const restoreTargetCell = () => {
+    restoreScroll()
+
+    let targetWrap = wrap && document.body.contains(wrap) ? wrap : null
+    if (!targetWrap && view?.dom) {
+      const tables = Array.from(view.dom.querySelectorAll<TableCellElement>('.cm-atomic-table'))
+      targetWrap = tables[Math.min(tableIdx, Math.max(0, tables.length - 1))] || null
+    }
+
+    if (targetWrap) {
+      const trs = Array.from(
+        targetWrap.querySelectorAll<HTMLTableRowElement>(isHeader ? 'thead tr' : 'tbody tr')
+      )
+      const targetTr = trs[Math.max(0, Math.min(rowIdx, trs.length - 1))]
+      if (targetTr) {
+        const targetCells = Array.from(targetTr.querySelectorAll<HTMLTableCellElement>('th, td'))
+        const targetCell = targetCells[Math.max(0, Math.min(colIdx, targetCells.length - 1))]
+        if (targetCell) {
+          const newSource = targetCell.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
+          if (newSource) {
+            newSource.focus({ preventScroll: true })
+            const len = (newSource.textContent || '').length
+            setCaretCharOffset(newSource, Math.min(offset, len))
+            updateActiveMarkForSource(newSource)
+          }
+        }
+      }
+    }
+    restoreScroll()
   }
 
   view.requestMeasure({
     read: () => null,
     write: () => {
-      if (scroller) {
-        scroller.scrollTop = scrollTop
-        scroller.scrollLeft = scrollLeft
-      }
-
-      // Find the target table and cell
-      let targetWrap = wrap && document.body.contains(wrap) ? wrap : null
-      if (!targetWrap && view?.dom) {
-        const tables = Array.from(view.dom.querySelectorAll<TableCellElement>('.cm-atomic-table'))
-        targetWrap = tables[0] || null
-      }
-
-      if (targetWrap) {
-        const trs = Array.from(
-          targetWrap.querySelectorAll<HTMLTableRowElement>(isHeader ? 'thead tr' : 'tbody tr')
-        )
-        const targetTr = trs[Math.max(0, Math.min(rowIdx, trs.length - 1))]
-        if (targetTr) {
-          const targetCells = Array.from(targetTr.querySelectorAll<HTMLTableCellElement>('th, td'))
-          const targetCell = targetCells[Math.max(0, Math.min(colIdx, targetCells.length - 1))]
-          if (targetCell) {
-            const newSource = targetCell.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
-            if (newSource) {
-              newSource.focus({ preventScroll: true })
-              const len = (newSource.textContent || '').length
-              setCaretCharOffset(newSource, Math.min(offset, len))
-              updateActiveMarkForSource(newSource)
-            }
-          }
-        }
-      }
+      restoreTargetCell()
+      requestAnimationFrame(restoreScroll)
     }
   })
 }
@@ -357,6 +390,7 @@ export const MARK_WRAP_CLASSES = [
   'cm-atomic-strong-wrap',
   'cm-atomic-em-wrap',
   'cm-atomic-strike-wrap',
+  'cm-atomic-highlight-wrap',
   'cm-atomic-link-wrap',
   'cm-atomic-inline-code-wrap',
   'cm-atomic-image-wrap'
@@ -380,15 +414,280 @@ export function updateActiveMarkForSource(source: HTMLElement): void {
   if (!doc) return
   const selection = doc.defaultView?.getSelection()
   if (!selection || selection.rangeCount === 0) return
-  const anchor = selection.anchorNode
-  if (!anchor || !source.contains(anchor)) return
-  let node: Node | null = anchor
-  while (node && node !== source) {
-    if (node instanceof Element && isMarkWrap(node)) {
-      node.classList.add('active')
+
+  const activateAncestors = (startNode: Node | null) => {
+    let node: Node | null = startNode
+    while (node && node !== source) {
+      if (node instanceof Element && isMarkWrap(node)) {
+        node.classList.add('active')
+      }
+      node = node.parentNode as Node | null
     }
-    node = node.parentNode as Node | null
   }
+
+  const activateAdjacentBoundary = (node: Node | null, offset: number) => {
+    if (!node || !source.contains(node)) return
+    if (node === source) {
+      const childAt = source.childNodes[offset]
+      const childBefore = offset > 0 ? source.childNodes[offset - 1] : null
+      if (childAt instanceof Element && isMarkWrap(childAt)) childAt.classList.add('active')
+      if (childBefore instanceof Element && isMarkWrap(childBefore)) childBefore.classList.add('active')
+      return
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      const len = (node.nodeValue || '').length
+      if (offset === 0 && node.previousSibling instanceof Element && isMarkWrap(node.previousSibling)) {
+        node.previousSibling.classList.add('active')
+      }
+      if (offset >= len && node.nextSibling instanceof Element && isMarkWrap(node.nextSibling)) {
+        node.nextSibling.classList.add('active')
+      }
+    }
+  }
+
+  const anchor = selection.anchorNode
+  const focus = selection.focusNode
+  if ((!anchor || !source.contains(anchor)) && (!focus || !source.contains(focus))) return
+
+  if (anchor && source.contains(anchor)) {
+    activateAncestors(anchor)
+    activateAdjacentBoundary(anchor, selection.anchorOffset)
+  }
+  if (focus && source.contains(focus)) {
+    activateAncestors(focus)
+    activateAdjacentBoundary(focus, selection.focusOffset)
+  }
+
+  // If the user has a non-collapsed selection, reveal any mark wrap intersecting it
+  const range = selection.getRangeAt(0)
+  if (!range.collapsed) {
+    for (const cls of MARK_WRAP_CLASSES) {
+      source.querySelectorAll('.' + cls).forEach((wrap) => {
+        try {
+          if (range.intersectsNode(wrap)) {
+            wrap.classList.add('active')
+          }
+        } catch {
+          // Ignore detached nodes
+        }
+      })
+    }
+  }
+}
+
+let tableSelectionSyncInstalled = false
+function ensureTableSelectionSync(): void {
+  if (tableSelectionSyncInstalled || typeof document === 'undefined') return
+  tableSelectionSyncInstalled = true
+  document.addEventListener('selectionchange', () => {
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active.classList.contains('cm-atomic-table-cell-source')) {
+      updateActiveMarkForSource(active)
+    }
+  })
+}
+
+export function extractCellSourceText(el: HTMLElement): string {
+  let text = ''
+  for (const child of el.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      text += child.nodeValue ?? ''
+    } else if (child instanceof Element && child.classList.contains('cm-atomic-image-wrap')) {
+      const mark = child.querySelector('.cm-atomic-mark')
+      if (mark) text += mark.textContent ?? ''
+    } else {
+      text += child.textContent ?? ''
+    }
+  }
+  return text
+}
+
+export function getSelectionCharOffsets(root: HTMLElement): { start: number; end: number } | null {
+  const doc = root.ownerDocument
+  const win = doc?.defaultView
+  const sel = win?.getSelection()
+  if (!sel || sel.rangeCount === 0) return null
+  const range = sel.getRangeAt(0)
+  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null
+  const preStart = doc.createRange()
+  preStart.selectNodeContents(root)
+  preStart.setEnd(range.startContainer, range.startOffset)
+  const start = preStart.toString().length
+
+  const preEnd = doc.createRange()
+  preEnd.selectNodeContents(root)
+  preEnd.setEnd(range.endContainer, range.endOffset)
+  const end = preEnd.toString().length
+  return start <= end ? { start, end } : { start: end, end: start }
+}
+
+export function setSelectionCharOffsets(
+  root: HTMLElement,
+  startOffset: number,
+  endOffset: number
+): void {
+  const doc = root.ownerDocument
+  const win = doc?.defaultView
+  const sel = win?.getSelection()
+  if (!sel) return
+  const clampStart = Math.max(0, startOffset)
+  const clampEnd = Math.max(clampStart, endOffset)
+  const isCollapsed = clampStart === clampEnd
+  let remainingStart = clampStart
+  let remainingEnd = clampEnd
+  let startNode: Node | null = null
+  let startPos = 0
+  let endNode: Node | null = null
+  let endPos = 0
+
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let node: Node | null
+  while ((node = walker.nextNode())) {
+    const len = (node.nodeValue || '').length
+    if (!startNode) {
+      // For non-collapsed selections, prefer offset 0 of the next text node over
+      // offset === len of a preceding `.cm-atomic-mark` text node so the range lands
+      // cleanly inside the inner styled span (e.g. `.cm-highlight`).
+      if (isCollapsed ? remainingStart <= len : remainingStart < len) {
+        startNode = node
+        startPos = remainingStart
+      } else {
+        remainingStart -= len
+      }
+    }
+    if (!endNode) {
+      if (remainingEnd <= len) {
+        endNode = node
+        endPos = remainingEnd
+        break
+      } else {
+        remainingEnd -= len
+      }
+    }
+  }
+
+  if (startNode && endNode) {
+    const range = doc.createRange()
+    range.setStart(startNode, startPos)
+    range.setEnd(endNode, endPos)
+    sel.removeAllRanges()
+    sel.addRange(range)
+  } else {
+    setCaretCharOffset(root, clampEnd)
+  }
+}
+
+/**
+ * Unified inline mark toggle for table cells (used by keyboard shortcuts,
+ * auto-wrap surround keys, and the floating table formatting toolbar).
+ * Always re-decorates the cell immediately, restores exact selection/caret,
+ * reveals active delimiters, and syncs to the CodeMirror document.
+ */
+export function toggleCellInlineMark(
+  source: HTMLElement,
+  open: string,
+  close: string = open
+): boolean {
+  const offsets = getSelectionCharOffsets(source)
+  if (!offsets) return false
+  const text = extractCellSourceText(source)
+  const { start, end } = offsets
+  const cell = source.closest('th, td') as TableCellElement | null
+  const view = cell?.__view
+
+  const applyNext = (next: string, nextStart: number, nextEnd: number): boolean => {
+    if (cell) {
+      cell.dataset.raw = next
+    }
+    renderCellSourceDecorated(source)
+    if (nextStart === nextEnd) {
+      setCaretCharOffset(source, nextStart)
+    } else {
+      setSelectionCharOffsets(source, nextStart, nextEnd)
+    }
+    updateActiveMarkForSource(source)
+    if (view && cell) {
+      dispatchModelFromDom(view, cell)
+    }
+    return true
+  }
+
+  // 1. Collapsed caret: insert empty pair and place caret inside
+  if (start === end) {
+    const next = text.slice(0, start) + open + close + text.slice(end)
+    return applyNext(next, start + open.length, start + open.length)
+  }
+
+  const selected = text.slice(start, end)
+  const isSingleStar = open === '*' && close === '*'
+
+  // 2. Selected text itself includes the delimiters (e.g. `==word==` or `== word ==`)
+  const trimmed = selected.trim()
+  if (
+    trimmed.startsWith(open) &&
+    trimmed.endsWith(close) &&
+    trimmed.length > open.length + close.length &&
+    !(isSingleStar && trimmed.startsWith('**') && trimmed.endsWith('**'))
+  ) {
+    const leadIdx = selected.indexOf(trimmed)
+    const leading = selected.slice(0, leadIdx)
+    const trailing = selected.slice(leadIdx + trimmed.length)
+    const inner = trimmed.slice(open.length, trimmed.length - close.length)
+    const replacement = leading + inner + trailing
+    const next = text.slice(0, start) + replacement + text.slice(end)
+    return applyNext(next, start + leading.length, start + leading.length + inner.length)
+  }
+
+  // 3. Delimiters sit immediately outside the selection (e.g. `==|word|==`)
+  const before = text.slice(Math.max(0, start - open.length), start)
+  const after = text.slice(end, Math.min(text.length, end + close.length))
+  // For single `*` (Italic shortcut), don't unwrap `**word**` (even number of `*` on both sides)
+  let canUnwrapOutside = before === open && after === close
+  if (canUnwrapOutside && isSingleStar) {
+    let lead = 0
+    while (start - lead - 1 >= 0 && text[start - lead - 1] === '*') lead++
+    let trail = 0
+    while (end + trail < text.length && text[end + trail] === '*') trail++
+    if (lead % 2 === 0 || trail % 2 === 0) canUnwrapOutside = false
+  }
+
+  if (canUnwrapOutside) {
+    const next = text.slice(0, start - open.length) + selected + text.slice(end + close.length)
+    return applyNext(next, start - open.length, end - open.length)
+  }
+
+  // 4. Delimiters sit outside with inner padding spaces (e.g. `== |word| ==`)
+  let expStart = start
+  while (expStart > 0 && (text[expStart - 1] === ' ' || text[expStart - 1] === '\t')) {
+    expStart--
+  }
+  let expEnd = end
+  while (expEnd < text.length && (text[expEnd] === ' ' || text[expEnd] === '\t')) {
+    expEnd++
+  }
+  if (
+    (expStart < start || expEnd > end) &&
+    expStart >= open.length &&
+    expEnd + close.length <= text.length
+  ) {
+    const padBefore = text.slice(expStart - open.length, expStart)
+    const padAfter = text.slice(expEnd, expEnd + close.length)
+    const canUnwrapPadded =
+      padBefore === open &&
+      padAfter === close &&
+      !(isSingleStar && text.slice(Math.max(0, expStart - 2), expStart) !== '**')
+    if (canUnwrapPadded) {
+      const next =
+        text.slice(0, expStart - open.length) +
+        text.slice(expStart, expEnd) +
+        text.slice(expEnd + close.length)
+      return applyNext(next, start - open.length, end - open.length)
+    }
+  }
+
+  // 5. Wrap selection and keep inner text selected
+  const next = text.slice(0, start) + open + selected + close + text.slice(end)
+  return applyNext(next, start + open.length, end + open.length)
 }
 export function clearActiveMarksInSource(source: HTMLElement): void {
   for (const el of source.querySelectorAll('.active')) {
@@ -412,6 +711,7 @@ export function disposeCellListeners(root: Element): void {
 // our dispatch targets the current range (positions shift as the user
 // types — we can't rely on the from/to captured at widget creation).
 export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): TableCellElement {
+  ensureTableSelectionSync()
   const cell = document.createElement(tag) as TableCellElement
   const cellListenerController = new AbortController()
   const cellListenerOptions: AddEventListenerOptions = { signal: cellListenerController.signal }
@@ -562,7 +862,18 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
     'input',
     (event) => {
       if (composing || event.isComposing) return
-      commit()
+      const inputEvent = event as InputEvent
+      const data = inputEvent.data ?? ''
+      const isDeleting = inputEvent.inputType?.startsWith('delete') ?? false
+      const hasExistingMarks = Boolean(source.querySelector('.cm-atomic-mark'))
+      // Immediately decorate when typing a closing Markdown delimiter (`==`, `**`, `*`, `_`, `~~`, `` ` ``, `]]`, `)`)
+      // or when editing/deleting inside an existing inline mark so highlights & bold render live without needing to blur.
+      const shouldDecorateNow =
+        /[=*_~`\])]/.test(data) || (isDeleting && hasExistingMarks)
+      commit(shouldDecorateNow)
+      if (!shouldDecorateNow) {
+        updateActiveMarkForSource(source)
+      }
       autocomplete.handleInput()
     },
     cellListenerOptions
@@ -622,7 +933,11 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
     },
     cellListenerOptions
   )
-  source.addEventListener('mouseup', () => updateActiveMarkForSource(source), cellListenerOptions)
+  source.addEventListener('mouseup', () => {
+    updateActiveMarkForSource(source)
+    requestAnimationFrame(() => updateActiveMarkForSource(source))
+  }, cellListenerOptions)
+  source.addEventListener('click', () => updateActiveMarkForSource(source), cellListenerOptions)
   source.addEventListener('keyup', () => updateActiveMarkForSource(source), cellListenerOptions)
 
   source.addEventListener(
@@ -647,37 +962,134 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
     },
     cellListenerOptions
   )
-  const handleBacktickKey = (event: KeyboardEvent) => {
-    if (event.key === '`') {
-      const doc = source.ownerDocument
-      const win = doc?.defaultView
-      const sel = win?.getSelection()
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0)
-        if (range.collapsed) {
-          const text = source.textContent || ''
-          const offset = getCaretCharOffset(source) ?? (0 || 0)
-          if (offset < text.length && text[offset] === '`') {
-            // Skip over closing backtick
-            setCaretCharOffset(source, offset + 1)
-            updateActiveMarkForSource(source)
-            event.preventDefault()
-            event.stopPropagation()
-            return
-          } else {
-            // Auto-pair
-            const newText = text.slice(0, offset) + '``' + text.slice(offset)
-            source.textContent = newText
-            commit(true)
-            setCaretCharOffset(source, offset + 1)
-            updateActiveMarkForSource(source)
-            event.preventDefault()
-            event.stopPropagation()
-            return
+  const SURROUND_PAIRS: Record<string, [string, string]> = {
+    '`': ['`', '`'],
+    '"': ['"', '"'],
+    "'": ["'", "'"],
+    '(': ['(', ')'],
+    '[': ['[', ']'],
+    '{': ['{', '}'],
+    '*': ['*', '*'],
+    '_': ['_', '_'],
+    '~': ['~~', '~~'],
+    '=': ['==', '==']
+  }
+
+  const toggleCellWrapAroundSelection = (open: string, close: string = open): boolean => {
+    const ok = toggleCellInlineMark(source, open, close)
+    if (ok) {
+      currentCellText = cell.dataset.raw ?? ''
+    }
+    return ok
+  }
+
+  const handleSurroundOrPairKey = (event: KeyboardEvent): boolean => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false
+    const pair = SURROUND_PAIRS[event.key]
+    if (!pair) return false
+
+    const doc = source.ownerDocument
+    const win = doc?.defaultView
+    const sel = win?.getSelection()
+    if (!sel || sel.rangeCount === 0) return false
+    const range = sel.getRangeAt(0)
+    const [open, close] = pair
+
+    // Non-collapsed selection: ALWAYS surround instead of deleting the selected word!
+    if (!range.collapsed) {
+      // Pressing `*` on a selection cycles *word* -> **word** -> ***word*** -> word (matching Obsidian & Editor)
+      if (event.key === '*') {
+        const offsets = getSelectionCharOffsets(source)
+        if (offsets && offsets.start < offsets.end) {
+          const raw = extractCellSourceText(source)
+          let sym = 0
+          while (
+            offsets.start - sym - 1 >= 0 &&
+            offsets.end + sym < raw.length &&
+            raw[offsets.start - sym - 1] === '*' &&
+            raw[offsets.end + sym] === '*'
+          ) {
+            sym++
           }
+          const next =
+            sym >= 3
+              ? raw.slice(0, offsets.start - sym) +
+                raw.slice(offsets.start, offsets.end) +
+                raw.slice(offsets.end + sym)
+              : raw.slice(0, offsets.start) +
+                '*' +
+                raw.slice(offsets.start, offsets.end) +
+                '*' +
+                raw.slice(offsets.end)
+          const delta = sym >= 3 ? -sym : 1
+          cell.dataset.raw = next
+          currentCellText = next
+          renderCellSourceDecorated(source)
+          setSelectionCharOffsets(source, offsets.start + delta, offsets.end + delta)
+          updateActiveMarkForSource(source)
+          dispatchModelFromDom(view, cell)
+          event.preventDefault()
+          event.stopPropagation()
+          return true
         }
       }
+      if (toggleCellWrapAroundSelection(open, close)) {
+        event.preventDefault()
+        event.stopPropagation()
+        return true
+      }
+      return false
     }
+
+    // Collapsed caret: keep smooth auto-pairing / skip-over for backtick, quotes, and brackets
+    if (event.key === '`') {
+      const text = source.textContent || ''
+      const offset = getCaretCharOffset(source) ?? 0
+      if (offset < text.length && text[offset] === '`') {
+        setCaretCharOffset(source, offset + 1)
+        updateActiveMarkForSource(source)
+        event.preventDefault()
+        event.stopPropagation()
+        return true
+      }
+      const newText = text.slice(0, offset) + '``' + text.slice(offset)
+      source.textContent = newText
+      commit(true)
+      setCaretCharOffset(source, offset + 1)
+      updateActiveMarkForSource(source)
+      event.preventDefault()
+      event.stopPropagation()
+      return true
+    }
+
+    if (event.key === '"' || event.key === "'" || event.key === '(' || event.key === '[' || event.key === '{') {
+      const text = source.textContent || ''
+      const offset = getCaretCharOffset(source) ?? 0
+      const nextChar = offset < text.length ? text[offset] : ''
+      const prevChar = offset > 0 ? text[offset - 1] : ''
+      // Skip over closing quote if caret is right before it
+      if ((event.key === '"' || event.key === "'") && nextChar === event.key) {
+        setCaretCharOffset(source, offset + 1)
+        event.preventDefault()
+        event.stopPropagation()
+        return true
+      }
+      // Don't auto-pair apostrophe inside words like don't / it's
+      if (event.key === "'" && /\w/.test(prevChar)) return false
+      // Only auto-pair when next char is end-of-cell, whitespace, or closing punctuation
+      if (!nextChar || /[\s)\]}.,;:!?]/.test(nextChar)) {
+        const newText = text.slice(0, offset) + open + close + text.slice(offset)
+        source.textContent = newText
+        commit(true)
+        setCaretCharOffset(source, offset + 1)
+        updateActiveMarkForSource(source)
+        event.preventDefault()
+        event.stopPropagation()
+        return true
+      }
+    }
+
+    return false
   }
   const handleTabKey = (event: KeyboardEvent) => {
     if (event.key === 'Tab') {
@@ -1095,9 +1507,53 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       return
     }
 
-    if (event.key === '`') {
-      handleBacktickKey(event)
+    if (handleSurroundOrPairKey(event)) {
       return
+    }
+
+    // Live customizable inline formatting shortcuts inside table cells (matching Settings -> Shortcuts)
+    if (!(window as any).__isRecordingShortcut) {
+      const customShortcuts = useSettingsStore.getState().settings?.shortcuts
+      const formatBindings: Array<[string, string, string]> = [
+        ['formatBold', '**', '**'],
+        ['formatItalic', '*', '*'],
+        ['formatStrikethrough', '~~', '~~'],
+        ['formatHighlight', '==', '=='],
+        ['formatInlineCode', '`', '`'],
+        ['formatInlineMath', '$', '$'],
+        ['formatComment', '%%', '%%']
+      ]
+      for (const [id, open, close] of formatBindings) {
+        if (matchesShortcutEvent(event, getActiveShortcut(id, customShortcuts))) {
+          event.preventDefault()
+          event.stopPropagation()
+          toggleCellWrapAroundSelection(open, close)
+          return
+        }
+      }
+      if (matchesShortcutEvent(event, getActiveShortcut('formatClear', customShortcuts))) {
+        event.preventDefault()
+        event.stopPropagation()
+        const raw = extractCellSourceText(source)
+        const cleaned = raw
+          .replace(/\*\*(.+?)\*\*/g, '$1')
+          .replace(/__(.+?)__/g, '$1')
+          .replace(/~~(.+?)~~/g, '$1')
+          .replace(/==(.+?)==/g, '$1')
+          .replace(/%%(.+?)%%/g, '$1')
+          .replace(/`([^`]+)`/g, '$1')
+          .replace(/\*([^*]+)\*/g, '$1')
+          .replace(/(^|\W)_([^_]+)_(?=\W|$)/g, '$1$2')
+        if (cleaned !== raw) {
+          cell.dataset.raw = cleaned
+          currentCellText = cleaned
+          renderCellSourceDecorated(source)
+          placeCaretAtEnd(source)
+          updateActiveMarkForSource(source)
+          dispatchModelFromDom(view, cell)
+        }
+        return
+      }
     }
 
     // Enter mirrors Tab — advance to the next cell (appending a row past
@@ -1150,6 +1606,14 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       event.preventDefault()
       event.stopPropagation()
 
+      // Collapse any active text selection and hide floating table toolbar cleanly
+      const winSel = source.ownerDocument?.defaultView?.getSelection()
+      if (winSel && !winSel.isCollapsed) {
+        winSel.collapseToEnd()
+      }
+      const floatingToolbar = document.getElementById('table-formatting-toolbar')
+      if (floatingToolbar) floatingToolbar.style.display = 'none'
+
       restoreFocusAfterHistory(view, cell, source, () => {
         if (event.shiftKey) {
           redo(view)
@@ -1162,6 +1626,14 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
     if (!isMac && event.ctrlKey && event.key.toLowerCase() === 'y') {
       event.preventDefault()
       event.stopPropagation()
+
+      // Collapse any active text selection and hide floating table toolbar cleanly
+      const winSel = source.ownerDocument?.defaultView?.getSelection()
+      if (winSel && !winSel.isCollapsed) {
+        winSel.collapseToEnd()
+      }
+      const floatingToolbar = document.getElementById('table-formatting-toolbar')
+      if (floatingToolbar) floatingToolbar.style.display = 'none'
 
       restoreFocusAfterHistory(view, cell, source, () => {
         redo(view)
@@ -1246,6 +1718,7 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       event.preventDefault()
       source.focus()
       placeCaretAtEnd(source)
+      updateActiveMarkForSource(source)
     },
     cellListenerOptions
   )

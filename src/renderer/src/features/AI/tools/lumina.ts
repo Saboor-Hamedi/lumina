@@ -15,7 +15,8 @@ import {
   togglePinChatSession,
   duplicateChatSession,
   clearChatSessionMessages,
-  persistChatHistory
+  persistChatHistory,
+  buildSessionContextDigest
 } from '../services/chatStorage'
 import {
   resolveMentions,
@@ -1293,11 +1294,15 @@ export const useAIStore = create<AIStore>((set, get) => {
           : providerType === 'ollama'
           ? `${systemPrompt}\n\nLOCAL TOOL-CALL COMPATIBILITY:\nLumina provides workspace tools inside this chat. Never say you cannot access external tools, systems, files, or Ollama. If a requested file's content is included in this prompt, read and answer from it directly. Otherwise call readFile with the requested file title/path before answering. Use provided native tools whenever available. If this model cannot issue native tool calls, you MUST still perform requested workspace creation by emitting exact fallback blocks: <createFolder path="Folder/Path"></createFolder> and <createFile title="Note Title" folder="Folder/Path">complete markdown content</createFile>. Omit the folder attribute for root-level notes. Emit one createFile block per requested note. Do not merely describe the files in chat.`
           : systemPrompt
-        const providerSystemPrompt = `${providerSystemPromptBase}${alreadySavedMemoryInstruction}`
+        const { contextSummary: sessionDigest } = buildSessionContextDigest(newHistory, 12)
+        const sessionMemorySection = sessionDigest
+          ? `\n\nSESSION CONTEXT & MEMORY:\n${sessionDigest}\nKeep continuity with these referenced PDFs, notes, and earlier topics in this conversation.`
+          : ''
+        const providerSystemPrompt = `${providerSystemPromptBase}${alreadySavedMemoryInstruction}${sessionMemorySection}`
 
         const finalMessages = newHistory
           .filter((m) => m.role !== 'system' && (m.content || m.role === 'user'))
-          .slice(-6)
+          .slice(-12)
           .map((m) => {
             const cleanText = (m.content || '')
               .replace(/<think>[\s\S]*?<\/think>/gi, '')

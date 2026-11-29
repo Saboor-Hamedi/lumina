@@ -45,7 +45,7 @@ export const SettingShortcuts: React.FC = () => {
   const updateSetting = useSettingsStore((s) => s.updateSetting)
   const hasAnyCustom = Object.keys(customShortcuts).length > 0
 
-  const categories = ['All', 'General', 'File', 'Navigation', 'Editor']
+  const categories = ['All', 'General', 'File', 'Navigation', 'Editor', 'Formatting']
 
   const visibleGroups = useMemo(() => {
     if (activeCategory === 'All') return filteredGroups

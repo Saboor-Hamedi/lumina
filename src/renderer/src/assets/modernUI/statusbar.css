@@ -17,7 +17,9 @@
   width: 100% !important;
   box-sizing: border-box;
   box-shadow: none !important;
+  flex: 0 0 28px !important;
   flex-shrink: 0 !important;
+  align-self: stretch !important;
   display: flex !important;
   align-items: center !important;
   padding: 2px 0 0 0 !important;
@@ -42,11 +44,17 @@
 
 .status-bar.zen-hidden,
 [data-modern-ui='true'] .status-bar.zen-hidden {
+  flex: 0 0 0px !important;
   height: 0 !important;
   min-height: 0 !important;
   max-height: 0 !important;
+  padding: 0 !important;
   margin: 0 !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
+  overflow: hidden !important;
 }
 
 /* Scrollable container for the rest of the status bar */

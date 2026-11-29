@@ -69,8 +69,8 @@
 }
 
 .cm-table-title-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 7%, transparent));
+  color: var(--text-main);
 }
 
 .cm-table-title-icon {
@@ -113,13 +113,13 @@
 }
 
 .cm-table-ui-search-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-main, #e2e8f0);
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 8%, transparent));
+  color: var(--text-main);
 }
 
 .cm-table-ui-btn--active {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: var(--text-accent, #818cf8) !important;
+  background: color-mix(in srgb, var(--text-accent) 14%, transparent) !important;
+  color: var(--text-accent) !important;
 }
 
 .cm-table-ui-delete-btn {
@@ -200,8 +200,8 @@
 }
 
 .cm-table-header-sort-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-main, #ffffff);
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 8%, transparent));
+  color: var(--text-main);
 }
 
 .cm-table-header-sort-btn.active {
@@ -217,9 +217,9 @@
 }
 
 .cm-atomic-table th:hover {
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: color-mix(in srgb, var(--text-main) 4%, transparent) !important;
 }
 
 .cm-atomic-table th:hover .cm-atomic-table-cell-source {
-  color: var(--text-main, #ffffff) !important;
+  color: var(--text-main) !important;
 }

@@ -18,6 +18,8 @@ import { togglePrefix } from './paragraphActions'
 import { toggleQuoteMark } from '../../../core/editor'
 import { insertSnippet } from './insertActions'
 import { selectAll, cutText, copyText, pastePlainText, pasteRichText } from './clipboardActions'
+import { getActiveShortcut } from '../../../core/shortcuts/defaultShortcuts'
+import { useSettingsStore } from '../../../core/store/SettingStore'
 
 export interface EditorContextMenuDivider {
   divider: true
@@ -102,22 +104,36 @@ export const getEditorContextMenuOptions = (
     },
     { divider: true },
 
-    // 3. Formatting Submenu
+    // 3. Formatting Submenu (displays live customized shortcuts from Settings)
     {
       id: 'format',
       label: 'Format',
       icon: <Bold size={14} />,
-      children: [
-        { id: 'bold', label: 'Bold', icon: <Bold size={14} />, shortcut: `${mod}B`, action: () => toggleMark(view, '**') },
-        { id: 'italic', label: 'Italic', icon: <Italic size={14} />, shortcut: `${mod}I`, action: () => toggleMark(view, '*') },
-        { id: 'strikethrough', label: 'Strikethrough', icon: <Strikethrough size={14} />, action: () => toggleMark(view, '~~') },
-        { id: 'highlight', label: 'Highlight', icon: <Highlighter size={14} />, action: () => toggleMark(view, '==') },
-        { id: 'code', label: 'Inline code', icon: <Code size={14} />, action: () => toggleMark(view, '`') },
-        { id: 'math', label: 'Inline math', icon: <Sigma size={14} />, action: () => toggleMark(view, '$') },
-        { id: 'comment', label: 'Comment', icon: <MessageSquare size={14} />, action: () => toggleMark(view, '%%') },
-        { divider: true },
-        { id: 'clear', label: 'Clear formatting', icon: <Eraser size={14} />, action: () => clearFormatting(view) }
-      ]
+      children: (() => {
+        const custom = useSettingsStore.getState().settings?.shortcuts
+        const fmtKey = (id: string) => {
+          const raw = getActiveShortcut(id, custom)
+          if (!raw) return undefined
+          return isMac
+            ? raw
+                .replace(/Ctrl\s*\+\s*/gi, '⌘')
+                .replace(/Shift\s*\+\s*/gi, '⇧')
+                .replace(/Alt\s*\+\s*/gi, '⌥')
+                .replace(/\s*\+\s*/g, '')
+            : raw.replace(/\s*\+\s*/g, '+')
+        }
+        return [
+          { id: 'bold', label: 'Bold', icon: <Bold size={14} />, shortcut: fmtKey('formatBold'), action: () => toggleMark(view, '**') },
+          { id: 'italic', label: 'Italic', icon: <Italic size={14} />, shortcut: fmtKey('formatItalic'), action: () => toggleMark(view, '*') },
+          { id: 'strikethrough', label: 'Strikethrough', icon: <Strikethrough size={14} />, shortcut: fmtKey('formatStrikethrough'), action: () => toggleMark(view, '~~') },
+          { id: 'highlight', label: 'Highlight', icon: <Highlighter size={14} />, shortcut: fmtKey('formatHighlight'), action: () => toggleMark(view, '==') },
+          { id: 'code', label: 'Inline code', icon: <Code size={14} />, shortcut: fmtKey('formatInlineCode'), action: () => toggleMark(view, '`') },
+          { id: 'math', label: 'Inline math', icon: <Sigma size={14} />, shortcut: fmtKey('formatInlineMath'), action: () => toggleMark(view, '$') },
+          { id: 'comment', label: 'Comment', icon: <MessageSquare size={14} />, shortcut: fmtKey('formatComment'), action: () => toggleMark(view, '%%') },
+          { divider: true as const },
+          { id: 'clear', label: 'Clear formatting', icon: <Eraser size={14} />, shortcut: fmtKey('formatClear'), action: () => clearFormatting(view) }
+        ]
+      })()
     },
 
     // 4. Paragraph & Headings Submenu

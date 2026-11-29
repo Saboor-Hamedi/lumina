@@ -22,6 +22,8 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'newFolder', label: 'New Folder', defaultKey: 'Ctrl + Shift + N', category: 'File' },
   { id: 'openFile', label: 'Open File', defaultKey: 'Ctrl + O', category: 'File' },
   { id: 'save', label: 'Save', defaultKey: 'Ctrl + S', category: 'File' },
+  { id: 'rename', label: 'Rename Note', defaultKey: 'Ctrl + R', category: 'File' },
+  { id: 'revealInExplorer', label: 'Reveal in Explorer', defaultKey: 'Ctrl + Shift + E', category: 'File' },
   { id: 'changeIcon', label: 'Change Note / Tab Icon', defaultKey: 'Win + Shift + .', category: 'File' },
   { id: 'closeTab', label: 'Close Tab', defaultKey: 'Ctrl + W', category: 'File' },
   { id: 'closeWindow', label: 'Close Window', defaultKey: 'Ctrl + Shift + W', category: 'File' },
@@ -53,13 +55,42 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
 
   // Editor
   { id: 'inlineAI', label: 'Inline AI', defaultKey: 'Ctrl + K', category: 'Editor' },
+  { id: 'findInNote', label: 'Find in Note', defaultKey: 'Ctrl + F', category: 'Editor' },
+  { id: 'findAndReplace', label: 'Find & Replace', defaultKey: 'Ctrl + H', category: 'Editor' },
   { id: 'moveLineUp', label: 'Move Line Up', defaultKey: 'Alt + Up', category: 'Editor' },
   { id: 'moveLineDown', label: 'Move Line Down', defaultKey: 'Alt + Down', category: 'Editor' },
   { id: 'duplicateLineUp', label: 'Duplicate Line Up', defaultKey: 'Shift + Alt + Up', category: 'Editor' },
   { id: 'duplicateLineDown', label: 'Duplicate Line Down', defaultKey: 'Shift + Alt + Down', category: 'Editor' },
   { id: 'toggleTask', label: 'Toggle Task / Checklist', defaultKey: 'Ctrl + Shift + X', category: 'Editor' },
   { id: 'pasteFormatted', label: 'Paste with Formatting', defaultKey: 'Ctrl + V', category: 'Editor', readonly: true },
-  { id: 'pastePlainText', label: 'Paste as Plain Text', defaultKey: 'Ctrl + Shift + V', category: 'Editor', readonly: true }
+  { id: 'pastePlainText', label: 'Paste as Plain Text', defaultKey: 'Ctrl + Shift + V', category: 'Editor', readonly: true },
+
+  // Formatting (works in both Editor and Table cells where applicable)
+  { id: 'formatBold', label: 'Toggle Bold', defaultKey: 'Ctrl + Shift + B', category: 'Formatting' },
+  { id: 'formatItalic', label: 'Toggle Italic', defaultKey: 'Ctrl + Shift + I', category: 'Formatting' },
+  { id: 'formatStrikethrough', label: 'Toggle Strikethrough', defaultKey: 'Ctrl + Shift + S', category: 'Formatting' },
+  { id: 'formatHighlight', label: 'Toggle Highlight', defaultKey: 'Ctrl + Shift + H', category: 'Formatting' },
+  { id: 'formatInlineCode', label: 'Toggle Inline Code', defaultKey: 'Ctrl + E', category: 'Formatting' },
+  { id: 'formatInlineMath', label: 'Toggle Inline Math', defaultKey: 'Ctrl + Shift + M', category: 'Formatting' },
+  { id: 'formatComment', label: 'Toggle Comment', defaultKey: 'Ctrl + Shift + C', category: 'Formatting' },
+  { id: 'formatClear', label: 'Clear Formatting', defaultKey: 'Ctrl + Shift + K', category: 'Formatting' },
+  { id: 'formatHeading1', label: 'Heading 1', defaultKey: 'Ctrl + Alt + 1', category: 'Formatting' },
+  { id: 'formatHeading2', label: 'Heading 2', defaultKey: 'Ctrl + Alt + 2', category: 'Formatting' },
+  { id: 'formatHeading3', label: 'Heading 3', defaultKey: 'Ctrl + Alt + 3', category: 'Formatting' },
+  { id: 'formatHeading4', label: 'Heading 4', defaultKey: 'Ctrl + Alt + 4', category: 'Formatting' },
+  { id: 'formatHeading5', label: 'Heading 5', defaultKey: 'Ctrl + Alt + 5', category: 'Formatting' },
+  { id: 'formatHeading6', label: 'Heading 6', defaultKey: 'Ctrl + Alt + 6', category: 'Formatting' },
+  { id: 'formatNormalText', label: 'Normal Text (Clear Heading)', defaultKey: 'Ctrl + Alt + 0', category: 'Formatting' },
+  { id: 'formatBulletList', label: 'Bullet List', defaultKey: 'Ctrl + Shift + 8', category: 'Formatting' },
+  { id: 'formatNumberedList', label: 'Numbered List', defaultKey: 'Ctrl + Shift + 7', category: 'Formatting' },
+  { id: 'formatQuote', label: 'Quote Block', defaultKey: 'Ctrl + Shift + Q', category: 'Formatting' },
+  { id: 'formatCodeBlock', label: 'Code Fence Block', defaultKey: 'Ctrl + Alt + C', category: 'Formatting' },
+  { id: 'formatMathBlock', label: 'Display Math Block', defaultKey: 'Ctrl + Alt + M', category: 'Formatting' },
+  { id: 'insertLink', label: 'Insert Markdown Link', defaultKey: 'Ctrl + Alt + L', category: 'Formatting' },
+  { id: 'insertWikilink', label: 'Insert Wikilink', defaultKey: 'Ctrl + Alt + K', category: 'Formatting' },
+  { id: 'insertTable', label: 'Insert Table', defaultKey: 'Ctrl + Alt + T', category: 'Formatting' },
+  { id: 'insertCallout', label: 'Insert Callout Block', defaultKey: 'Ctrl + Alt + O', category: 'Formatting' },
+  { id: 'insertDivider', label: 'Insert Horizontal Rule', defaultKey: 'Ctrl + Alt + H', category: 'Formatting' }
 ]
 
 export function normalizeShortcutString(str: string): string {
@@ -176,7 +207,7 @@ export function getActiveShortcut(id: string, customShortcuts?: ShortcutMap): st
 }
 
 export function buildShortcutGroups(customShortcuts?: ShortcutMap): ShortcutGroup[] {
-  const categories: ShortcutGroup['title'][] = ['General', 'File', 'Navigation', 'Editor']
+  const categories: ShortcutGroup['title'][] = ['General', 'File', 'Navigation', 'Editor', 'Formatting']
 
   return categories.map((category) => {
     const items = DEFAULT_SHORTCUTS.filter((s) => s.category === category).map((def) => {

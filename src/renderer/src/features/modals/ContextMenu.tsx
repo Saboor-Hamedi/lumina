@@ -96,6 +96,10 @@ const MenuItem: React.FC<MenuItemProps> = ({ opt, onClose }) => {
       onMouseLeave={() => {
         setIsHovered(false)
       }}
+      onMouseDown={(e) => {
+        // Prevent stealing focus or collapsing editor selection before the menu action runs
+        e.preventDefault()
+      }}
       onClick={(e) => {
         e.stopPropagation()
         if (opt.disabled) return

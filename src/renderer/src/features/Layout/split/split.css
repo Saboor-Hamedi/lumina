@@ -30,6 +30,7 @@
   min-height: 0;
   position: relative;
   overflow: hidden;
+  contain: layout style;
 }
 
 [data-modern-ui='true'] .workspace-split-slot {
@@ -43,6 +44,7 @@
   min-width: 0;
   min-height: 0;
   position: relative;
+  contain: layout style;
   overflow: hidden;
 }
 

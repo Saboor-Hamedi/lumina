@@ -368,7 +368,6 @@ const CommandPaletteRow = React.memo(
               }}
             >
               <div className="item-title" style={{ display: 'flex', alignItems: 'center', minWidth: 0, overflow: 'hidden' }}>
-                {isSetting && <span className="setting-category-tag">Setting</span>}
                 {item.folderId && item.matchType !== 'folder' && <span className="folder-prefix">{item.folderId}/</span>}
                 <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
                   <HighlightText text={item.title || 'Untitled'} highlight={query} ranges={item.matchRanges} />
@@ -376,24 +375,13 @@ const CommandPaletteRow = React.memo(
                 {isDirty && <div className="dirty-indicator" style={{ marginLeft: '8px' }} />}
               </div>
 
-              <div className="item-meta-right" style={{ flexShrink: 0, marginLeft: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div className="item-meta-right" style={{ flexShrink: 0, marginLeft: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                 {isSetting && settingDisplayVal !== undefined && (
                   <span className="setting-value-badge">{settingDisplayVal}</span>
                 )}
                 {isCurrentMetaCommand && (
-                  <span
-                    className="setting-value-badge"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      color: 'var(--text-accent, #a78bfa)',
-                      borderColor: 'rgba(167, 139, 250, 0.3)',
-                      fontWeight: 600,
-                      fontSize: '11px'
-                    }}
-                  >
-                    <Check size={12} strokeWidth={2.5} />
+                  <span className="setting-value-badge setting-value-badge--active">
+                    <Check size={10} strokeWidth={2.5} />
                     <span>Active</span>
                   </span>
                 )}
@@ -404,17 +392,15 @@ const CommandPaletteRow = React.memo(
                     ))}
                   </div>
                 ) : item.folderPath && !item.matchSnippet ? (
-                  <span style={{ opacity: 0.6, fontSize: '11px' }}>in {item.folderPath}</span>
+                  <span style={{ opacity: 0.6, fontSize: '10.5px' }}>in {item.folderPath}</span>
                 ) : null}
               </div>
             </div>
 
-            {(item.description || item.matchSnippet || isSemantic) && (
+            {!isCommand && !isSetting && (item.matchSnippet || isSemantic) && (
               <div className={`item-secondary ${isSemantic ? 'semantic-badge' : ''}`}>
                 {isSemantic ? (
-                  '✨ AI Match'
-                ) : item.description ? (
-                  item.description
+                  'AI Match'
                 ) : (
                   <HighlightText text={item.matchSnippet} highlight={query} />
                 )}
@@ -520,20 +506,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       const handlePaletteShortcut = (event: Event) => {
         const mode = (event as CustomEvent<{ mode?: 'notes' | 'commands' }>).detail?.mode
         if (mode === 'commands') {
-          if (paletteMode !== 'commands') {
+          if (!query.trimStart().startsWith('>')) {
             setPaletteMode('commands')
             setActivePromptSetting(null)
-            setQuery((prev) => (prev.trim().startsWith('>') ? prev.trim().slice(1).trim() : prev))
+            setQuery((prev) => `>${prev.replace(/^>\s*/, '')}`)
             setSelectedIndex(0)
             inputRef.current?.focus()
           } else {
             onClose()
           }
         } else if (mode === 'notes') {
-          if (paletteMode !== 'notes' || query.trim().startsWith('>')) {
+          if (query.trimStart().startsWith('>') || paletteMode !== 'notes') {
             setPaletteMode('notes')
             setActivePromptSetting(null)
-            setQuery((prev) => (prev.trim().startsWith('>') ? prev.trim().slice(1).trim() : prev))
+            setQuery((prev) => prev.replace(/^>\s*/, ''))
             setSelectedIndex(0)
             inputRef.current?.focus()
           } else {
@@ -551,7 +537,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         const trimmedInit = initialQuery.trim()
         const startsInCommands = trimmedInit.startsWith('>')
         setPaletteMode(startsInCommands ? 'commands' : 'notes')
-        setQuery(startsInCommands ? trimmedInit.slice(1).trim() : initialQuery)
+        setQuery(startsInCommands ? `>${trimmedInit.slice(1).trimStart()}` : initialQuery)
         setSelectedIndex(0)
         setActivePromptSetting(null)
         setIsPreviewReady(false)
@@ -657,7 +643,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
 
       const rawLower = query.toLowerCase().trim()
       const hasInlineCommandPrefix = rawLower.startsWith('>')
-      const isCommandMode = paletteMode === 'commands' || hasInlineCommandPrefix
+      const isCommandMode = hasInlineCommandPrefix
       const cleanQ = hasInlineCommandPrefix ? rawLower.slice(1).trim() : rawLower
 
       // 1. Ctrl + Shift + P (Settings & Commands Mode ONLY — no notes mixed in)
@@ -866,23 +852,23 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
       e.stopPropagation()
 
-      // Allow instant switching between Ctrl+P (Notes) and Ctrl+Shift+P (Settings & Commands) while open
+      // Allow instant switching between Ctrl+P (Notes) and Ctrl+Shift+P (Commands & Settings via `>`) while open
       if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'p' || e.key === 'P')) {
         e.preventDefault()
         if (e.shiftKey) {
-          if (paletteMode !== 'commands') {
+          if (!query.trimStart().startsWith('>')) {
             setPaletteMode('commands')
             setActivePromptSetting(null)
-            setQuery((prev) => (prev.trim().startsWith('>') ? prev.trim().slice(1).trim() : prev))
+            setQuery((prev) => `>${prev.replace(/^>\s*/, '')}`)
             setSelectedIndex(0)
           } else {
             onClose()
           }
         } else {
-          if (paletteMode !== 'notes' || query.trim().startsWith('>')) {
+          if (query.trimStart().startsWith('>') || paletteMode !== 'notes') {
             setPaletteMode('notes')
             setActivePromptSetting(null)
-            setQuery((prev) => (prev.trim().startsWith('>') ? prev.trim().slice(1).trim() : prev))
+            setQuery((prev) => prev.replace(/^>\s*/, ''))
             setSelectedIndex(0)
           } else {
             onClose()
@@ -980,8 +966,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
 
     if (!isOpen) return null
 
-    const isCommandMode = paletteMode === 'commands' || query.startsWith('>')
-    const activeHighlightQuery = query.startsWith('>') ? query.slice(1).trim() : query
+    const isCommandMode = query.trimStart().startsWith('>')
+    const activeHighlightQuery = isCommandMode ? query.trimStart().slice(1).trim() : query
 
     return createPortal(
       <div
@@ -1001,7 +987,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
           {/* Header & Search Bar */}
           <div className="palette-input-wrap horizontal">
             <Search size={15} className="palette-search-icon" />
-            {isCommandMode && <span className="palette-mode-chip">Settings &amp; Commands</span>}
             {!isCommandMode && query.startsWith('#') && <span className="palette-mode-chip">Tag</span>}
             {!isCommandMode && query.startsWith('@') && <span className="palette-mode-chip">Mention</span>}
             <input
@@ -1014,18 +999,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                     : `Select option for ${activePromptSetting.title}...`
                   : isCommandMode
                     ? 'Search settings and commands...'
-                    : 'Search notes by title, folder, #tag, or @mention...'
+                    : 'Search notes by title, folder, #tag, or @mention... (type > for settings)'
               }
               value={query}
               onChange={(e) => {
                 isKeyboardNavRef.current = false
                 const nextVal = e.target.value
-                if (paletteMode === 'notes' && nextVal === '>') {
-                  setPaletteMode('commands')
-                  setQuery('')
-                } else {
-                  setQuery(nextVal)
-                }
+                setPaletteMode(nextVal.trimStart().startsWith('>') ? 'commands' : 'notes')
+                setQuery(nextVal)
                 setSelectedIndex(0)
               }}
               onKeyDown={handleKeyDown}
@@ -1135,9 +1116,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                       <div className="command-details-title">{deferredSelectedItem.command.title}</div>
                     </div>
                     <div className="command-details-desc">
-                      {deferredSelectedItem.description
-                        ? `Keywords: ${deferredSelectedItem.description}`
-                        : 'Execute this application command immediately.'}
+                      Run <strong>{deferredSelectedItem.command.title}</strong> directly from the command palette.
                     </div>
                     <div style={{ marginTop: 'auto', fontSize: '10.5px', opacity: 0.6 }}>
                       Press <kbd>↵ Enter</kbd> to execute command

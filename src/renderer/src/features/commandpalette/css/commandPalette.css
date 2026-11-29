@@ -10,7 +10,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: 12vh;
+  padding-top: calc(12vh + 15px);
   z-index: 9999;
   animation: paletteFadeIn 100ms ease-out;
 }
@@ -699,32 +699,41 @@
 .setting-value-badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
-  border-radius: 5px;
-  font-size: 10px;
+  gap: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
   font-weight: 500;
-  background: var(--accent-soft);
-  color: var(--accent-color);
-  border: 1px solid var(--border-accent);
-  margin-left: 6px;
+  line-height: 1.35;
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  color: var(--text-muted);
+  border: 1px solid var(--border-dim, var(--border-color));
+  margin-left: 4px;
   white-space: nowrap;
 }
 
+.setting-value-badge--active {
+  background: var(--accent-soft);
+  color: var(--accent-color);
+  border-color: var(--border-accent);
+  font-weight: 600;
+}
+
 .setting-category-tag {
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-faint);
-  margin-right: 6px;
+  margin-right: 5px;
   background: transparent !important;
 }
 
 .command-details-preview {
-  padding: 16px 18px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   height: 100%;
   overflow-y: auto;
   color: var(--text-main);
@@ -734,13 +743,13 @@
 .command-details-header {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   border-bottom: 1px solid var(--border-color);
-  padding-bottom: 10px;
+  padding-bottom: 8px;
 }
 
 .command-details-title {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-main);
   line-height: 1.3;
@@ -749,18 +758,18 @@
 .command-details-badge-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .command-details-cat {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--accent-color);
   background: var(--accent-soft);
-  padding: 1.5px 6px;
-  border-radius: 4px;
+  padding: 1px 5px;
+  border-radius: 3.5px;
 }
 
 .command-details-desc {

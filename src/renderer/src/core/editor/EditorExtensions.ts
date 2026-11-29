@@ -30,7 +30,7 @@ import { highlightExtension } from './useHighlight'
 import { useCollapsible } from '../../features/Editor/collapse/useCollapsible'
 import { emptyLineSelectionFix } from './useEmptyLine'
 import { handleTaskEnter, toggleTaskMark } from './useMark'
-import { handleQuoteEnter } from './useQuote'
+import { handleQuoteEnter, toggleQuoteMark } from './useQuote'
 import {
   handleListEnter,
   handleListShiftEnter,
@@ -50,6 +50,9 @@ import {
 } from './keymapMode'
 import { getActiveShortcut, matchesShortcutEvent } from '../shortcuts/defaultShortcuts'
 import { useSettingsStore } from '../store/SettingStore'
+import { toggleMark, clearFormatting } from '../../features/Editor/menu/formatActions'
+import { togglePrefix } from '../../features/Editor/menu/paragraphActions'
+import { insertSnippet } from '../../features/Editor/menu/insertActions'
 import { handleArrowUp, handleArrowDown } from './ArrowNavigation'
 import { useWikilinkCompletion } from '../../features/Editor/wikilink/useWikilinkCompletion'
 import { createEditorSlashPlugin } from '../../features/slash'
@@ -362,36 +365,6 @@ export function useEditorExtensions({
               return false
             }
           },
-          {
-            key: 'Mod-f',
-            run: () => {
-              if (isActiveRef.current) {
-                setReplaceModeActive(false)
-                if (showFindWidgetRef.current) {
-                  window.dispatchEvent(new CustomEvent('find-widget-focus-search'))
-                } else {
-                  setShowFindWidget(true)
-                }
-                return true
-              }
-              return false
-            }
-          },
-          {
-            key: 'Mod-h',
-            run: () => {
-              if (isActiveRef.current) {
-                setReplaceModeActive(true)
-                if (showFindWidgetRef.current) {
-                  window.dispatchEvent(new CustomEvent('find-widget-toggle-replace'))
-                } else {
-                  setShowFindWidget(true)
-                }
-                return true
-              }
-              return false
-            }
-          },
           { key: 'F3', run: () => isActiveRef.current && showFindWidgetRef.current },
           { key: 'Mod-g', run: () => isActiveRef.current && showFindWidgetRef.current },
           { key: 'Mod-Shift-f', run: () => isActiveRef.current && showFindWidgetRef.current },
@@ -448,6 +421,26 @@ export function useEditorExtensions({
             if ((window as any).__isRecordingShortcut) return false
             const customShortcuts = useSettingsStore.getState().settings?.shortcuts
 
+            if (matchesShortcutEvent(e, getActiveShortcut('findInNote', customShortcuts))) {
+              e.preventDefault()
+              setReplaceModeActive(false)
+              if (showFindWidgetRef.current) {
+                window.dispatchEvent(new CustomEvent('find-widget-focus-search'))
+              } else {
+                setShowFindWidget(true)
+              }
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('findAndReplace', customShortcuts))) {
+              e.preventDefault()
+              setReplaceModeActive(true)
+              if (showFindWidgetRef.current) {
+                window.dispatchEvent(new CustomEvent('find-widget-toggle-replace'))
+              } else {
+                setShowFindWidget(true)
+              }
+              return true
+            }
             if (matchesShortcutEvent(e, getActiveShortcut('duplicateLineUp', customShortcuts))) {
               e.preventDefault()
               return duplicateLines(view, 'up')
@@ -467,6 +460,134 @@ export function useEditorExtensions({
             if (matchesShortcutEvent(e, getActiveShortcut('toggleTask', customShortcuts))) {
               e.preventDefault()
               return toggleTaskMark(view)
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatBold', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '**')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatItalic', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '*')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatStrikethrough', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '~~')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatHighlight', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '==')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatInlineCode', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '`')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatInlineMath', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '$')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatComment', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '%%')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatClear', customShortcuts))) {
+              e.preventDefault()
+              clearFormatting(view)
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatHeading1', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '# ')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatHeading2', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '## ')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatHeading3', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '### ')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatHeading4', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '#### ')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatHeading5', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '##### ')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatHeading6', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '###### ')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatNormalText', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatBulletList', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '- ')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatNumberedList', customShortcuts))) {
+              e.preventDefault()
+              togglePrefix(view, '1. ')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatQuote', customShortcuts))) {
+              e.preventDefault()
+              toggleQuoteMark(view)
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatCodeBlock', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '```\n', '\n```')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('formatMathBlock', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '$$\n', '\n$$')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('insertLink', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '[', '](https://)')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('insertWikilink', customShortcuts))) {
+              e.preventDefault()
+              toggleMark(view, '[[', ']]')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('insertTable', customShortcuts))) {
+              e.preventDefault()
+              insertSnippet(
+                view,
+                '\n| Column 1 | Column 2 |\n|----------|----------|\n| Item 1   | Item 2   |\n'
+              )
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('insertCallout', customShortcuts))) {
+              e.preventDefault()
+              insertSnippet(view, '\n> [!info] Note\n> Content goes here\n')
+              return true
+            }
+            if (matchesShortcutEvent(e, getActiveShortcut('insertDivider', customShortcuts))) {
+              e.preventDefault()
+              insertSnippet(view, '\n---\n')
+              return true
             }
             return false
           }

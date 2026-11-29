@@ -294,8 +294,8 @@ export function createTableQuickActionsDOM(
         const itemBtn = document.createElement('div')
         itemBtn.className = 'dropdown-item'
         itemBtn.innerHTML = `
+          <span class="menu-icon-left">${item.icon}</span>
           <span class="menu-label">${item.label}</span>
-          <span class="menu-icon-right">${item.icon}</span>
         `
         itemBtn.addEventListener('click', (e: MouseEvent) => {
           e.stopPropagation()

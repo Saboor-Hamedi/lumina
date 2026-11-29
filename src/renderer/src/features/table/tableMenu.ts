@@ -437,69 +437,38 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
     })
   ]
 
-  // ── Format Submenu ───────────────────────────────────────────────────────
-  const applyFormatToSelection = (formatFn: (value: string) => string) => {
+  // ── Clear Cell Formatting Helper ─────────────────────────────────────────
+  const clearSelectionFormatting = () => {
     const m = readModelFromDom(wrap)
+    const stripMarks = (t: string) =>
+      t
+        .replace(/%%((?:(?!%%)[\s\S])+?)%%/g, '$1')
+        .replace(/==((?:(?!==)[\s\S])+?)==/g, '$1')
+        .replace(/~~((?:(?!~~)[\s\S])+?)~~/g, '$1')
+        .replace(/\*\*\*((?:(?!\*\*\*)[\s\S])+?)\*\*\*/g, '$1')
+        .replace(/\*\*((?:(?!\*\*)[\s\S])+?)\*\*/g, '$1')
+        .replace(/__((?:(?!__)[\s\S])+?)__/g, '$1')
+        .replace(/`([^`\n]+?)`/g, '$1')
+        .replace(/(?<!\*)\*(?!\*)([^*\n]+?)(?<!\*)\*(?!\*)/g, '$1')
+        .replace(/(?<!\w)_([^_\n]+?)_(?!\w)/g, '$1')
+
     for (let r = minR; r <= maxR; r++) {
       if (r === -1) {
-        for (let c = minC; c <= maxC; c++) m.header[c] = formatFn(m.header[c] || '')
-      } else {
-        if (m.rows[r]) {
-          for (let c = minC; c <= maxC; c++) m.rows[r][c] = formatFn(m.rows[r][c] || '')
-        }
+        for (let c = minC; c <= maxC; c++) m.header[c] = stripMarks(m.header[c] || '')
+      } else if (m.rows[r]) {
+        for (let c = minC; c <= maxC; c++) m.rows[r][c] = stripMarks(m.rows[r][c] || '')
       }
     }
-    dispatchModel(view, wrap, m)
+    dispatchModel(view, wrap, m, { isHeader, rowIdx: Math.max(0, targetRow), colIdx: targetCol })
   }
-
-  const toggleTag = (text: string, tag: string): string => {
-    let t = text.trim()
-    if (t.startsWith(tag) && t.endsWith(tag) && t.length >= tag.length * 2) {
-      return t.substring(tag.length, t.length - tag.length)
-    }
-    return `${tag}${t}${tag}`
-  }
-
-  const formatSubmenu = [
-    createItem(
-      'Bold',
-      icons.bold,
-      () => applyFormatToSelection((t) => toggleTag(t, '**')),
-      { shortcut: 'Ctrl+B' }
-    ),
-    createItem(
-      'Italic',
-      icons.italic,
-      () => applyFormatToSelection((t) => toggleTag(t, '_')),
-      { shortcut: 'Ctrl+I' }
-    ),
-    createItem(
-      'Strikethrough',
-      icons.strikethrough,
-      () => applyFormatToSelection((t) => toggleTag(t, '~~'))
-    ),
-    createItem(
-      'Inline Code',
-      icons.code,
-      () => applyFormatToSelection((t) => toggleTag(t, '`')),
-      { shortcut: '`' }
-    ),
-    createSeparator(),
-    createItem(
-      'Clear Formatting',
-      icons.eraser,
-      () => applyFormatToSelection((t) => t.replace(/(\*\*|__|~~|`|_|\*)/g, ''))
-    )
-  ]
 
   // ── Main Menu Items ──────────────────────────────────────────────────────
+  // Inline formatting (Bold, Italic, Strikethrough, Highlight, Code) is handled by
+  // the floating table toolbar & auto-wrap shortcuts; keep the cell menu focused on table actions.
   const items = []
 
   items.push(createSubmenu('Row', icons.row, rowSubmenu))
   items.push(createSubmenu('Column', icons.column, colSubmenu))
-  items.push(createSeparator())
-
-  items.push(createSubmenu('Format', icons.format, formatSubmenu))
   items.push(createSubmenu('More Options', icons.duplicate, exportSubmenu))
   items.push(createSeparator())
 
@@ -552,6 +521,10 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       const cIdx = targetCol >= 0 ? targetCol : 0
       applyColumnSort(view, wrap, cIdx, 'desc')
     })
+  )
+
+  items.push(
+    createItem('Clear Formatting', icons.eraser, clearSelectionFormatting)
   )
 
   items.push(createSeparator())
@@ -731,33 +704,24 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
         btn.style.pointerEvents = 'none'
       }
 
-      // Left wrap: icon + label
-      const leftWrap = document.createElement('div')
-      leftWrap.style.display = 'flex'
-      leftWrap.style.alignItems = 'center'
-      leftWrap.style.gap = '8px'
-
-      if (item.icon) {
-        const iconSpan = document.createElement('div')
-        iconSpan.className = 'menu-icon-left'
-        iconSpan.style.display = 'flex'
-        iconSpan.style.alignItems = 'center'
-        if (item.danger) {
-          iconSpan.style.color = 'var(--text-danger, #ef4444)'
-        }
-        iconSpan.innerHTML = item.icon
-        leftWrap.appendChild(iconSpan)
+      // Match Editor ContextMenu's exact 3-column grid: .menu-col-icon, .menu-label, .menu-col-shortcut
+      const iconSpan = document.createElement('div')
+      iconSpan.className = 'menu-col-icon'
+      if (item.danger) {
+        iconSpan.style.color = 'var(--text-danger, #ef4444)'
       }
+      if (item.icon) {
+        iconSpan.innerHTML = item.icon
+      }
+      btn.appendChild(iconSpan)
 
       const labelSpan = document.createElement('span')
       labelSpan.className = 'menu-label'
-      labelSpan.style.whiteSpace = 'nowrap'
       labelSpan.textContent = item.label ?? ''
-      leftWrap.appendChild(labelSpan)
-      btn.appendChild(leftWrap)
+      btn.appendChild(labelSpan)
 
-      // Right wrap: shortcuts, checkmark, or submenu chevron
       const rightWrap = document.createElement('div')
+      rightWrap.className = 'menu-col-shortcut'
       rightWrap.style.display = 'flex'
       rightWrap.style.alignItems = 'center'
       rightWrap.style.gap = '6px'
@@ -778,8 +742,8 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
           kbd.style.color = 'var(--text-muted, #94a3b8)'
           kbd.style.padding = '1px 5px'
           kbd.style.borderRadius = '4px'
-          kbd.style.background = 'rgba(255, 255, 255, 0.06)'
-          kbd.style.border = '1px solid rgba(255, 255, 255, 0.08)'
+          kbd.style.background = 'color-mix(in srgb, var(--text-main) 6%, transparent)'
+          kbd.style.border = '1px solid var(--border-dim, var(--border-subtle))'
           kbd.style.lineHeight = '1.3'
           kbd.style.whiteSpace = 'nowrap'
           kbd.textContent = part.trim()

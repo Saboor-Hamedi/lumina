@@ -144,6 +144,20 @@ jobs:
           mkdir -p release_assets
           gh release download "$TAG" --repo "$REPO" --dir release_assets --clobber || true
 
+          # Also publish version-independent stable aliases so README direct links work across releases
+          for f in release_assets/*_universal.dmg; do
+            [ -f "$f" ] && cp "$f" release_assets/Lumina-macos-universal.dmg && gh release upload "$TAG" release_assets/Lumina-macos-universal.dmg --repo "$REPO" --clobber && break
+          done
+          for f in release_assets/*_x64-setup.exe; do
+            [ -f "$f" ] && cp "$f" release_assets/Lumina-windows-x64-setup.exe && gh release upload "$TAG" release_assets/Lumina-windows-x64-setup.exe --repo "$REPO" --clobber && break
+          done
+          for f in release_assets/*_amd64.AppImage; do
+            [ -f "$f" ] && cp "$f" release_assets/Lumina-linux-amd64.AppImage && gh release upload "$TAG" release_assets/Lumina-linux-amd64.AppImage --repo "$REPO" --clobber && break
+          done
+          for f in release_assets/*_amd64.deb; do
+            [ -f "$f" ] && cp "$f" release_assets/Lumina-linux-amd64.deb && gh release upload "$TAG" release_assets/Lumina-linux-amd64.deb --repo "$REPO" --clobber && break
+          done
+
           if [ -n "$(ls -A release_assets 2>/dev/null)" ]; then
             (
               cd release_assets

@@ -25,14 +25,19 @@ import {
   type ViewUpdate,
   keymap
 } from '@codemirror/view'
-import { RangeSetBuilder, type Extension, Prec } from '@codemirror/state'
+import { RangeSetBuilder, type Extension, type Range, Prec } from '@codemirror/state'
 import { syntaxTree } from '@codemirror/language'
 
 /**
  * Regular expression matching `==content==` (non-greedy, on the same line).
- * Ensures `=` before and after are not part of `===`.
+ * Allows single `=` inside highlighted text (e.g., `==a = b==`) while ignoring `===`.
  */
-const HIGHLIGHT_REGEX = /(?<!=)==(?!=)([^=\n]+?)(?<!=)==(?!=)/g
+const HIGHLIGHT_REGEX = /(?<!=)==(?!=)((?:(?!==)[^\n])+?)(?<!=)==(?!=)/g
+
+/**
+ * Regular expression matching Obsidian-style inline comments `%%content%%` on a line.
+ */
+const COMMENT_REGEX = /(?<!%)%%(?!%)((?:(?!%%)[^\n])+?)(?<!%)%%(?!%)/g
 
 /**
  * Checks if a document position is inside a code block or inline code.
@@ -103,14 +108,16 @@ export function buildHighlightDecorations(view: EditorView): DecorationSet {
           // Ignore matches inside code fences or inline backticks
           if (isInsideCode(view, matchFrom)) continue
 
-          // Check if cursor is touching or inside this highlight
-          const isCursorInside =
+          // Obsidian-style Live Preview: reveal `==` delimiters only when the cursor/selection
+          // is inside or touching this highlight; the moment the cursor moves past `==word==`
+          // (even on the same line), `==` immediately collapses into a clean highlight card.
+          const isCursorTouching =
             view.hasFocus &&
             selection.ranges.some((r) => r.from <= matchTo && r.to >= matchFrom)
 
           lastDecoratedPos = matchTo
 
-          if (isCursorInside) {
+          if (isCursorTouching) {
             // Cursor inside: show `==` delimiters faintly so they can be edited
             builder.add(
               matchFrom,
@@ -256,8 +263,93 @@ export const highlightKeymap = Prec.highest(
 )
 
 /**
- * Combined CodeMirror extension for markdown highlights.
+ * Builds CodeMirror decorations for visible ranges containing `%%comment%%`.
  */
-export const highlightExtension: Extension = [highlightPlugin, highlightKeymap]
+export function buildCommentDecorations(view: EditorView): DecorationSet {
+  const ranges: Range<Decoration>[] = []
+  const { state } = view
+  const doc = state.doc
+  const selection = state.selection
+  let lastLineNumber = -1
+
+  for (const { from, to } of view.visibleRanges) {
+    let pos = from
+    while (pos <= to) {
+      const line = doc.lineAt(pos)
+      if (line.number === lastLineNumber) {
+        pos = line.to + 1
+        continue
+      }
+      lastLineNumber = line.number
+      const lineText = line.text
+
+      if (lineText.includes('%%')) {
+        COMMENT_REGEX.lastIndex = 0
+        let match: RegExpExecArray | null
+
+        while ((match = COMMENT_REGEX.exec(lineText)) !== null) {
+          const content = match[1]
+          if (!content) continue
+
+          const matchFrom = line.from + match.index
+          const openEnd = matchFrom + 2
+          const closeStart = matchFrom + 2 + content.length
+          const matchTo = closeStart + 2
+
+          if (isInsideCode(view, matchFrom)) continue
+
+          const isCursorInside =
+            view.hasFocus &&
+            selection.ranges.some((r) => r.from <= matchTo && r.to >= matchFrom)
+
+          if (isCursorInside) {
+            ranges.push(Decoration.mark({ class: 'cm-comment-mark' }).range(matchFrom, openEnd))
+            ranges.push(Decoration.mark({ class: 'cm-comment' }).range(openEnd, closeStart))
+            ranges.push(Decoration.mark({ class: 'cm-comment-mark' }).range(closeStart, matchTo))
+          } else {
+            ranges.push(Decoration.replace({}).range(matchFrom, openEnd))
+            ranges.push(Decoration.mark({ class: 'cm-comment cm-comment-collapsed' }).range(openEnd, closeStart))
+            ranges.push(Decoration.replace({}).range(closeStart, matchTo))
+          }
+        }
+      }
+
+      pos = line.to + 1
+    }
+  }
+
+  return Decoration.set(ranges, true)
+}
+
+export const commentPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet
+
+    constructor(view: EditorView) {
+      this.decorations = buildCommentDecorations(view)
+    }
+
+    update(update: ViewUpdate) {
+      if (
+        update.docChanged ||
+        update.viewportChanged ||
+        update.selectionSet ||
+        update.focusChanged
+      ) {
+        this.decorations = buildCommentDecorations(update.view)
+      }
+    }
+  },
+  {
+    decorations: (v) => v.decorations
+  }
+)
+
+/**
+ * Combined CodeMirror extension for markdown highlights and inline comments.
+ * Note: Keyboard shortcut is handled dynamically via Settings -> Shortcuts (`formatHighlight`)
+ * in `EditorExtensions.ts` so users can customize or rebind it live.
+ */
+export const highlightExtension: Extension = [highlightPlugin, commentPlugin]
 
 export default highlightExtension

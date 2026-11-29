@@ -219,7 +219,7 @@ export const Editor: React.FC<EditorProps> = memo(
     // Keyboard Shortcuts
     useKeyboardShortcuts({
       onSave: () => {
-        if (isActive) handleSave()
+        if (isActive) handleSave(true)
       },
       onInlineAI: () => {
         if (isActive) {

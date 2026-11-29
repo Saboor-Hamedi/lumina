@@ -1,45 +1,81 @@
-/* ─── Table Formatting Hover Toolbar (Bold, Italic, Code, etc.) ──── */
+/* ─── Table Formatting Hover Toolbar (Bold, Italic, Strikethrough, Code) ──── */
 .table-formatting-toolbar {
   position: fixed;
   display: none;
   align-items: center;
-  background: var(--surface-3, #18181f);
-  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.12));
-  border-radius: var(--radius-md, 6px);
-  padding: 4px;
+  background: var(--bg-panel, var(--bg-surface, var(--surface-3, #18181f)));
+  border: 1px solid var(--border-color, var(--border-subtle, rgba(255, 255, 255, 0.12)));
+  border-radius: 8px;
+  padding: 3px;
   gap: 2px;
   z-index: 1000;
-  box-shadow: var(--elev-popover);
-  transform: translateY(-8px);
+  color: var(--text-main);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  transform: translateY(-6px);
 }
 
 .table-formatting-toolbar button {
   background: transparent;
   border: none;
-  color: #fff;
-  width: 24px;
+  color: var(--text-muted, var(--text-main));
+  width: 26px;
   height: 24px;
-  border-radius: 4px;
-  display: flex;
+  padding: 0;
+  border-radius: 5px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 12.5px;
   font-family: inherit;
   font-weight: 500;
-  transition: all 0.15s ease;
+  line-height: 1;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .table-formatting-toolbar button:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 10%, transparent));
+  color: var(--text-main);
 }
 
-/* ── Inline code color in table cells ───────────────────────────────────────
-   .cm-atomic-table td { color: var(--text-main) !important } wins over
-   inlineMarks.css's single-class accent-color rule when both use !important.
-   This 3-class selector out-specifics the td rule while keeping the same
-   behaviour as bold: plain colour change, no background, marks hidden/revealed
-   by the existing .cm-atomic-mark rules in table.css. */
+.table-formatting-toolbar button.active {
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+  color: var(--text-accent);
+}
+
+/* Prevent global <code> styles from rendering a white/opaque pill layer inside the toolbar button */
+.table-formatting-toolbar button code {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  color: inherit !important;
+  font-family: var(--font-mono, monospace) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+}
+
+/* ── Inline code in table cells ─────────────────────────────────────────────
+   Match the main Editor's inlineMarks.css styling across all dark & light
+   themes: clean accent color with zero white background layer, marks hidden
+   when inactive and revealed when actively editing. */
+.cm-atomic-table .cm-atomic-inline-code,
+.cm-atomic-table code {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
 .cm-atomic-table .cm-atomic-inline-code-wrap:not(.active) .cm-atomic-inline-code {
   color: var(--text-accent, #e879f9) !important;
+}
+
+.cm-atomic-table .cm-atomic-inline-code-wrap.active .cm-atomic-inline-code {
+  color: inherit !important;
 }

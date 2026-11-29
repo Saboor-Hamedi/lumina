@@ -1,105 +1,107 @@
-# Keyboard Shortcuts Guide
+# Keyboard Shortcuts
 
-Lumina is designed so you can write and move around without your hands leaving the keyboard. You do not need to memorize everything — start with a few and add more over time.
+Most actions in Lumina have a keyboard shortcut, and you can rebind any of them in **Settings → Keyboard Shortcuts** (`Ctrl + ,`).
 
-> **macOS Users:** Everywhere `Ctrl` is listed below, use **`⌘` (Command)** on macOS. Lumina maps shortcuts automatically across Windows, macOS, and Linux.
+> On macOS, replace `Ctrl` with `⌘` (Command).
 
----
+## Navigation & Windows
 
-## 🔍 Finding & Moving Around
-
-| Shortcut | What It Does |
+| Shortcut | Action |
 | :--- | :--- |
-| `Ctrl + Space` | **Spotlight** — Opens quick search from anywhere to find a note or ask the AI a question |
-| `Ctrl + Shift + P` | **Command Palette** — Search every action and setting in the app |
-| `Ctrl + P` | **Quick Switcher** — Jump between your recently opened notes |
-| `Ctrl + Shift + F` | **Search Everywhere** — Find a word or sentence across all your notes |
-| `Ctrl + .` | **Zen Mode** — Hide all panels and chrome; press again to restore everything |
-| `Ctrl + B` | **Toggle Left Sidebar** — Slide the file explorer in or out |
-| `Ctrl + I` | **Toggle Right Sidebar** — Show or hide note details and the outline |
-| `Ctrl + Shift + O` | **Outline** — Open the right sidebar directly on the note outline |
-| `Ctrl + G` | **Knowledge Graph** — View your notes as a visual map in its own tab |
-| `Ctrl + J` | **Terminal** — Open or hide the built-in terminal |
-| `Ctrl + Shift + .` | **Breadcrumbs** — Move through your folder path with the arrow keys |
-| `Ctrl + Tab` | **Next Tab** — Go to the next open note |
-| `Ctrl + Shift + Tab` | **Previous Tab** — Go to the previous open note |
-| `Ctrl + 1` … `Ctrl + 9` | **Jump to a Tab** — Open the first through ninth tab directly |
-| `Ctrl + W` | **Close Tab** — Close the note you are viewing |
-| `Alt + Click` (Tab Close) | **Close Other Tabs** — Hold `Alt` to reveal the **Close Others** icon on tabs and click to close every other tab |
-| `Double-click Tab` | **Rename Tab** — Rename the note directly from the tab bar |
-| `Ctrl + \` | **Split Right** — Split the editor vertically into side-by-side panes |
-| `Ctrl + Alt + \` | **Split Down** — Split the editor horizontally into top/bottom panes |
-| `Escape` | **Cancel** — Close any search bar, menu, or pop-up |
+| `Ctrl + Space` | Open Spotlight search from anywhere |
+| `Ctrl + P` | Search and open notes |
+| `Ctrl + Shift + P` | Search commands and settings (uses the `>` prefix) |
+| `Ctrl + Alt + W` | Switch workspace |
+| `Ctrl + Shift + F` | Search across all notes |
+| `Ctrl + .` | Toggle Zen Mode |
+| `Ctrl + B` | Toggle left sidebar |
+| `Ctrl + I` | Toggle right sidebar |
+| `Ctrl + Shift + O` | Open note outline in right sidebar |
+| `Ctrl + G` | Open Knowledge Graph |
+| `Alt + G` | Open Local Graph |
+| `Ctrl + J` | Toggle built-in terminal |
+| `Ctrl + Shift + .` | Focus breadcrumbs |
+| `Ctrl + Tab` / `Ctrl + Shift + Tab` | Next / previous tab |
+| `Ctrl + 1` … `Ctrl + 9` | Jump to tab 1–9 |
+| `Ctrl + W` | Close current tab |
+| `Ctrl + \` | Split editor vertically |
+| `Ctrl + Alt + \` | Split editor horizontally |
+| `Escape` | Close active modal, menu, or search bar |
 
----
+## Files & Notes
 
-## 📝 Creating & Organizing Notes
-
-| Shortcut | What It Does |
+| Shortcut | Action |
 | :--- | :--- |
-| `Ctrl + N` | **New Note** — Create a fresh, blank note |
-| `Ctrl + O` | **Open File** — Open a file from your computer |
-| `Ctrl + S` | **Save** — Save right away (Lumina also saves automatically) |
-| `Ctrl + R` | **Rename** — Give the current note or folder a new name |
-| `Ctrl + Shift + E` | **Reveal in Explorer** — Show the current note in the sidebar |
-| `Win + Shift + .` | **Change Icon** — Pick an icon for the current note or tab |
-| `Ctrl + Shift + D` | **Delete Note** — Move the current note to the trash |
-| `Ctrl + Shift + W` | **Close Window** — Close the Lumina window |
+| `Ctrl + N` | New note (or new canvas when a canvas tab is active) |
+| `Ctrl + Shift + N` | New folder |
+| `Ctrl + O` | Open file from disk |
+| `Ctrl + S` | Save current note |
+| `Ctrl + R` | Rename note |
+| `Ctrl + Shift + E` | Reveal current note in Explorer |
+| `Win + Shift + .` | Change note or tab icon |
+| `Ctrl + Shift + D` | Delete note |
+| `Ctrl + Shift + W` | Close window |
+| `Ctrl + Q` | Quit Lumina |
 
----
+## Editing & Selection
 
-## ✍️ Writing
-
-| Shortcut | What It Does |
+| Shortcut | Action |
 | :--- | :--- |
-| `Ctrl + V` | **Paste with Formatting** — Keep lists, tables, and images when pasting |
-| `Ctrl + Shift + V` | **Paste as Plain Text** — Paste without any formatting |
-| `Ctrl + Shift + H` | **Highlight** — Mark important words with a highlight |
-| `Ctrl + Shift + X` | **Toggle Task / Checklist** — Toggle `- [ ]` ↔ `- [x]` or convert plain/bullet lines into tasks (supports multi-line selections and quoted tasks) |
-| `Alt + Up / Down` | **Move Line Up / Down** — Move the current line or selection up/down (auto-renumbers ordered lists) |
-| `Shift + Alt + Up / Down` | **Duplicate Line Up / Down** — Duplicate the current line or selection above/below (auto-renumbers ordered lists) |
-| `Tab` | **Indent** — Indent a line, list, or task one level deeper (auto-renumbers ordered lists) |
-| `Shift + Tab` | **Outdent** — Move an indented line, list, or task back out (auto-renumbers ordered lists) |
-| `Shift + Enter` | **Soft List Continuation** — Insert a newline aligned to the current list or task text column without creating a new bullet |
-| `Backspace` (on empty marker) | **Smart Marker Delete** — Outdent a nested empty list/task/quote marker, or remove a root marker (`- `, `1. `, `- [ ] `, `> `) in one press |
-| Select + `*` `_` `` ` `` `~` `(` `[` `{` `"` `'` | **Smart Selection Wrapping** — Wrap selected text in matching pairs while keeping the text selected (press `*` twice for `**bold**`) |
+| `Ctrl + F` | Find in current note |
+| `Ctrl + H` | Find and replace |
+| `Ctrl + V` | Paste with formatting |
+| `Ctrl + Shift + V` | Paste as plain text |
+| `Ctrl + Shift + X` | Toggle task checkbox (`- [ ]` / `- [x]`) |
+| `Alt + Up` / `Alt + Down` | Move line or selection up / down |
+| `Shift + Alt + Up` / `Down` | Duplicate line or selection up / down |
+| `Tab` / `Shift + Tab` | Indent / outdent lines and lists |
+| `Shift + Enter` | Insert soft line break inside a list item |
+| Select + `*` `_` `` ` `` `~` `=` `$` `%` | Wrap selected words or paragraphs (`*` cycles `*` → `**` → `***` → plain; `=` twice highlights `==text==`) |
 
----
+## Markdown Formatting
 
-## 🧠 Working with Your AI Companion
+All formatting shortcuts work in the Editor (and inline marks also work inside table cells). You can rebind any of them under **Settings → Keyboard Shortcuts → Formatting**.
 
-| Shortcut | What It Does |
+| Shortcut | Action |
 | :--- | :--- |
-| `Ctrl + Shift + \` | **AI Chat** — Open the assistant in the side panel |
-| `Ctrl + K` | **Quick AI** — Ask the AI to write, rewrite, or polish text in place |
-| `Ctrl + Space` | **Ask from Anywhere** — Type a question in Spotlight and press `Enter` |
+| `Ctrl + Shift + B` | Toggle bold (`**text**`) |
+| `Ctrl + Shift + I` | Toggle italic (`*text*`) |
+| `Ctrl + Shift + S` | Toggle strikethrough (`~~text~~`) |
+| `Ctrl + Shift + H` | Toggle highlight (`==text==`) |
+| `Ctrl + E` | Toggle inline code (`` `code` ``) |
+| `Ctrl + Shift + M` | Toggle inline math (`$math$`) |
+| `Ctrl + Shift + C` | Toggle comment (`%%comment%%`) |
+| `Ctrl + Shift + K` | Clear formatting |
+| `Ctrl + Alt + 1` … `6` | Toggle Heading 1 through Heading 6 |
+| `Ctrl + Alt + 0` | Clear heading (normal text) |
+| `Ctrl + Shift + 8` | Toggle bullet list (`- `) |
+| `Ctrl + Shift + 7` | Toggle numbered list (`1. `) |
+| `Ctrl + Shift + Q` | Toggle quote block (`> `) |
+| `Ctrl + Alt + C` | Wrap in code fence block |
+| `Ctrl + Alt + M` | Wrap in display math block |
+| `Ctrl + Alt + L` | Insert Markdown link |
+| `Ctrl + Alt + K` | Insert wikilink (`[[note]]`) |
+| `Ctrl + Alt + T` | Insert table |
+| `Ctrl + Alt + O` | Insert callout block |
+| `Ctrl + Alt + H` | Insert horizontal rule (`---`) |
 
----
+## AI, Voice & Settings
 
-## 🎨 Personalizing Your Space
-
-| Shortcut | What It Does |
+| Shortcut | Action |
 | :--- | :--- |
-| `Ctrl + T` | **Theme Gallery** — Switch between light, dark, and warm reading themes |
-| `Ctrl + ,` | **Settings** — Open your preferences, AI options, and backups |
-| `Ctrl + /` | **Shortcuts Help** — Show a quick reminder card on screen |
-| `Ctrl + D` | **Documentation** — Open this help library |
+| `Ctrl + Shift + \` | Open Lumina AI chat |
+| `Shift + Alt + V` | Start voice dictation (`Enter` to transcribe, `Esc` to cancel) |
+| `Ctrl + K` | Open Inline AI at cursor |
+| `Ctrl + T` | Open theme picker |
+| `Ctrl + ,` | Open Settings |
+| `Ctrl + /` | Open shortcuts overview |
 
----
+## Spatial Canvas
 
-## 🗺️ Spatial Canvas
-
-| Shortcut | What It Does |
+| Shortcut | Action |
 | :--- | :--- |
-| `Ctrl + Enter` | **Finish Editing** — Save text inside a shape or sticky note |
-| `Escape` | **Cancel / Deselect** — Leave editing mode or deselect items |
-| `Alt + D` | **Duplicate** — Copy the selected card or shape |
-| `Delete` / `Backspace` | **Delete** — Remove the selected items |
-| `Ctrl + A` | **Select All** — Select everything on the canvas |
-| `Space + Drag` | **Pan** — Move around the canvas |
-| `Ctrl + Mouse Wheel` | **Zoom** — Move closer or farther away |
-| `Shift + Mouse Wheel` | **Scroll Sideways** — Move left and right across the canvas |
-
----
-
-> **Tip:** You do not need all of these. Learn `Ctrl + N` to create a note, `Ctrl + Space` to find anything, and `Ctrl + .` to focus. That is enough to feel at home in Lumina.
+| `Ctrl + Enter` | Finish editing text inside a shape or sticky note |
+| `Escape` | Exit editing or clear selection |
+| `Alt + D` | Duplicate selected items |
+| `Delete` / `Backspace` | Delete selected items |
+| `Space + Drag` | Pan around the canvas |

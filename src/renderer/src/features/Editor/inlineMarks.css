@@ -65,19 +65,22 @@
 }
 
 /* --- Highlight (==mark==) --- */
+.cm-editor .cm-line .cm-highlight,
 .cm-highlight {
-  background: var(--highlight-bg, rgba(250, 204, 21, 0.28));
+  background: var(--highlight-bg, rgba(250, 204, 21, 0.34)) !important;
   color: var(--highlight-fg, inherit);
-  padding: 0.1em 0.35em;
+  padding: 0.08em 0.32em;
   border-radius: 4px;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
 /* Radiant contrast in light themes */
+[data-theme='light'] .cm-editor .cm-line .cm-highlight,
 [data-theme='light'] .cm-highlight,
+.theme-light .cm-editor .cm-line .cm-highlight,
 .theme-light .cm-highlight {
-  background: var(--highlight-bg, rgba(254, 240, 138, 0.75));
+  background: var(--highlight-bg, rgba(254, 240, 138, 0.85)) !important;
   color: var(--highlight-fg, #854d0e);
 }
 
@@ -92,4 +95,24 @@
 .cm-highlight-mark-active {
   color: var(--text-accent, #eab308);
   opacity: 0.85;
+}
+
+/* --- Inline Comment (%%comment%%) --- */
+.cm-editor .cm-line .cm-comment,
+.cm-comment {
+  color: var(--atomic-editor-fg-faint, var(--text-faint, #71717a)) !important;
+  font-style: italic;
+  opacity: 0.72;
+}
+
+.cm-comment-collapsed {
+  background: color-mix(in srgb, var(--text-faint, #71717a) 10%, transparent);
+  padding: 0.04em 0.28em;
+  border-radius: 4px;
+}
+
+.cm-comment-mark {
+  color: var(--atomic-editor-fg-faint, var(--text-faint, #71717a));
+  opacity: 0.5;
+  font-size: 0.9em;
 }

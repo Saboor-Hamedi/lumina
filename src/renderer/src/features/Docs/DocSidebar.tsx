@@ -16,10 +16,13 @@ export interface DocSidebarProps {
 
 const formatDocTitle = (name: string): string => {
   const customTitles: Record<string, string> = {
-    introduction: 'Introduction to Lumina',
-    'how-to-ask-lumina': 'How to Ask Lumina',
-    'pdf-and-ai-canvas': 'Smart PDFs & AI Canvas',
+    introduction: 'Introduction',
     shortcuts: 'Keyboard Shortcuts',
+    'how-to-ask-lumina': 'Prompt Engineering',
+    terminal: 'Terminal',
+    'pdf-and-ai-canvas': 'Smart PDFs & AI Canvas',
+    'zen-mode-and-command-palette': 'Zen Mode & Command Palette',
+    links: 'Links & Wikilinks',
     purpose: 'Purpose & Architecture',
     'quick-start': 'Quick Start Guide',
     '01-basic-syntax': '1. Basic Syntax',
@@ -79,6 +82,21 @@ const getDocIcon = (path: string, name: string): React.ReactElement => {
 
 const FOLDER_ORDER = ['technical', 'references', 'reference', 'guides', 'tutorials', 'faq', 'api']
 
+const GENERAL_DOC_ORDER = [
+  'introduction',
+  'shortcuts',
+  'how-to-ask-lumina',
+  'terminal',
+  'pdf-and-ai-canvas',
+  'zen-mode-and-command-palette',
+  'links'
+]
+
+const getGeneralDocRank = (name: string): number => {
+  const idx = GENERAL_DOC_ORDER.indexOf(name.toLowerCase())
+  return idx === -1 ? GENERAL_DOC_ORDER.length : idx
+}
+
 const DocSidebar: React.FC<DocSidebarProps> = ({ docs, selectedDoc, setSelectedDoc, isOpen = true }) => {
   const [searchQuery, setSearchQuery] = useState('')
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({})
@@ -112,12 +130,12 @@ const DocSidebar: React.FC<DocSidebarProps> = ({ docs, selectedDoc, setSelectedD
     const general: DocItem[] = []
     const sections: Record<string, DocItem[]> = {}
     const query = searchQuery.toLowerCase().trim()
-    const ignoredFiles = ['refrences.md', 'lumina.md', 'scope.md']
+    const ignoredFiles = ['refrences.md', 'lumina.md', 'scope.md', 'changelog.md', 'purpose.md']
 
     Object.keys(docs)
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
       .forEach((path) => {
-        if (path.startsWith('specs/')) return
+        if (path.startsWith('specs/') || path.startsWith('technical/')) return
         const parts = path.split('/')
         const filename = parts[parts.length - 1]
         if (ignoredFiles.includes(filename.toLowerCase())) return
@@ -150,6 +168,12 @@ const DocSidebar: React.FC<DocSidebarProps> = ({ docs, selectedDoc, setSelectedD
           general.push({ path, name, formattedTitle })
         }
       })
+
+    general.sort((a, b) => {
+      const rankDiff = getGeneralDocRank(a.name) - getGeneralDocRank(b.name)
+      if (rankDiff !== 0) return rankDiff
+      return a.formattedTitle.localeCompare(b.formattedTitle, undefined, { numeric: true, sensitivity: 'base' })
+    })
 
     let count = general.length
     for (const key in sections) {

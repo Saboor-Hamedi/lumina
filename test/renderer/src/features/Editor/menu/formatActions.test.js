@@ -53,7 +53,8 @@ describe('formatActions', () => {
         changes: [
           { from: 0, to: 2, insert: '' },
           { from: 6, to: 8, insert: '' }
-        ]
+        ],
+        selection: { anchor: 0, head: 4 }
       })
     })
 
@@ -107,17 +108,17 @@ describe('formatActions', () => {
       clearFormatting(view)
 
       expect(dispatch).toHaveBeenCalledWith({
-        changes: { from: 0, to: 21, insert: 'bold code em' }
+        changes: { from: 0, to: 21, insert: 'bold code em' },
+        selection: { anchor: 0, head: 12 }
       })
     })
 
-    it('dispatches even when text has no symbols', () => {
+    it('does not dispatch when text has no symbols', () => {
       const { view, dispatch } = makeView('plain text', { from: 0, to: 5 })
       clearFormatting(view)
 
-      expect(dispatch).toHaveBeenCalledWith({
-        changes: { from: 0, to: 5, insert: 'plain' }
-      })
+      expect(dispatch).not.toHaveBeenCalled()
+      expect(view.focus).toHaveBeenCalled()
     })
   })
 })

@@ -610,18 +610,16 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
-      // Reveal in Explorer (Ctrl+Shift+E)
-      const explorerKey = userShortcuts['revealInExplorer'] || 'Ctrl + Shift + E'
-      if (matchesShortcut(e, explorerKey) && shortcutsRef.current.onRevealInExplorer) {
+      // Reveal in Explorer
+      if (matchesShortcut(e, getKey('revealInExplorer')) && shortcutsRef.current.onRevealInExplorer) {
         e.preventDefault()
         e.stopPropagation()
         shortcutsRef.current.onRevealInExplorer()
         return
       }
 
-      // Rename (Ctrl+R)
-      const renameKey = userShortcuts['rename'] || 'Ctrl + R'
-      if (matchesShortcut(e, renameKey) && shortcutsRef.current.onRename) {
+      // Rename
+      if (matchesShortcut(e, getKey('rename')) && shortcutsRef.current.onRename) {
         e.preventDefault()
         e.stopPropagation()
         shortcutsRef.current.onRename()
@@ -719,6 +717,14 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         }
         window.__lastVoiceToggleDispatch = now
         window.dispatchEvent(new CustomEvent('toggle-voice-dictation'))
+        return
+      }
+
+      // Switch Workspace (customizable in Settings -> Shortcuts, default Ctrl + Alt + W)
+      if (matchesShortcut(e, getKey('switchWorkspace'))) {
+        e.preventDefault()
+        e.stopPropagation()
+        window.dispatchEvent(new CustomEvent('toggle-workspace-switcher'))
         return
       }
 

@@ -68,6 +68,8 @@ export type NotificationPosition =
   | 'bottom-center'
   | 'bottom-right'
 
+export type NotificationDuration = 'short' | 'medium' | 'long'
+
 export interface Settings {
   theme: string
   fontSize: number
@@ -138,10 +140,14 @@ export interface Settings {
   // Notifications
   notificationsEnabled?: boolean
   notificationPosition?: NotificationPosition
+  notificationDuration?: NotificationDuration
   notifyOnNoteSave?: boolean
   notifyOnSettingSave?: boolean
   notifyOnUpdates?: boolean
   notifyOnWorkspaceEvents?: boolean
+
+  // Voice
+  voiceAutoSend?: boolean
 
   // Status Bar item visibility (VS Code-style). null = every item uses its default (visible).
   statusBarItems?: Record<string, boolean> | null
@@ -325,10 +331,12 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     // Notifications
     notificationsEnabled: true,
     notificationPosition: 'bottom-center',
+    notificationDuration: 'medium',
     notifyOnNoteSave: true,
     notifyOnSettingSave: true,
     notifyOnUpdates: true,
     notifyOnWorkspaceEvents: true,
+    voiceAutoSend: false,
 
     // Status Bar item visibility (null = all items visible by default)
     statusBarItems: null,
@@ -892,10 +900,12 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     // Notifications
     notificationsEnabled: true,
     notificationPosition: 'bottom-center',
+    notificationDuration: 'medium',
     notifyOnNoteSave: true,
     notifyOnSettingSave: true,
     notifyOnUpdates: true,
     notifyOnWorkspaceEvents: true,
+    voiceAutoSend: false,
       statusBarItems: null,
       shortcuts: {},
       sidebar: { width: 220, isLeftOpen: true },

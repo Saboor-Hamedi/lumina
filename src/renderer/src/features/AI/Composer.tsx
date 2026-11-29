@@ -11,7 +11,7 @@ import { getEntityIconForTarget } from './components/LuminaEntityMention'
 import { getAIMode } from './modes'
 import './css/composer.css'
 
-const LuminaSlash = lazy(() => import('./LuminaSlash'))
+import LuminaSlash from './LuminaSlash'
 const LuminaMention = lazy(() => import('./LuminaMention'))
 
 export interface ComposerProps {
@@ -46,7 +46,17 @@ export const Composer: React.FC<ComposerProps> = ({
   const setMode = (newMode: string) => updateSetting('activeAIMode', newMode)
 
   const textareaRef = useComposerTextarea({ input, isSidebar, isLoading })
-  useComposerVoice({ input, setInput, textareaRef })
+  useComposerVoice({
+    input,
+    setInput,
+    textareaRef,
+    onAutoSend: (finalText) => {
+      if (!isLoading && finalText.trim()) {
+        onSend(finalText.trim(), mode, attachedMentions)
+        setAttachedMentions([])
+      }
+    }
+  })
 
   const {
     showSlashMenu,

@@ -32,7 +32,12 @@ import { createTableHeaderDOM } from './tableHeader'
 import { createTableFooterDOM, updateTableFooterCount } from './tableFooter'
 
 import { parseTable, serializeTable, readModelFromDom, getCellSource } from './tableModel'
-import { renderCellSourceDecorated, makeCell, disposeCellListeners } from './tableCell'
+import {
+  renderCellSourceDecorated,
+  makeCell,
+  disposeCellListeners,
+  updateActiveMarkForSource
+} from './tableCell'
 import { TABLE_CONFIG } from './tableConfig'
 import { configureTableShared } from './tableShared'
 import type { TableCellPosition, TableModel, TableWidgetRange } from './tableModel'
@@ -390,6 +395,7 @@ export class TableWidget extends WidgetType {
         if (innerSource) {
           innerSource.focus()
           placeCaretAtEnd(innerSource)
+          updateActiveMarkForSource(innerSource)
         }
       }
     })

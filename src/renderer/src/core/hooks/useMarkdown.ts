@@ -89,6 +89,9 @@ class MarkdownFormatter {
       // Strikethrough
       { pattern: /~~(.+?)~~/g, replacement: '<del>$1</del>' },
 
+      // Highlight
+      { pattern: /==(.+?)==/g, replacement: '<mark>$1</mark>' },
+
       // Escaping special characters
       { pattern: /\\\*/g, replacement: '*' },
       { pattern: /\\_/g, replacement: '_' },

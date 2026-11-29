@@ -41,10 +41,13 @@ const markdownFiles = import.meta.glob('../../../../../brain/**/*.md', {
 }) as Record<string, () => Promise<string>>
 
 const CUSTOM_DOC_TITLES: Record<string, string> = {
-  introduction: 'Introduction to Lumina',
-  'how-to-ask-lumina': 'How to Ask Lumina',
-  'pdf-and-ai-canvas': 'Smart PDFs & AI Canvas',
+  introduction: 'Introduction',
   shortcuts: 'Keyboard Shortcuts',
+  'how-to-ask-lumina': 'Prompt Engineering',
+  terminal: 'Terminal',
+  'pdf-and-ai-canvas': 'Smart PDFs & AI Canvas',
+  'zen-mode-and-command-palette': 'Zen Mode & Command Palette',
+  links: 'Links & Wikilinks',
   purpose: 'Purpose & Architecture',
   'quick-start': 'Quick Start Guide',
   '01-basic-syntax': '1. Basic Syntax',
@@ -55,6 +58,16 @@ const CUSTOM_DOC_TITLES: Record<string, string> = {
   '06-admonitions-and-advanced': '6. Callouts & Admonitions',
   '07-best-practices': '7. Best Practices & Cheat Sheet'
 }
+
+const GENERAL_DOC_ORDER = [
+  'introduction',
+  'shortcuts',
+  'how-to-ask-lumina',
+  'terminal',
+  'pdf-and-ai-canvas',
+  'zen-mode-and-command-palette',
+  'links'
+]
 
 const formatDocTitle = (name: string): string => {
   const lower = name.toLowerCase()
@@ -183,7 +196,7 @@ const INITIAL_DEFAULT_DOC: string | null =
   Object.keys(INITIAL_DOCS)[0] ||
   null
 
-const IGNORED_DOCS = new Set(['refrences.md', 'lumina.md', 'scope.md'])
+const IGNORED_DOCS = new Set(['refrences.md', 'lumina.md', 'scope.md', 'changelog.md', 'purpose.md'])
 
 const Documentation: React.FC<DocumentationProps> = ({ isOpen, onClose }) => {
   const [docs] = useState<DocsMap>(INITIAL_DOCS)
@@ -216,7 +229,7 @@ const Documentation: React.FC<DocumentationProps> = ({ isOpen, onClose }) => {
     Object.keys(docs)
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
       .forEach((path) => {
-        if (path.startsWith('specs/')) return
+        if (path.startsWith('specs/') || path.startsWith('technical/')) return
         const filename = (path.split('/').pop() || path).toLowerCase()
         if (IGNORED_DOCS.has(filename)) return
 
@@ -230,6 +243,17 @@ const Documentation: React.FC<DocumentationProps> = ({ isOpen, onClose }) => {
           others.push(path)
         }
       })
+    general.sort((a, b) => {
+      const aName = (a.split('/').pop() || a).replace(/\.md$/i, '').toLowerCase()
+      const bName = (b.split('/').pop() || b).replace(/\.md$/i, '').toLowerCase()
+      const aIdx = GENERAL_DOC_ORDER.indexOf(aName)
+      const bIdx = GENERAL_DOC_ORDER.indexOf(bName)
+      const rankDiff =
+        (aIdx === -1 ? GENERAL_DOC_ORDER.length : aIdx) -
+        (bIdx === -1 ? GENERAL_DOC_ORDER.length : bIdx)
+      if (rankDiff !== 0) return rankDiff
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+    })
     return [...general, ...technical, ...references, ...others]
   }, [docs])
 

@@ -413,6 +413,24 @@
   line-height: 1.65 !important;
 }
 
+/* Keep 2-column reference tables (such as Keyboard Shortcuts) balanced:
+   narrower first column for key combos, wider second column for descriptions. */
+.docs-container .cm-atomic-table table th:first-child:nth-last-child(2),
+.docs-container .cm-atomic-table table td:first-child:nth-last-child(2),
+.docs-container table th:first-child:nth-last-child(2),
+.docs-container table td:first-child:nth-last-child(2) {
+  width: 28% !important;
+  min-width: 148px !important;
+  max-width: 220px !important;
+}
+
+.docs-container .cm-atomic-table table th:nth-child(2):last-child,
+.docs-container .cm-atomic-table table td:nth-child(2):last-child,
+.docs-container table th:nth-child(2):last-child,
+.docs-container table td:nth-child(2):last-child {
+  width: 72% !important;
+}
+
 /* Restore a clear heading hierarchy with vertical rhythm.
    .cm-line has margin/padding forced to 0 by the editor, so rhythm is
    applied via padding on the heading line itself. */

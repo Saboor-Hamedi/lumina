@@ -6,7 +6,7 @@
 export type TableInlineToken =
   | { type: 'text'; text: string }
   | { type: 'tag' | 'mention'; text: string }
-  | { type: 'strong' | 'em' | 'strike'; delim?: string; children: TableInlineToken[] }
+  | { type: 'strong' | 'em' | 'strike' | 'highlight'; delim?: string; children: TableInlineToken[] }
   | { type: 'code'; text: string }
   | { type: 'wikilink'; textChildren: TableInlineToken[]; url: string }
   | { type: 'link'; textChildren: TableInlineToken[]; url: string }
@@ -76,6 +76,14 @@ export function matchCellMarkAt(raw: string, from: number): CellInlineMatch | nu
   if (m) {
     return {
       token: { type: 'strike', children: parseCellInline(m[1]) },
+      end: from + m[0].length
+    }
+  }
+  // Highlight `==text==`.
+  m = rest.match(/^==((?:(?!==)[^\n])+?)==/)
+  if (m) {
+    return {
+      token: { type: 'highlight', delim: '==', children: parseCellInline(m[1]) },
       end: from + m[0].length
     }
   }

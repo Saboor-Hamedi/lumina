@@ -43,9 +43,11 @@ export function useEditorState({
   const [conflictPrompt, setConflictPrompt] = useState<ConflictPrompt | null>(null)
 
   const isMountedRef = useRef<boolean>(true)
+  const isSavingRef = useRef<boolean>(false)
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const handleSaveRef = useRef<(() => Promise<void>) | null>(null)
+  const handleSaveRef = useRef<((isManual?: boolean) => Promise<void>) | null>(null)
   const snippetRef = useRef<Snippet | null>(snippet)
+  const prevIncomingCodeRef = useRef<string>(snippet?.code ?? '')
   const latestCodeRef = useRef<string>(snippet?.code || '')
   const lastSavedCodeRef = useRef<string>(snippet?.code || '')
   const lastSaveTimeRef = useRef<number>(0)
@@ -53,7 +55,7 @@ export function useEditorState({
   const setDirty = useWorkspaceStore((state: any) => state.setDirty)
 
   // --- Save Logic ---
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(async (isManual = false) => {
     if (
       !isMountedRef.current ||
       !snippetRef.current ||
@@ -64,48 +66,56 @@ export function useEditorState({
       return
     }
 
-    if (isSaving) return
+    if (isSavingRef.current) return
 
     try {
+      isSavingRef.current = true
       setIsSaving(true)
       const code = editorHandleRef.current.getMarkdown()
 
       const snippetToSave: Snippet = {
         ...snippetRef.current,
-        code: code || '',
+        code: code ?? '',
         title: title || 'Untitled',
         timestamp: Date.now()
       }
 
-      // Track save time and saved code before await to suppress chokidar echoes
-      lastSavedCodeRef.current = code || ''
+      // Track save time and saved code before await to suppress file-watcher echoes
+      lastSavedCodeRef.current = code ?? ''
+      latestCodeRef.current = code ?? ''
       lastSaveTimeRef.current = Date.now()
 
       const updatedSnippet = await onSave(snippetToSave)
 
       if (isMountedRef.current) {
+        // Keep prevIncomingCodeRef in sync with what we just saved so stale props never resurrect old content
+        prevIncomingCodeRef.current = code ?? ''
         if (updatedSnippet && typeof updatedSnippet === 'object' && 'title' in updatedSnippet && updatedSnippet.title && updatedSnippet.title !== title) {
           setTitle(updatedSnippet.title)
         }
         setIsDirty(false)
         setDirty(snippet.id, false)
 
-        const currentSettings = (useSettingsStore.getState() as any).settings
-        if (
-          currentSettings?.notificationsEnabled !== false &&
-          currentSettings?.notifyOnNoteSave !== false
-        ) {
-          showToast('Saved', 'success')
+        // Only show "Saved" toast for explicit manual saves (Ctrl + S), never for background Auto-Save
+        if (isManual) {
+          const currentSettings = (useSettingsStore.getState() as any).settings
+          if (
+            currentSettings?.notificationsEnabled !== false &&
+            currentSettings?.notifyOnNoteSave !== false
+          ) {
+            showToast('Saved', 'success')
+          }
         }
       }
     } catch (error) {
       console.error('[EditorState] Save failed:', error)
     } finally {
+      isSavingRef.current = false
       if (isMountedRef.current) {
         setIsSaving(false)
       }
     }
-  }, [snippet?.id, isSaving, title, onSave, setDirty, editorHandleRef])
+  }, [snippet?.id, title, onSave, setDirty, editorHandleRef, showToast])
 
   handleSaveRef.current = handleSave
 
@@ -148,15 +158,32 @@ export function useEditorState({
 
     if (!isSameFile) {
       // Tab switched: React key on AtomicCodeMirrorEditor handles remount
-      lastSavedCodeRef.current = snippet?.code || ''
-      latestCodeRef.current = snippet?.code || ''
+      const initialCode = snippet?.code ?? ''
+      prevIncomingCodeRef.current = initialCode
+      lastSavedCodeRef.current = initialCode
+      latestCodeRef.current = initialCode
       setIsDirty(false)
+      setConflictPrompt(null)
       return
     }
 
     if (editorHandleRef.current) {
-      const currentCode = editorHandleRef.current.getMarkdown()
       const incomingCode = snippet?.code ?? ''
+
+      // Only react when `snippet.code` actually changed from the previous prop value.
+      // Prevents local dirty-state transitions or stale props during/after save from
+      // resurrecting deleted content or triggering false OverwriteModal conflicts.
+      if (incomingCode === prevIncomingCodeRef.current) {
+        return
+      }
+      prevIncomingCodeRef.current = incomingCode
+
+      // Never overwrite or flag conflicts while a local save is in flight
+      if (isSavingRef.current) {
+        return
+      }
+
+      const currentCode = editorHandleRef.current.getMarkdown()
 
       // If store snippet content matches current editor text or latest edits, sync and do nothing
       if (incomingCode === currentCode || incomingCode === latestCodeRef.current) {
@@ -184,10 +211,10 @@ export function useEditorState({
       }
 
       // A genuine external conflict ONLY occurs if:
-      // 1. The user has active unsaved local changes (isDirty === true)
+      // 1. The user has active unsaved local changes (isDirtyRef.current === true)
       // 2. The incoming disk content differs from what Lumina last saved
       // 3. The incoming disk content differs from what the user has typed
-      const hasUnsavedEdits = isDirty && currentClean !== lastSavedClean
+      const hasUnsavedEdits = isDirtyRef.current && currentClean !== lastSavedClean
 
       if (hasUnsavedEdits) {
         // True conflict from an external editor or process
@@ -220,7 +247,7 @@ export function useEditorState({
         }
       }
     }
-  }, [snippet, isDirty, editorHandleRef, realViewRef])
+  }, [snippet, editorHandleRef, realViewRef])
 
   // --- Auto-Save on State Change ---
   useEffect(() => {

@@ -33,7 +33,7 @@ export const togglePrefix = (
     const text = line.text
 
     // Match any existing block prefix (headings, lists, tasks, multi-level blockquotes)
-    const match = text.match(/^(#{1,6}\s+|-\s+\[[ x]\]\s+|-\s+|\d+\.\s+|>+\s*)/)
+    const match = text.match(/^(#{1,6}\s+|-\s+\[[ xX]\]\s+|-\s+|\d+\.\s+|>+\s*)/)
 
     const from = line.from
     let to = line.from

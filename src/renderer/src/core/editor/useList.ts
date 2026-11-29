@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language'
-import { EditorSelection, type ChangeSpec, type EditorState, type Extension, type Text } from '@codemirror/state'
+import { EditorSelection, Prec, type ChangeSpec, type EditorState, type Extension, type Text } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { isComposing } from '../i18n'
 
@@ -800,6 +800,9 @@ const WRAP_PAIRS: Record<string, string> = {
   '_': '_',
   '`': '`',
   '~': '~',
+  '=': '=',
+  '$': '$',
+  '%': '%',
   '(': ')',
   '[': ']',
   '{': '}',
@@ -807,14 +810,41 @@ const WRAP_PAIRS: Record<string, string> = {
   "'": "'"
 }
 
+/** Max consecutive identical wrapper chars before the next press unwraps back to plain text. */
+const MAX_REPEAT_WRAP: Record<string, number> = {
+  '*': 3, // *italic* -> **bold** -> ***bold+italic*** -> plain
+  '_': 2, // _italic_ -> __bold__ -> plain
+  '~': 2, // ~ -> ~~strikethrough~~ -> plain
+  '=': 2, // = -> ==highlight== -> plain
+  '%': 2, // % -> %%comment%% -> plain
+  '$': 2, // $math$ -> $$block$$ -> plain
+  '`': 1  // `code` -> plain
+}
+
+const MULTI_LINE_INLINE_DELIMS = new Set(['*', '_', '~', '=', '`', '$', '%'])
+
+function countRepeatOutside(doc: Text, from: number, to: number, ch: string): number {
+  let count = 0
+  while (
+    from - count - 1 >= 0 &&
+    to + count < doc.length &&
+    doc.sliceString(from - count - 1, from - count) === ch &&
+    doc.sliceString(to + count, to + count + 1) === ch
+  ) {
+    count++
+  }
+  return count
+}
+
 /**
- * Smart Selection Wrapping:
- * When text is selected and the user types a Markdown delimiter (`*`, `_`, `` ` ``, `~`, `(`, `[`, `{`, `"`, `'`),
- * wraps the selection instead of replacing it and keeps the inner text selected
- * (so typing `*` twice produces `**word**`).
+ * Obsidian-grade Smart Selection Wrapping:
+ * - Runs at `Prec.high` (before `closeBrackets`) whenever text is selected.
+ * - Typing `*` wraps `*word*`, typing `*` again upgrades to `**word**`, 3rd -> `***word***`, 4th unwraps to `word`.
+ * - Typing `=` twice produces `==word==` (highlight), 3rd unwraps; same for `~` (`~~strike~~`), `_` (`__bold__`), `%` (`%%comment%%`), `$` (`$$math$$`), and `` ` `` (toggle).
+ * - Multi-line / paragraph selections wrap each non-empty line independently (never deleting paragraphs).
  */
-export const smartWrapSelectionExtension: Extension = EditorView.inputHandler.of(
-  (view, from, to, text) => {
+export const smartWrapSelectionExtension: Extension = Prec.high(
+  EditorView.inputHandler.of((view, from, to, text) => {
     if (isComposing(view)) return false
     if (from === to) return false
     if (text.length !== 1) return false
@@ -822,10 +852,68 @@ export const smartWrapSelectionExtension: Extension = EditorView.inputHandler.of
     const close = WRAP_PAIRS[text]
     if (!close) return false
 
-    const selected = view.state.doc.sliceString(from, to)
-    // Don't wrap multi-line selections with inline-only markers except brackets/parens
-    if (selected.includes('\n') && !['(', '[', '{'].includes(text)) {
-      return false
+    const { doc } = view.state
+    const selected = doc.sliceString(from, to)
+    const maxDepth = MAX_REPEAT_WRAP[text]
+
+    // Multi-line / paragraph selection: wrap or unwrap each non-empty line cleanly
+    if (selected.includes('\n')) {
+      if (!MULTI_LINE_INLINE_DELIMS.has(text)) {
+        // Brackets & quotes wrap the whole range
+        view.dispatch({
+          changes: { from, to, insert: `${text}${selected}${close}` },
+          selection: EditorSelection.range(from + 1, to + 1),
+          scrollIntoView: true
+        })
+        return true
+      }
+
+      const lines = selected.split('\n')
+      const nonEmpty = lines.filter((l) => l.trim().length > 0)
+      const maxStr = maxDepth ? text.repeat(maxDepth) : ''
+      const allAtMax =
+        Boolean(maxDepth) &&
+        nonEmpty.length > 0 &&
+        nonEmpty.every((l) => {
+          const core = l.trim()
+          return core.length > maxStr.length * 2 && core.startsWith(maxStr) && core.endsWith(maxStr)
+        })
+
+      const transformed = lines
+        .map((line) => {
+          if (!line.trim()) return line
+          const leadWs = line.match(/^\s*/)?.[0] || ''
+          const trailWs = line.match(/\s*$/)?.[0] || ''
+          const core = line.slice(leadWs.length, line.length - trailWs.length)
+          if (allAtMax) {
+            return `${leadWs}${core.slice(maxStr.length, core.length - maxStr.length)}${trailWs}`
+          }
+          return `${leadWs}${text}${core}${close}${trailWs}`
+        })
+        .join('\n')
+
+      view.dispatch({
+        changes: { from, to, insert: transformed },
+        selection: EditorSelection.range(from, from + transformed.length),
+        scrollIntoView: true
+      })
+      return true
+    }
+
+    // Single-line selection: cycle/unwrap symmetrically when already wrapped at max depth
+    if (maxDepth && text === close) {
+      const outsideCount = countRepeatOutside(doc, from, to, text)
+      if (outsideCount >= maxDepth) {
+        view.dispatch({
+          changes: [
+            { from: from - outsideCount, to: from, insert: '' },
+            { from: to, to: to + outsideCount, insert: '' }
+          ],
+          selection: EditorSelection.range(from - outsideCount, to - outsideCount),
+          scrollIntoView: true
+        })
+        return true
+      }
     }
 
     view.dispatch({
@@ -834,5 +922,5 @@ export const smartWrapSelectionExtension: Extension = EditorView.inputHandler.of
       scrollIntoView: true
     })
     return true
-  }
+  })
 )

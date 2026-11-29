@@ -48,16 +48,23 @@ Control alignment using colons (`:`) in the separator row:
 
 ## Formatting Inside Tables
 
-You can format table cells with bold, italic, inline code, wikilinks, and external links:
+You can format table cells with **bold**, *italic*, ~~strikethrough~~, ==highlight==, `inline code`, wikilinks, and external links:
 
 ```markdown
 | Component | Status | Details |
 |-----------|--------|---------|
-| `useMark.js` | **Active** | Highlighting & Task Marks |
-| `useQuote.js` | **Active** | Blockquote indentation |
-| `useCallout.js` | **Active** | Admonitions & Callout cards |
+| `useHighlight.ts` | ==Active== | Highlighting & inline comments |
+| `useQuote.ts` | **Active** | Collapsible blockquotes |
+| `useCallout.ts` | **Active** | Admonitions & Callout cards |
 | [[Architecture]] | *Reviewed* | System overview |
 ```
+
+### Smart Table Cell Editing in Lumina
+
+- **Auto-Wrap Selection:** Double-click or select any text inside a table cell and press `` ` ``, `"`, `'`, `(`, `[`, `{`, `*`, `_`, `~`, or `=` to wrap the selection cleanly instead of replacing it (`=` wraps in `==highlight==`; pressing `*` twice upgrades `*word*` to `**word**`).
+- **Floating Formatting Toolbar & Shortcuts:** Selecting text inside a cell reveals a theme-native floating bar (**Bold**, **Italic**, **Strikethrough**, **Highlight**, **Inline Code**). You can also press `Ctrl + B`, `Ctrl + I`, `Ctrl + Shift + H`, `Ctrl + E`, or `Ctrl + Shift + X` directly inside any cell.
+- **Scroll-Safe Undo (`Ctrl + Z`):** Undoing or redoing edits inside a table keeps your scroll position and active cell locked in place without jumping to the top of the note.
+- **Islands Table Menus:** Right-click any cell or use the table header controls (**Search**, **Table / Source** toggle, **More Options**, **Rename**) for quick row/column actions, sorting, CSV/JSON/Markdown copy, and export.
 
 ---
 

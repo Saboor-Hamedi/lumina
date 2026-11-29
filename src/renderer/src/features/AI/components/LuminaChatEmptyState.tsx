@@ -64,7 +64,7 @@ export const ChatWelcomeShortcuts: React.FC = React.memo(() => {
       icon: <Search size={12} />,
       label: 'Quick Open',
       keys: `${mod}P`,
-      onClick: () => window.dispatchEvent(new CustomEvent('lumina-palette-shortcut', { detail: { mode: 'files' } }))
+      onClick: () => window.dispatchEvent(new CustomEvent('open-ask-anything', { detail: { query: '' } }))
     },
     {
       icon: <FolderOpen size={12} />,

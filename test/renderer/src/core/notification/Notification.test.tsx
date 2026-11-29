@@ -71,17 +71,18 @@ describe('Notification', () => {
     const toastElement = document.body.querySelector('.toast-notification') as HTMLElement
     expect(toastElement).toBeInTheDocument()
     expect(toastElement).toHaveClass('toast-info')
+    expect(toastElement.getAttribute('role')).toBe('status')
 
-    const contentElement = document.body.querySelector('.toast-content') as HTMLElement
-    expect(contentElement).toBeInTheDocument()
+    const iconElement = toastElement.querySelector('.toast-status-icon')
+    expect(iconElement).toBeInTheDocument()
 
-    const messageElement = document.body.querySelector('.toast-message') as HTMLElement
+    const messageElement = toastElement.querySelector('.toast-message') as HTMLElement
     expect(messageElement).toBeInTheDocument()
     expect(messageElement).toHaveTextContent('Theme contrast test')
 
     expect(toastElement.style.color).toBe('')
     expect(toastElement.style.backgroundColor).toBe('')
-    expect(contentElement.style.color).toBe('')
     expect(messageElement.style.color).toBe('')
+    expect(toastElement.style.getPropertyValue('--toast-duration')).not.toBe('')
   })
 })

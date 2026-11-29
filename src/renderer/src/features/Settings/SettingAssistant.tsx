@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { RefreshCw, Eye, EyeOff, Copy, Check } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import Toggle from '../../components/toggle'
+import SettingSelect from './components/SettingSelect'
 import { AI_MODEL_CATALOG, getDefaultModel, getProviderModels } from '../AI/providers/modelCatalog'
 
 interface ApiKeyInputProps {
@@ -359,10 +360,16 @@ export const SettingAssistant: React.FC = () => {
             <div className="row-label">Primary AI Brain</div>
             <div className="row-hint">Choose which model powers chat and smart features.</div>
           </div>
-          <select
+          <SettingSelect
             value={settings.activeProvider || 'deepseek'}
-            onChange={(e) => {
-              const newProvider = e.target.value
+            ariaLabel="Primary AI Brain"
+            options={[
+              { value: 'deepseek', label: 'DeepSeek (Default)' },
+              { value: 'openai', label: 'OpenAI' },
+              { value: 'anthropic', label: 'Anthropic (Claude)' },
+              { value: 'ollama', label: 'Ollama (Local / Offline)' }
+            ]}
+            onChange={(newProvider) => {
               if (newProvider === 'ollama') {
                 const modelToUse = settings.ollamaModel || 'phi:latest'
                 updateSettings({
@@ -383,13 +390,7 @@ export const SettingAssistant: React.FC = () => {
                 updateSetting('activeProvider', newProvider)
               }
             }}
-            className="settings-select"
-          >
-            <option value="deepseek">DeepSeek (Default)</option>
-            <option value="openai">OpenAI</option>
-            <option value="anthropic">Anthropic (Claude)</option>
-            <option value="ollama">Ollama (Local / Offline)</option>
-          </select>
+          />
         </div>
       </section>
 
@@ -424,14 +425,13 @@ export const SettingAssistant: React.FC = () => {
               <div className="row-label">Model</div>
             </div>
             <div className="settings-model-controls">
-              <select
+              <SettingSelect
                 value={selectedModelFor('deepseek')}
-                onChange={(e) => selectCloudModel('deepseek', e.target.value)}
-                className="settings-select"
+                ariaLabel="DeepSeek Model"
+                options={modelsFor('deepseek').map((model) => ({ value: model.id, label: model.name }))}
+                onChange={(val) => selectCloudModel('deepseek', val)}
                 disabled={!modelsFor('deepseek').length}
-              >
-                {modelsFor('deepseek').map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
-              </select>
+              />
               <button
                 type="button"
                 onClick={() => fetchCloudModels('deepseek', settings.deepSeekKey || '')}
@@ -477,9 +477,13 @@ export const SettingAssistant: React.FC = () => {
           <div className="settings-row">
             <div className="row-info"><div className="row-label">Model</div></div>
             <div className="settings-model-controls">
-              <select className="settings-select" value={selectedModelFor('openai')} onChange={(e) => selectCloudModel('openai', e.target.value)} disabled={!modelsFor('openai').length}>
-                {modelsFor('openai').map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
-              </select>
+              <SettingSelect
+                value={selectedModelFor('openai')}
+                ariaLabel="OpenAI Model"
+                options={modelsFor('openai').map((model) => ({ value: model.id, label: model.name }))}
+                onChange={(val) => selectCloudModel('openai', val)}
+                disabled={!modelsFor('openai').length}
+              />
               <button
                 type="button"
                 onClick={() => fetchCloudModels('openai', settings.openaiKey || '')}
@@ -525,9 +529,13 @@ export const SettingAssistant: React.FC = () => {
           <div className="settings-row">
             <div className="row-info"><div className="row-label">Model</div></div>
             <div className="settings-model-controls">
-              <select className="settings-select" value={selectedModelFor('anthropic')} onChange={(e) => selectCloudModel('anthropic', e.target.value)} disabled={!modelsFor('anthropic').length}>
-                {modelsFor('anthropic').map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
-              </select>
+              <SettingSelect
+                value={selectedModelFor('anthropic')}
+                ariaLabel="Anthropic Model"
+                options={modelsFor('anthropic').map((model) => ({ value: model.id, label: model.name }))}
+                onChange={(val) => selectCloudModel('anthropic', val)}
+                disabled={!modelsFor('anthropic').length}
+              />
               <button
                 type="button"
                 onClick={() => fetchCloudModels('anthropic', settings.anthropicKey || '')}
@@ -707,9 +715,9 @@ export const SettingAssistant: React.FC = () => {
         )
       })()}
 
-      {/* Local Features */}
+      {/* Local & Voice Features */}
       <section style={{ marginTop: '32px' }}>
-        <h3>Local Features</h3>
+        <h3>Local &amp; Voice Features</h3>
         <div className="settings-row">
           <div className="row-info">
             <div className="row-label">Smart Search (learns as you write)</div>
@@ -718,6 +726,16 @@ export const SettingAssistant: React.FC = () => {
           <Toggle
             checked={settings.enableLocalAI ?? true}
             onChange={(e) => updateSetting('enableLocalAI', e.target.checked)}
+          />
+        </div>
+        <div className="settings-row">
+          <div className="row-info">
+            <div className="row-label">Review Voice in Composer</div>
+            <div className="row-hint">When ON, formatted voice transcripts are inserted into the Composer to review. When OFF, they send directly to AI.</div>
+          </div>
+          <Toggle
+            checked={!(settings.voiceAutoSend ?? false)}
+            onChange={(e) => updateSetting('voiceAutoSend', !e.target.checked)}
           />
         </div>
       </section>

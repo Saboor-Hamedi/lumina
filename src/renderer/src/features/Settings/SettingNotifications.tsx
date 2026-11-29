@@ -1,7 +1,17 @@
 import React, { useCallback } from 'react'
 import { Bell } from 'lucide-react'
-import { useSettingsStore, type NotificationPosition } from '../../core/store/SettingStore'
+import {
+  useSettingsStore,
+  type NotificationPosition,
+  type NotificationDuration
+} from '../../core/store/SettingStore'
 import Toggle from '../../components/toggle'
+
+const DURATION_OPTIONS: Array<{ id: NotificationDuration; label: string; hint: string }> = [
+  { id: 'short', label: 'Short', hint: '1.5s' },
+  { id: 'medium', label: 'Medium', hint: '3s' },
+  { id: 'long', label: 'Long', hint: '5s' }
+]
 
 const POSITION_OPTIONS: Array<{ id: NotificationPosition; label: string }> = [
   { id: 'top-left', label: 'Top Left' },
@@ -22,6 +32,7 @@ export const SettingNotifications: React.FC = () => {
 
   const enabled = settings.notificationsEnabled ?? true
   const position: NotificationPosition = settings.notificationPosition || 'bottom-center'
+  const duration: NotificationDuration = settings.notificationDuration || 'medium'
   const autoSave = settings.autoSave ?? true
   const notifyOnNoteSave = settings.notifyOnNoteSave ?? true
   const notifyOnSettingSave = settings.notifyOnSettingSave ?? true
@@ -73,6 +84,28 @@ export const SettingNotifications: React.FC = () => {
             checked={enabled}
             onChange={(e) => updateSetting('notificationsEnabled', e.target.checked)}
           />
+        </div>
+
+        <div className="settings-row" style={{ opacity: enabled ? 1 : 0.45, pointerEvents: enabled ? 'auto' : 'none' }}>
+          <div className="row-info">
+            <div className="row-label">Display Duration</div>
+            <div className="row-hint">How long each notification pill remains visible.</div>
+          </div>
+          <div className="settings-segmented-control" role="radiogroup" aria-label="Notification duration">
+            {DURATION_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                aria-checked={duration === opt.id}
+                className={`settings-segmented-btn${duration === opt.id ? ' active' : ''}`}
+                onClick={() => updateSetting('notificationDuration', opt.id)}
+              >
+                <span>{opt.label}</span>
+                <span className="settings-segmented-hint">{opt.hint}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -138,7 +171,7 @@ export const SettingNotifications: React.FC = () => {
         <div className="settings-row" style={{ opacity: enabled ? 1 : 0.45, pointerEvents: enabled ? 'auto' : 'none' }}>
           <div className="row-info">
             <div className="row-label">Save Notification</div>
-            <div className="row-hint">Show a notification when saving notes (Ctrl + S or Auto-Save).</div>
+            <div className="row-hint">Show a notification when saving notes with Ctrl + S.</div>
           </div>
           <Toggle
             checked={notifyOnNoteSave}

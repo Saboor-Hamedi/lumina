@@ -3,6 +3,8 @@ import { Decoration, type EditorView } from '@codemirror/view'
 import { computeMinimalChange } from './editorDiff'
 import { updateSearchHighlights } from './EditorExtensions'
 import { applyTableSearchHighlight, clearTableSearchHighlight } from '../../features/table/tableCell'
+import { getActiveShortcut, matchesShortcutEvent } from '../shortcuts/defaultShortcuts'
+import { useSettingsStore } from '../store/SettingStore'
 import type { Snippet } from './types'
 import type { ToastType } from '../notification'
 
@@ -82,11 +84,13 @@ export function useEditorEvents({
     }
 
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'f' && (e.ctrlKey || e.metaKey)) {
+      if ((window as any).__isRecordingShortcut) return
+      const customShortcuts = useSettingsStore.getState().settings?.shortcuts
+      if (matchesShortcutEvent(e, getActiveShortcut('findInNote', customShortcuts))) {
         e.preventDefault()
         setReplaceModeActive(false)
         setShowFindWidget(true)
-      } else if (e.key === 'h' && (e.ctrlKey || e.metaKey)) {
+      } else if (matchesShortcutEvent(e, getActiveShortcut('findAndReplace', customShortcuts))) {
         e.preventDefault()
         setReplaceModeActive(true)
         setShowFindWidget(true)

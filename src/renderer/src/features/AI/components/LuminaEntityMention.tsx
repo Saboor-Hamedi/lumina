@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Folder,
   FileText,
@@ -235,9 +236,62 @@ export const LuminaEntityMention: React.FC<LuminaEntityMentionProps> = React.mem
       return `Open ${typeLabel.toLowerCase()}: ${entity.relativePath || cleanDisplay}`
     }, [entity, cleanDisplay])
 
+    const [hoverCoords, setHoverCoords] = useState<{ top: number; left: number; above: boolean } | null>(null)
+    const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const chipRef = useRef<HTMLSpanElement | null>(null)
+
+    useEffect(() => {
+      return () => {
+        if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+      }
+    }, [])
+
+    const previewExcerpt = useMemo(() => {
+      if (!entity.exists) return ''
+      if (entity.type === 'folder') {
+        const count = typeof entity.childCount === 'number' ? entity.childCount : 0
+        return `${count} ${count === 1 ? 'item' : 'items'} in folder`
+      }
+      const rawCode = String(entity.snippet?.code || '').trim()
+      if (!rawCode) return ''
+      // Strip frontmatter & markdown noise for a crisp plain-text snippet
+      const stripped = rawCode
+        .replace(/^---[\s\S]*?---\s*/, '')
+        .replace(/[#*_`~>\[\]]+/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+      return stripped.length > 140 ? `${stripped.slice(0, 140).trim()}…` : stripped
+    }, [entity])
+
+    const handleMouseEnter = () => {
+      if (!entity.exists || variant !== 'inline') return
+      if (!previewExcerpt && !entity.relativePath) return
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = setTimeout(() => {
+        if (!chipRef.current) return
+        const rect = chipRef.current.getBoundingClientRect()
+        const above = rect.top > 130
+        const left = Math.max(12, Math.min(window.innerWidth - 260, rect.left))
+        setHoverCoords({
+          top: above ? rect.top - 8 : rect.bottom + 8,
+          left,
+          above
+        })
+      }, 280)
+    }
+
+    const handleMouseLeave = () => {
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current)
+        hoverTimerRef.current = null
+      }
+      setHoverCoords(null)
+    }
+
     const handleClick = (e: React.MouseEvent) => {
       e.preventDefault()
       e.stopPropagation()
+      handleMouseLeave()
       const freshEntity =
         !entity.exists && (target || labelText)
           ? resolveWorkspaceEntity(target || labelText, labelText || undefined, {
@@ -255,7 +309,9 @@ export const LuminaEntityMention: React.FC<LuminaEntityMentionProps> = React.mem
     const iconSize = entity.type === 'folder' ? 11 : 11.5
 
     return (
+      <>
       <span
+        ref={chipRef}
         className={[
           'mention-chip',
           'chat-wikilink-chip',
@@ -271,6 +327,8 @@ export const LuminaEntityMention: React.FC<LuminaEntityMentionProps> = React.mem
         data-entity-type={entity.type}
         data-entity-path={entity.relativePath}
         data-entity-resolved={String(entity.exists)}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
         onClick={handleClick}
         title={tooltipTitle}
         role="button"
@@ -292,6 +350,29 @@ export const LuminaEntityMention: React.FC<LuminaEntityMentionProps> = React.mem
           <span className="chat-entity-child-count">{entity.childCount}</span>
         )}
       </span>
+      {hoverCoords &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className={`chat-mention-preview-card${hoverCoords.above ? ' is-above' : ''}`}
+            style={{ top: `${hoverCoords.top}px`, left: `${hoverCoords.left}px` }}
+            role="tooltip"
+          >
+            <div className="chat-mention-preview-header">
+              <span className="chat-mention-preview-icon">{renderResolvedEntityIcon(entity, 13)}</span>
+              <span className="chat-mention-preview-title">{cleanDisplay}</span>
+              <span className="chat-mention-preview-type">{getEntityTypeLabel(entity.type)}</span>
+            </div>
+            {entity.relativePath && (
+              <div className="chat-mention-preview-path">{entity.relativePath}</div>
+            )}
+            {previewExcerpt && (
+              <div className="chat-mention-preview-excerpt">{previewExcerpt}</div>
+            )}
+          </div>,
+          document.body
+        )}
+      </>
     )
   }
 )

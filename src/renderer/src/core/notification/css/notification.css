@@ -1,32 +1,35 @@
 /* ============================================================================
-   Lumina Floating Pill Toast Notification (`notification.css`)
-   Minimal, configurable 6-position pill — crisp 1px border, zero bulky chrome.
+   Lumina Studio Toast Notification (`notification.css`)
+   10px Islands card — positioned cleanly under TabBar when anchored top,
+   soft-tinted status badge, hairline divider, and whisper-thin progress bar.
    ============================================================================ */
 
 .toast-notification {
   position: fixed;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 32px;
-  max-width: min(360px, calc(100vw - 32px));
-  padding: 0 10px 0 11px;
-  border-radius: 9999px;
+  gap: 8px;
+  height: 36px;
+  min-width: 156px;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 0 8px 0 9px;
+  border-radius: 10px;
   background: var(--bg-editor, var(--bg-surface));
   border: 1px solid var(--border-color, var(--border-subtle));
   color: var(--text-main);
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.28),
-    0 2px 6px rgba(0, 0, 0, 0.14),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 5%, transparent);
+    0 12px 32px rgba(0, 0, 0, 0.28),
+    0 2px 8px rgba(0, 0, 0, 0.14),
+    inset 0 1px 0 color-mix(in srgb, var(--text-main) 6%, transparent);
+  overflow: hidden;
   z-index: 999999;
   user-select: none;
   box-sizing: border-box;
 }
 
-/* 6 Configurable Positions */
+/* 6 Configurable Positions — Top positions sit cleanly below TitleBar (36px) + TabBar (33px) */
 .toast-pos-bottom-center {
-  bottom: 40px;
+  bottom: 42px;
   left: 50%;
   transform: translateX(-50%);
   animation: toastBottomCenterIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -37,7 +40,7 @@
 }
 
 .toast-pos-bottom-left {
-  bottom: 40px;
+  bottom: 42px;
   left: 16px;
   animation: toastBottomEdgeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -47,7 +50,7 @@
 }
 
 .toast-pos-bottom-right {
-  bottom: 40px;
+  bottom: 42px;
   right: 16px;
   animation: toastBottomEdgeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -57,7 +60,7 @@
 }
 
 .toast-pos-top-center {
-  top: 44px;
+  top: 78px;
   left: 50%;
   transform: translateX(-50%);
   animation: toastTopCenterIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -68,7 +71,7 @@
 }
 
 .toast-pos-top-left {
-  top: 44px;
+  top: 78px;
   left: 16px;
   animation: toastTopEdgeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -78,7 +81,7 @@
 }
 
 .toast-pos-top-right {
-  top: 44px;
+  top: 78px;
   right: 16px;
   animation: toastTopEdgeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -88,49 +91,53 @@
 }
 
 @keyframes toastBottomCenterIn {
-  from { opacity: 0; transform: translate(-50%, 12px) scale(0.94); }
+  from { opacity: 0; transform: translate(-50%, 12px) scale(0.95); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
 @keyframes toastBottomCenterOut {
   from { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  to { opacity: 0; transform: translate(-50%, 8px) scale(0.95); }
+  to { opacity: 0; transform: translate(-50%, 8px) scale(0.96); }
 }
 
 @keyframes toastBottomEdgeIn {
-  from { opacity: 0; transform: translateY(12px) scale(0.94); }
+  from { opacity: 0; transform: translateY(12px) scale(0.95); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes toastBottomEdgeOut {
   from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; transform: translateY(8px) scale(0.95); }
+  to { opacity: 0; transform: translateY(8px) scale(0.96); }
 }
 
 @keyframes toastTopCenterIn {
-  from { opacity: 0; transform: translate(-50%, -12px) scale(0.94); }
+  from { opacity: 0; transform: translate(-50%, -12px) scale(0.95); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 
 @keyframes toastTopCenterOut {
   from { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  to { opacity: 0; transform: translate(-50%, -8px) scale(0.95); }
+  to { opacity: 0; transform: translate(-50%, -8px) scale(0.96); }
 }
 
 @keyframes toastTopEdgeIn {
-  from { opacity: 0; transform: translateY(-12px) scale(0.94); }
+  from { opacity: 0; transform: translateY(-12px) scale(0.95); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @keyframes toastTopEdgeOut {
   from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; transform: translateY(-8px) scale(0.95); }
+  to { opacity: 0; transform: translateY(-8px) scale(0.96); }
 }
 
+/* Soft-Tinted Circular Status Badge */
 .toast-status-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
   flex-shrink: 0;
   animation: toastIconPop 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -141,25 +148,31 @@
 }
 
 .toast-success .toast-status-icon {
+  background: rgba(34, 197, 94, 0.14);
   color: #22c55e;
 }
 
 .toast-error .toast-status-icon {
+  background: rgba(239, 68, 68, 0.14);
   color: #ef4444;
 }
 
 .toast-warning .toast-status-icon {
+  background: rgba(245, 158, 11, 0.14);
   color: #f59e0b;
 }
 
 .toast-info .toast-status-icon {
+  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
   color: var(--text-accent);
 }
 
 .toast-message {
+  flex: 1;
+  min-width: 0;
   font-size: 12px;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.2;
   color: var(--text-main);
   white-space: nowrap;
   overflow: hidden;
@@ -170,12 +183,11 @@
 .toast-action-btn {
   display: inline-flex;
   align-items: center;
-  height: 20px;
+  height: 22px;
   padding: 0 8px;
-  margin-left: 2px;
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--text-accent) 32%, transparent);
-  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--text-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--text-accent) 12%, transparent);
   color: var(--text-accent);
   font-size: 11px;
   font-weight: 600;
@@ -189,16 +201,22 @@
   color: var(--bg-surface);
 }
 
+.toast-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--border-dim, var(--border-color));
+  flex-shrink: 0;
+}
+
 .toast-close-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   padding: 0;
-  margin-left: 1px;
   border: none;
-  border-radius: 9999px;
+  border-radius: 6px;
   background: transparent;
   color: var(--text-faint);
   cursor: pointer;
@@ -209,4 +227,38 @@
 .toast-close-btn:hover {
   background: var(--bg-hover);
   color: var(--text-main);
+}
+
+/* Whisper-Thin Animated Progress Bar */
+.toast-progress-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  transform-origin: left center;
+  opacity: 0.65;
+  animation: toastProgressShrink var(--toast-duration, 3000ms) linear forwards;
+  pointer-events: none;
+}
+
+.toast-success .toast-progress-bar {
+  background: #22c55e;
+}
+
+.toast-error .toast-progress-bar {
+  background: #ef4444;
+}
+
+.toast-warning .toast-progress-bar {
+  background: #f59e0b;
+}
+
+.toast-info .toast-progress-bar {
+  background: var(--text-accent);
+}
+
+@keyframes toastProgressShrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }

@@ -1,5 +1,5 @@
 import React, { useMemo, useEffect, useState } from 'react'
-import { CornerDownLeft, X } from 'lucide-react'
+import { CornerDownLeft } from 'lucide-react'
 import { PulseLoader } from '../../components/PulseLoader'
 import { useVoice } from './hooks/Voice'
 import { voiceService } from './hooks/Services'
@@ -70,10 +70,28 @@ export const VoiceCapsule: React.FC = () => {
         return
       }
 
+      if (visibleEditor) {
+        const rect = visibleEditor.getBoundingClientRect()
+        const centerX = Math.max(
+          80,
+          Math.min(window.innerWidth - 80, Math.round(rect.left + rect.width / 2))
+        )
+        const rawBottom = Math.round(window.innerHeight - rect.bottom + 20)
+        const bottomPx = Math.max(48, Math.min(window.innerHeight - 44, rawBottom))
+        setIsDockedComposer(false)
+        setAnchorStyle({
+          left: `${centerX}px`,
+          bottom: `${bottomPx}px`,
+          top: 'auto',
+          transform: 'translateX(-50%)'
+        })
+        return
+      }
+
       setIsDockedComposer(false)
       setAnchorStyle({
         left: '50%',
-        bottom: '42px',
+        bottom: '48px',
         top: 'auto',
         transform: 'translateX(-50%)'
       })
@@ -147,12 +165,6 @@ export const VoiceCapsule: React.FC = () => {
     }
   }
 
-  const handleCancel = (e: React.MouseEvent<HTMLElement>): void => {
-    e?.preventDefault?.()
-    e?.stopPropagation?.()
-    cancelRecording()
-  }
-
   // 5 sleek visualizer bars that dance to voice
   const bars = useMemo(() => [0.4, 0.75, 1.0, 0.75, 0.4], [])
 
@@ -200,29 +212,11 @@ export const VoiceCapsule: React.FC = () => {
             >
               <CornerDownLeft size={10} />
             </button>
-            <button
-              type="button"
-              className="voice-capsule-cancel-btn"
-              onClick={handleCancel}
-              aria-label="Cancel recording"
-              title="Cancel (Esc)"
-            >
-              <X size={10} />
-            </button>
           </>
         ) : (
           <div className="voice-capsule-loading">
             <PulseLoader size="xs" inline delayMs={0} message="" />
             <span className="voice-capsule-loading-text">Transcribing...</span>
-            <button
-              type="button"
-              className="voice-capsule-cancel-btn"
-              onClick={handleCancel}
-              aria-label="Cancel transcription"
-              title="Cancel (Esc)"
-            >
-              <X size={10} />
-            </button>
           </div>
         )}
       </div>

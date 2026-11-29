@@ -1,9 +1,11 @@
 import { useEffect, useRef, RefObject } from 'react'
+import { useSettingStore } from '../../../core/store/SettingStore'
 
 export interface UseComposerVoiceProps {
   input: string
   setInput: (value: string | ((prev: string) => string)) => void
   textareaRef: RefObject<HTMLTextAreaElement | null>
+  onAutoSend?: (finalText: string) => void
 }
 
 interface VoiceCustomEventDetail {
@@ -18,14 +20,17 @@ interface VoiceCustomEventDetail {
 export const useComposerVoice = ({
   input,
   setInput,
-  textareaRef
+  textareaRef,
+  onAutoSend
 }: UseComposerVoiceProps): void => {
   const baselineInputRef = useRef<string | null>(null)
   const latestInputRef = useRef<string>(input)
+  const onAutoSendRef = useRef(onAutoSend)
   const pendingWordsRef = useRef<string[]>([])
   const typingTimerRef = useRef<number | null>(null)
 
   latestInputRef.current = input
+  onAutoSendRef.current = onAutoSend
 
   useEffect(() => {
     const clearTypingTimer = () => {
@@ -107,6 +112,15 @@ export const useComposerVoice = ({
       if (!text) return
 
       baselineInputRef.current = null
+      const voiceAutoSend = useSettingStore.getState().settings.voiceAutoSend === true
+      if (voiceAutoSend && onAutoSendRef.current) {
+        const existing = latestInputRef.current.trim()
+        const combined = existing ? `${existing} ${text}` : text
+        setInput('')
+        onAutoSendRef.current(combined)
+        return
+      }
+
       const words = text.split(/\s+/).filter(Boolean)
       if (words.length === 0) return
 

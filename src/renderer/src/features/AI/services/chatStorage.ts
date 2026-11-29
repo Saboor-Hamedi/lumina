@@ -169,50 +169,211 @@ export const deleteChatSession = async (
   }
 }
 
-export const generateSmartChatTitle = (rawPrompt: string): string => {
-  if (!rawPrompt || typeof rawPrompt !== 'string') return 'New Chat'
+const GREETING_WORDS = new Set([
+  'hi',
+  'hey',
+  'hello',
+  'helo',
+  'hii',
+  'hiii',
+  'yo',
+  'sup',
+  'hola',
+  'salam',
+  'salaam',
+  'greetings',
+  'lumina',
+  'ai',
+  'there',
+  'ok',
+  'okay',
+  'k',
+  'kk',
+  'yes',
+  'no',
+  'yep',
+  'nope',
+  'sure',
+  'thanks',
+  'thank',
+  'you',
+  'thx',
+  'ty',
+  'test',
+  'testing',
+  'ping',
+  'good',
+  'morning',
+  'afternoon',
+  'evening',
+  'night',
+  'how',
+  'are',
+  'u',
+  'whats',
+  'up',
+  'please'
+])
 
-  let text = rawPrompt
-    // Remove code blocks and backticks
-    .replace(/```[\s\S]*?```/g, '')
+/**
+ * Returns true if a title or prompt is just a greeting/filler (e.g., "Hello", "Hello hello hello", "Hi Lumina", "New Chat").
+ */
+export const isGenericChatTitle = (raw?: string | null): boolean => {
+  if (!raw || typeof raw !== 'string') return true
+  const trimmed = raw.trim()
+  if (!trimmed || trimmed.toLowerCase() === 'new chat') return true
+  const words = trimmed
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+  if (words.length === 0) return true
+  // If every word is a greeting/filler word (e.g. "hello hello hello", "hi lumina how are you"), it's generic
+  return words.every((w) => GREETING_WORDS.has(w))
+}
+
+/**
+ * Extracts referenced workspace entities (PDFs, notes, folders, code files) from session messages.
+ */
+export const extractSessionEntities = (messages: ChatMessage[]): string[] => {
+  const found = new Set<string>()
+  const mentionBracketRe = /@\[([^\]]+)\]/g
+  const wikilinkRe = /\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g
+  const fileExtRe = /\b([A-Za-z0-9_\-./]+\.(?:pdf|md|canvas|ts|tsx|js|jsx|py|rs|json|csv|docx?|txt))\b/gi
+
+  for (const m of messages || []) {
+    const content = typeof m.content === 'string' ? m.content : ''
+    if (!content) continue
+
+    let match: RegExpExecArray | null
+    mentionBracketRe.lastIndex = 0
+    while ((match = mentionBracketRe.exec(content)) !== null) {
+      const name = match[1].trim()
+      if (name && name.length <= 80) found.add(name)
+      if (found.size >= 16) return Array.from(found)
+    }
+
+    wikilinkRe.lastIndex = 0
+    while ((match = wikilinkRe.exec(content)) !== null) {
+      const name = match[1].trim()
+      if (name && name.length <= 80) found.add(name)
+      if (found.size >= 16) return Array.from(found)
+    }
+
+    fileExtRe.lastIndex = 0
+    while ((match = fileExtRe.exec(content)) !== null) {
+      const name = match[1].trim()
+      if (name && name.length <= 80 && !name.includes('://')) found.add(name)
+      if (found.size >= 16) return Array.from(found)
+    }
+  }
+
+  return Array.from(found)
+}
+
+/**
+ * Builds a compact, token-efficient session memory digest of referenced files/PDFs
+ * and earlier conversation topics so Lumina catches up reliably across long or resumed sessions.
+ */
+export const buildSessionContextDigest = (
+  messages: ChatMessage[],
+  recentWindowSize = 12
+): { referencedEntities: string[]; contextSummary: string; searchIndex: string } => {
+  const referencedEntities = extractSessionEntities(messages)
+  const userMsgs = (messages || []).filter((m) => m.role === 'user' && typeof m.content === 'string' && m.content.trim())
+
+  const olderMessages =
+    messages.length > recentWindowSize ? messages.slice(0, messages.length - recentWindowSize) : []
+  const olderUserTopics = olderMessages
+    .filter((m) => m.role === 'user' && typeof m.content === 'string')
+    .map((m) => m.content.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim())
+    .filter((t) => t && !isGenericChatTitle(t))
+    .slice(-5)
+    .map((t) => (t.length > 90 ? `${t.slice(0, 90).trim()}…` : t))
+
+  const parts: string[] = []
+  if (referencedEntities.length > 0) {
+    parts.push(`Referenced files/PDFs in this session: ${referencedEntities.slice(0, 12).join(', ')}.`)
+  }
+  if (olderUserTopics.length > 0) {
+    parts.push(`Earlier topics discussed: ${olderUserTopics.map((t) => `"${t}"`).join('; ')}.`)
+  }
+
+  const contextSummary = parts.join(' ').slice(0, 650)
+
+  // Compact pre-built search index (title will be prepended by caller)
+  const searchChunks = [
+    ...referencedEntities,
+    ...userMsgs.slice(0, 8).map((m) => m.content.slice(0, 100))
+  ]
+  const searchIndex = searchChunks.join(' ').toLowerCase().replace(/\s+/g, ' ').slice(0, 600)
+
+  return { referencedEntities, contextSummary, searchIndex }
+}
+
+export const generateSmartChatTitle = (
+  rawPrompt: string,
+  messages?: ChatMessage[]
+): string => {
+  // If messages are provided and rawPrompt is a generic greeting, scan for the first substantive user prompt
+  let candidatePrompt = rawPrompt
+  if (Array.isArray(messages) && messages.length > 0 && isGenericChatTitle(candidatePrompt)) {
+    const substantive = messages.find(
+      (m) => m.role === 'user' && typeof m.content === 'string' && !isGenericChatTitle(m.content)
+    )
+    if (substantive?.content) {
+      candidatePrompt = substantive.content
+    }
+  }
+
+  if (!candidatePrompt || typeof candidatePrompt !== 'string') return 'New Chat'
+  if (isGenericChatTitle(candidatePrompt)) return 'New Chat'
+
+  let text = candidatePrompt
+    // Remove code blocks and inline backticks
+    .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`([^`]+)`/g, '$1')
-    // Remove wikilinks brackets [[Title|Alias]] -> Alias or Title
+    // Unwrap @[Note Name] mentions cleanly
+    .replace(/@\[([^\]]+)\]/g, '$1')
+    // Unwrap wikilinks [[Title|Alias]] -> Alias or Title
     .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
-    // Remove @mentions symbol
+    // Remove @ prefix on bare mentions
     .replace(/@([a-zA-Z0-9_\-./]+)/g, '$1')
     // Remove URLs
     .replace(/https?:\/\/\S+/gi, '')
-    // Remove markdown headers and blockquotes
+    // Remove markdown headers, quotes, and list bullets
     .replace(/^[#>\-\s*]+/gm, '')
+    .replace(/\s+/g, ' ')
     .trim()
 
-  // Remove common conversational command prefixes
+  // Strip common conversational filler prefixes
   const prefixRegex =
-    /^(?:hey\s+(?:lumina|ai)\s*,?|hi\s+(?:lumina|ai)?\s*,?|hello\s*,?|please\s+|can\s+you\s+(?:please\s+)?|could\s+you\s+(?:please\s+)?|i\s+(?:want|need)\s+to\s+|help\s+me\s+(?:to\s+)?|tell\s+me\s+about\s+|explain\s+(?:to\s+me\s+)?(?:about\s+)?|what\s+is\s+(?:the\s+)?|what\s+are\s+(?:the\s+)?|how\s+to\s+|how\s+do\s+i\s+|write\s+(?:a\s+|an\s+)?|create\s+(?:a\s+|an\s+)?|make\s+(?:a\s+|an\s+)?|draft\s+(?:a\s+|an\s+)?|build\s+(?:a\s+|an\s+)?|go\s+create\s+(?:a\s+|an\s+)?|go\s+draft\s+(?:a\s+|an\s+)?)/i
+    /^(?:hey\s+(?:lumina|ai)\s*[,!.]?\s*|hi\s+(?:lumina|ai)?\s*[,!.]?\s*|hello\s+(?:lumina|ai)?\s*[,!.]?\s*|please\s+|can\s+you\s+(?:please\s+)?|could\s+you\s+(?:please\s+)?|would\s+you\s+(?:please\s+)?|i\s+(?:want|need)\s+(?:you\s+)?to\s+|help\s+me\s+(?:to\s+)?|tell\s+me\s+(?:about\s+)?|explain\s+(?:to\s+me\s+)?(?:about\s+)?|what\s+is\s+(?:the\s+)?|what\s+are\s+(?:the\s+)?|how\s+to\s+|how\s+do\s+i\s+|give\s+me\s+(?:a\s+|an\s+)?|show\s+me\s+(?:the\s+)?|write\s+(?:a\s+|an\s+)?|create\s+(?:a\s+|an\s+)?|make\s+(?:a\s+|an\s+)?|draft\s+(?:a\s+|an\s+)?|build\s+(?:a\s+|an\s+)?|go\s+create\s+(?:a\s+|an\s+)?|go\s+draft\s+(?:a\s+|an\s+)?)/i
 
   while (prefixRegex.test(text)) {
     text = text.replace(prefixRegex, '').trim()
   }
 
-  // Fallback if stripped everything
-  if (!text) {
-    text = rawPrompt.replace(/^[#>\-\s*]+/gm, '').trim()
+  // Strip trailing question/exclamation marks for cleaner sidebar readability
+  text = text.replace(/[?!.]+$/, '').trim()
+
+  // If stripping left nothing substantive, return 'New Chat' so a later turn can name it properly
+  if (!text || isGenericChatTitle(text)) {
+    return 'New Chat'
   }
 
   // Capitalize first character
-  if (text.length > 0) {
-    text = text.charAt(0).toUpperCase() + text.slice(1)
-  }
+  text = text.charAt(0).toUpperCase() + text.slice(1)
 
-  // Truncate cleanly at word boundary up to ~34 characters
-  const MAX_LEN = 34
+  // Truncate cleanly at word boundary up to 42 characters
+  const MAX_LEN = 42
   if (text.length > MAX_LEN) {
     const cut = text.slice(0, MAX_LEN)
     const lastSpace = cut.lastIndexOf(' ')
-    if (lastSpace > 16) {
-      text = cut.slice(0, lastSpace).trim() + '...'
+    if (lastSpace > 18) {
+      text = cut.slice(0, lastSpace).trim() + '…'
     } else {
-      text = cut.trim() + '...'
+      text = cut.trim() + '…'
     }
   }
 
@@ -228,7 +389,7 @@ export const renameChatSession = async (
   let updatedSession: ChatSession | null = null
   const updated = currentSessions.map((s) => {
     if (s.id === sessionId) {
-      updatedSession = { ...s, title: cleanTitle }
+      updatedSession = { ...s, title: cleanTitle, isAutoTitle: false }
       return updatedSession
     }
     return s
@@ -339,13 +500,31 @@ export const persistChatHistory = async (
   const newSessions = sessions.map((s) => {
     if (s.id === activeSessionId) {
       let title = s.title
-      if ((title === 'New Chat' || !title) && chatMessages.length > 0) {
-        const firstUserMsg = chatMessages.find((m) => m.role === 'user')
-        if (firstUserMsg && firstUserMsg.content) {
-          title = generateSmartChatTitle(firstUserMsg.content)
+      const canAutoUpgradeTitle =
+        s.isAutoTitle !== false && (!title || title === 'New Chat' || isGenericChatTitle(title))
+
+      if (canAutoUpgradeTitle && chatMessages.length > 0) {
+        const firstUserMsg = chatMessages.find((m) => m.role === 'user' && m.content)
+        const smartTitle = generateSmartChatTitle(firstUserMsg?.content || '', chatMessages)
+        if (smartTitle && smartTitle !== 'New Chat') {
+          title = smartTitle
         }
       }
-      updatedSession = { ...s, messages: chatMessages, title, timestamp: Date.now() }
+
+      const { referencedEntities, contextSummary, searchIndex } =
+        buildSessionContextDigest(chatMessages)
+
+      updatedSession = {
+        ...s,
+        messages: chatMessages,
+        title: title || 'New Chat',
+        isAutoTitle: s.isAutoTitle === false ? false : true,
+        referencedEntities,
+        contextSummary,
+        searchIndex: `${(title || '').toLowerCase()} ${searchIndex}`.trim(),
+        messageCount: chatMessages.length,
+        timestamp: Date.now()
+      }
       return updatedSession
     }
     return s

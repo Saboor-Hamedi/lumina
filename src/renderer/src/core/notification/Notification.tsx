@@ -23,6 +23,11 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
   const notificationPosition = useSettingStore(
     (s) => s.settings.notificationPosition || 'bottom-center'
   )
+  const notificationDuration = useSettingStore(
+    (s) => s.settings.notificationDuration || 'medium'
+  )
+  const durationMs =
+    notificationDuration === 'short' ? 1500 : notificationDuration === 'long' ? 4500 : 3000
   const [activeToast, setActiveToast] = useState<ToastItem | null>(toast || null)
   const [isVisible, setIsVisible] = useState<boolean>(Boolean(toast))
   const [isExiting, setIsExiting] = useState<boolean>(false)
@@ -81,9 +86,13 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
     }
   }
 
+  const effectiveDuration = activeToast.duration ?? durationMs
+  const progressDurationMs = Math.max(600, effectiveDuration - 160)
+
   return createPortal(
     <div
       className={`toast-notification toast-${activeToast.type || 'info'} toast-pos-${notificationPosition}${isExiting ? ' toast-exiting' : ''}`}
+      style={{ '--toast-duration': `${progressDurationMs}ms` } as React.CSSProperties}
       role="status"
       aria-live="polite"
     >
@@ -103,6 +112,7 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
           {activeToast.action.label}
         </button>
       )}
+      <span className="toast-divider" aria-hidden="true" />
       <button
         type="button"
         className="toast-close-btn"
@@ -111,6 +121,11 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
       >
         <X size={12} />
       </button>
+      <span
+        key={activeToast.id ?? `${activeToast.message}-${activeToast.type}`}
+        className="toast-progress-bar"
+        aria-hidden="true"
+      />
     </div>,
     document.body
   )

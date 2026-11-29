@@ -74,26 +74,15 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = memo(({ isHid
     if (isHidden) setIsOpen(false)
   }, [isHidden])
 
-  // Global keyboard shortcut (Ctrl/Cmd + Alt + W) and Command Palette event
+  // Global keyboard shortcut (customizable via Settings -> Shortcuts) and Command Palette event
   useEffect(() => {
     const handleToggleEvent = () => {
       if (isHidden || isSwitching) return
       setIsOpen((prev) => !prev)
     }
-    const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (isHidden || isSwitching) return
-      const isMod = e.ctrlKey || e.metaKey
-      if (isMod && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'w') {
-        e.preventDefault()
-        e.stopPropagation()
-        setIsOpen((prev) => !prev)
-      }
-    }
     window.addEventListener('toggle-workspace-switcher', handleToggleEvent)
-    window.addEventListener('keydown', handleGlobalKeyDown, true)
     return () => {
       window.removeEventListener('toggle-workspace-switcher', handleToggleEvent)
-      window.removeEventListener('keydown', handleGlobalKeyDown, true)
     }
   }, [isHidden, isSwitching])
 

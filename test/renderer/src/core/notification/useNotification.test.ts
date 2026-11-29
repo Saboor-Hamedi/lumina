@@ -26,10 +26,12 @@ describe('useNotification', () => {
       result.current.showToast('Test message', 'success')
     })
 
-    expect(result.current.toast).toEqual({
+    expect(result.current.toast).toMatchObject({
       message: 'Test message',
-      type: 'success'
+      type: 'success',
+      duration: 3000
     })
+    expect(typeof result.current.toast?.id).toBe('number')
   })
 
   it('should default to info type when not specified', () => {
