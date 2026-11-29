@@ -10,7 +10,8 @@ import {
   buildYouTubeEmbedUrl,
   extractYouTubeId,
   extractYouTubeStartSeconds,
-  isHttpUrl
+  isHttpUrl,
+  normalizeClickableUrl
 } from './urlParser'
 import { useSettingStore } from '../../core/store/SettingStore'
 import { resolveLinkCardSettings } from './linkCardConfig'
@@ -26,12 +27,13 @@ export function closeYouTubeModal(): void {
 }
 
 export function openExternalUrl(url: string): void {
-  if (!url || !isHttpUrl(url)) return
+  const normalized = normalizeClickableUrl(url)
+  if (!normalized) return
   const api = (window as any).api
   if (api?.openExternal) {
-    api.openExternal(url)
+    api.openExternal(normalized)
   } else if (typeof window !== 'undefined') {
-    window.open(url, '_blank', 'noopener,noreferrer')
+    window.open(normalized, '_blank', 'noopener,noreferrer')
   }
 }
 
@@ -42,7 +44,9 @@ export function openExternalUrl(url: string): void {
  * Falls back cleanly to `openWebModal` (iframe) or the system browser when unavailable.
  */
 export function openInLuminaBrowser(url: string, title?: string): void {
-  if (!url || !isHttpUrl(url)) return
+  const normalized = normalizeClickableUrl(url)
+  if (!normalized) return
+  url = normalized
   const api = (window as any).api
   if (!api?.openInAppBrowser || typeof document === 'undefined') {
     if (!openWebModal(url, title)) openExternalUrl(url)
@@ -52,7 +56,7 @@ export function openInLuminaBrowser(url: string, title?: string): void {
   closeYouTubeModal()
 
   const overlay = document.createElement('div')
-  overlay.className = 'yt-modal-overlay native-web-overlay image-lightbox-overlay'
+  overlay.className = 'yt-modal-overlay native-web-overlay'
   overlay.setAttribute('role', 'dialog')
   overlay.setAttribute('aria-modal', 'true')
   overlay.setAttribute('aria-label', title || 'Lumina Browser')
@@ -68,15 +72,13 @@ export function openInLuminaBrowser(url: string, title?: string): void {
       unlistenNative()
       unlistenNative = null
     }
-    overlay.classList.remove('show')
     window.removeEventListener('keydown', onKeyDown, true)
     window.removeEventListener('close-lightbox', closeModal)
+    // Remove overlay immediately so closing the native WebView never flashes a lingering backdrop
+    if (overlay.parentNode) overlay.parentNode.removeChild(overlay)
     if (!fromNative && api.closeInAppBrowser) {
       Promise.resolve(api.closeInAppBrowser()).catch(() => {})
     }
-    setTimeout(() => {
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay)
-    }, 160)
   }
 
   const closeModal = () => close(false)
@@ -317,12 +319,15 @@ export function openWebModal(url: string, title?: string): boolean {
  *   `openLinksInApp` is enabled), falling back to the iframe modal or system browser.
  */
 export function handleExternalLinkClick(url: string, title?: string): void {
-  if (!url || !isHttpUrl(url)) return
+  const normalized = normalizeClickableUrl(url)
+  if (!normalized) return
   const cfg = resolveLinkCardSettings(useSettingStore.getState().settings)
-  if (cfg.youtubeOpenInModal && extractYouTubeId(url) && openYouTubeModal(url, title)) return
-  if (cfg.openLinksInApp) {
-    openInLuminaBrowser(url, title)
+  if (cfg.youtubeOpenInModal && extractYouTubeId(normalized) && openYouTubeModal(normalized, title)) {
     return
   }
-  openExternalUrl(url)
+  if (cfg.openLinksInApp) {
+    openInLuminaBrowser(normalized, title)
+    return
+  }
+  openExternalUrl(normalized)
 }

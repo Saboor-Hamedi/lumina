@@ -239,6 +239,13 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
     ogImg.alt = ''
     ogImg.decoding = 'async'
     ogImg.loading = 'lazy'
+    ogImg.onload = () => {
+      const w = ogImg.naturalWidth
+      const h = ogImg.naturalHeight
+      if (w > 0 && h > 0 && (w < 260 || h < 160 || w / h < 1.25)) {
+        mediaSlot.classList.add('is-logo-media')
+      }
+    }
     ogImg.onerror = () => {
       mediaSlot.remove()
       card.classList.remove('has-media')

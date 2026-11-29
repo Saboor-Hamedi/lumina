@@ -16,7 +16,8 @@ import {
   formatDisplayUrl,
   getYouTubeFallbackThumbnailUrl,
   getYouTubeThumbnailUrl,
-  isHttpUrl
+  isHttpUrl,
+  normalizeClickableUrl
 } from './urlParser'
 import { fetchLinkMetadata, getCachedLinkMetadata } from './linkMetadata'
 import { createIconButton, LINK_ICONS, renderSiteIcon } from './linkIcons'
@@ -236,8 +237,9 @@ function resolveInlineLinkAtEvent(
     url = view.state.doc.sliceString(urlNode.from, urlNode.to)
   }
 
-  url = url.trim()
-  if (!isHttpUrl(url)) return null
+  const normalizedUrl = normalizeClickableUrl(url)
+  if (!normalizedUrl) return null
+  url = normalizedUrl
 
   const anchorEl = directLinkEl || target
   const label = (directLinkEl?.textContent || target.textContent || '').trim() || undefined
@@ -527,7 +529,7 @@ class InlineLinkHoverController {
     const openBtn = createIconButton(
       'lumina-link-card-action',
       LINK_ICONS.external,
-      'Open link',
+      'Open in system browser',
       () => {
         this.dismissImmediate()
         openExternalUrl(url)

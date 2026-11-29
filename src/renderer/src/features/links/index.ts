@@ -6,6 +6,7 @@ export {
   buildYouTubeEmbedUrl,
   getYouTubeThumbnailUrl,
   isHttpUrl,
+  normalizeClickableUrl,
   extractDomain,
   formatDisplayUrl,
   detectLinkPlatform,

@@ -149,6 +149,8 @@ export interface Settings {
 
   // Voice
   voiceAutoSend?: boolean
+  // Local Computer Access Permissions ('review' | 'default' | 'auto' | 'turbo')
+  localPermissions?: 'review' | 'default' | 'auto' | 'turbo'
 
   // Status Bar item visibility (VS Code-style). null = every item uses its default (visible).
   statusBarItems?: Record<string, boolean> | null

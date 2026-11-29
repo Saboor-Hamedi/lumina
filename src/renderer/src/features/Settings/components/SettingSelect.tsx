@@ -5,6 +5,7 @@ import { ChevronDown, Check } from 'lucide-react'
 export interface SettingSelectOption {
   value: string
   label: string
+  description?: string
 }
 
 export interface SettingSelectProps {
@@ -158,7 +159,14 @@ export const SettingSelect: React.FC<SettingSelectProps> = React.memo(
                       triggerRef.current?.focus()
                     }}
                   >
-                    <span className="settings-custom-select-item-label">{opt.label}</span>
+                    <span className="settings-custom-select-item-label" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '1px' }}>
+                      <span>{opt.label}</span>
+                      {opt.description && (
+                        <span style={{ fontSize: '10.5px', opacity: 0.65, fontWeight: 400, whiteSpace: 'normal', lineHeight: 1.3 }}>
+                          {opt.description}
+                        </span>
+                      )}
+                    </span>
                     {isSelected && <Check size={12} strokeWidth={2.5} className="settings-custom-select-check" />}
                   </button>
                 )

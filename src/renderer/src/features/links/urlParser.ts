@@ -86,6 +86,31 @@ export function isHttpUrl(rawUrl: string): boolean {
 }
 
 /**
+ * Normalizes a clickable link URL into a validated `http://` or `https://` URL.
+ * Supports both full URLs (`https://google.com`) and bare domain links written in Markdown
+ * (`[Google](google.com)` or `[Google](www.google.com/search)`), while rejecting non-HTTP
+ * schemes (`javascript:`, `mailto:`, `file:`) and relative note/anchor paths (`./foo`, `#sec`).
+ */
+export function normalizeClickableUrl(rawUrl: string): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null
+  const trimmed = rawUrl.trim()
+  if (!trimmed || trimmed.length > MAX_URL_LENGTH) return null
+  if (isHttpUrl(trimmed)) return trimmed
+  if (
+    /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ||
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('./') ||
+    trimmed.startsWith('../') ||
+    trimmed.startsWith('#') ||
+    /\s/.test(trimmed)
+  ) {
+    return null
+  }
+  const candidate = `https://${trimmed}`
+  return isHttpUrl(candidate) ? candidate : null
+}
+
+/**
  * Extracts the 11-character YouTube video ID from any valid standard YouTube URL:
  * - https://www.youtube.com/watch?v=VIDEO_ID
  * - https://youtu.be/VIDEO_ID

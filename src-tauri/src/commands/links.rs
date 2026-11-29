@@ -620,6 +620,7 @@ pub async fn open_in_app_browser(
                     let action = nav_url.path().trim_matches('/');
                     let handle = nav_app.clone();
                     if action == "external" {
+                        let _ = handle.emit_to("main", "lumina-browser:closed", ());
                         if let Some(win) = handle.get_webview_window(IN_APP_BROWSER_LABEL) {
                             if let Ok(curr) = win.url() {
                                 let s = curr.to_string();
@@ -630,6 +631,7 @@ pub async fn open_in_app_browser(
                             let _ = win.close();
                         }
                     } else if action == "close" {
+                        let _ = handle.emit_to("main", "lumina-browser:closed", ());
                         if let Some(win) = handle.get_webview_window(IN_APP_BROWSER_LABEL) {
                             let _ = win.close();
                         }

@@ -276,6 +276,97 @@ pub async fn save_demo_site(
     .await
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DemoSiteFileStat {
+    pub path: String,
+    pub lines: usize,
+    pub bytes: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DemoSiteFileWrittenResult {
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    pub path: String,
+    pub preview_url: String,
+    pub file_count: usize,
+    pub total_lines: usize,
+    pub total_bytes: usize,
+    pub files: Vec<DemoSiteFileStat>,
+}
+
+/// Incrementally writes a single file into `<workspace>/.lumina/sites/<slug>/`
+/// so AI models can build rich multi-file websites step-by-step (index.html -> styles.css -> app.js)
+/// without ever hitting single-call JSON payload truncation limits.
+#[tauri::command]
+pub async fn write_demo_site_file(
+    slug: String,
+    title: Option<String>,
+    description: Option<String>,
+    path: String,
+    content: String,
+) -> Result<DemoSiteFileWrittenResult, String> {
+    run_blocking(move || {
+        let clean_slug = sanitize_slug(&slug);
+        let site_dir = sites_root_dir().join(&clean_slug);
+        fs::create_dir_all(&site_dir)
+            .map_err(|e| format!("Failed to create site directory: {}", e))?;
+
+        let rel = sanitize_relative_path(&path)?;
+        let target = site_dir.join(&rel);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed to create parent dir: {}", e))?;
+        }
+        fs::write(&target, content.as_bytes())
+            .map_err(|e| format!("Failed to write {}: {}", path, e))?;
+
+        let mut entries = Vec::new();
+        collect_site_files_recursive(&site_dir, &site_dir, &mut entries)?;
+        entries.sort_by(|a, b| a.name.cmp(&b.name));
+
+        let mut files: Vec<DemoSiteFileStat> = Vec::with_capacity(entries.len());
+        let mut total_lines = 0usize;
+        let mut total_bytes = 0usize;
+        for e in entries {
+            if e.name == "site.json" {
+                continue;
+            }
+            let lines = if e.text.is_empty() { 0 } else { e.text.lines().count() };
+            let bytes = e.text.len();
+            total_lines += lines;
+            total_bytes += bytes;
+            files.push(DemoSiteFileStat {
+                path: e.name,
+                lines,
+                bytes,
+            });
+        }
+
+        let port = ensure_site_server()?;
+        let preview_url = format!("http://127.0.0.1:{}/{}/index.html", port, clean_slug);
+
+        Ok(DemoSiteFileWrittenResult {
+            slug: clean_slug.clone(),
+            title: title
+                .map(|t| t.trim().to_string())
+                .filter(|t| !t.is_empty())
+                .unwrap_or(clean_slug),
+            description: description.unwrap_or_default().trim().to_string(),
+            path: rel.to_string_lossy().replace('\\', "/"),
+            preview_url,
+            file_count: files.len(),
+            total_lines,
+            total_bytes,
+            files,
+        })
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn get_demo_site_preview_url(slug: String) -> Result<String, String> {
     run_blocking(move || {

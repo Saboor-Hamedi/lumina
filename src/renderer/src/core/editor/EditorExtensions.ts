@@ -18,7 +18,7 @@ import {
 } from '../code'
 // Media & Link Embed extensions
 import { imageDropExtension, imageWidgetExtension } from '../../features/media'
-import { handleExternalLinkClick, isHttpUrl, linkEmbedExtension } from '../../features/links'
+import { handleExternalLinkClick, linkEmbedExtension, normalizeClickableUrl } from '../../features/links'
 import { htmlWidgetExtension } from '../../features/Editor/extensions/htmlExtension'
 import { katexExtension } from '../../features/Editor/extensions/katexExtension'
 import { tagMentionExtension } from '../../features/Editor/extensions/tagMentionExtension'
@@ -629,8 +629,9 @@ export function useEditorExtensions({
       Prec.highest(
         tables({
           onLinkClick: (url: string) => {
-            if (isHttpUrl(url)) {
-              handleExternalLinkClick(url)
+            const normalized = normalizeClickableUrl(url)
+            if (normalized) {
+              handleExternalLinkClick(normalized)
             } else {
               handleTableLinkClick(url)
             }

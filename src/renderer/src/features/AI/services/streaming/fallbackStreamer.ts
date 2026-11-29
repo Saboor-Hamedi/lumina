@@ -85,13 +85,13 @@ export const runFallbackProviderStream = async ({
             isQuerying: false
           })
           specialBadges.push(`<lumina-index>\n${payload}\n</lumina-index>`)
-        } else if (toolName === 'createDemoWebsite') {
+        } else if (toolName === 'createDemoWebsite' || toolName === 'writeSiteFile') {
           const payload = JSON.stringify(
             result?.success === false
               ? { error: result?.error || 'Failed to build website', isBuilding: false }
               : {
                   slug: result?.slug || '',
-                  title: result?.title || 'Interactive Web Canvas',
+                  title: result?.title || 'Web Canvas',
                   description: result?.description || '',
                   fileCount: result?.fileCount ?? 1,
                   totalBytes: result?.totalBytes ?? 0,
@@ -100,7 +100,11 @@ export const runFallbackProviderStream = async ({
                   isBuilding: false
                 }
           )
-          specialBadges.push(`<lumina-site>\n${payload}\n</lumina-site>`)
+          // Replace existing <lumina-site> badge in-place so incremental writes stay a single card
+          const existingIdx = specialBadges.findIndex((b) => b.startsWith('<lumina-site>'))
+          const tag = `<lumina-site>\n${payload}\n</lumina-site>`
+          if (existingIdx >= 0) specialBadges[existingIdx] = tag
+          else specialBadges.push(tag)
         } else if (['saveMemory', 'updateMemory', 'forgetMemory', 'forgeMemory'].includes(toolName)) {
           if (result?.summary) {
             specialBadges.push(`<lumina-memory>\n${result.summary}\n</lumina-memory>`)

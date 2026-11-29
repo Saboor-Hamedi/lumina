@@ -86,6 +86,14 @@ export const getToolStatusDescription = (toolName: string, args: Record<string, 
       return `🌐 *Searching the web for "${args.query || '...'}"...*`
     case 'createDemoWebsite':
       return `🌐 *Building interactive Web Canvas '${args.title || 'website'}'...*`
+    case 'writeSiteFile':
+      return `🌐 *Writing ${args.path || 'website file'}...*`
+    case 'browseLocalFolder':
+      return `💻 *Browsing local path '${args.path || 'drives'}'...*`
+    case 'searchLocalDrive':
+      return `🔎 *Searching '${args.root || 'local drive'}' for "${args.query || '...'}"...*`
+    case 'readLocalFile':
+      return `📄 *Reading local file '${args.path || '...'}'...*`
     default:
       return `⚙️ *Working on ${toolName}...*`
   }
@@ -107,6 +115,8 @@ export const getToolInputStartStatus = (toolName?: string): string => {
       return 'Searching the web...'
     case 'createDemoWebsite':
       return 'Building interactive Web Canvas...'
+    case 'writeSiteFile':
+      return 'Writing website file...'
     case 'createFolder':
       return 'Planning folder creation...'
     case 'createFile':

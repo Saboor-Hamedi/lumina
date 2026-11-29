@@ -8,6 +8,7 @@ import { useComposerTextarea } from './hooks/useComposerTextarea'
 import { useComposerVoice } from './hooks/useComposerVoice'
 import { useComposerAutocomplete } from './hooks/useComposerAutocomplete'
 import { getEntityIconForTarget } from './components/LuminaEntityMention'
+import { LocalPermissionBanner, LocalPermissionDropdown } from '../localAccess'
 import { getAIMode } from './modes'
 import './css/composer.css'
 
@@ -348,6 +349,8 @@ export const Composer: React.FC<ComposerProps> = ({
         </Suspense>
       )}
 
+      <LocalPermissionBanner />
+
       <div
         ref={composerCardRef}
         className={`composer-card ${isDragOver ? 'is-drag-over' : ''}`}
@@ -475,12 +478,7 @@ export const Composer: React.FC<ComposerProps> = ({
               </button>
             </ToolTip>
 
-            <ToolTip text="Change AI model" position="top">
-              <button className="model-pill" onClick={toggleProvider}>
-                <span className="model-pill-name">{getProviderLabel()}</span>
-                <ChevronDown size={10} className="model-pill-chevron" />
-              </button>
-            </ToolTip>
+            <LocalPermissionDropdown />
           </div>
 
           <div className="composer-right">

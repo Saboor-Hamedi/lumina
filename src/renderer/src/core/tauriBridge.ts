@@ -440,12 +440,55 @@ export function initTauriBridge(): void {
         fileCount: number
         folderPath: string
       }>('save_demo_site', payload),
+    writeDemoSiteFile: (payload: {
+      slug: string
+      title?: string
+      description?: string
+      path: string
+      content: string
+    }) =>
+      invoke<{
+        slug: string
+        title: string
+        description: string
+        path: string
+        previewUrl: string
+        fileCount: number
+        totalLines: number
+        totalBytes: number
+        files: Array<{ path: string; lines: number; bytes: number }>
+      }>('write_demo_site_file', payload),
     getDemoSitePreviewUrl: (slug: string) =>
       invoke<string>('get_demo_site_preview_url', { slug }),
     readDemoSiteFiles: (slug: string) =>
       invoke<Array<{ name: string; text: string }>>('read_demo_site_files', { slug }),
     openDemoSiteFolder: (slug: string) =>
       invoke('open_demo_site_folder', { slug }),
+    localListDrives: () => invoke<string[]>('local_list_drives'),
+    localListDir: (path: string, maxEntries?: number) =>
+      invoke<{
+        path: string
+        entries: Array<{ name: string; path: string; isDir: boolean; size: number; modifiedMs: number }>
+        truncated: boolean
+        totalEntries: number
+      }>('local_list_dir', { path, maxEntries }),
+    localSearchFiles: (root: string, query: string, maxResults?: number, maxDepth?: number) =>
+      invoke<{
+        root: string
+        query: string
+        matches: Array<{ name: string; path: string; isDir: boolean; size: number; modifiedMs: number }>
+        truncated: boolean
+        scannedDirs: number
+      }>('local_search_files', { root, query, maxResults, maxDepth }),
+    localReadFile: (path: string, maxBytes?: number) =>
+      invoke<{
+        path: string
+        content: string
+        totalBytes: number
+        truncated: boolean
+      }>('local_read_file', { path, maxBytes }),
+    localOpenFile: (path: string) => invoke<void>('local_open_file', { path }),
+    localRevealInFolder: (path: string) => invoke<void>('local_reveal_in_folder', { path }),
     downloadDemoSiteZip: async (slug: string) => {
       const entries = await invoke<Array<{ name: string; text: string }>>('read_demo_site_files', {
         slug

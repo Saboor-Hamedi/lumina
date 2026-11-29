@@ -33,6 +33,7 @@ export interface SiteBadgeData {
   totalBytes?: number
   totalLines?: number
   files?: SiteFileMeta[]
+  activeFile?: string
   bytes?: number
   isBuilding?: boolean
   error?: string
@@ -141,6 +142,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
             totalBytes: typeof parsed.totalBytes === 'number' ? parsed.totalBytes : undefined,
             totalLines: typeof parsed.totalLines === 'number' ? parsed.totalLines : undefined,
             files: Array.isArray(parsed.files) ? parsed.files : undefined,
+            activeFile: typeof parsed.activeFile === 'string' ? parsed.activeFile : undefined,
             bytes: typeof parsed.bytes === 'number' ? parsed.bytes : undefined,
             isBuilding: Boolean(parsed.isBuilding),
             error: typeof parsed.error === 'string' ? parsed.error : undefined
@@ -152,7 +154,9 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
       return { isBuilding: isStreaming, title: 'Web Canvas' }
     }, [content, isStreaming])
 
-    const isBuilding = Boolean(data.isBuilding)
+    // Never leave a spinning loader after the stream stops or is cancelled by the user
+    const isBuilding = Boolean(data.isBuilding && isStreaming)
+    const wasStoppedIncomplete = Boolean(data.isBuilding && !isStreaming && !data.slug)
     const hasError = Boolean(data.error)
 
     // Reset cached files & restore any still-valid 24h share link if slug changes
@@ -321,8 +325,10 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
     }
 
     const statsText = useMemo(() => {
+      if (wasStoppedIncomplete) return 'Stopped'
       if (isBuilding) {
         const kb = formatSize(data.bytes)
+        if (data.activeFile) return kb ? `Writing ${data.activeFile} · ${kb}` : `Writing ${data.activeFile}...`
         return kb ? `Building · ${kb}` : 'Building...'
       }
       const parts: string[] = []
@@ -333,7 +339,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
         parts.push(`${data.totalLines} lines`)
       }
       return parts.join(' · ')
-    }, [isBuilding, data.bytes, data.fileCount, data.totalLines])
+    }, [wasStoppedIncomplete, isBuilding, data.activeFile, data.bytes, data.fileCount, data.totalLines])
 
     return (
       <div
@@ -439,6 +445,30 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
             </div>
           )}
         </div>
+
+        {isBuilding && ((data.files && data.files.length > 0) || data.activeFile) && (
+          <div className="lumina-site-progress-list">
+            {(data.files || []).map((f) => (
+              <div key={f.path} className="lumina-site-progress-item is-done">
+                <Check size={10} className="lumina-site-progress-check" />
+                <span className="lumina-site-progress-name">{f.path}</span>
+                {typeof f.lines === 'number' && f.lines > 0 && (
+                  <span className="lumina-site-progress-meta">{f.lines} lines</span>
+                )}
+              </div>
+            ))}
+            {data.activeFile &&
+              !(data.files || []).some((f) => f.path === data.activeFile) && (
+                <div className="lumina-site-progress-item is-active">
+                  <Loader2 size={10} className="is-spinning" />
+                  <span className="lumina-site-progress-name">{data.activeFile}</span>
+                  {data.bytes ? (
+                    <span className="lumina-site-progress-meta">{formatSize(data.bytes)}</span>
+                  ) : null}
+                </div>
+              )}
+          </div>
+        )}
 
         {sharedLink && !isBuilding && !hasError && (
           <div className="lumina-site-share-bar">

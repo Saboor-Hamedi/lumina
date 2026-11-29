@@ -62,9 +62,14 @@
 }
 
 .lumina-link-wrapper.cols-2 .lumina-link-card-media,
-.lumina-link-wrapper.cols-3 .lumina-link-card-media {
+.lumina-link-wrapper.cols-3 .lumina-link-card-media,
+.lumina-link-wrapper.cols-2 .lumina-link-card-media.is-logo-media,
+.lumina-link-wrapper.cols-3 .lumina-link-card-media.is-logo-media,
+.lumina-link-wrapper.cols-2 .lumina-link-card-media.is-yt-media,
+.lumina-link-wrapper.cols-3 .lumina-link-card-media.is-yt-media {
   width: 100%;
   min-width: 0;
+  max-width: none;
   height: auto;
   aspect-ratio: 16 / 9;
   border-left: none;

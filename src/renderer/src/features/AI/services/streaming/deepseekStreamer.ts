@@ -140,6 +140,51 @@ export const runDeepSeekStream = async ({
     }
   }
 
+  const getOrCreateSiteSegment = () => {
+    let siteSeg = timeline.slice().reverse().find((s) => s.type === 'site')
+    if (!siteSeg) {
+      siteSeg = {
+        type: 'site',
+        toolName: 'writeSiteFile',
+        content: '',
+        isExecuting: true,
+        siteState: {
+          slug: '',
+          title: 'Web Canvas',
+          description: '',
+          fileCount: 0,
+          totalLines: 0,
+          totalBytes: 0,
+          files: [] as Array<{ path: string; lines?: number; bytes?: number }>,
+          activeFile: '',
+          activeBytes: 0,
+          isBuilding: true,
+          error: undefined as string | undefined
+        }
+      }
+      timeline.push(siteSeg)
+    }
+    return siteSeg
+  }
+
+  const syncSiteSegmentContent = (siteSeg: any) => {
+    const st = siteSeg.siteState
+    if (!st) return
+    siteSeg.content = JSON.stringify({
+      slug: st.slug || undefined,
+      title: st.title || 'Web Canvas',
+      description: st.description || undefined,
+      fileCount: st.fileCount || st.files?.length || 0,
+      totalLines: st.totalLines || 0,
+      totalBytes: st.totalBytes || 0,
+      files: st.files || [],
+      activeFile: st.activeFile || undefined,
+      bytes: st.activeBytes || 0,
+      isBuilding: Boolean(st.isBuilding),
+      error: st.error || undefined
+    })
+  }
+
   const getOrCreateThinkSegment = () => {
     let thinkSeg = timeline.find((s) => s.type === 'think')
     if (!thinkSeg) {
@@ -210,7 +255,8 @@ export const runDeepSeekStream = async ({
       const isAuditTool = streamingToolName === 'auditWikilinks'
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(streamingToolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(streamingToolName)
-      const isSiteTool = streamingToolName === 'createDemoWebsite'
+      const isSiteTool =
+        streamingToolName === 'createDemoWebsite' || streamingToolName === 'writeSiteFile'
       if (isMemoryTool) {
         timeline.push({
           type: 'memory',
@@ -241,12 +287,14 @@ export const runDeepSeekStream = async ({
         })
       } else if (isSiteTool) {
         lastSiteProgressAt = Date.now()
-        timeline.push({
-          type: 'site',
-          toolName: streamingToolName,
-          content: JSON.stringify({ isBuilding: true, title: 'Interactive Web Canvas', bytes: 0 }),
-          isExecuting: true
-        })
+        const siteSeg = getOrCreateSiteSegment()
+        siteSeg.toolName = streamingToolName
+        siteSeg.isExecuting = true
+        siteSeg.siteState.isBuilding = true
+        siteSeg.siteState.error = undefined
+        siteSeg.siteState.activeFile = ''
+        siteSeg.siteState.activeBytes = 0
+        syncSiteSegmentContent(siteSeg)
       } else {
         timeline.push({
           type: 'activity',
@@ -272,21 +320,21 @@ export const runDeepSeekStream = async ({
         const extractedPath = pathMatch ? pathMatch[1] : ''
         const currentTarget = extractedTitle || extractedPath
 
-        if (streamingToolName === 'createDemoWebsite') {
+        if (streamingToolName === 'createDemoWebsite' || streamingToolName === 'writeSiteFile') {
           const now = Date.now()
           if (now - lastSiteProgressAt >= 250) {
             lastSiteProgressAt = now
-            const siteSeg = timeline.slice().reverse().find((s) => s.type === 'site' && s.isExecuting)
-            if (siteSeg) {
-              const titleText = extractedTitle || 'Interactive Web Canvas'
-              siteSeg.content = JSON.stringify({
-                isBuilding: true,
-                title: titleText,
-                bytes: streamingArgsRaw.length
-              })
-              updateDisplay(false)
-              onThinkingStatusUpdate(`Building "${titleText}" (${(streamingArgsRaw.length / 1024).toFixed(1)} KB)...`)
-            }
+            const siteSeg = getOrCreateSiteSegment()
+            if (extractedTitle) siteSeg.siteState.title = extractedTitle
+            if (extractedPath) siteSeg.siteState.activeFile = extractedPath
+            siteSeg.siteState.activeBytes = streamingArgsRaw.length
+            siteSeg.siteState.isBuilding = true
+            syncSiteSegmentContent(siteSeg)
+            updateDisplay(false)
+            const fileLabel = extractedPath || extractedTitle || 'website'
+            onThinkingStatusUpdate(
+              `Writing ${fileLabel} (${(streamingArgsRaw.length / 1024).toFixed(1)} KB)...`
+            )
           }
         } else if (currentTarget && currentTarget !== recordedTarget) {
           recordedTarget = currentTarget
@@ -314,7 +362,8 @@ export const runDeepSeekStream = async ({
       const isAuditTool = chunk.toolName === 'auditWikilinks'
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(chunk.toolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(chunk.toolName)
-      const isSiteTool = chunk.toolName === 'createDemoWebsite'
+      const isSiteTool =
+        chunk.toolName === 'createDemoWebsite' || chunk.toolName === 'writeSiteFile'
 
       let targetSeg = timeline.slice().reverse().find(
         (s) =>
@@ -347,11 +396,13 @@ export const runDeepSeekStream = async ({
       } else if (targetSeg.type === 'activity') {
         targetSeg.activeStatus = activeToolStatus
       } else if (targetSeg.type === 'site') {
-        targetSeg.content = JSON.stringify({
-          isBuilding: true,
-          title: args.title || 'Interactive Web Canvas',
-          bytes: streamingArgsRaw.length
-        })
+        const siteSeg = getOrCreateSiteSegment()
+        if (args.title) siteSeg.siteState.title = args.title
+        if (args.slug) siteSeg.siteState.slug = args.slug
+        if (args.path) siteSeg.siteState.activeFile = args.path
+        siteSeg.siteState.activeBytes = streamingArgsRaw.length
+        siteSeg.siteState.isBuilding = true
+        syncSiteSegmentContent(siteSeg)
       }
       updateDisplay(true)
       const cleanToolStatus = activeToolStatus.replace(/[*_`]/g, '').trim()
@@ -362,7 +413,8 @@ export const runDeepSeekStream = async ({
       const isAuditTool = chunk.toolName === 'auditWikilinks'
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(chunk.toolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(chunk.toolName)
-      const isSiteTool = chunk.toolName === 'createDemoWebsite'
+      const isSiteTool =
+        chunk.toolName === 'createDemoWebsite' || chunk.toolName === 'writeSiteFile'
 
       let targetSeg = timeline.slice().reverse().find(
         (s) =>
@@ -438,21 +490,29 @@ export const runDeepSeekStream = async ({
         }
         targetSeg.isExecuting = false
       } else if (isSiteTool) {
+        const siteSeg = getOrCreateSiteSegment()
         if (res && res.success === false) {
-          targetSeg.content = JSON.stringify({ error: res.error || 'Failed to build website', isBuilding: false })
+          siteSeg.siteState.error = res.error || 'Failed to build website'
+          siteSeg.siteState.activeFile = ''
+          siteSeg.siteState.activeBytes = 0
+          siteSeg.siteState.isBuilding = false
         } else {
-          targetSeg.content = JSON.stringify({
-            slug: res?.slug || '',
-            title: res?.title || 'Interactive Web Canvas',
-            description: res?.description || '',
-            fileCount: res?.fileCount ?? 1,
-            totalBytes: res?.totalBytes ?? 0,
-            totalLines: res?.totalLines ?? 0,
-            files: Array.isArray(res?.files) ? res.files : [],
-            isBuilding: false
-          })
+          if (res?.slug) siteSeg.siteState.slug = res.slug
+          if (res?.title) siteSeg.siteState.title = res.title
+          if (res?.description) siteSeg.siteState.description = res.description
+          if (typeof res?.fileCount === 'number') siteSeg.siteState.fileCount = res.fileCount
+          if (typeof res?.totalBytes === 'number') siteSeg.siteState.totalBytes = res.totalBytes
+          if (typeof res?.totalLines === 'number') siteSeg.siteState.totalLines = res.totalLines
+          if (Array.isArray(res?.files)) siteSeg.siteState.files = res.files
+          siteSeg.siteState.activeFile = ''
+          siteSeg.siteState.activeBytes = 0
+          siteSeg.siteState.error = undefined
+          // Keep building spinner active between incremental writeSiteFile steps until `done: true`
+          siteSeg.siteState.isBuilding =
+            chunk.toolName === 'writeSiteFile' ? !Boolean(res?.done) : false
         }
-        targetSeg.isExecuting = false
+        syncSiteSegmentContent(siteSeg)
+        siteSeg.isExecuting = siteSeg.siteState.isBuilding
       } else {
         if (res && res.success === false) {
           console.warn(`[StreamRunner] Tool ${chunk.toolName} failed:`, res.error)
@@ -607,6 +667,17 @@ export const runDeepSeekStream = async ({
 
   controller.signal.removeEventListener('abort', onOuterAbort)
   const result = activeResult
+
+  // Finalize any in-flight site segments so stopping/finishing NEVER leaves a spinning loader
+  for (const seg of timeline) {
+    if (seg.type === 'site' && seg.siteState) {
+      seg.siteState.isBuilding = false
+      seg.siteState.activeFile = ''
+      seg.siteState.activeBytes = 0
+      syncSiteSegmentContent(seg)
+      seg.isExecuting = false
+    }
+  }
 
   flushDisplay()
   activeToolStatus = ''

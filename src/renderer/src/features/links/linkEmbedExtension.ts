@@ -102,6 +102,63 @@ interface SourceEditRange {
   from: number
   to: number
   isFenced: boolean
+  /** True when auto-entered while actively typing a URL/grid so the Source chrome bar stays hidden. */
+  silent?: boolean
+}
+
+/**
+ * Checks whether the current cursor lies on a standalone URL line or inside a ` ```links ` fenced block.
+ * Used during typing/editing transactions so typing `https://www.g` -> `https://www.go` never collapses
+ * the active line into a non-editable block widget mid-keystroke.
+ */
+function findEditableLinkRangeAtCursor(state: EditorState): SourceEditRange | null {
+  const sel = state.selection.main
+  const doc = state.doc
+  const curLine = doc.lineAt(sel.head)
+
+  // 1. Check if cursor is inside a ```links ... ``` fenced block
+  let openLineNum = -1
+  for (let n = curLine.number; n >= 1; n--) {
+    const txt = doc.line(n).text
+    if (parseLinkGridHeader(txt).isGridOpen) {
+      openLineNum = n
+      break
+    }
+    if (n < curLine.number && FENCE_CLOSE_RE.test(txt.trim())) {
+      break
+    }
+  }
+  if (openLineNum !== -1) {
+    for (let k = openLineNum + 1; k <= doc.lines; k++) {
+      if (FENCE_CLOSE_RE.test(doc.line(k).text.trim())) {
+        if (curLine.number <= k) {
+          return {
+            from: doc.line(openLineNum).from,
+            to: doc.line(k).to,
+            isFenced: true,
+            silent: true
+          }
+        }
+        break
+      }
+    }
+  }
+
+  // 2. Check if cursor is currently on a standalone bare URL line
+  if (
+    (curLine.text.includes('http://') || curLine.text.includes('https://')) &&
+    !isInsideCodeFence(state, curLine.from) &&
+    parseStandaloneLinkLine(curLine.text)
+  ) {
+    return {
+      from: curLine.from,
+      to: curLine.to,
+      isFenced: false,
+      silent: true
+    }
+  }
+
+  return null
 }
 
 interface LinkEmbedState {
@@ -226,10 +283,12 @@ function buildLinkEmbedDecorations(
       if (endLineNum !== -1 && items.length > 0) {
         const endLine = doc.line(endLineNum)
         if (isRangeInSource(sourceRange, line.from, endLine.to)) {
-          builder.add(line.from, line.from, exitSourcePillDeco)
-          for (let k = l; k <= endLineNum; k++) {
-            const srcLine = doc.line(k)
-            builder.add(srcLine.from, srcLine.from, sourceLineDeco)
+          if (!sourceRange?.silent) {
+            builder.add(line.from, line.from, exitSourcePillDeco)
+            for (let k = l; k <= endLineNum; k++) {
+              const srcLine = doc.line(k)
+              builder.add(srcLine.from, srcLine.from, sourceLineDeco)
+            }
           }
         } else {
           const cols: LinkCardColumns =
@@ -313,10 +372,12 @@ function buildLinkEmbedDecorations(
       }
     }
 
-    // Explicit Source mode (never auto-closes while editing!)
+    // Explicit Source mode or silent active-typing mode (never auto-closes while editing!)
     if (isRangeInSource(sourceRange, line.from, line.to)) {
-      builder.add(line.from, line.from, exitSourcePillDeco)
-      builder.add(line.from, line.from, sourceLineDeco)
+      if (!sourceRange?.silent) {
+        builder.add(line.from, line.from, exitSourcePillDeco)
+        builder.add(line.from, line.from, sourceLineDeco)
+      }
       l++
       continue
     }
@@ -363,14 +424,25 @@ const linkEmbedField = StateField.define<LinkEmbedState>({
       if (!sourceRange.isFenced) {
         const clampedPos = Math.min(Math.max(0, mappedFrom), tr.state.doc.length)
         const ln = tr.state.doc.lineAt(clampedPos)
-        sourceRange = { from: ln.from, to: ln.to, isFenced: false }
+        sourceRange = { from: ln.from, to: ln.to, isFenced: false, silent: sourceRange.silent }
       } else {
         const mappedTo = tr.changes.mapPos(sourceRange.to, -1)
         sourceRange = {
           from: mappedFrom,
           to: Math.max(mappedFrom, mappedTo),
-          isFenced: true
+          isFenced: true,
+          silent: sourceRange.silent
         }
+      }
+    }
+
+    // Never collapse a URL line or ```links block into a block widget while the user is actively typing/editing it
+    if (!sourceRange && tr.docChanged && !tr.isUserEvent('input.paste')) {
+      const typingRange = findEditableLinkRangeAtCursor(tr.state)
+      if (typingRange) {
+        sourceRange = typingRange
+        rangeChanged = true
+        openedInThisTr = true
       }
     }
 

@@ -151,6 +151,55 @@
   cursor: wait;
 }
 
+/* Step-by-step file build progress list (visible only while actively building) */
+.lumina-site-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  background: var(--bg-app);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lumina-site-progress-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-family: var(--font-mono, monospace);
+  color: var(--text-muted);
+}
+
+.lumina-site-progress-item.is-done {
+  color: var(--text-primary);
+}
+
+.lumina-site-progress-item.is-active {
+  color: var(--text-accent);
+}
+
+.lumina-site-progress-check {
+  color: #16a34a;
+  flex-shrink: 0;
+}
+
+.lumina-site-progress-item .is-spinning {
+  animation: luminaSiteSpin 1.1s linear infinite;
+  flex-shrink: 0;
+}
+
+.lumina-site-progress-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-site-progress-meta {
+  font-size: 10px;
+  color: var(--text-faint);
+  margin-left: auto;
+}
+
 /* Clean inline 24h Share Link Bar */
 .lumina-site-share-bar {
   display: flex;

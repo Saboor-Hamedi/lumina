@@ -90,7 +90,14 @@ class FreezeMousePluginValue {
     if (!(target instanceof Node) || !this.view.contentDOM.contains(target)) {
       return
     }
-    if (linkIconHitTarget(event, this.view.contentDOM)) {
+    if (
+      linkIconHitTarget(event, this.view.contentDOM) ||
+      ((event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        target instanceof Element &&
+        target.closest('.cm-atomic-link'))
+    ) {
       event.preventDefault()
       event.stopImmediatePropagation()
       return
@@ -619,10 +626,15 @@ function insertTightListItem(view: EditorView): boolean {
 function makeLinkClickHandler(onLinkClick: (url: string) => void): Extension {
   return EditorView.domEventHandlers({
     click: (event, view) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false
+      if (event.shiftKey || event.altKey) return false
       if (event.button !== 0) return false
-      const linkEl = linkIconHitTarget(event, view.contentDOM)
-      if (!linkEl) return false
+      const isModClick = event.metaKey || event.ctrlKey
+      const linkEl = isModClick
+        ? event.target instanceof Element
+          ? event.target.closest('.cm-atomic-link')
+          : null
+        : linkIconHitTarget(event, view.contentDOM)
+      if (!linkEl || !view.contentDOM.contains(linkEl)) return false
       const pos = view.posAtDOM(linkEl)
       if (pos < 0) return false
       const tree = syntaxTree(view.state)

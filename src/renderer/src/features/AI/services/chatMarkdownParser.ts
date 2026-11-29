@@ -5,7 +5,7 @@
  */
 
 export interface MessageBlock {
-  type: 'think' | 'activity' | 'memory' | 'audit' | 'health' | 'index' | 'site' | 'markdown'
+  type: 'think' | 'activity' | 'memory' | 'audit' | 'health' | 'index' | 'site' | 'file' | 'markdown'
   content: string
 }
 
@@ -355,13 +355,13 @@ export const parseMessageBlocks = (content?: string): MessageBlock[] => {
 
   const blocks: MessageBlock[] = []
   const tagRegex =
-    /(?:<think[^>]*>([\s\S]*?)(?:<\/think[^>]*>|$))|(?:<lumina-activity[^>]*>([\s\S]*?)(?:<\/lumina-activity[^>]*>|$))|(?:<lumina-memory[^>]*>([\s\S]*?)(?:<\/lumina-memory[^>]*>|$))|(?:<lumina-audit[^>]*>([\s\S]*?)(?:<\/lumina-audit[^>]*>|$))|(?:<lumina-health[^>]*>([\s\S]*?)(?:<\/lumina-health[^>]*>|$))|(?:<lumina-index[^>]*>([\s\S]*?)(?:<\/lumina-index[^>]*>|$))|(?:<<<LUMINA_INDEX_QUERY:([\s\S]*?)>>>)|(?:<lumina-site[^>]*>([\s\S]*?)(?:<\/lumina-site[^>]*>|$))/gi
+    /(?:<think[^>]*>([\s\S]*?)(?:<\/think[^>]*>|$))|(?:<lumina-activity[^>]*>([\s\S]*?)(?:<\/lumina-activity[^>]*>|$))|(?:<lumina-memory[^>]*>([\s\S]*?)(?:<\/lumina-memory[^>]*>|$))|(?:<lumina-audit[^>]*>([\s\S]*?)(?:<\/lumina-audit[^>]*>|$))|(?:<lumina-health[^>]*>([\s\S]*?)(?:<\/lumina-health[^>]*>|$))|(?:<lumina-index[^>]*>([\s\S]*?)(?:<\/lumina-index[^>]*>|$))|(?:<<<LUMINA_INDEX_QUERY:([\s\S]*?)>>>)|(?:<lumina-site[^>]*>([\s\S]*?)(?:<\/lumina-site[^>]*>|$))|(?:<lumina-file[^>]*>([\s\S]*?)(?:<\/lumina-file[^>]*>|$))/gi
   let lastIndex = 0
   let match: RegExpExecArray | null
 
   while ((match = tagRegex.exec(content)) !== null) {
     const textBefore = content.slice(lastIndex, match.index)
-    const cleanBefore = stripDSML(textBefore).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site)[^>]*>/gi, '').trim()
+    const cleanBefore = stripDSML(textBefore).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-file)[^>]*>/gi, '').trim()
     if (cleanBefore) {
       blocks.push({ type: 'markdown', content: cleanBefore })
     }
@@ -404,13 +404,18 @@ export const parseMessageBlocks = (content?: string): MessageBlock[] => {
       if (siteText) {
         blocks.push({ type: 'site', content: siteText })
       }
+    } else if (match[9] !== undefined) {
+      const fileText = (match[9] || '').trim()
+      if (fileText) {
+        blocks.push({ type: 'file', content: fileText })
+      }
     }
 
     lastIndex = tagRegex.lastIndex
   }
 
   const trailingText = content.slice(lastIndex)
-  const cleanTrailing = stripDSML(trailingText).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site)[^>]*>/gi, '').trim()
+  const cleanTrailing = stripDSML(trailingText).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-file)[^>]*>/gi, '').trim()
   if (cleanTrailing) {
     blocks.push({ type: 'markdown', content: cleanTrailing })
   }

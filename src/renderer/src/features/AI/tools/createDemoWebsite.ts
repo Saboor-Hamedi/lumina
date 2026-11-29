@@ -1,6 +1,15 @@
 import * as aiSdk from 'ai'
 import type { AIToolExecutionResult } from '../types/ai.types'
 
+export interface WriteSiteFileInput {
+  slug: string
+  title?: string
+  description?: string
+  path: string
+  content: string
+  done?: boolean
+}
+
 export interface CreateDemoWebsiteInput {
   title: string
   description?: string
@@ -35,11 +44,129 @@ function ensureLinkedAssets(html: string, hasCss: boolean, hasJs: boolean): stri
 }
 
 /**
+ * writeSiteFileTool
+ * Incrementally writes ONE file at a time (index.html -> styles.css -> app.js -> optional data.js)
+ * into `<workspace>/.lumina/sites/<slug>/` so rich, advanced websites never hit tool-call
+ * payload limits or truncate mid-transfer. Updates one unified `<lumina-site>` Canvas badge in-place.
+ */
+export const writeSiteFileTool = aiSdk.tool({
+  description:
+    'PREFERRED tool for building interactive websites in Lumina. Writes ONE file at a time into a shared site folder (`slug`) so advanced multi-file websites never hit payload limits. STRICT FILE ORDER (NEVER REVERSE): Step 1 MUST ALWAYS be `index.html` (linking `styles.css` and `app.js`). Step 2 MUST be `styles.css` (high-contrast Light/Dark CSS variables, clean Grid/Flexbox). Step 3 (if interactivity is needed) MUST be `app.js` with `done: true` on the final file. NEVER write `styles.css` or `app.js` before `index.html`. Always reuse the exact same `slug` across files. Works in ALL modes including Plan Mode.',
+  inputSchema: aiSdk.jsonSchema<WriteSiteFileInput>({
+    type: 'object',
+    properties: {
+      slug: {
+        type: 'string',
+        description: 'URL-safe folder slug shared across all files of this website (e.g. "ai-study-hub").'
+      },
+      title: {
+        type: 'string',
+        description: 'Human-readable website title (pass on index.html or all calls).'
+      },
+      description: {
+        type: 'string',
+        description: 'Short 1-sentence description of the website.'
+      },
+      path: {
+        type: 'string',
+        description: 'Relative file path to write (e.g. "index.html", "styles.css", "app.js", "data.js").'
+      },
+      content: {
+        type: 'string',
+        description: 'Complete contents of this single file. Zero external CDN dependencies.'
+      },
+      done: {
+        type: 'boolean',
+        description: 'Set to true on the final file to mark the website build complete.'
+      }
+    },
+    required: ['slug', 'path', 'content']
+  }),
+  execute: async (input): Promise<AIToolExecutionResult & Record<string, any>> => {
+    try {
+      const api = (window as any).api
+      const slug = toSlug(input.slug || input.title || 'demo-site')
+      const title = (input.title || slug).trim()
+      const description = (input.description || '').trim()
+      const filePath = (input.path || 'index.html').trim()
+      const content = typeof input.content === 'string' ? input.content : ''
+      const isDone = Boolean(input.done)
+
+      if (api?.writeDemoSiteFile) {
+        try {
+          const saved = await api.writeDemoSiteFile({
+            slug,
+            title,
+            description,
+            path: filePath,
+            content
+          })
+          return {
+            success: true,
+            slug: saved.slug,
+            title: saved.title || title,
+            description: saved.description || description,
+            writtenPath: saved.path,
+            previewUrl: saved.previewUrl,
+            fileCount: saved.fileCount,
+            totalLines: saved.totalLines,
+            totalBytes: saved.totalBytes,
+            files: saved.files,
+            done: isDone,
+            message: isDone
+              ? `Saved final file "${saved.path}" (${saved.fileCount} files, ${saved.totalLines} lines total). The unified <lumina-site> Canvas badge is ready — reply with a concise 2-3 sentence summary (no raw code blocks).`
+              : `Saved "${saved.path}" (${saved.fileCount} file${saved.fileCount === 1 ? '' : 's'} written so far). Continue by writing the next file using the exact same slug "${saved.slug}", and set done: true on the final file.`
+          }
+        } catch (ipcErr: any) {
+          const msg = String(ipcErr?.message || ipcErr || '')
+          if (!msg.includes('not found') || !api?.saveDemoSite) {
+            throw ipcErr
+          }
+          // Fall through to saveDemoSite if Tauri backend hasn't been restarted yet
+        }
+      }
+
+      // Fallback if Tauri hasn't restarted yet
+      if (api?.saveDemoSite) {
+        const saved = await api.saveDemoSite({
+          slug,
+          title,
+          description,
+          files: [{ path: filePath, content }]
+        })
+        const lines = content ? content.split('\n').length : 0
+        return {
+          success: true,
+          slug: saved.slug,
+          title: saved.title,
+          description: saved.description,
+          writtenPath: filePath,
+          previewUrl: saved.previewUrl,
+          fileCount: saved.fileCount,
+          totalLines: lines,
+          totalBytes: content.length,
+          files: [{ path: filePath, lines, bytes: content.length }],
+          done: isDone,
+          message: `Saved "${filePath}". Continue with the next file using slug "${saved.slug}".`
+        }
+      }
+
+      return {
+        success: false,
+        error: 'Website saving is unavailable in this environment (restart Tauri app to enable).'
+      }
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || String(err)
+      }
+    }
+  }
+})
+
+/**
  * createDemoWebsiteTool
- * Saves a complete, interactive HTML/CSS/JS demo website generated from the user's
- * notes, folders, or PDFs under `<workspace>/.lumina/sites/<slug>/`, starts Lumina's
- * local preview server, and returns a `site` card payload so the user can preview it
- * in the borderless Lumina Browser modal or download the full ZIP archive.
+ * Single-call convenience tool for small 1-file demos. For rich/advanced websites, prefer `writeSiteFile`.
  */
 export const createDemoWebsiteTool = aiSdk.tool({
   description:
