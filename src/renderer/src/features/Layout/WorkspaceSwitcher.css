@@ -13,10 +13,10 @@
 .ws-switcher-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 24px;
-  max-width: 176px;
-  padding: 0 7px 0 4px;
+  max-width: 184px;
+  padding: 0 7px 0 6px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
@@ -33,21 +33,27 @@
 
 .ws-switcher-trigger:hover,
 .ws-switcher-trigger.is-open {
-  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 6%, transparent));
-  border-color: var(--border-dim, var(--border-color));
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 7%, transparent));
+  border-color: color-mix(in srgb, var(--border-color) 75%, transparent);
 }
 
 .ws-switcher-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--accent-color, var(--text-accent, #8b5cf6)) 14%, var(--bg-surface));
-  border: 1px solid color-mix(in srgb, var(--accent-color, var(--text-accent, #8b5cf6)) 24%, transparent);
-  color: var(--text-main);
+  width: 15px;
+  height: 15px;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
   flex-shrink: 0;
+  transition: color 120ms ease;
+}
+
+.ws-switcher-trigger:hover .ws-switcher-avatar,
+.ws-switcher-trigger.is-open .ws-switcher-avatar {
+  color: var(--text-main);
 }
 
 .ws-switcher-label {

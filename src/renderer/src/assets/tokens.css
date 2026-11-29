@@ -94,12 +94,27 @@
   }
 }
 
-/* Freeze CSS transitions during OS window resize/maximize to eliminate pane lag */
-html.is-window-resizing *,
-html.is-window-resizing *::before,
-html.is-window-resizing *::after {
+/* Suppress CSS transitions on the single frame a theme swaps so no borders/backgrounds flash */
+html.theme-switching,
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
   transition: none !important;
-  animation-duration: 0.001ms !important;
+}
+
+/* Freeze only structural shell transitions during OS window resize/maximize (avoids universal * full-DOM recalc) */
+html.is-window-resizing .title-bar,
+html.is-window-resizing .title-bar-inner,
+html.is-window-resizing .shell-body,
+html.is-window-resizing .shell-workbench-column,
+html.is-window-resizing .shell-sidebar-left,
+html.is-window-resizing .shell-sidebar-left > *,
+html.is-window-resizing .shell-sidebar-right,
+html.is-window-resizing .shell-sidebar-right > *,
+html.is-window-resizing .sidebar-resizer,
+html.is-window-resizing .zen-collapsible-bar,
+html.is-window-resizing .zen-collapsible-bar > * {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -19,25 +19,36 @@ export const AutoSizer: React.FC<AutoSizerProps> = ({ children }) => {
   const [dimensions, setDimensions] = useState<AutoSizerDimensions>({ width: 0, height: 0 })
 
   useEffect(() => {
-    if (!containerRef.current) return
+    const el = containerRef.current
+    if (!el) return
+
+    let rafId = 0
+    let pendingW = 0
+    let pendingH = 0
 
     const observer = new ResizeObserver((entries) => {
-      // Use standard box model content rect
       for (const entry of entries) {
         if (entry.contentRect) {
-          const { width, height } = entry.contentRect
-          // Only update if dimensions actually changed to prevent loops
-          setDimensions((prev) => {
-            if (prev.width === width && prev.height === height) return prev
-            return { width, height }
-          })
+          pendingW = Math.round(entry.contentRect.width)
+          pendingH = Math.round(entry.contentRect.height)
         }
       }
+      if (rafId) return
+      rafId = requestAnimationFrame(() => {
+        rafId = 0
+        setDimensions((prev) => {
+          if (prev.width === pendingW && prev.height === pendingH) return prev
+          return { width: pendingW, height: pendingH }
+        })
+      })
     })
 
-    observer.observe(containerRef.current)
+    observer.observe(el)
 
-    return () => observer.disconnect()
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      observer.disconnect()
+    }
   }, [])
 
   return (

@@ -86,18 +86,48 @@ export class VoiceService {
 
     let target = targetHint
     if (!target) {
+      const findVisible = (selector: string): HTMLElement | null => {
+        if (typeof document === 'undefined') return null
+        const nodes = document.querySelectorAll<HTMLElement>(selector)
+        for (const el of nodes) {
+          const rect = el.getBoundingClientRect()
+          if (rect.width > 0 && rect.height > 0) return el
+        }
+        return null
+      }
+
       const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
+      const visibleComposer = findVisible('.composer-card, .composer-textarea')
+      const visibleEditor = findVisible('.cm-editor')
+
       if (
         activeEl?.closest?.('.composer-container, .composer-textarea, .lumina-chat') ||
         activeEl?.classList?.contains?.('composer-textarea')
       ) {
         target = 'composer-voice'
-      } else if (activeEl?.closest?.('.cm-editor, .cm-content, .editor-container')) {
+      } else if (activeEl?.closest?.('.cm-editor, .cm-content, .editor-container') && visibleEditor) {
         target = 'editor-voice'
-      } else if (typeof window !== 'undefined' && window.__luminaLastVoiceTarget) {
-        target = window.__luminaLastVoiceTarget
+      } else if (visibleComposer && !visibleEditor) {
+        target = 'composer-voice'
+      } else if (typeof window !== 'undefined' && window.__luminaLastVoiceTarget === 'composer-voice' && visibleComposer) {
+        target = 'composer-voice'
+      } else if (typeof window !== 'undefined' && window.__luminaLastVoiceTarget === 'editor-voice' && visibleEditor) {
+        target = 'editor-voice'
+      } else if (visibleComposer) {
+        target = 'composer-voice'
       } else {
         target = 'editor-voice'
+      }
+    }
+
+    if (target === 'composer-voice' && typeof document !== 'undefined') {
+      const textareas = document.querySelectorAll<HTMLTextAreaElement>('.composer-textarea')
+      for (const ta of textareas) {
+        const rect = ta.getBoundingClientRect()
+        if (rect.width > 0 && rect.height > 0) {
+          ta.focus()
+          break
+        }
       }
     }
 
@@ -281,7 +311,22 @@ export class VoiceService {
 
       this.updateState({ isTranscribing: false, interimText: '', error: null })
       if (cleanedText && typeof window !== 'undefined') {
-        const instanceId = this.state.activeInstanceId || 'editor-voice'
+        let instanceId = this.state.activeInstanceId || 'editor-voice'
+        if (instanceId === 'editor-voice' && typeof document !== 'undefined') {
+          const hasVisibleEditor = Array.from(document.querySelectorAll<HTMLElement>('.cm-editor')).some((el) => {
+            const r = el.getBoundingClientRect()
+            return r.width > 0 && r.height > 0
+          })
+          const hasVisibleComposer = Array.from(
+            document.querySelectorAll<HTMLElement>('.composer-card, .composer-textarea')
+          ).some((el) => {
+            const r = el.getBoundingClientRect()
+            return r.width > 0 && r.height > 0
+          })
+          if (!hasVisibleEditor && hasVisibleComposer) {
+            instanceId = 'composer-voice'
+          }
+        }
         window.dispatchEvent(
           new CustomEvent('voice-insert-text', {
             detail: { text: cleanedText, instanceId, isSegment: false }

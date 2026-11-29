@@ -35,12 +35,15 @@ let resizeFreezeTimer: ReturnType<typeof setTimeout> | null = null
 
 export function markWindowResizing(): void {
   if (typeof document === 'undefined') return
-  document.documentElement.classList.add('is-window-resizing')
+  const root = document.documentElement
+  if (!root.classList.contains('is-window-resizing')) {
+    root.classList.add('is-window-resizing')
+  }
   if (resizeFreezeTimer) clearTimeout(resizeFreezeTimer)
   resizeFreezeTimer = setTimeout(() => {
-    document.documentElement.classList.remove('is-window-resizing')
+    root.classList.remove('is-window-resizing')
     resizeFreezeTimer = null
-  }, 260)
+  }, 120)
 }
 
 export async function setWindowBackgroundColor(color: string): Promise<void> {
@@ -537,32 +540,32 @@ export function initTauriBridge(): void {
     onMaximizedChange: (cb: (isMax: boolean) => void) => {
       if (!isTauriRuntime) return () => {}
       let unlisten: (() => void) | null = null
-      let rafId = 0
+      let checkTimer: ReturnType<typeof setTimeout> | null = null
       let lastMax: boolean | null = null
       getCurrentWindow()
         .onResized(() => {
           markWindowResizing()
-          if (rafId) cancelAnimationFrame(rafId)
-          rafId = requestAnimationFrame(async () => {
-            rafId = 0
+          if (checkTimer) clearTimeout(checkTimer)
+          checkTimer = setTimeout(async () => {
+            checkTimer = null
             try {
               const max = await getCurrentWindow().isMaximized()
-              if (typeof document !== 'undefined') {
-                document.documentElement.setAttribute('data-window-maximized', String(max))
-              }
               if (max !== lastMax) {
                 lastMax = max
+                if (typeof document !== 'undefined') {
+                  document.documentElement.setAttribute('data-window-maximized', String(max))
+                }
                 cb(max)
               }
             } catch {}
-          })
+          }, 60)
         })
         .then((fn) => {
           unlisten = fn
         })
         .catch(() => {})
       return () => {
-        if (rafId) cancelAnimationFrame(rafId)
+        if (checkTimer) clearTimeout(checkTimer)
         if (unlisten) unlisten()
       }
     },

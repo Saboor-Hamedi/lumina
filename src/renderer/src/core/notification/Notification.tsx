@@ -2,16 +2,13 @@
  * ============================================================================
  * Lumina Toast Notification Component (`Notification.tsx`)
  * ============================================================================
- * Clean, lightweight, floating system toast notification.
- * - Hardware-accelerated entrance and exit transitions.
- * - Supports action buttons, custom toast types, and portal rendering.
- * - TypeScript typed with zero stale timer cache.
+ * Minimal floating pill notification — bottom-center, theme-native, unobtrusive.
  * ============================================================================
  */
 
 import React, { useEffect, useState, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-react'
+import { Check, XCircle, AlertTriangle, Info, X } from 'lucide-react'
 import type { ToastItem } from './hooks/useNotification'
 import './css/notification.css'
 
@@ -42,7 +39,7 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
         setActiveToast(null)
         setIsExiting(false)
         exitTimerRef.current = null
-      }, 250)
+      }, 180)
     }
   }, [toast])
 
@@ -61,56 +58,54 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
       setActiveToast(null)
       setIsExiting(false)
       onClose?.()
-    }, 200)
+    }, 160)
   }
 
   if (!activeToast || !isVisible) return null
 
-  const getIcon = () => {
+  const renderIcon = () => {
     switch (activeToast.type) {
       case 'success':
-        return <CheckCircle2 size={15} />
+        return <Check size={13} strokeWidth={2.75} />
       case 'error':
-        return <XCircle size={15} />
+        return <XCircle size={13} strokeWidth={2.25} />
       case 'warning':
-        return <AlertTriangle size={15} />
+        return <AlertTriangle size={13} strokeWidth={2.25} />
       default:
-        return <Info size={15} />
+        return <Info size={13} strokeWidth={2.25} />
     }
   }
 
-  const toastType = activeToast.type || 'info'
-
   return createPortal(
     <div
-      role="alert"
+      className={`toast-notification toast-${activeToast.type || 'info'}${isExiting ? ' toast-exiting' : ''}`}
+      role="status"
       aria-live="polite"
-      className={`toast-notification horizontal toast-${toastType} ${isExiting ? 'toast-exit' : ''}`}
     >
-      <div className="toast-content">
-        <div className="toast-icon-wrapper">{getIcon()}</div>
-        <span className="toast-message">{activeToast.message}</span>
-        {activeToast.action && (
-          <button
-            type="button"
-            className="toast-action-btn"
-            onClick={() => {
-              activeToast.action?.onClick()
-              handleClose()
-            }}
-          >
-            {activeToast.action.label}
-          </button>
-        )}
+      <span className="toast-status-icon" aria-hidden="true">
+        {renderIcon()}
+      </span>
+      <span className="toast-message">{activeToast.message}</span>
+      {activeToast.action && (
         <button
           type="button"
-          className="toast-close"
-          onClick={handleClose}
-          aria-label="Close notification"
+          className="toast-action-btn"
+          onClick={() => {
+            activeToast.action?.onClick()
+            handleClose()
+          }}
         >
-          <X size={14} />
+          {activeToast.action.label}
         </button>
-      </div>
+      )}
+      <button
+        type="button"
+        className="toast-close-btn"
+        onClick={handleClose}
+        aria-label="Close notification"
+      >
+        <X size={12} />
+      </button>
     </div>,
     document.body
   )

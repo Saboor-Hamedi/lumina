@@ -50,9 +50,10 @@ const lazyWithRetry = <T extends React.ComponentType<any>>(
     }
   })
 
+import IconPicker from '../Icons/IconPicker'
+
 // Lazy-load secondary modals to keep initial bundle focused while core modals open instantly
 const LuminaChat = lazyWithRetry(() => import('../AI/Lumina'))
-const IconPicker = lazyWithRetry(() => import('../Icons/IconPicker'))
 const Guide = lazyWithRetry(() => import('../modals/Guide'))
 
 export interface RenameModalState {

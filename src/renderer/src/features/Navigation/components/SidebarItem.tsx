@@ -17,7 +17,7 @@ import { isSnippetActive } from '../../Explorer/utils/explorerSelectionHelper'
 import { useUnsaved, UnsavedIndicator } from '../../../core/hooks/unsave'
 import { summarizeNotes } from '../../AI/services/summarizeNotes'
 
-const IconPicker = React.lazy(() => import('../../Icons/IconPicker'))
+import IconPicker from '../../Icons/IconPicker'
 
 const emptyDragImage = typeof window !== 'undefined' ? new Image() : null
 if (emptyDragImage) {

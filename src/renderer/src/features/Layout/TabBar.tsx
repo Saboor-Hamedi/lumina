@@ -65,7 +65,7 @@ import { useExternalFileDrop } from '../Explorer/drop'
 // AI note summarization
 import { summarizeNotes } from '../AI/services/summarizeNotes'
 
-const IconPicker = React.lazy(() => import('../Icons/IconPicker'))
+import IconPicker from '../Icons/IconPicker'
 
 interface SortableTabItemProps {
   id: string

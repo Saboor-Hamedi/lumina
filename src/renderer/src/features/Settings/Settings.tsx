@@ -1,6 +1,6 @@
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Square, Copy, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react'
+import { Square, Copy, PanelLeftClose, PanelLeftOpen, X, Check } from 'lucide-react'
 import { useKeyboardShortcuts } from '../../core/shortcuts'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import ToolTip from '../../components/atoms/ToolTip'
@@ -51,6 +51,37 @@ export const Settings: React.FC<SettingsProps> = ({
   const [activeTab, setActiveTab] = useState<SettingsTabId>(() => mapInitialTab(initialTab))
   const isMaximized = useSettingsStore((s) => s.settings.settingsModalMaximized ?? false)
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  const [showSavedPill, setShowSavedPill] = useState(false)
+  const saveDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hidePillRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Global "Saved" feedback (subtle header pill + concise toast) for any setting changed inside Settings
+  useEffect(() => {
+    const handleSettingSaved = () => {
+      if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current)
+      saveDebounceRef.current = setTimeout(() => {
+        saveDebounceRef.current = null
+        setShowSavedPill(true)
+        window.dispatchEvent(
+          new CustomEvent('show-toast', {
+            detail: { message: 'Settings saved', type: 'success', duration: 1800 }
+          })
+        )
+        if (hidePillRef.current) clearTimeout(hidePillRef.current)
+        hidePillRef.current = setTimeout(() => {
+          setShowSavedPill(false)
+          hidePillRef.current = null
+        }, 2200)
+      }, 450)
+    }
+
+    window.addEventListener('lumina-setting-saved', handleSettingSaved)
+    return () => {
+      window.removeEventListener('lumina-setting-saved', handleSettingSaved)
+      if (saveDebounceRef.current) clearTimeout(saveDebounceRef.current)
+      if (hidePillRef.current) clearTimeout(hidePillRef.current)
+    }
+  }, [])
 
   // Custom modal drag positioning hook
   const { containerRef, modalPos, handleModalHeaderMouseDown } = useModalDrag(isMaximized)
@@ -193,6 +224,12 @@ export const Settings: React.FC<SettingsProps> = ({
             <span className="settings-header-subtitle">
               {TAB_LABELS[activeTab] || 'Preferences'}
             </span>
+            {showSavedPill && (
+              <span className="settings-saved-pill" role="status" aria-live="polite">
+                <Check size={11} strokeWidth={2.75} />
+                <span>Saved</span>
+              </span>
+            )}
           </div>
 
           <div className="window-controls settings-header-right docs-header-right">

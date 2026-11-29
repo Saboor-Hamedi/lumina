@@ -25,41 +25,52 @@ export const VoiceCapsule: React.FC = () => {
 
   const isVisible = isRecording || isTranscribing
   const [anchorStyle, setAnchorStyle] = useState<CapsulePositionStyle | null>(null)
+  const [isDockedComposer, setIsDockedComposer] = useState<boolean>(false)
 
-  // Anchor the capsule cleanly right above the Composer card (parallel & centered)
-  // when dictating into Composer, or bottom-center when dictating into the Editor.
+  // Always anchor parallel & connected right on top of the visible Composer card
+  // whenever dictating into Composer (or whenever Composer is visible with no active editor).
   useEffect(() => {
     if (!isVisible || typeof window === 'undefined' || typeof document === 'undefined') {
       setAnchorStyle(null)
+      setIsDockedComposer(false)
       return
     }
 
-    const updatePosition = () => {
-      const composerEl =
-        activeInstanceId === 'composer-voice'
-          ? ((document.querySelector('.composer-card') ||
-              document.querySelector('.composer-textarea')) as HTMLElement | null)
-          : null
+    const findVisibleEl = (selector: string): HTMLElement | null => {
+      const nodes = document.querySelectorAll<HTMLElement>(selector)
+      for (const el of nodes) {
+        const r = el.getBoundingClientRect()
+        if (r.width > 0 && r.height > 0) return el
+      }
+      return null
+    }
 
-      if (composerEl) {
-        const rect = composerEl.getBoundingClientRect()
-        if (rect.width > 0 && rect.height > 0) {
-          const centerX = Math.max(
-            70,
-            Math.min(window.innerWidth - 70, Math.round(rect.left + rect.width / 2))
-          )
-          const rawBottom = Math.round(window.innerHeight - rect.top + 10)
-          const bottomPx = Math.max(16, Math.min(window.innerHeight - 48, rawBottom))
-          setAnchorStyle({
-            left: `${centerX}px`,
-            bottom: `${bottomPx}px`,
-            top: 'auto',
-            transform: 'translateX(-50%)'
-          })
-          return
-        }
+    const updatePosition = () => {
+      const visibleComposer = findVisibleEl('.composer-card') || findVisibleEl('.composer-textarea')
+      const visibleEditor = findVisibleEl('.cm-editor')
+      const shouldDockToComposer =
+        Boolean(visibleComposer) &&
+        (activeInstanceId === 'composer-voice' || !visibleEditor)
+
+      if (shouldDockToComposer && visibleComposer) {
+        const rect = visibleComposer.getBoundingClientRect()
+        const centerX = Math.max(
+          80,
+          Math.min(window.innerWidth - 80, Math.round(rect.left + rect.width / 2))
+        )
+        const rawBottom = Math.round(window.innerHeight - rect.top + 6)
+        const bottomPx = Math.max(16, Math.min(window.innerHeight - 44, rawBottom))
+        setIsDockedComposer(true)
+        setAnchorStyle({
+          left: `${centerX}px`,
+          bottom: `${bottomPx}px`,
+          top: 'auto',
+          transform: 'translateX(-50%)'
+        })
+        return
       }
 
+      setIsDockedComposer(false)
       setAnchorStyle({
         left: '50%',
         bottom: '42px',
@@ -69,17 +80,21 @@ export const VoiceCapsule: React.FC = () => {
     }
 
     updatePosition()
+    const rafId = requestAnimationFrame(updatePosition)
     window.addEventListener('resize', updatePosition)
-    const composerEl = (document.querySelector('.composer-card') ||
-      document.querySelector('.composer-textarea')) as HTMLElement | null
+    window.addEventListener('scroll', updatePosition, true)
+    const composerEl = findVisibleEl('.composer-card') || findVisibleEl('.composer-textarea')
     let observer: ResizeObserver | null = null
-    if (composerEl && typeof ResizeObserver !== 'undefined') {
+    if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(updatePosition)
-      observer.observe(composerEl)
+      if (composerEl) observer.observe(composerEl)
+      if (document.body) observer.observe(document.body)
     }
 
     return () => {
+      cancelAnimationFrame(rafId)
       window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
       observer?.disconnect()
     }
   }, [isVisible, activeInstanceId])
@@ -144,7 +159,10 @@ export const VoiceCapsule: React.FC = () => {
   if (!isVisible) return null
 
   return (
-    <div className="voice-capsule-container" style={anchorStyle || undefined}>
+    <div
+      className={`voice-capsule-container${isDockedComposer ? ' is-docked-composer' : ''}`}
+      style={anchorStyle || undefined}
+    >
       <div
         className={`voice-capsule ${isTranscribing ? 'transcribing' : 'recording'}`}
         onClick={handleStop}

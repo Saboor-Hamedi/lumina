@@ -256,10 +256,10 @@
 /* Inputs, Selects, Buttons, Badges & Sticky Update Bar */
 .settings-container .dropdown,
 .settings-container .settings-select,
-.settings-container input[type='text'],
-.settings-container input[type='password'],
-.settings-container input[type='search'],
-.settings-container input[type='number'],
+.settings-container input[type='text']:not(.settings-secret-input),
+.settings-container input[type='password']:not(.settings-secret-input),
+.settings-container input[type='search']:not(.settings-secret-input),
+.settings-container input[type='number']:not(.settings-secret-input),
 .settings-container textarea {
   background: var(--bg-surface) !important;
   border: 1px solid var(--border-color) !important;
@@ -268,19 +268,58 @@
   box-shadow: none !important;
 }
 
+.settings-container select.dropdown,
+.settings-container select.settings-select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  padding: 0 30px 0 11px !important;
+  height: 32px !important;
+  line-height: 30px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color-scheme: dark;
+  background-color: var(--bg-panel, var(--bg-surface)) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+  background-size: 12px 12px !important;
+  transition: background-color 110ms ease, border-color 110ms ease !important;
+}
+
+[data-theme='light'] .settings-container select.dropdown,
+[data-theme='light'] .settings-container select.settings-select,
+[data-theme='parchment'] .settings-container select.dropdown,
+[data-theme='parchment'] .settings-container select.settings-select,
+[data-theme='porcelain'] .settings-container select.dropdown,
+[data-theme='porcelain'] .settings-container select.settings-select,
+[data-theme='rosePineDawn'] .settings-container select.dropdown,
+[data-theme='rosePineDawn'] .settings-container select.settings-select {
+  color-scheme: light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+.settings-container select.dropdown option,
+.settings-container select.settings-select option,
+.settings-container select.dropdown optgroup,
+.settings-container select.settings-select optgroup {
+  background-color: var(--bg-editor, var(--bg-surface)) !important;
+  color: var(--text-main) !important;
+}
+
 .settings-container .dropdown:hover,
 .settings-container .settings-select:hover,
-.settings-container input:hover,
+.settings-container input:not(.settings-secret-input):hover,
 .settings-container textarea:hover {
   border-color: var(--border-strong) !important;
+  background-color: var(--bg-hover) !important;
 }
 
 .settings-container .dropdown:focus,
 .settings-container .settings-select:focus,
-.settings-container input:focus,
+.settings-container input:not(.settings-secret-input):focus,
 .settings-container textarea:focus {
   border-color: var(--accent-color) !important;
-  box-shadow: 0 0 0 2px var(--accent-soft) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-color) 32%, transparent) !important;
 }
 
 .settings-container .btn,
@@ -362,4 +401,187 @@
 .settings-container .settings-body::-webkit-scrollbar-thumb:hover,
 .settings-container .settings-sidebar-scrollable::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted) !important;
+}
+
+/* ============================================================
+ * Global "Saved" Pill & Secret API Key Input (Eye + Copy)
+ * ============================================================ */
+
+.settings-saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  margin-left: 4px;
+  border-radius: 9999px;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  color: #22c55e;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  animation: settingsSavedIn 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  flex-shrink: 0;
+}
+
+@keyframes settingsSavedIn {
+  from {
+    opacity: 0;
+    transform: translateY(-2px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.settings-secret-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 248px;
+  max-width: 280px;
+}
+
+.settings-secret-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  background: var(--bg-panel, var(--bg-surface));
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  padding: 0 4px 0 10px;
+  box-sizing: border-box;
+  transition: border-color 110ms ease, box-shadow 110ms ease;
+}
+
+.settings-secret-input-wrap:hover {
+  border-color: var(--border-strong);
+}
+
+.settings-secret-input-wrap:focus-within {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-color) 32%, transparent);
+}
+
+.settings-container .settings-secret-input,
+.settings-modal .settings-secret-input,
+.settings-secret-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 6px 0 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  background: transparent !important;
+  color: var(--text-main) !important;
+  font-size: 12px;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  box-shadow: none !important;
+}
+
+.settings-container .settings-secret-input:hover,
+.settings-container .settings-secret-input:focus,
+.settings-modal .settings-secret-input:hover,
+.settings-modal .settings-secret-input:focus {
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.settings-secret-input::placeholder {
+  color: var(--text-faint);
+  font-family: inherit;
+}
+
+.settings-secret-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.settings-secret-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  outline: none;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.settings-secret-icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.settings-secret-icon-btn.copied {
+  color: #22c55e;
+}
+
+.settings-key-saved-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #22c55e;
+  opacity: 0.92;
+  padding-right: 2px;
+}
+
+.settings-model-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 248px;
+}
+
+.settings-model-controls .settings-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-panel, var(--bg-surface));
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+
+.settings-action-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.settings-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

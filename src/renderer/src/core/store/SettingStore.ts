@@ -219,6 +219,36 @@ export interface SettingStoreState {
   resetToDefaults: () => Promise<void>
 }
 
+const SILENT_SETTING_KEYS = new Set([
+  'settingsModalMaximized',
+  'previewModalMaximized',
+  'themeModalMaximized',
+  'graphModalMaximized',
+  'docsModalMaximized',
+  'guideModalMaximized',
+  'templateModalMaximized',
+  'aiModalMaximized',
+  'sidebar',
+  'rightSidebar',
+  'expandedFolders',
+  'sidebarCollapsedSections',
+  'aiAvailableModelsByProvider',
+  'activeModelProvider',
+  'noteOrder',
+  'folderOrder'
+])
+
+function notifySettingSaved(keys: string[]): void {
+  if (typeof window === 'undefined') return
+  const userFacingKeys = keys.filter((k) => !SILENT_SETTING_KEYS.has(k))
+  if (userFacingKeys.length === 0) return
+  window.dispatchEvent(
+    new CustomEvent('lumina-setting-saved', {
+      detail: { keys: userFacingKeys }
+    })
+  )
+}
+
 export const useSettingStore = create<SettingStoreState>((set, get) => ({
   settings: {
     theme:
@@ -535,6 +565,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       if (api && typeof api.saveSetting === 'function') {
         await api.saveSetting(key, value)
       }
+      notifySettingSaved([key])
     } catch (err) {
       console.error(`Failed to save setting ${key}:`, err)
     }
@@ -594,6 +625,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       if (api && api.saveSettings) {
         await api.saveSettings(newSettings)
       }
+      notifySettingSaved(Object.keys(newSettings))
     } catch (err) {
       console.error(`Failed to save multiple settings:`, err)
     }

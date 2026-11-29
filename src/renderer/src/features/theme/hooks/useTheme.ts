@@ -23,6 +23,7 @@ export interface UseThemeReturn {
 const ALL_THEMES_ARRAY = Array.from(new Set(Object.values(THEMES)))
 
 let saveThemeTimer: ReturnType<typeof setTimeout> | null = null
+let themeSwitchRaf: number | null = null
 const themeListeners = new Set<(themeId: string) => void>()
 
 const notifyThemeListeners = (themeId: string) => {
@@ -86,9 +87,30 @@ export const useTheme = (): UseThemeReturn => {
       target = themeObj.id
     }
 
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.add('theme-switching')
+      if (themeSwitchRaf !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(themeSwitchRaf)
+        themeSwitchRaf = null
+      }
+    }
+
     localStorage.setItem('theme-id', target)
     applyThemeUtil(target, true, false)
     notifyThemeListeners(target)
+
+    if (typeof document !== 'undefined') {
+      if (typeof requestAnimationFrame === 'function') {
+        themeSwitchRaf = requestAnimationFrame(() => {
+          themeSwitchRaf = requestAnimationFrame(() => {
+            document.documentElement.classList.remove('theme-switching')
+            themeSwitchRaf = null
+          })
+        })
+      } else {
+        document.documentElement.classList.remove('theme-switching')
+      }
+    }
 
     const persistTheme = () => {
       try {

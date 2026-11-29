@@ -1,8 +1,84 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Eye, EyeOff, Copy, Check } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import Toggle from '../../components/toggle'
 import { AI_MODEL_CATALOG, getDefaultModel, getProviderModels } from '../AI/providers/modelCatalog'
+
+interface ApiKeyInputProps {
+  value: string
+  placeholder: string
+  ariaLabel: string
+  onChange: (next: string | null) => void
+}
+
+const ApiKeyInput: React.FC<ApiKeyInputProps> = ({ value, placeholder, ariaLabel, onChange }) => {
+  const [visible, setVisible] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
+  const handleCopy = useCallback(async () => {
+    if (!value) return
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+      window.dispatchEvent(
+        new CustomEvent('show-toast', {
+          detail: { message: 'API key copied', type: 'success', duration: 1600 }
+        })
+      )
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1600)
+    } catch {
+      // Ignore clipboard failures in restricted environments
+    }
+  }, [value])
+
+  return (
+    <div className="settings-secret-field">
+      <div className="settings-secret-input-wrap">
+        <input
+          type={visible ? 'text' : 'password'}
+          className="settings-secret-input"
+          value={value}
+          onChange={(e) => onChange(e.target.value.trim() || null)}
+          placeholder={placeholder}
+          aria-label={ariaLabel}
+          spellCheck={false}
+          autoComplete="off"
+        />
+        <div className="settings-secret-actions">
+          {value && (
+            <button
+              type="button"
+              className={`settings-secret-icon-btn${copied ? ' copied' : ''}`}
+              onClick={handleCopy}
+              title={copied ? 'Copied' : 'Copy API key'}
+              aria-label="Copy API key"
+            >
+              {copied ? <Check size={13} strokeWidth={2.5} /> : <Copy size={13} />}
+            </button>
+          )}
+          <button
+            type="button"
+            className="settings-secret-icon-btn"
+            onClick={() => setVisible((v) => !v)}
+            title={visible ? 'Hide API key' : 'Show API key'}
+            aria-label={visible ? 'Hide API key' : 'Show API key'}
+            aria-pressed={visible}
+          >
+            {visible ? <EyeOff size={13} /> : <Eye size={13} />}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 const POPULAR_OLLAMA_MODELS = [
   'phi:latest',
@@ -336,24 +412,36 @@ export const SettingAssistant: React.FC = () => {
                 </a>
               </div>
             </div>
-            <input
-              type="password"
-              className="settings-select"
+            <ApiKeyInput
               value={settings.deepSeekKey || ''}
-              onChange={(e) => updateSetting('deepSeekKey', e.target.value.trim() || null)}
+              onChange={(next) => updateSetting('deepSeekKey', next)}
               placeholder="sk-..."
+              ariaLabel="DeepSeek API key"
             />
           </div>
           <div className="settings-row">
             <div className="row-info">
               <div className="row-label">Model</div>
             </div>
-            <div style={{ display: 'flex', gap: 8, minWidth: 240 }}>
-              <select value={selectedModelFor('deepseek')}
-                onChange={(e) => selectCloudModel('deepseek', e.target.value)} className="settings-select" disabled={!modelsFor('deepseek').length}>
+            <div className="settings-model-controls">
+              <select
+                value={selectedModelFor('deepseek')}
+                onChange={(e) => selectCloudModel('deepseek', e.target.value)}
+                className="settings-select"
+                disabled={!modelsFor('deepseek').length}
+              >
                 {modelsFor('deepseek').map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
               </select>
-              <button type="button" onClick={() => fetchCloudModels('deepseek', settings.deepSeekKey || '')} disabled={!settings.deepSeekKey || cloudModelLoading} className="settings-select" title="Refresh models from DeepSeek" style={{ minWidth: 86, cursor: settings.deepSeekKey ? 'pointer' : 'not-allowed' }}>{cloudModelLoading ? 'Loading…' : 'Refresh'}</button>
+              <button
+                type="button"
+                onClick={() => fetchCloudModels('deepseek', settings.deepSeekKey || '')}
+                disabled={!settings.deepSeekKey || cloudModelLoading}
+                className="settings-action-btn"
+                title="Refresh models from DeepSeek"
+              >
+                <RefreshCw size={12} className={cloudModelLoading ? 'spin' : ''} />
+                <span>{cloudModelLoading ? 'Loading…' : 'Refresh'}</span>
+              </button>
             </div>
           </div>
           {cloudModelError && <div className="settings-row"><div className="row-hint" role="status">{cloudModelError}. The saved catalog is still available.</div></div>}
@@ -379,21 +467,29 @@ export const SettingAssistant: React.FC = () => {
                 </a>
               </div>
             </div>
-            <input
-              type="password"
-              className="settings-select"
+            <ApiKeyInput
               value={settings.openaiKey || ''}
-              onChange={(e) => updateSetting('openaiKey', e.target.value.trim() || null)}
+              onChange={(next) => updateSetting('openaiKey', next)}
               placeholder="sk-..."
+              ariaLabel="OpenAI API key"
             />
           </div>
           <div className="settings-row">
             <div className="row-info"><div className="row-label">Model</div></div>
-            <div style={{ display: 'flex', gap: 8, minWidth: 240 }}>
+            <div className="settings-model-controls">
               <select className="settings-select" value={selectedModelFor('openai')} onChange={(e) => selectCloudModel('openai', e.target.value)} disabled={!modelsFor('openai').length}>
                 {modelsFor('openai').map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
               </select>
-              <button type="button" onClick={() => fetchCloudModels('openai', settings.openaiKey || '')} disabled={!settings.openaiKey || cloudModelLoading} className="settings-select" title="Refresh models from OpenAI" style={{ minWidth: 86, cursor: settings.openaiKey ? 'pointer' : 'not-allowed' }}>{cloudModelLoading ? 'Loading…' : 'Refresh'}</button>
+              <button
+                type="button"
+                onClick={() => fetchCloudModels('openai', settings.openaiKey || '')}
+                disabled={!settings.openaiKey || cloudModelLoading}
+                className="settings-action-btn"
+                title="Refresh models from OpenAI"
+              >
+                <RefreshCw size={12} className={cloudModelLoading ? 'spin' : ''} />
+                <span>{cloudModelLoading ? 'Loading…' : 'Refresh'}</span>
+              </button>
             </div>
           </div>
           {cloudModelError && <div className="settings-row"><div className="row-hint" role="status">{cloudModelError}. The saved catalog is still available.</div></div>}
@@ -419,21 +515,29 @@ export const SettingAssistant: React.FC = () => {
                 </a>
               </div>
             </div>
-            <input
-              type="password"
-              className="settings-select"
+            <ApiKeyInput
               value={settings.anthropicKey || ''}
-              onChange={(e) => updateSetting('anthropicKey', e.target.value.trim() || null)}
+              onChange={(next) => updateSetting('anthropicKey', next)}
               placeholder="sk-ant-..."
+              ariaLabel="Anthropic API key"
             />
           </div>
           <div className="settings-row">
             <div className="row-info"><div className="row-label">Model</div></div>
-            <div style={{ display: 'flex', gap: 8, minWidth: 240 }}>
+            <div className="settings-model-controls">
               <select className="settings-select" value={selectedModelFor('anthropic')} onChange={(e) => selectCloudModel('anthropic', e.target.value)} disabled={!modelsFor('anthropic').length}>
                 {modelsFor('anthropic').map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
               </select>
-              <button type="button" onClick={() => fetchCloudModels('anthropic', settings.anthropicKey || '')} disabled={!settings.anthropicKey || cloudModelLoading} className="settings-select" title="Refresh models from Anthropic" style={{ minWidth: 86, cursor: settings.anthropicKey ? 'pointer' : 'not-allowed' }}>{cloudModelLoading ? 'Loading…' : 'Refresh'}</button>
+              <button
+                type="button"
+                onClick={() => fetchCloudModels('anthropic', settings.anthropicKey || '')}
+                disabled={!settings.anthropicKey || cloudModelLoading}
+                className="settings-action-btn"
+                title="Refresh models from Anthropic"
+              >
+                <RefreshCw size={12} className={cloudModelLoading ? 'spin' : ''} />
+                <span>{cloudModelLoading ? 'Loading…' : 'Refresh'}</span>
+              </button>
             </div>
           </div>
           {cloudModelError && <div className="settings-row"><div className="row-hint" role="status">{cloudModelError}. The saved catalog is still available.</div></div>}
