@@ -70,11 +70,18 @@ describe('Notification', () => {
 
     const toastElement = document.body.querySelector('.toast-notification') as HTMLElement
     expect(toastElement).toBeInTheDocument()
-    expect(toastElement.style.color).toBe('var(--text-main)')
-    expect(toastElement.style.backgroundColor).toBe('var(--bg-panel)')
+    expect(toastElement).toHaveClass('toast-info')
+
+    const contentElement = document.body.querySelector('.toast-content') as HTMLElement
+    expect(contentElement).toBeInTheDocument()
 
     const messageElement = document.body.querySelector('.toast-message') as HTMLElement
     expect(messageElement).toBeInTheDocument()
-    expect(messageElement.style.color).toBe('var(--text-main)')
+    expect(messageElement).toHaveTextContent('Theme contrast test')
+
+    expect(toastElement.style.color).toBe('')
+    expect(toastElement.style.backgroundColor).toBe('')
+    expect(contentElement.style.color).toBe('')
+    expect(messageElement.style.color).toBe('')
   })
 })

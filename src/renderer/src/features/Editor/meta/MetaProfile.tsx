@@ -81,7 +81,7 @@ export const MetaProfile: React.FC<MetaProfileProps> = React.memo(
         {isOpen && (
           <div
             ref={pickerRef}
-            className="note-emoji-popover"
+            className={`note-emoji-popover${!emoji ? ' align-right' : ''}`}
             role="dialog"
             aria-label="Choose note icon"
           >

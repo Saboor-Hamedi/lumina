@@ -86,16 +86,10 @@ export const Notification: React.FC<NotificationProps> = ({ toast, onClose }) =>
       role="alert"
       aria-live="polite"
       className={`toast-notification horizontal toast-${toastType} ${isExiting ? 'toast-exit' : ''}`}
-      style={{
-        color: 'var(--text-main)',
-        backgroundColor: 'var(--bg-panel)'
-      }}
     >
-      <div className="toast-content" style={{ color: 'var(--text-main)' }}>
+      <div className="toast-content">
         <div className="toast-icon-wrapper">{getIcon()}</div>
-        <span className="toast-message" style={{ color: 'var(--text-main)' }}>
-          {activeToast.message}
-        </span>
+        <span className="toast-message">{activeToast.message}</span>
         {activeToast.action && (
           <button
             type="button"

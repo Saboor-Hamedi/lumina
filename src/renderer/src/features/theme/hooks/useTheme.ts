@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { flushSync } from 'react-dom'
 import {
   applyTheme as applyThemeUtil,
-  flushThemeSideEffects,
   getTheme,
   THEMES,
   ThemeDefinition
@@ -71,10 +69,10 @@ export const useTheme = (): UseThemeReturn => {
   }, [])
 
   /**
-   * Change theme and apply all colors with a GPU-composited radial reveal
-   * spreading outward from the click origin.
+   * Change theme and apply all colors instantaneously without locking
+   * pointer events or cursor state, enabling rapid consecutive theme switches.
    */
-  const setTheme = useCallback((themeId: string, origin?: ThemeChangeOrigin): void => {
+  const setTheme = useCallback((themeId: string, _origin?: ThemeChangeOrigin): void => {
     let target = themeId
     let themeObj = THEMES[target] || Object.values(THEMES).find((t) => t.id === target)
     if (!themeObj) {
@@ -88,14 +86,11 @@ export const useTheme = (): UseThemeReturn => {
       target = themeObj.id
     }
 
-    const apply = (deferSideEffects: boolean) => {
-      localStorage.setItem('theme-id', target)
-      applyThemeUtil(target, true, deferSideEffects)
-      notifyThemeListeners(target)
-    }
+    localStorage.setItem('theme-id', target)
+    applyThemeUtil(target, true, false)
+    notifyThemeListeners(target)
 
     const persistTheme = () => {
-      flushThemeSideEffects()
       try {
         useSettingStore.getState().updateSetting('theme', target).catch(() => {})
         const api = (window as any).api
@@ -119,75 +114,7 @@ export const useTheme = (): UseThemeReturn => {
       clearTimeout(saveThemeTimer)
       saveThemeTimer = null
     }
-
-    const hasViewTransition =
-      typeof document !== 'undefined' &&
-      'startViewTransition' in document &&
-      typeof (document as any).startViewTransition === 'function'
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-    if (hasViewTransition && !prefersReducedMotion) {
-      try {
-        // Unified origin for every theme switch (titlebar toggle, sidebar, keyboard)
-        const x = window.innerWidth - 110
-        const y = 16
-        const endRadius = Math.hypot(
-          Math.max(x, window.innerWidth - x),
-          Math.max(y, window.innerHeight - y)
-        )
-
-        const transition = (document as any).startViewTransition(() => {
-          flushSync(() => {
-            apply(true)
-          })
-        })
-
-        if (transition?.ready && typeof transition.ready.then === 'function') {
-          transition.ready.then(() => {
-            document.documentElement.animate(
-              {
-                clipPath: [
-                  `circle(0px at ${x}px ${y}px)`,
-                  `circle(${endRadius}px at ${x}px ${y}px)`
-                ]
-              },
-              {
-                duration: 420,
-                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                pseudoElement: '::view-transition-new(root)'
-              }
-            )
-          })
-        }
-
-        if (transition?.finished && typeof transition.finished.then === 'function') {
-          transition.finished.then(persistTheme, persistTheme)
-        } else {
-          saveThemeTimer = setTimeout(persistTheme, 460)
-        }
-      } catch {
-        apply(false)
-        saveThemeTimer = setTimeout(persistTheme, 100)
-      }
-    } else if (!prefersReducedMotion) {
-      if (typeof document !== 'undefined') {
-        document.documentElement.classList.add('theme-fallback-fade')
-        apply(false)
-        window.setTimeout(() => {
-          document.documentElement.classList.remove('theme-fallback-fade')
-        }, 220)
-      } else {
-        apply(false)
-      }
-      saveThemeTimer = setTimeout(persistTheme, 240)
-    } else {
-      apply(false)
-      persistTheme()
-    }
+    saveThemeTimer = setTimeout(persistTheme, 120)
   }, [])
 
   const themeData = useMemo(() => getTheme(currentTheme), [currentTheme])

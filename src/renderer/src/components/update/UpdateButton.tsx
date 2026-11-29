@@ -42,9 +42,7 @@ export const UpdateButton: React.FC = React.memo(() => {
         window.dispatchEvent(
           new CustomEvent('show-toast', {
             detail: {
-              message: newVersion
-                ? `Update v${newVersion} is available — click the update button to download.`
-                : 'A new update is available — click the update button to download.',
+              message: newVersion ? `Update v${newVersion} available` : 'Update available',
               type: 'info'
             }
           })
@@ -56,7 +54,7 @@ export const UpdateButton: React.FC = React.memo(() => {
         window.dispatchEvent(
           new CustomEvent('show-toast', {
             detail: {
-              message: 'You are up to date — running the latest version of Lumina.',
+              message: 'Up to date',
               type: 'success'
             }
           })
@@ -69,7 +67,7 @@ export const UpdateButton: React.FC = React.memo(() => {
         window.dispatchEvent(
           new CustomEvent('show-toast', {
             detail: {
-              message: `Update${newVersion ? ` v${newVersion}` : ''} downloaded — click Restart to install.`,
+              message: newVersion ? `Update v${newVersion} ready` : 'Update ready',
               type: 'success'
             }
           })
@@ -81,7 +79,7 @@ export const UpdateButton: React.FC = React.memo(() => {
         window.dispatchEvent(
           new CustomEvent('show-toast', {
             detail: {
-              message: 'Could not check for updates. Please check your connection.',
+              message: 'Update check failed',
               type: 'error'
             }
           })

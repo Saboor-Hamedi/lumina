@@ -103,6 +103,7 @@ export const BreadcrumbDropdown: React.FC<BreadcrumbDropdownProps> = ({
   const isInitialLevel = stack.length === 1
 
   const [searchQuery, setSearchQuery] = useState('')
+  const [navDirection, setNavDirection] = useState<'none' | 'forward' | 'back'>('none')
   const [pathCopied, setPathCopied] = useState(false)
   const [activeNoteId, setActiveNoteId] = useState<string | null | undefined>(currentId)
 
@@ -230,16 +231,19 @@ export const BreadcrumbDropdown: React.FC<BreadcrumbDropdownProps> = ({
   }, [activeIndex])
 
   const drillIn = useCallback((folderId: string) => {
+    setNavDirection('forward')
     setStack((prev) => [...prev, normalizePath(folderId)])
     setSearchQuery('')
   }, [])
 
   const drillOut = useCallback(() => {
+    setNavDirection('back')
     setStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))
     setSearchQuery('')
   }, [])
 
   const jumpToStackIndex = useCallback((index: number) => {
+    setNavDirection('back')
     setStack((prev) => prev.slice(0, index + 1))
     setSearchQuery('')
   }, [])
@@ -505,7 +509,12 @@ export const BreadcrumbDropdown: React.FC<BreadcrumbDropdownProps> = ({
           {searchQuery ? 'No matching items found' : 'Empty folder'}
         </div>
       ) : (
-        <ul className="bc-items-list" ref={listRef} role="listbox">
+        <ul
+          key={currentFolderId || '__root__'}
+          className={`bc-items-list${navDirection === 'forward' ? ' is-slide-forward' : navDirection === 'back' ? ' is-slide-back' : ''}`}
+          ref={listRef}
+          role="listbox"
+        >
           {items.map((item, idx) => {
             const isActive = idx === activeIndex
             const isCurrent = item.id === highlightId

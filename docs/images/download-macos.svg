@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="206" height="56" viewBox="0 0 206 56" fill="none" role="img" aria-label="Download for macOS">
+  <defs>
+    <linearGradient id="bg-mac" x1="0" y1="0" x2="0" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1b1e28"/>
+      <stop offset="100%" stop-color="#11131a"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.75" y="0.75" width="204.5" height="54.5" rx="12" fill="url(#bg-mac)" stroke="#2e3446" stroke-width="1.5"/>
+  <rect x="1.5" y="1.5" width="203" height="53" rx="11.25" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+  <!-- Apple icon -->
+  <g transform="translate(22, 13)" fill="#f3f5fa">
+    <path d="M19.86 15.65c-.03-3.12 2.55-4.63 2.67-4.7-1.46-2.13-3.73-2.42-4.53-2.45-1.91-.2-3.75 1.14-4.73 1.14-.99 0-2.49-1.12-4.1-1.09-2.09.03-4.04 1.24-5.12 3.13-2.2 3.82-.56 9.45 1.56 12.54 1.05 1.52 2.29 3.22 3.92 3.16 1.58-.06 2.18-1.01 4.09-1.01 1.9 0 2.46 1.01 4.12.98 1.71-.03 2.78-1.53 3.81-3.06 1.21-1.75 1.7-3.46 1.72-3.55-.04-.02-3.38-1.29-3.41-5.09zM16.76 6.46c.86-1.06 1.45-2.51 1.29-3.96-1.25.05-2.78.84-3.67 1.88-.79.92-1.49 2.41-1.31 3.83 1.4.11 2.83-.7 3.69-1.75z"/>
+  </g>
+  <text x="59" y="23" fill="#9aa4b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="500" letter-spacing="0.01em">Download for</text>
+  <text x="59" y="41" fill="#f5f7fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" letter-spacing="-0.01em">macOS</text>
+  <text x="122" y="40.5" fill="#6f7a90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500">Universal</text>
+</svg>

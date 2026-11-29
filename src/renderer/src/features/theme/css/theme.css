@@ -1,10 +1,10 @@
 /* ============================================================================
    Theme Sidebar Styling (`theme.css`)
-   Opens docked in the left sidebar matching Lumina note explorer.
+   Opens docked in the left sidebar matching Lumina's Islands UI.
    ============================================================================ */
 
 .theme-side-drawer {
-  width: 280px;
+  width: 288px;
 }
 
 .theme-tone-tabs {
@@ -19,7 +19,7 @@
   flex: 1;
   height: 22px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: 5px;
   background: transparent;
   color: var(--text-muted);
   font-size: 10.5px;
@@ -41,55 +41,386 @@
   font-weight: 600;
 }
 
-/* Mini 3-tier Islands window preview on every theme row */
-.theme-mini-island-preview {
-  display: inline-flex;
+/* Spacious Vertical Stack of Theme UI Cards */
+.theme-sidebar-pane .lumina-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 10px 14px 10px;
+}
+
+.theme-sidebar-pane .lumina-drawer-item.theme-card {
+  display: flex;
+  flex-direction: column;
   align-items: stretch;
-  gap: 2px;
-  width: 26px;
-  height: 17px;
-  padding: 2px;
-  border-radius: 4px;
-  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.28));
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  gap: 6px;
+  height: auto;
+  min-height: 112px;
+  padding: 6px;
+  margin: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: color-mix(in srgb, var(--bg-editor, var(--bg-app)) 55%, transparent);
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease,
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.theme-sidebar-pane .lumina-drawer-item.theme-card:hover {
+  border-color: color-mix(in srgb, var(--text-main) 22%, transparent);
+  background: color-mix(in srgb, var(--bg-hover, rgba(255, 255, 255, 0.06)) 75%, transparent);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+.theme-sidebar-pane .lumina-drawer-item.theme-card.selected {
+  border-color: color-mix(in srgb, var(--text-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--text-accent) 7%, transparent);
+}
+
+.theme-sidebar-pane .lumina-drawer-item.theme-card.active {
+  border-color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 9%, transparent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 32%, transparent);
+}
+
+/* ============================================================================
+   Miniature Lumina Islands Window Preview
+   ============================================================================ */
+
+.theme-card-window {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 100%;
+  height: 82px;
+  min-height: 82px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  box-sizing: border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Titlebar */
+.theme-win-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 11px;
+  padding: 0 5px;
+  border-bottom: 1px solid transparent;
+  flex-shrink: 0;
+}
+
+.theme-win-workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 0.5px solid transparent;
+}
+
+.theme-win-ws-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+}
+
+.theme-win-ws-bar {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0.6;
+}
+
+.theme-win-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+}
+
+.theme-win-controls > span {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  opacity: 0.4;
+}
+
+/* 3-Tier Islands Body */
+.theme-win-body {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  padding: 3px 4px;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+/* Activity Bar */
+.theme-win-activitybar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 7px;
+  padding-top: 3px;
+  flex-shrink: 0;
+}
+
+.theme-win-act-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 1.5px;
+  opacity: 0.35;
+}
+
+.theme-win-act-dot.active {
+  opacity: 1;
+}
+
+/* Sidebar Island */
+.theme-win-sidebar {
+  width: 28%;
+  border-radius: 3.5px;
+  border: 0.5px solid transparent;
+  padding: 4px 3.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3.5px;
   box-sizing: border-box;
   flex-shrink: 0;
-  overflow: hidden;
-  transition: transform 110ms ease;
 }
 
-.lumina-drawer-item:hover .theme-mini-island-preview,
-.lumina-drawer-item.active .theme-mini-island-preview {
-  transform: scale(1.06);
+.theme-win-side-head {
+  width: 56%;
+  height: 2.5px;
+  border-radius: 1px;
+  opacity: 0.45;
+  margin-bottom: 1px;
 }
 
-.theme-mini-sidebar {
-  width: 6px;
+.theme-win-side-row {
+  width: 82%;
+  height: 2.5px;
+  border-radius: 1px;
+  opacity: 0.35;
+}
+
+.theme-win-side-row.short {
+  width: 64%;
+}
+
+.theme-win-side-row.active {
+  width: 100%;
+  height: 7px;
   border-radius: 2px;
+  border-left: 1.5px solid transparent;
+  opacity: 1;
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
+  box-sizing: border-box;
+}
+
+.theme-win-side-row-text {
+  width: 72%;
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0.9;
+}
+
+/* Editor Island */
+.theme-win-editor {
+  flex: 1;
+  min-width: 0;
+  border-radius: 3.5px;
+  border: 0.5px solid transparent;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.theme-win-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+  padding: 2px 4px 0 4px;
+  border-bottom: 0.5px solid transparent;
   flex-shrink: 0;
 }
 
-.theme-mini-editor {
+.theme-win-tab {
+  display: inline-flex;
+  align-items: center;
+  height: 7px;
+  padding: 0 5px;
+  border-radius: 2px 2px 0 0;
+  border-top: 1.5px solid transparent;
+}
+
+.theme-win-tab > span {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0.45;
+}
+
+.theme-win-tab.active > span {
+  width: 20px;
+  opacity: 0.9;
+}
+
+.theme-win-content {
   flex: 1;
-  border-radius: 2px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
-  padding: 2px;
+  gap: 4px;
+  padding: 5px 8px;
   box-sizing: border-box;
 }
 
-.theme-mini-accent {
-  display: block;
-  width: 70%;
-  height: 2px;
-  border-radius: 1px;
+.theme-win-heading {
+  width: 46%;
+  height: 3.5px;
+  border-radius: 1.5px;
+  opacity: 0.92;
 }
 
-.theme-mini-line {
-  display: block;
-  width: 90%;
+.theme-win-line {
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0.48;
+}
+
+.theme-win-line.long {
+  width: 84%;
+}
+
+.theme-win-line.med {
+  width: 66%;
+}
+
+.theme-win-callout {
+  display: flex;
+  align-items: center;
+  width: 54%;
+  height: 7px;
+  padding: 0 4px;
+  margin-top: 1px;
+  border-radius: 2px;
+  border-left: 1.5px solid transparent;
+  box-sizing: border-box;
+}
+
+.theme-win-callout > span {
+  width: 68%;
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0.85;
+}
+
+/* Statusbar */
+.theme-win-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 7px;
+  padding: 0 5px;
+  border-top: 0.5px solid transparent;
+  flex-shrink: 0;
+}
+
+.theme-win-status-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+}
+
+.theme-win-status-bar {
+  width: 18px;
   height: 1.5px;
   border-radius: 1px;
-  opacity: 0.65;
+  opacity: 0.38;
+}
+
+/* ============================================================================
+   Card Footer (Theme Name, Active Check, Palette Swatches)
+   ============================================================================ */
+
+.theme-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 1px 2px 0 2px;
+  min-width: 0;
+}
+
+.theme-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.theme-sidebar-pane .lumina-drawer-item-label.theme-card-name {
+  flex: 0 1 auto;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.theme-card.active .theme-card-name {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.theme-card-active-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-accent) 18%, transparent);
+  color: var(--text-accent);
+  flex-shrink: 0;
+}
+
+.theme-card-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.theme-card-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+}
+
+.theme-card-swatch.accent {
+  border-color: rgba(255, 255, 255, 0.16);
 }

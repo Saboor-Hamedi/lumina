@@ -110,3 +110,49 @@
 .lumina-app .cm-editor:focus-visible {
   outline: none !important;
 }
+
+/* ============================================================
+ * Unified Ultra-Thin Scrollbars across Explorer, Inspector, Settings & Chat
+ * ============================================================ */
+.sidebar-scrollable-content,
+.explorer-tree-container,
+.inspector-body-card,
+.settings-body,
+.chat-messages {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 26%, transparent) transparent;
+}
+
+.sidebar-scrollable-content::-webkit-scrollbar,
+.explorer-tree-container::-webkit-scrollbar,
+.inspector-body-card::-webkit-scrollbar,
+.settings-body::-webkit-scrollbar,
+.chat-messages::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.sidebar-scrollable-content::-webkit-scrollbar-track,
+.explorer-tree-container::-webkit-scrollbar-track,
+.inspector-body-card::-webkit-scrollbar-track,
+.settings-body::-webkit-scrollbar-track,
+.chat-messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scrollable-content::-webkit-scrollbar-thumb,
+.explorer-tree-container::-webkit-scrollbar-thumb,
+.inspector-body-card::-webkit-scrollbar-thumb,
+.settings-body::-webkit-scrollbar-thumb,
+.chat-messages::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 22%, transparent);
+  border-radius: 999px;
+}
+
+.sidebar-scrollable-content:hover::-webkit-scrollbar-thumb,
+.explorer-tree-container:hover::-webkit-scrollbar-thumb,
+.inspector-body-card:hover::-webkit-scrollbar-thumb,
+.settings-body:hover::-webkit-scrollbar-thumb,
+.chat-messages:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 40%, transparent);
+}

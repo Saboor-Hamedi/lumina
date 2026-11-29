@@ -23,11 +23,12 @@ interface ThemeRowProps {
 
 const ThemeRow: React.FC<ThemeRowProps> = memo(({ themeData, isActive, isSelected, onSelect }) => {
   const c = themeData.colors || ({} as Record<string, string>)
-  const bgShell = c['--bg-activitybar'] || c['--bg-sidebar'] || '#0b0c10'
-  const bgApp = c['--bg-editor'] || c['--bg-app'] || '#14151c'
+  const bgShell = c['--bg-activitybar'] || c['--bg-app'] || '#0b0c10'
   const bgSidebar = c['--bg-sidebar'] || '#111218'
+  const bgEditor = c['--bg-editor'] || c['--bg-app'] || '#14151c'
   const accent = c['--text-accent'] || '#a78bfa'
   const text = c['--text-main'] || '#eceef5'
+  const textMuted = c['--text-muted'] || text
   const border = c['--border-subtle'] || c['--border-dim'] || 'rgba(128,128,128,0.28)'
 
   const handleClick = useCallback(
@@ -40,30 +41,114 @@ const ThemeRow: React.FC<ThemeRowProps> = memo(({ themeData, isActive, isSelecte
   return (
     <div
       data-theme-id={themeData.id}
-      className={`lumina-drawer-item ${isSelected ? 'selected' : ''} ${isActive ? 'active' : ''}`}
+      className={`lumina-drawer-item theme-card ${isSelected ? 'selected' : ''} ${isActive ? 'active' : ''}`}
       onClick={handleClick}
       role="button"
       tabIndex={0}
       title={themeData.description || themeData.name}
     >
+      {/* Miniature Lumina Islands Window Preview */}
       <div
-        className="theme-mini-island-preview"
+        className="theme-card-window"
         aria-hidden="true"
         style={{ background: bgShell, borderColor: border }}
       >
-        <span className="theme-mini-sidebar" style={{ background: bgSidebar }} />
-        <span className="theme-mini-editor" style={{ background: bgApp }}>
-          <span className="theme-mini-accent" style={{ background: accent }} />
-          <span className="theme-mini-line" style={{ background: text }} />
-        </span>
-      </div>
-      <span className="lumina-drawer-item-label">{themeData.name}</span>
-      <div className="lumina-drawer-item-meta">
-        <div className="theme-drawer-swatches" aria-hidden="true">
-          <span className="theme-drawer-dot" style={{ background: accent }} />
-          <span className="theme-drawer-dot" style={{ background: text }} />
+        {/* Mini Titlebar */}
+        <div className="theme-win-titlebar" style={{ borderBottomColor: border }}>
+          <span className="theme-win-workspace-pill" style={{ background: bgSidebar, borderColor: border }}>
+            <span className="theme-win-ws-dot" style={{ background: accent }} />
+            <span className="theme-win-ws-bar" style={{ background: textMuted }} />
+          </span>
+          <span className="theme-win-controls">
+            <span style={{ background: textMuted }} />
+            <span style={{ background: textMuted }} />
+            <span style={{ background: textMuted }} />
+          </span>
         </div>
-        {isActive && <Check size={13} strokeWidth={2.5} style={{ color: 'var(--text-accent)' }} />}
+
+        {/* Mini 3-Tier Islands Body */}
+        <div className="theme-win-body">
+          {/* Activity Bar */}
+          <div className="theme-win-activitybar">
+            <span className="theme-win-act-dot active" style={{ background: accent }} />
+            <span className="theme-win-act-dot" style={{ background: textMuted }} />
+            <span className="theme-win-act-dot" style={{ background: textMuted }} />
+          </div>
+
+          {/* Sidebar Island */}
+          <div
+            className="theme-win-sidebar"
+            style={{ background: bgSidebar, borderColor: border }}
+          >
+            <span className="theme-win-side-head" style={{ background: textMuted }} />
+            <span className="theme-win-side-row" style={{ background: textMuted }} />
+            <span
+              className="theme-win-side-row active"
+              style={{
+                background: `color-mix(in srgb, ${accent} 22%, transparent)`,
+                borderLeftColor: accent
+              }}
+            >
+              <span className="theme-win-side-row-text" style={{ background: text }} />
+            </span>
+            <span className="theme-win-side-row short" style={{ background: textMuted }} />
+          </div>
+
+          {/* Editor Island */}
+          <div
+            className="theme-win-editor"
+            style={{ background: bgEditor, borderColor: border }}
+          >
+            <div className="theme-win-tabs" style={{ borderBottomColor: border }}>
+              <span
+                className="theme-win-tab active"
+                style={{ background: bgSidebar, borderTopColor: accent }}
+              >
+                <span style={{ background: text }} />
+              </span>
+              <span className="theme-win-tab">
+                <span style={{ background: textMuted }} />
+              </span>
+            </div>
+            <div className="theme-win-content">
+              <span className="theme-win-heading" style={{ background: text }} />
+              <span className="theme-win-line long" style={{ background: textMuted }} />
+              <span className="theme-win-line med" style={{ background: textMuted }} />
+              <span
+                className="theme-win-callout"
+                style={{
+                  background: `color-mix(in srgb, ${accent} 16%, transparent)`,
+                  borderLeftColor: accent
+                }}
+              >
+                <span style={{ background: accent }} />
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Mini Statusbar */}
+        <div className="theme-win-statusbar" style={{ borderTopColor: border }}>
+          <span className="theme-win-status-dot" style={{ background: accent }} />
+          <span className="theme-win-status-bar" style={{ background: textMuted }} />
+        </div>
+      </div>
+
+      {/* Card Footer */}
+      <div className="theme-card-footer">
+        <div className="theme-card-title-group">
+          <span className="lumina-drawer-item-label theme-card-name">{themeData.name}</span>
+          {isActive && (
+            <span className="theme-card-active-pill" aria-label="Active theme">
+              <Check size={10} strokeWidth={2.75} />
+            </span>
+          )}
+        </div>
+        <div className="theme-card-swatches" aria-hidden="true">
+          <span className="theme-card-swatch" style={{ background: bgEditor, borderColor: border }} />
+          <span className="theme-card-swatch" style={{ background: bgSidebar, borderColor: border }} />
+          <span className="theme-card-swatch accent" style={{ background: accent }} />
+        </div>
       </div>
     </div>
   )

@@ -1,86 +1,106 @@
+<h1 align="center">Lumina</h1>
+
+<p align="center">
+  <b>Local-first Markdown, Infinite Canvas, AI Copilot, and a Real Terminal.</b><br>
+  A native desktop thinking environment built with Tauri 2.0, Rust, and React 19: plain-text <code>.md</code> &amp; <code>.canvas</code> files, 18 studio themes, and zero cloud lock-in. Free and open source.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><img src="https://img.shields.io/github/v/release/Saboor-Hamedi/lumina?label=release&color=2f6feb" alt="Latest release"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Saboor-Hamedi/lumina/ci.yml?branch=main&label=CI" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows and Linux">
+  <img src="https://img.shields.io/badge/built%20with-Tauri%202.0%20%2B%20Rust-dea584?logo=rust" alt="Built with Tauri 2.0 and Rust">
+  <a href="LICENSE.md"><img src="https://img.shields.io/github/license/Saboor-Hamedi/lumina?color=green" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  &nbsp;
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  &nbsp;
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+</p>
+
+<p align="center">
+  <a href="https://dev-dialect.com/"><b>Website</b></a> ·
+  <a href="#download"><b>Download</b></a> ·
+  <a href="#highlights">Features</a> ·
+  <a href="#essential-shortcuts">Shortcuts</a> ·
+  <a href="#build-from-source">Build</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
 https://github.com/user-attachments/assets/401b0c3b-976c-4578-bc70-2fd9216b0747
 
-# Lumina — Local-First Markdown, AI Copilot & Terminal
+> [!NOTE]
+> Lumina is actively developed and open source under MIT. If you hit a bug or want to help build a feature, please [open an issue](https://github.com/Saboor-Hamedi/lumina/issues) or read [CONTRIBUTING.md](CONTRIBUTING.md) to submit a pull request.
 
-<!-- ![banner](./banner.png?v=2) -->
-
-<p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest">
-    <img src="https://img.shields.io/github/v/release/Saboor-Hamedi/lumina?style=flat-square&label=release&color=blue" alt="Latest release">
-  </a>
-  <img src="https://img.shields.io/badge/runtime-Tauri%202.0-24C8DB?style=flat-square" alt="Tauri 2.0">
-  <img src="https://img.shields.io/badge/tests-1242%20Vitest%20%2B%2016%20Rust-brightgreen?style=flat-square" alt="1242 Vitest and 16 Rust tests passing">
-  <img src="https://img.shields.io/badge/rust%20core-Async%20IPC%20%2B%20ConPTY-orange?style=flat-square" alt="Rust core Async IPC + ConPTY">
-  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT license">
-</p>
-
-<h3 align="center">
-  Local-first Markdown, Infinite Canvas, AI Copilot, and a Real Terminal — in a native Tauri 2.0 + Rust desktop workspace.
-</h3>
-
-<p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><strong>Download Latest Release (Windows / macOS / Linux)</strong></a>
-  ·
-  <a href="#highlights">Features</a>
-  ·
-  <a href="#essential-shortcuts">Shortcuts</a>
-  ·
-  <a href="#build-from-source">Build from Source</a>
-  ·
-  <a href="#migrated-from-electron-to-tauri-20">Why Tauri 2.0</a>
-</p>
+## Why Lumina
 
 **Lumina** is built for developers, researchers, and writers who are tired of bouncing between Obsidian, VS Code, a whiteboard app, and an external terminal.
 
-Your notes stay on your disk as **100% plain-text `.md` and `.canvas` files**. Powered by a native **Tauri 2.0 + Rust** backend directly linked with `crates/lumina_core` for parallel vault indexing, instant fuzzy search, and a real **ConPTY/PTY terminal engine**, paired with a **React 19 + CodeMirror 6** editor.
-
----
-
-## Download & Install
-
-Download the installer for your platform from the [Latest GitHub Release](https://github.com/Saboor-Hamedi/lumina/releases/latest):
-
-| Platform | Installer | Notes |
-| --- | --- | --- |
-| **Windows** | `Lumina_*_x64-setup.exe` or `Lumina_*_x64_en-US.msi` | If Windows SmartScreen appears, click **More info → Run anyway**. |
-| **macOS (Apple Silicon & Intel)** | `Lumina_*_universal.dmg` | Drag **Lumina.app** to **Applications**. Because builds are not yet Apple-notarized, run `xattr -cr /Applications/Lumina.app` once in Terminal if Gatekeeper blocks opening. |
-| **Linux (Debian / Ubuntu)** | `Lumina_*_amd64.deb` | Install via `sudo apt install ./Lumina_*_amd64.deb` |
-| **Linux (Portable)** | `Lumina_*_amd64.AppImage` | Make executable via `chmod +x Lumina_*_amd64.AppImage` |
+- **Your notes are just files.** Everything lives on your disk as **100% plain-text `.md` and `.canvas` files**. Sync with Git, iCloud, Syncthing, or anything you like — zero lock-in, full privacy.
+- **Native Rust speed.** Powered by a native **Tauri 2.0 + Rust** backend directly linked with `crates/lumina_core` for multithreaded Rayon vault indexing, sub-millisecond fuzzy search, and a real **ConPTY/PTY terminal engine**.
+- **Focused Islands & Classic UI.** Pair a crisp **React 19 + CodeMirror 6** editor with 18 curated studio themes, per-workspace profiles, multi-pane splits, and an offline-capable AI copilot.
 
 ---
 
 ## Highlights
 
-- **100% Local-First Markdown** — Notes live as standard `.md` files on your filesystem. Zero lock-in, full privacy, and instant disk sync.
+- **100% Local-First Markdown** — Notes live as standard `.md` files on your filesystem with instant disk sync and rich cover headers.
 - **Native Rust Core (`crates/lumina_core`)** — Multithreaded Rayon disk scanning, sub-millisecond fuzzy search, and knowledge graph construction compiled directly into the Tauri binary.
 - **Integrated ConPTY / PTY Terminal (`Ctrl + J`)** — Real native pseudoterminal powered by `portable-pty` in Rust. Run **Git Bash**, **PowerShell**, **CMD**, **Zsh**, `vim`, `ssh`, `python`, and interactive CLIs with full `Tab` completion, `Ctrl+C`, and resizing right inside your workspace.
 - **Multi-Pane Split Views** — Drag tabs to split horizontally or vertically (`Ctrl + \` / `Ctrl + Alt + \`) with persistent pane layouts.
-- **AI Copilot with Safety Controls** — Works offline with **Ollama** or with cloud providers (DeepSeek, OpenAI, Claude) across 3 focused modes (_Planning & Strategy_, _Execution & Action_, _Research & Analysis_). File edits include inline **Approve / Reject** diff cards and **multi-file Undo**.
+- **AI Copilot with Safety Controls** — Works offline with **Ollama** or with cloud providers (DeepSeek, OpenAI, Claude) across 3 focused modes (*Planning & Strategy*, *Execution & Action*, *Research & Analysis*), plus voice transcription, inline **Approve / Reject** diff cards, and **multi-file Undo**.
 - **Spatial Infinite Canvas (`.canvas`)** — Freeform 2D whiteboard with shapes, magnetic ports, and orthogonal routing.
 - **2D & 3D Knowledge Graph** — Interactive force-directed 2D Canvas and 3D WebGL graph views with cluster physics and persistent node positions.
-- **Global Spotlight (`Ctrl + Space`)** — Instant note search and quick AI chat command palette.
-- **Zen Mode (`Ctrl + .`)** — Hides chrome and toolbars while preserving running terminal sessions, with layered `Escape` handling that dismisses open dialogs, menus, or drawers before exiting Zen Mode.
-- **Theme-Accurate Exports** — Export notes across **50 curated themes** to website-style self-contained **HTML**, **Markdown**, **Plain Text**, print-ready **PDF** (with auto-generated TOC), **Word (`.doc`)**, or **ZIP** archives.
+- **Global Spotlight (`Ctrl + Space`) & Workspace Switcher (`Ctrl + Alt + W`)** — Instant note search, command palette, and per-workspace theme/accent/AI-mode profiles.
+- **Zen Mode (`Ctrl + .`)** — Hides chrome and toolbars while preserving running terminal sessions, with layered `Escape` handling.
+- **18 Curated Studio Themes & Theme-Accurate Exports** — Switch between 14 dark and 4 light themes with live UI previews, and export notes to self-contained **HTML**, **Markdown**, **Plain Text**, print-ready **PDF** (with auto-generated TOC), **Word (`.doc`)**, or **ZIP** archives.
 - **Direct Google Drive Push** — Push a **Single note**, **Bulk folder mirror**, or compressed **ZIP** workspace backup directly to Google Drive.
+
+---
+
+## Download
+
+<p align="center">
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  &nbsp;
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  &nbsp;
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+</p>
+
+Download the installer for your platform from the [Latest GitHub Release](https://github.com/Saboor-Hamedi/lumina/releases/latest):
+
+| Platform | Installer | Notes |
+| --- | --- | --- |
+| **macOS** (Apple Silicon & Intel) | `Lumina_*_universal.dmg` | Drag **Lumina.app** to **Applications**. Because builds are not yet Apple-notarized, run `xattr -cr /Applications/Lumina.app` once in Terminal if Gatekeeper blocks opening. |
+| **Windows** (x64) | `Lumina_*_x64-setup.exe` or `Lumina_*_x64_en-US.msi` | If Windows SmartScreen appears on first launch, click **More info → Run anyway**. |
+| **Linux** (Portable) | `Lumina_*_amd64.AppImage` | Make executable via `chmod +x Lumina_*_amd64.AppImage` and run. |
+| **Linux** (Debian / Ubuntu) | `Lumina_*_amd64.deb` | Install via `sudo apt install ./Lumina_*_amd64.deb` |
+
+Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releases](https://github.com/Saboor-Hamedi/lumina/releases).
 
 ---
 
 ## Essential Shortcuts
 
-| Shortcut           | Action                                                 |
-| ------------------ | ------------------------------------------------------ |
-| `Ctrl + Space`     | Global Spotlight (Search notes & open command palette) |
-| `Ctrl + P`         | Quick note & command search palette                    |
-| `Ctrl + N`         | Create new note                                        |
-| `Ctrl + J`         | Toggle integrated ConPTY / PTY terminal                |
-| `Ctrl + .`         | Toggle Zen Mode                                        |
-| `Ctrl + B`         | Toggle Left Sidebar                                    |
-| `Ctrl + \`         | Split editor right                                     |
-| `Ctrl + Alt + \`   | Split editor down                                      |
-| `Ctrl + K`         | Inline AI edit / prompt inside editor                  |
-| `F2` / `Ctrl + R`  | Rename active note or folder                           |
-| `Ctrl + W`         | Close active tab                                       |
-| `Double-click Tab` | Rename note from tab bar                               |
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl + Space` | Global Spotlight (Search notes & open command palette) |
+| `Ctrl + P` | Quick note & command search palette |
+| `Ctrl + Alt + W` | Switch workspace |
+| `Ctrl + N` | Create new note |
+| `Ctrl + J` | Toggle integrated ConPTY / PTY terminal |
+| `Ctrl + .` | Toggle Zen Mode |
+| `Ctrl + B` | Toggle Left Sidebar |
+| `Ctrl + \` | Split editor right |
+| `Ctrl + Alt + \` | Split editor down |
+| `Ctrl + K` | Inline AI edit / prompt inside editor |
+| `F2` / `Ctrl + R` | Rename active note or folder |
+| `Ctrl + W` | Close active tab |
+| `Double-click Tab` | Rename note from tab bar |
 
 ---
 
@@ -127,7 +147,7 @@ Lumina moved off Electron + N-API onto **Tauri 2.0** to keep the app lean, nativ
 - **OS Native WebView** — Renders via WebView2 on Windows and WebKit on macOS/Linux instead of bundling Chromium and Node.js.
 - **Direct Rust Linking** — `crates/lumina_core` compiles straight into `src-tauri` with zero Node.js runtime or N-API bridge overhead.
 - **Non-Blocking Async & Raw Binary IPC** — Tauri commands offload disk scans, fuzzy search, exports, and ConPTY I/O via `spawn_blocking`, while images, PDFs, and ZIP archives stream as raw binary `tauri::ipc::Response` buffers instead of JSON byte arrays.
-- **Lean Boot & Paper-and-Ink UI** — Uses a curated Lucide icon registry, curated `highlight.js/lib/core` languages, lazy-loaded non-boot surfaces (~629 kB / 188 kB gzip boot JS), and zero-blur **"Precision Paper & Ink"** tokens + 6 DRY UI primitives (`src/renderer/src/ui/`).
+- **Lean Boot & Paper-and-Ink UI** — Uses a curated Lucide icon registry, curated `highlight.js/lib/core` languages, zero-blur **"Precision Paper & Ink"** tokens, and 6 DRY UI primitives (`src/renderer/src/ui/`).
 
 ---
 
@@ -153,7 +173,7 @@ lumina/
 
 ## Testing
 
-Lumina includes TypeScript checks, Vitest unit/integration tests, and Rust core tests:
+Lumina requires passing TypeScript checks, Vitest unit/integration tests, Rust core tests, and end-to-end verification before merging any PR:
 
 ```bash
 npm run test:all    # Run typecheck, Rust core tests, and Vitest suite
@@ -161,6 +181,28 @@ npm run typecheck   # TypeScript verification
 npm run test:run    # Vitest unit & integration suite
 npm run test:rust   # Cargo core unit tests
 ```
+
+---
+
+## Contributing
+
+We welcome contributors across every part of the stack! Whether you enjoy crafting pixel-accurate UI, tuning CodeMirror extensions, hardening Rust IPC, or writing thorough tests, there is a clear role for you:
+
+| Role | Focus Areas |
+| --- | --- |
+| **UI & Design Systems** | Islands & Classic shell polish, theme tokens (`tokens.css`), `src/renderer/src/ui/` primitives, accessibility, and Windows/macOS/Linux parity |
+| **Editor, Canvas & Graph** | CodeMirror 6 extensions, Markdown ergonomics, infinite `.canvas` whiteboard, and 2D/3D Knowledge Graph |
+| **AI Copilot & Voice** | Tool calling, diff safety controls, local Ollama & cloud providers, and voice transcription workflows |
+| **Rust Core & Tauri** | `crates/lumina_core` indexing/search, `src-tauri` async IPC commands, ConPTY/PTY terminal, and native packaging |
+| **QA & Testing** | Vitest unit/integration tests, Rust core tests, and end-to-end (E2E) workflow verification |
+
+### Before Opening a Pull Request
+
+1. **UI must align with Lumina's design language** — Reuse existing CSS tokens (`tokens.css`) and primitives (`src/renderer/src/ui/`), and verify both **Islands (Modern)** and **Classic** layouts across **Dark** and **Light** themes.
+2. **Run unit tests** — `npm run test:all` (TypeScript typecheck + Rust `lumina_core` tests + Vitest suite) must pass with zero failures, and new behavior should include unit tests.
+3. **Run E2E verification** — Launch the app (`npm run dev`), exercise your feature end-to-end (keyboard shortcuts, theme switching, edge cases, and persistence), and document your E2E verification steps in the PR description.
+
+Read the full guide in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
 
@@ -175,8 +217,15 @@ Design specs and architecture notes live in [`brain/`](./brain/):
 
 ---
 
-## Contributing & License
-
-Contributions, bug reports, and feature ideas are welcome! Open an [issue](https://github.com/Saboor-Hamedi/lumina/issues) or submit a pull request.
+## License
 
 Released under the [MIT License](./LICENSE.md).
+
+## Star History
+
+<a href="https://www.star-history.com/#Saboor-Hamedi/lumina&type=date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Saboor-Hamedi/lumina&type=date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Saboor-Hamedi/lumina&type=date" />
+  </picture>
+</a>
