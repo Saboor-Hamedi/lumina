@@ -35,6 +35,93 @@ export function openExternalUrl(url: string): void {
   }
 }
 
+/**
+ * Opens a URL inside Lumina's borderless, centered native Tauri WebView modal (`lumina-browser`),
+ * paired with a dimmed backdrop overlay and floating top-right controls matching the YouTube modal.
+ * Clicking anywhere on the dimmed backdrop, clicking Close, or pressing Esc closes both.
+ * Falls back cleanly to `openWebModal` (iframe) or the system browser when unavailable.
+ */
+export function openInLuminaBrowser(url: string, title?: string): void {
+  if (!url || !isHttpUrl(url)) return
+  const api = (window as any).api
+  if (!api?.openInAppBrowser || typeof document === 'undefined') {
+    if (!openWebModal(url, title)) openExternalUrl(url)
+    return
+  }
+
+  closeYouTubeModal()
+
+  const overlay = document.createElement('div')
+  overlay.className = 'yt-modal-overlay native-web-overlay image-lightbox-overlay'
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.setAttribute('aria-label', title || 'Lumina Browser')
+
+  let closed = false
+  let unlistenNative: (() => void) | null = null
+
+  const close = (fromNative = false) => {
+    if (closed) return
+    closed = true
+    if (activeCloseFn === closeModal) activeCloseFn = null
+    if (unlistenNative) {
+      unlistenNative()
+      unlistenNative = null
+    }
+    overlay.classList.remove('show')
+    window.removeEventListener('keydown', onKeyDown, true)
+    window.removeEventListener('close-lightbox', closeModal)
+    if (!fromNative && api.closeInAppBrowser) {
+      Promise.resolve(api.closeInAppBrowser()).catch(() => {})
+    }
+    setTimeout(() => {
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay)
+    }, 160)
+  }
+
+  const closeModal = () => close(false)
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      e.preventDefault()
+      e.stopPropagation()
+      e.stopImmediatePropagation()
+      closeModal()
+    }
+  }
+
+  const controls = document.createElement('div')
+  controls.className = 'yt-modal-controls native-web-controls'
+  controls.appendChild(
+    createIconButton('yt-modal-ctrl-btn', LINK_ICONS.externalLg, 'Open in system browser', () => {
+      openExternalUrl(url)
+      closeModal()
+    })
+  )
+  controls.appendChild(
+    createIconButton('yt-modal-ctrl-btn', LINK_ICONS.closeLg, 'Close (Esc)', closeModal)
+  )
+  overlay.appendChild(controls)
+  document.body.appendChild(overlay)
+
+  activeCloseFn = closeModal
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal()
+  })
+  window.addEventListener('keydown', onKeyDown, true)
+  window.addEventListener('close-lightbox', closeModal)
+
+  if (typeof api.onInAppBrowserClosed === 'function') {
+    unlistenNative = api.onInAppBrowserClosed(() => close(true))
+  }
+
+  requestAnimationFrame(() => overlay.classList.add('show'))
+
+  Promise.resolve(api.openInAppBrowser(url, title)).catch(() => {
+    close(true)
+    if (!openWebModal(url, title)) openExternalUrl(url)
+  })
+}
+
 function mountModalOverlay(
   overlay: HTMLElement,
   stage: HTMLElement,
@@ -183,13 +270,53 @@ export function openMediaPeekModal(opts: MediaPeekOptions): boolean {
 }
 
 /**
+ * Opens a borderless centered in-app website modal matching the YouTube cinema modal.
+ * Includes floating top-right controls to pop out to Lumina Browser / system browser or close (Esc).
+ */
+export function openWebModal(url: string, title?: string): boolean {
+  if (!url || !isHttpUrl(url) || typeof document === 'undefined') return false
+
+  const overlay = document.createElement('div')
+  overlay.className = 'yt-modal-overlay web-modal-overlay image-lightbox-overlay'
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.setAttribute('aria-label', title || 'Website Preview')
+
+  const stage = document.createElement('div')
+  stage.className = 'web-modal-stage'
+
+  const iframe = document.createElement('iframe')
+  iframe.className = 'web-modal-iframe'
+  iframe.src = url
+  iframe.title = title || 'Website preview'
+  iframe.setAttribute(
+    'sandbox',
+    'allow-scripts allow-same-origin allow-forms allow-popups allow-presentation'
+  )
+  iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture'
+  iframe.allowFullscreen = true
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin'
+  stage.appendChild(iframe)
+
+  mountModalOverlay(overlay, stage, url, 'Open in browser', () => {
+    iframe.src = 'about:blank'
+  })
+  return true
+}
+
+/**
  * Shared external link click router:
- * - YouTube URLs -> opens the borderless 16:9 YouTube iframe modal (when enabled in settings).
- * - All other URLs -> opens in the user's system browser.
+ * - Direct YouTube video URLs -> opens the borderless 16:9 YouTube iframe modal (when enabled).
+ * - All other websites -> opens Lumina's borderless centered native WebView modal (when
+ *   `openLinksInApp` is enabled), falling back to the iframe modal or system browser.
  */
 export function handleExternalLinkClick(url: string, title?: string): void {
   if (!url || !isHttpUrl(url)) return
   const cfg = resolveLinkCardSettings(useSettingStore.getState().settings)
   if (cfg.youtubeOpenInModal && extractYouTubeId(url) && openYouTubeModal(url, title)) return
+  if (cfg.openLinksInApp) {
+    openInLuminaBrowser(url, title)
+    return
+  }
   openExternalUrl(url)
 }

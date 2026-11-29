@@ -15,6 +15,7 @@ import '../../assets/modernUI/settings.css'
 const TAB_LABELS: Record<SettingsTabId, string> = {
   workspace: 'Workspace',
   'look-and-feel': 'Look & Feel',
+  media: 'Media',
   shortcuts: 'Shortcuts',
   assistant: 'AI Assistant',
   memory: 'AI Memory',
@@ -31,6 +32,7 @@ const mapInitialTab = (tab?: string): SettingsTabId => {
   if (!tab) return 'workspace'
   if (['workspace', 'vault'].includes(tab)) return 'workspace'
   if (['look-and-feel', 'appearance', 'type', 'general'].includes(tab)) return 'look-and-feel'
+  if (['media', 'links', 'youtube', 'browser'].includes(tab)) return 'media'
   if (tab === 'shortcuts') return 'shortcuts'
   if (['ai', 'assistant'].includes(tab)) return 'assistant'
   if (['memory', 'ai-memory'].includes(tab)) return 'memory'

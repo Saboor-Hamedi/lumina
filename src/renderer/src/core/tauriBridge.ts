@@ -423,6 +423,23 @@ export function initTauriBridge(): void {
     openVaultFolder: (relativePath = '') => invoke('open_path_in_os', { path: relativePath }),
     openPath: (filePath: string) => invoke('open_path_in_os', { path: filePath }),
     openExternal: (url: string) => invoke('open_path_in_os', { path: url }),
+    openInAppBrowser: (url: string, title?: string) =>
+      invoke('open_in_app_browser', { url, title: title || null }),
+    closeInAppBrowser: () => invoke('close_in_app_browser'),
+    onInAppBrowserClosed: (cb: () => void) => {
+      let unlisten: (() => void) | null = null
+      let cancelled = false
+      listen('lumina-browser:closed', () => cb())
+        .then((fn) => {
+          if (cancelled) fn()
+          else unlisten = fn
+        })
+        .catch(() => {})
+      return () => {
+        cancelled = true
+        if (unlisten) unlisten()
+      }
+    },
     showItemInFolder: (filePath: string) => invoke('reveal_path_in_os', { path: filePath }),
     selectWorkspace: async () => {
       const res = await invoke('select_workspace')

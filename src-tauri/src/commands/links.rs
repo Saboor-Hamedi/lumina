@@ -499,3 +499,108 @@ pub async fn fetch_link_metadata(url: String) -> Result<LinkMetadata, String> {
     })
     .await
 }
+
+const IN_APP_BROWSER_LABEL: &str = "lumina-browser";
+
+/// Computes YouTube-modal-matched logical bounds (x, y, width, height) centered inside `main`.
+fn compute_centered_browser_bounds(app: &tauri::AppHandle) -> (Option<(f64, f64)>, f64, f64) {
+    use tauri::Manager;
+    if let Some(main) = app.get_webview_window("main") {
+        let scale = main.scale_factor().unwrap_or(1.0).max(0.5);
+        if let (Ok(pos), Ok(size)) = (main.inner_position(), main.inner_size()) {
+            let main_x = pos.x as f64 / scale;
+            let main_y = pos.y as f64 / scale;
+            let main_w = size.width as f64 / scale;
+            let main_h = size.height as f64 / scale;
+            let w = (main_w * 0.90).min(1240.0).max(480.0);
+            let h = (main_h * 0.86).min(780.0).max(360.0);
+            let x = main_x + (main_w - w) / 2.0;
+            let y = main_y + (main_h - h) / 2.0;
+            return (Some((x, y)), w, h);
+        }
+    }
+    (None, 1140.0, 760.0)
+}
+
+/// Opens any validated http/https website inside a borderless, sandboxed native
+/// Tauri WebView modal (`lumina-browser`, which has zero Tauri IPC capabilities),
+/// centered over Lumina's main window to match the YouTube cinema modal aesthetic.
+#[tauri::command]
+pub async fn open_in_app_browser(
+    app: tauri::AppHandle,
+    url: String,
+    title: Option<String>,
+) -> Result<(), String> {
+    use tauri::{
+        Emitter, LogicalPosition, LogicalSize, Manager, Position, Size, Url, WebviewUrl,
+        WebviewWindowBuilder, WindowEvent,
+    };
+
+    let trimmed = url.trim().to_string();
+    if !is_valid_fetchable_url(&trimmed) {
+        return Err("Unsupported or invalid URL".to_string());
+    }
+
+    let parsed = Url::parse(&trimmed).map_err(|e| format!("Invalid URL: {}", e))?;
+    let host = host_of(&trimmed).unwrap_or_else(|| "Web".to_string());
+    let window_title = match title.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(t) => format!("{} — Lumina Browser", t),
+        None => format!("{} — Lumina Browser", host),
+    };
+
+    let (origin, width, height) = compute_centered_browser_bounds(&app);
+
+    if let Some(existing) = app.get_webview_window(IN_APP_BROWSER_LABEL) {
+        let _ = existing.navigate(parsed);
+        let _ = existing.set_title(&window_title);
+        let _ = existing.set_decorations(false);
+        let _ = existing.set_size(Size::Logical(LogicalSize::new(width, height)));
+        if let Some((x, y)) = origin {
+            let _ = existing.set_position(Position::Logical(LogicalPosition::new(x, y)));
+        }
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(());
+    }
+
+    let mut builder =
+        WebviewWindowBuilder::new(&app, IN_APP_BROWSER_LABEL, WebviewUrl::External(parsed))
+            .title(&window_title)
+            .inner_size(width, height)
+            .min_inner_size(480.0, 360.0)
+            .resizable(true)
+            .decorations(false)
+            .shadow(true)
+            .skip_taskbar(true)
+            .focused(true);
+
+    builder = if let Some((x, y)) = origin {
+        builder.position(x, y)
+    } else {
+        builder.center()
+    };
+
+    let window = builder
+        .build()
+        .map_err(|e| format!("Failed to open Lumina Browser: {}", e))?;
+
+    let app_handle = app.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Destroyed) {
+            let _ = app_handle.emit_to("main", "lumina-browser:closed", ());
+        }
+    });
+
+    Ok(())
+}
+
+/// Closes the borderless Lumina Browser modal window if currently open.
+#[tauri::command]
+pub async fn close_in_app_browser(app: tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(existing) = app.get_webview_window(IN_APP_BROWSER_LABEL) {
+        let _ = existing.close();
+    }
+    Ok(())
+}

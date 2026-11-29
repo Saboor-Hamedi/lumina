@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { Folder, Palette, Keyboard, Sparkles, Brain, SlidersHorizontal, RefreshCw, Sliders, Bell, Search, X } from 'lucide-react'
+import { Folder, Palette, Film, Keyboard, Sparkles, Brain, SlidersHorizontal, RefreshCw, Sliders, Bell, Search, X } from 'lucide-react'
 import type { SettingTabsProps, SettingsTabId } from './types'
 
 export interface TabItem {
@@ -15,7 +15,8 @@ export interface TabItem {
  */
 export const SETTINGS_TABS: TabItem[] = [
   { id: 'workspace', label: 'Workspace', icon: Folder, keywords: ['vault', 'folder', 'location', 'recent', 'switch', 'project'] },
-  { id: 'look-and-feel', label: 'Look & Feel', icon: Palette, keywords: ['theme', 'font', 'size', 'caret', 'cursor', 'sound', 'typing', 'opacity', 'modern', 'islands', 'accent', 'color', 'link cards', 'youtube'] },
+  { id: 'look-and-feel', label: 'Look & Feel', icon: Palette, keywords: ['theme', 'font', 'size', 'caret', 'cursor', 'sound', 'typing', 'opacity', 'modern', 'islands', 'accent', 'color'] },
+  { id: 'media', label: 'Media', icon: Film, keywords: ['media', 'link', 'link cards', 'youtube', 'video', 'player', 'browser', 'thumbnail', 'grid', 'columns', 'embed', 'preview'] },
   { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, keywords: ['keybinding', 'hotkey', 'keyboard', 'ctrl', 'cmd', 'alt', 'switch workspace'], dividerAfter: true },
   { id: 'assistant', label: 'AI Assistant', icon: Sparkles, keywords: ['deepseek', 'openai', 'anthropic', 'claude', 'ollama', 'api key', 'model', 'voice', 'quick send', 'provider'] },
   { id: 'memory', label: 'AI Memory', icon: Brain, keywords: ['profile', 'facts', 'preferences', 'identity', 'remember'] },

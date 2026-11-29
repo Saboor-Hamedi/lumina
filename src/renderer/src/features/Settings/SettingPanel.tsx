@@ -9,6 +9,7 @@ import SettingAdvanced from './SettingAdvanced'
 import SettingUpdate from './SettingUpdate'
 import SettingMeta from './SettingMeta'
 import SettingNotifications from './SettingNotifications'
+import SettingMedia from './SettingMedia'
 
 /**
  * SettingPanel Component
@@ -20,6 +21,7 @@ export const SettingPanel: React.FC<SettingPanelProps> = ({ activeTab, onOpenThe
     <main className="content settings-body seamless-scrollbar">
       <div className="settings-content-wrap">
         {activeTab === 'look-and-feel' && <SettingLookAndFeel onOpenTheme={onOpenTheme} />}
+        {activeTab === 'media' && <SettingMedia />}
         {activeTab === 'shortcuts' && <SettingShortcuts />}
         {activeTab === 'workspace' && <SettingWorkspace />}
         {activeTab === 'assistant' && <SettingAssistant />}

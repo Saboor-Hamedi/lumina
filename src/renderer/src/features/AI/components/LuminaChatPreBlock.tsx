@@ -181,17 +181,23 @@ ChatMermaidBlock.displayName = 'ChatMermaidBlock'
 const ChatLinkGridBlock: React.FC<{ items: LinkWrapperItem[]; columns: LinkCardColumns }> = React.memo(
   ({ items, columns }) => {
     const hostRef = useRef<HTMLDivElement | null>(null)
+    const itemsKey = useMemo(
+      () => `${columns}|${items.map((i) => `${i.url}\0${i.label ?? ''}\0${i.youtubeId ?? ''}`).join('\n')}`,
+      [items, columns]
+    )
+    const latestRef = useRef({ items, columns })
+    latestRef.current = { items, columns }
 
     useEffect(() => {
       const host = hostRef.current
       if (!host) return
       host.innerHTML = ''
-      const el = createLinkWrapperElement({ items, columns })
+      const el = createLinkWrapperElement(latestRef.current)
       host.appendChild(el)
       return () => {
         host.innerHTML = ''
       }
-    }, [items, columns])
+    }, [itemsKey])
 
     return <div ref={hostRef} className="chat-links-grid-host" />
   }
@@ -242,10 +248,10 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
   const isMermaid = lang.toLowerCase() === 'mermaid'
   const isDelete = lang.startsWith('lumina-delete')
   const isTree = !isMermaid && (lang === 'lumina-tree' || lang === 'tree' || isAsciiTree(codeString))
-  const linksLangMatch = LINKS_CHAT_LANG_RE.exec(lang)
   const lineCount = codeString ? codeString.split('\n').length : 0
 
   const parsedChatLinks = useMemo<{ items: LinkWrapperItem[]; columns: LinkCardColumns } | null>(() => {
+    const linksLangMatch = LINKS_CHAT_LANG_RE.exec(lang)
     if (!linksLangMatch) return null
     const items: LinkWrapperItem[] = []
     let explicitCols: LinkCardColumns | undefined
@@ -275,7 +281,7 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
     const columns: LinkCardColumns =
       explicitCols ?? (Math.min(3, Math.max(1, items.length)) as LinkCardColumns)
     return { items, columns }
-  }, [linksLangMatch, codeString])
+  }, [lang, codeMeta, codeString])
 
   const highlightedHtml = useMemo(() => {
     if (isMermaid || isTree || isDelete || parsedChatLinks) return ''

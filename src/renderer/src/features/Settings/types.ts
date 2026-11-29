@@ -5,6 +5,7 @@
 
 export type SettingsTabId =
   | 'look-and-feel'
+  | 'media'
   | 'shortcuts'
   | 'workspace'
   | 'assistant'

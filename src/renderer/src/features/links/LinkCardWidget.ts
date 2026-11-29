@@ -23,6 +23,7 @@ import { resolveLinkCardSettings } from './linkCardConfig'
 import { createIconButton, LINK_ICONS, renderSiteIcon } from './linkIcons'
 import {
   handleExternalLinkClick,
+  openInLuminaBrowser,
   openMediaPeekModal,
   openYouTubeModal
 } from './mediaModal'
@@ -246,24 +247,17 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
     }
     mediaSlot.appendChild(ogImg)
 
-    const peekHint = document.createElement('span')
-    peekHint.className = 'lumina-media-peek-badge'
-    peekHint.innerHTML = LINK_ICONS.peek
-    mediaSlot.appendChild(peekHint)
+    const linkHint = document.createElement('span')
+    linkHint.className = 'lumina-media-peek-badge is-link-badge'
+    linkHint.innerHTML = LINK_ICONS.externalLg
+    mediaSlot.appendChild(linkHint)
 
-    mediaSlot.setAttribute('data-tooltip', 'Click to peek image')
+    mediaSlot.setAttribute('data-tooltip', 'Open in Lumina Browser')
     mediaSlot.setAttribute('data-tooltip-pos', 'top')
     mediaSlot.addEventListener('click', (e) => {
       e.preventDefault()
       e.stopPropagation()
-      if (currentImageUrl) {
-        openMediaPeekModal({
-          imageUrl: currentImageUrl,
-          url,
-          title: titleEl.textContent || undefined,
-          subtitle: sourceTag.textContent || domain
-        })
-      }
+      openInLuminaBrowser(url, titleEl.textContent || undefined)
     })
 
     card.appendChild(mediaSlot)

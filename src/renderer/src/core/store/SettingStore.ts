@@ -97,6 +97,7 @@ export interface Settings {
   linkCardColumns?: LinkCardColumns
   linkCardShowDescription?: boolean
   youtubeOpenInModal?: boolean
+  openLinksInApp?: boolean
   // Per-note Notion-style cover banner & profile emoji (stored ONLY in app_config.json)
   noteAppearance?: Record<
     string,

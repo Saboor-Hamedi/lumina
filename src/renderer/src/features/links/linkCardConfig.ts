@@ -18,6 +18,7 @@ export interface LinkCardSettings {
   linkCardColumns: LinkCardColumns
   linkCardShowDescription: boolean
   youtubeOpenInModal: boolean
+  openLinksInApp: boolean
 }
 
 export const DEFAULT_LINK_CARD_SETTINGS: LinkCardSettings = {
@@ -28,7 +29,8 @@ export const DEFAULT_LINK_CARD_SETTINGS: LinkCardSettings = {
   linkCardThumbnailPosition: 'right',
   linkCardColumns: 1,
   linkCardShowDescription: true,
-  youtubeOpenInModal: true
+  youtubeOpenInModal: true,
+  openLinksInApp: true
 }
 
 export const LINK_CARDS_CONFIG_EVENT = 'lumina-link-cards-config-changed'
@@ -76,7 +78,11 @@ export function resolveLinkCardSettings(
     youtubeOpenInModal:
       typeof raw?.youtubeOpenInModal === 'boolean'
         ? raw.youtubeOpenInModal
-        : DEFAULT_LINK_CARD_SETTINGS.youtubeOpenInModal
+        : DEFAULT_LINK_CARD_SETTINGS.youtubeOpenInModal,
+    openLinksInApp:
+      typeof raw?.openLinksInApp === 'boolean'
+        ? raw.openLinksInApp
+        : DEFAULT_LINK_CARD_SETTINGS.openLinksInApp
   }
 }
 

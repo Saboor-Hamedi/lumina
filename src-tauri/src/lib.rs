@@ -165,6 +165,8 @@ pub fn run() {
             cancel_app_update,
             install_app_update,
             fetch_link_metadata,
+            open_in_app_browser,
+            close_in_app_browser,
             web_search,
             pdf_index_file,
             pdf_get_pending_chunks,
