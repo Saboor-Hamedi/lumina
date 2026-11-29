@@ -151,6 +151,54 @@
   cursor: wait;
 }
 
+/* Clean inline 24h Share Link Bar */
+.lumina-site-share-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  background: var(--bg-app);
+  border-top: 1px solid var(--border-subtle);
+  font-size: 10.5px;
+}
+
+.lumina-site-share-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lumina-site-share-icon {
+  color: var(--text-accent);
+  flex-shrink: 0;
+}
+
+.lumina-site-share-url {
+  font-family: var(--font-mono, monospace);
+  font-size: 10.5px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-site-share-ttl {
+  font-size: 10px;
+  color: var(--text-faint);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.lumina-site-share-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
 /* Lightweight Lazy Source Drawer */
 .lumina-site-code-drawer {
   background: var(--bg-app);

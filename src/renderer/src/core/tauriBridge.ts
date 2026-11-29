@@ -488,7 +488,15 @@ export function initTauriBridge(): void {
       if (!res.ok || !data?.url) {
         throw new Error(data?.error || `Publish failed (${res.status})`)
       }
-      return data as { id: string; url: string; title: string; fileCount: number }
+      return data as {
+        id: string
+        url: string
+        title: string
+        fileCount: number
+        expiresAt?: number
+        ttlHours?: number
+        remainingToday?: number
+      }
     },
     onInAppBrowserClosed: (cb: () => void) => {
       let unlisten: (() => void) | null = null

@@ -11,10 +11,12 @@ import {
   ChevronRight,
   Loader2,
   AlertCircle,
-  Share2
+  Share2,
+  Link2,
+  ExternalLink
 } from 'lucide-react'
 import ToolTip from '../../../components/atoms/ToolTip'
-import { openInLuminaBrowser } from '../../links'
+import { openExternalUrl, openInLuminaBrowser } from '../../links'
 import '../css/siteBadge.css'
 
 export interface SiteFileMeta {
@@ -42,6 +44,45 @@ export interface LuminaSiteBadgeProps {
 }
 
 const LINES_PER_PAGE = 350
+const SHARE_CACHE_PREFIX = 'lumina-site-share:'
+
+interface CachedShareLink {
+  url: string
+  expiresAt: number
+}
+
+function readCachedShare(slug?: string): CachedShareLink | null {
+  if (!slug) return null
+  try {
+    const raw = localStorage.getItem(`${SHARE_CACHE_PREFIX}${slug}`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CachedShareLink>
+    if (typeof parsed.url === 'string' && typeof parsed.expiresAt === 'number') {
+      if (Date.now() < parsed.expiresAt) {
+        return { url: parsed.url, expiresAt: parsed.expiresAt }
+      }
+      localStorage.removeItem(`${SHARE_CACHE_PREFIX}${slug}`)
+    }
+  } catch {
+    // ignore storage error
+  }
+  return null
+}
+
+function writeCachedShare(slug: string, url: string, expiresAt: number): void {
+  try {
+    localStorage.setItem(`${SHARE_CACHE_PREFIX}${slug}`, JSON.stringify({ url, expiresAt }))
+  } catch {
+    // ignore storage error
+  }
+}
+
+function formatRemainingTime(expiresAt: number): string {
+  const diffMs = expiresAt - Date.now()
+  if (diffMs <= 0) return 'Expired'
+  const hours = Math.ceil(diffMs / (60 * 60 * 1000))
+  return `${hours}h left`
+}
 
 function formatSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return ''
@@ -79,7 +120,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
     const [showCode, setShowCode] = useState(false)
     const [busy, setBusy] = useState<'preview' | 'zip' | 'load' | 'share' | null>(null)
     const [downloaded, setDownloaded] = useState(false)
-    const [sharedUrl, setSharedUrl] = useState<string | null>(null)
+    const [sharedLink, setSharedLink] = useState<CachedShareLink | null>(null)
     const [copiedShareUrl, setCopiedShareUrl] = useState(false)
     const [copiedFile, setCopiedFile] = useState(false)
     const [errMsg, setErrMsg] = useState<string | null>(null)
@@ -114,9 +155,10 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
     const isBuilding = Boolean(data.isBuilding)
     const hasError = Boolean(data.error)
 
-    // Reset cached files if slug changes
+    // Reset cached files & restore any still-valid 24h share link if slug changes
     useEffect(() => {
       setLoadedFiles(null)
+      setSharedLink(readCachedShare(data.slug))
     }, [data.slug])
 
     // Lazily fetch source files from disk ONLY when the user opens Code
@@ -217,18 +259,22 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
       }
     }
 
+    const copyShareUrl = async (url: string) => {
+      try {
+        await navigator.clipboard.writeText(url)
+        setCopiedShareUrl(true)
+        setTimeout(() => setCopiedShareUrl(false), 2200)
+      } catch {
+        // ignore clipboard error
+      }
+    }
+
     const handleShareSite = async (e: React.MouseEvent) => {
       e.stopPropagation()
       if (isBuilding || !data.slug) return
       setErrMsg(null)
-      if (sharedUrl) {
-        try {
-          await navigator.clipboard.writeText(sharedUrl)
-          setCopiedShareUrl(true)
-          setTimeout(() => setCopiedShareUrl(false), 2200)
-        } catch {
-          // ignore clipboard error
-        }
+      if (sharedLink && Date.now() < sharedLink.expiresAt) {
+        await copyShareUrl(sharedLink.url)
         return
       }
       setBusy('share')
@@ -240,14 +286,14 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
         }
         const res = await api.publishDemoSite(data.slug, data.title)
         if (res?.url) {
-          setSharedUrl(res.url)
-          try {
-            await navigator.clipboard.writeText(res.url)
-            setCopiedShareUrl(true)
-            setTimeout(() => setCopiedShareUrl(false), 2600)
-          } catch {
-            // ignore clipboard error
-          }
+          const expiresAt =
+            typeof res.expiresAt === 'number'
+              ? res.expiresAt
+              : Date.now() + 24 * 60 * 60 * 1000
+          const next = { url: res.url, expiresAt }
+          setSharedLink(next)
+          writeCachedShare(data.slug, res.url, expiresAt)
+          await copyShareUrl(res.url)
         }
       } catch (err: any) {
         setErrMsg(err?.message || 'Could not publish website link.')
@@ -345,15 +391,15 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
                 text={
                   copiedShareUrl
                     ? 'Link copied!'
-                    : sharedUrl
-                      ? `Copy link (${sharedUrl})`
-                      : 'Publish & Share Link'
+                    : sharedLink
+                      ? 'Copy share link'
+                      : 'Publish 24h Share Link'
                 }
                 position="top"
               >
                 <button
                   type="button"
-                  className={`lumina-site-action ${copiedShareUrl ? 'is-primary' : ''} ${sharedUrl ? '' : 'is-icon'}`}
+                  className={`lumina-site-action is-icon ${sharedLink ? 'is-primary' : ''}`}
                   onClick={handleShareSite}
                   disabled={busy === 'share'}
                   aria-label="Publish & Share Link"
@@ -361,10 +407,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
                   {busy === 'share' ? (
                     <Loader2 size={11} className="is-spinning" />
                   ) : copiedShareUrl ? (
-                    <>
-                      <Check size={11} />
-                      <span>Copied</span>
-                    </>
+                    <Check size={11} />
                   ) : (
                     <Share2 size={11} />
                   )}
@@ -396,6 +439,46 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
             </div>
           )}
         </div>
+
+        {sharedLink && !isBuilding && !hasError && (
+          <div className="lumina-site-share-bar">
+            <div className="lumina-site-share-left">
+              <Link2 size={11} className="lumina-site-share-icon" />
+              <span className="lumina-site-share-url" title={sharedLink.url}>
+                {sharedLink.url.replace(/^https?:\/\//, '')}
+              </span>
+              <span className="lumina-site-share-ttl">
+                {formatRemainingTime(sharedLink.expiresAt)}
+              </span>
+            </div>
+            <div className="lumina-site-share-actions">
+              <button
+                type="button"
+                className={`lumina-site-action ${copiedShareUrl ? 'is-primary' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  void copyShareUrl(sharedLink.url)
+                }}
+              >
+                {copiedShareUrl ? <Check size={10} /> : <Copy size={10} />}
+                <span>{copiedShareUrl ? 'Copied' : 'Copy Link'}</span>
+              </button>
+              <ToolTip text="Open public link in browser" position="top">
+                <button
+                  type="button"
+                  className="lumina-site-action is-icon"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    openExternalUrl(sharedLink.url)
+                  }}
+                  aria-label="Open public link"
+                >
+                  <ExternalLink size={10} />
+                </button>
+              </ToolTip>
+            </div>
+          </div>
+        )}
 
         {showCode && (
           <div className="lumina-site-code-drawer">

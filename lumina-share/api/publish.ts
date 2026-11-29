@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { put } from '@vercel/blob'
+import { put, list, del } from '@vercel/blob'
 import crypto from 'crypto'
 
 interface PublishFileInput {
@@ -9,6 +9,8 @@ interface PublishFileInput {
 
 const MAX_FILES = 25
 const MAX_TOTAL_BYTES = 3 * 1024 * 1024 // 3 MB
+const TTL_MS = 24 * 60 * 60 * 1000 // 24 hours (1 single day)
+const MAX_PUBLISHES_PER_IP_PER_DAY = 20
 const ALLOWED_EXTS = new Set(['.html', '.htm', '.css', '.js', '.mjs', '.json', '.svg', '.txt', '.md'])
 
 function setCors(res: VercelResponse) {
@@ -39,6 +41,103 @@ function contentTypeFor(path: string): string {
   return 'text/plain; charset=utf-8'
 }
 
+function getClientIp(req: VercelRequest): string {
+  const fwd = req.headers['x-forwarded-for']
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim()
+  }
+  const real = req.headers['x-real-ip']
+  if (typeof real === 'string' && real.trim()) {
+    return real.trim()
+  }
+  return req.socket?.remoteAddress || 'unknown'
+}
+
+function hashIp(ip: string): string {
+  return crypto.createHash('sha256').update(`lumina-rl:${ip}`).digest('hex').slice(0, 16)
+}
+
+async function checkAndIncrementDailyRateLimit(ip: string): Promise<{
+  allowed: boolean
+  remaining: number
+  limit: number
+}> {
+  const day = new Date().toISOString().slice(0, 10) // YYYY-MM-DD (UTC)
+  const key = `_ratelimit/${day}/${hashIp(ip)}.json`
+  let count = 0
+
+  try {
+    const { blobs } = await list({ prefix: key, limit: 1 })
+    const existing = blobs.find((b) => b.pathname === key)
+    if (existing) {
+      const r = await fetch(existing.url)
+      if (r.ok) {
+        const parsed = (await r.json()) as { count?: number }
+        count = typeof parsed.count === 'number' ? parsed.count : 0
+      }
+    }
+  } catch {
+    // Fail open on transient storage read error
+  }
+
+  if (count >= MAX_PUBLISHES_PER_IP_PER_DAY) {
+    return { allowed: false, remaining: 0, limit: MAX_PUBLISHES_PER_IP_PER_DAY }
+  }
+
+  const nextCount = count + 1
+  try {
+    await put(key, JSON.stringify({ count: nextCount, updatedAt: Date.now() }), {
+      access: 'public',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: 'application/json; charset=utf-8'
+    })
+  } catch {
+    // Non-fatal
+  }
+
+  return {
+    allowed: true,
+    remaining: Math.max(0, MAX_PUBLISHES_PER_IP_PER_DAY - nextCount),
+    limit: MAX_PUBLISHES_PER_IP_PER_DAY
+  }
+}
+
+/**
+ * Opportunistically purges expired sites and stale rate-limit records older than 24h
+ * so Vercel Blob storage stays lean without requiring any database or cron job.
+ */
+async function cleanupExpiredBlobs(): Promise<void> {
+  const now = Date.now()
+  const today = new Date(now).toISOString().slice(0, 10)
+
+  try {
+    // 1. Delete stale rate-limit buckets from previous days (bounded batch)
+    const rl = await list({ prefix: '_ratelimit/', limit: 40 })
+    const staleRlUrls = rl.blobs
+      .filter((b) => !b.pathname.startsWith(`_ratelimit/${today}/`))
+      .map((b) => b.url)
+    if (staleRlUrls.length > 0) {
+      await del(staleRlUrls)
+    }
+
+    // 2. Delete up to 10 expired sites whose uploadedAt is older than 24h
+    const sites = await list({ prefix: 'sites/', limit: 80 })
+    const expiredUrls: string[] = []
+    for (const b of sites.blobs) {
+      const uploadedMs = b.uploadedAt ? new Date(b.uploadedAt).getTime() : 0
+      if (uploadedMs > 0 && now - uploadedMs > TTL_MS) {
+        expiredUrls.push(b.url)
+      }
+    }
+    if (expiredUrls.length > 0) {
+      await del(expiredUrls)
+    }
+  } catch {
+    // Best-effort cleanup; never block publish
+  }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(res)
 
@@ -50,7 +149,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
-  // Optional shared token if you want to restrict publishing in production
   const requiredToken = process.env.LUMINA_PUBLISH_TOKEN?.trim()
   if (requiredToken) {
     const provided = String(req.headers['x-lumina-token'] || '').trim()
@@ -62,6 +160,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return res.status(500).json({
       error: 'Vercel Blob is not connected yet. Connect a Blob Store in Vercel Project → Storage.'
+    })
+  }
+
+  // Enforce per-IP daily rate limit (24h window)
+  const ip = getClientIp(req)
+  const rl = await checkAndIncrementDailyRateLimit(ip)
+  res.setHeader('X-RateLimit-Limit', String(rl.limit))
+  res.setHeader('X-RateLimit-Remaining', String(rl.remaining))
+  if (!rl.allowed) {
+    return res.status(429).json({
+      error: `Daily publish limit reached (${rl.limit} sites/day per IP). Try again tomorrow.`
     })
   }
 
@@ -101,6 +210,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const id = crypto.randomBytes(5).toString('base64url').toLowerCase()
+    const createdAt = Date.now()
+    const expiresAt = createdAt + TTL_MS
     const fileMap: Record<string, { url: string; contentType: string }> = {}
 
     await Promise.all(
@@ -117,7 +228,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const manifest = {
       id,
       title,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date(createdAt).toISOString(),
+      expiresAt,
       files: fileMap
     }
 
@@ -126,6 +238,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       addRandomSuffix: false,
       contentType: 'application/json; charset=utf-8'
     })
+
+    // Fire-and-forget cleanup of blobs older than 24 hours
+    await cleanupExpiredBlobs()
 
     const host =
       process.env.PUBLIC_SHARE_HOST?.trim() ||
@@ -139,7 +254,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       id,
       url,
       title,
-      fileCount: cleanFiles.length
+      fileCount: cleanFiles.length,
+      expiresAt,
+      ttlHours: 24,
+      remainingToday: rl.remaining
     })
   } catch (err: any) {
     console.error('[lumina-share] publish error:', err)
