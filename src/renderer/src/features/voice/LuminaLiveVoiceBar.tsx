@@ -1,20 +1,29 @@
 /**
- * LuminaLiveVoiceBar.tsx - Composer Live Voice Toggle & Native Lumina Live Modal
+ * LuminaLiveVoiceBar.tsx - App-Wide Right-Floating Borderless Live Voice Stage
  *
- * Unifies all configured providers behind one calm, zero-animation top floating modal
- * styled with Lumina's "Precision Paper & Ink" design tokens:
- *  - Gemini -> `luminaGeminiLive` (native full-duplex audio WebSocket)
- *  - DeepSeek / OpenAI / Anthropic (Claude) / Ollama -> `luminaLiveVoice` (universal streaming voice)
- *
- * Completely isolated from the main Lumina chat thread: includes a Transcript On/Off
- * drawer (with Copy & Clear), live session timer, and bounded O(1) memory footprint.
+ * Mounted once at app root (`App.tsx`) so Live Voice works anywhere via
+ * `Shift+Alt+L`, Command Palette, or the Live Voice button in Editor / Composer.
+ * Confines itself cleanly to the top-right corner of the active Editor pane
+ * (or Chat pane when in chat) with zero layout polling and zero blur overhead.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AudioLines, Mic, MicOff, PhoneOff, Hand, Captions, X, Trash2, Copy, Check } from 'lucide-react'
+import {
+  AudioLines,
+  Mic,
+  MicOff,
+  PhoneOff,
+  Hand,
+  MessageSquareText,
+  Volume2,
+  Trash2,
+  Copy,
+  Check
+} from 'lucide-react'
 import ToolTip from '../../components/atoms/ToolTip'
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import {
   luminaLiveVoice,
   type LuminaLiveVoiceId,
@@ -30,7 +39,46 @@ import './LuminaLiveVoice.css'
 
 const TRANSCRIPT_PREF_KEY = 'lumina_live_show_transcript'
 const GEMINI_VOICES: LuminaGeminiVoiceName[] = ['Puck', 'Kore', 'Aoede', 'Charon', 'Fenrir']
-const UNIVERSAL_VOICES: LuminaLiveVoiceId[] = ['fast', 'stella', 'tide']
+const DEEPSEEK_VOICES: LuminaLiveVoiceId[] = ['stella', 'tide']
+
+interface AnchorPos {
+  top: number
+  right: number
+  maxWidth: number
+}
+
+function findAnchorElement(): HTMLElement | null {
+  if (typeof document === 'undefined') return null
+  const selectors = ['.markdown-editor', '.lumina-chat']
+  for (const selector of selectors) {
+    const nodes = document.querySelectorAll<HTMLElement>(selector)
+    for (const el of nodes) {
+      const rect = el.getBoundingClientRect()
+      if (rect.width >= 240 && rect.height >= 160) {
+        return el
+      }
+    }
+  }
+  return null
+}
+
+function computeEditorAnchor(targetEl?: HTMLElement | null): AnchorPos {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return { top: 56, right: 20, maxWidth: 276 }
+  }
+  const el = targetEl ?? findAnchorElement()
+  if (el) {
+    const rect = el.getBoundingClientRect()
+    if (rect.width >= 240 && rect.height >= 160) {
+      const vw = window.innerWidth
+      const right = Math.max(14, Math.round(vw - rect.right + 18))
+      const top = Math.max(46, Math.round(rect.top + 16))
+      const maxWidth = Math.max(210, Math.min(276, Math.round(rect.width - 36)))
+      return { top, right, maxWidth }
+    }
+  }
+  return { top: 56, right: 20, maxWidth: 276 }
+}
 
 function loadTranscriptPref(): boolean {
   try {
@@ -66,12 +114,27 @@ export function useLuminaGeminiLive(): LuminaGeminiLiveState {
   return state
 }
 
-/**
- * Routes Live Voice to the native audio engine when Gemini is active,
- * or to the universal streaming engine for DeepSeek, OpenAI, Claude, and Ollama.
- */
 function resolvePreferredEngine(): 'universal' | 'gemini' {
   return useSettingsStore.getState().settings?.activeProvider === 'gemini' ? 'gemini' : 'universal'
+}
+
+/**
+ * Toggles Live Voice globally from anywhere in Lumina.
+ */
+export function toggleLuminaLiveVoice(): void {
+  if (luminaLiveVoice.state.isActive) {
+    luminaLiveVoice.stop()
+    return
+  }
+  if (luminaGeminiLive.state.isActive) {
+    luminaGeminiLive.stop()
+    return
+  }
+  if (resolvePreferredEngine() === 'gemini') {
+    void luminaGeminiLive.start()
+  } else {
+    void luminaLiveVoice.start()
+  }
 }
 
 export interface LuminaLiveVoiceButtonProps {
@@ -79,7 +142,7 @@ export interface LuminaLiveVoiceButtonProps {
 }
 
 /**
- * Compact live-voice trigger button placed directly alongside the mic button in Composer.
+ * Compact live-voice trigger button placed alongside the mic button in Composer & Editor.
  */
 export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
   tooltipPosition = 'top'
@@ -91,24 +154,10 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault()
     e.stopPropagation()
-
-    if (universalState.isActive) {
-      luminaLiveVoice.stop()
-      return
-    }
-    if (geminiState.isActive) {
-      luminaGeminiLive.stop()
-      return
-    }
-
-    if (resolvePreferredEngine() === 'gemini') {
-      void luminaGeminiLive.start()
-    } else {
-      void luminaLiveVoice.start()
-    }
+    toggleLuminaLiveVoice()
   }
 
-  const tooltip = isActive ? 'End Live Voice' : 'Live Voice'
+  const tooltip = isActive ? 'End Live Voice (Shift+Alt+L)' : 'Live Voice (Shift+Alt+L)'
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center' }}>
@@ -128,19 +177,27 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
 }
 
 /**
- * Calm, zero-animation top floating Live Voice modal styled with Lumina's native
- * Precision Paper & Ink design system. Works across all providers with an isolated
- * Transcript On/Off drawer.
+ * Right-floating, borderless, compact Live Voice stage confined inside the Editor.
  */
 export const LuminaLiveVoiceBar: React.FC = () => {
   const universalState = useLuminaLiveVoice()
   const geminiState = useLuminaGeminiLive()
   const hasDeepSeekKey = useSettingsStore((s) => Boolean(s.settings?.deepSeekKey?.trim()))
+  const activeTabId = useWorkspaceStore((s) => s.activeTabId)
+  const splitDirection = useWorkspaceStore((s) => s.splitDirection)
 
   const [showTranscript, setShowTranscript] = useState<boolean>(loadTranscriptPref)
   const [elapsedSec, setElapsedSec] = useState<number>(0)
   const [copiedTranscript, setCopiedTranscript] = useState<boolean>(false)
+  const [anchor, setAnchor] = useState<AnchorPos>(() => computeEditorAnchor())
   const transcriptEndRef = useRef<HTMLDivElement | null>(null)
+
+  // Global shortcut & Command Palette listener (works anywhere in Lumina)
+  useEffect(() => {
+    const onToggleLive = () => toggleLuminaLiveVoice()
+    window.addEventListener('toggle-live-voice', onToggleLive)
+    return () => window.removeEventListener('toggle-live-voice', onToggleLive)
+  }, [])
 
   const activeEngine: 'gemini' | 'universal' | null = geminiState.isActive
     ? 'gemini'
@@ -152,7 +209,33 @@ export const LuminaLiveVoiceBar: React.FC = () => {
   const { isActive, phase, isMuted, audioLevel, speechDetected, statusDetail, error, transcript } =
     activeState
 
-  // Single DRY controller facade for whichever engine is currently active
+  // Confine inside the visible Editor pane — automatically shifts when right/left sidebar or splits resize
+  useEffect(() => {
+    if (!isActive) return
+    let rafId = 0
+    const targetEl = findAnchorElement()
+    const update = () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(() => {
+        rafId = 0
+        setAnchor(computeEditorAnchor(targetEl && targetEl.isConnected ? targetEl : null))
+      })
+    }
+    update()
+
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && targetEl) {
+      ro = new ResizeObserver(update)
+      ro.observe(targetEl)
+    }
+    window.addEventListener('resize', update, { passive: true })
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      ro?.disconnect()
+      window.removeEventListener('resize', update)
+    }
+  }, [isActive, activeTabId, splitDirection])
+
   const ctrl = useMemo(() => {
     if (activeEngine === 'gemini') {
       return {
@@ -174,7 +257,6 @@ export const LuminaLiveVoiceBar: React.FC = () => {
     }
   }, [activeEngine])
 
-  // Lightweight 1s session timer while Live Voice is active
   useEffect(() => {
     if (!isActive) {
       setElapsedSec(0)
@@ -184,14 +266,12 @@ export const LuminaLiveVoiceBar: React.FC = () => {
     return () => window.clearInterval(id)
   }, [isActive])
 
-  // Keep transcript scrolled to the latest spoken line
   useEffect(() => {
     if (showTranscript && transcriptEndRef.current) {
-      transcriptEndRef.current.scrollIntoView({ behavior: 'auto' })
+      transcriptEndRef.current.scrollIntoView({ behavior: 'auto', block: 'end' })
     }
   }, [showTranscript, transcript])
 
-  // Hands-free keyboard controls while Live Voice is active (outside text inputs)
   useEffect(() => {
     if (!isActive || !activeEngine) return
 
@@ -242,7 +322,7 @@ export const LuminaLiveVoiceBar: React.FC = () => {
     })
   }
 
-  const handleStageClick = (e: React.MouseEvent) => {
+  const handleOrbClick = (e: React.MouseEvent) => {
     e.stopPropagation()
     if (canInterrupt) ctrl.interrupt()
     else if (canSendNow) ctrl.sendNow()
@@ -255,8 +335,8 @@ export const LuminaLiveVoiceBar: React.FC = () => {
       const idx = GEMINI_VOICES.indexOf(geminiState.voiceName)
       luminaGeminiLive.setVoiceName(GEMINI_VOICES[(idx + 1) % GEMINI_VOICES.length])
     } else if (canSwitchUniversalVoice) {
-      const idx = UNIVERSAL_VOICES.indexOf(universalState.voiceId)
-      luminaLiveVoice.setVoiceId(UNIVERSAL_VOICES[(idx + 1) % UNIVERSAL_VOICES.length])
+      const idx = DEEPSEEK_VOICES.indexOf(universalState.voiceId)
+      luminaLiveVoice.setVoiceId(DEEPSEEK_VOICES[(idx + 1) % DEEPSEEK_VOICES.length])
     }
   }
 
@@ -271,7 +351,7 @@ export const LuminaLiveVoiceBar: React.FC = () => {
       setCopiedTranscript(true)
       window.setTimeout(() => setCopiedTranscript(false), 1500)
     } catch {
-      // ignore clipboard errors
+      // ignore
     }
   }
 
@@ -287,64 +367,20 @@ export const LuminaLiveVoiceBar: React.FC = () => {
     ? 'Muted'
     : statusDetail || (phase === 'speaking' ? 'Speaking' : phase === 'thinking' ? 'Thinking' : 'Listening')
 
-  const subtitle = error
-    ? error
-    : canInterrupt
-      ? 'Speak over or press Space to interrupt'
-      : canSendNow
-        ? 'Pause to send · Space now'
-        : isMuted
-          ? 'Tap mic to resume'
-          : 'Speak naturally'
-
-  const modal = (
+  const stage = (
     <div
-      className={`lumina-live-sheet phase-${phase} ${isMuted ? 'is-muted' : ''}`}
-      onClick={(e) => e.stopPropagation()}
+      className={`lumina-live-stage-root phase-${phase} ${isMuted ? 'is-muted' : ''}`}
+      style={{ top: `${anchor.top}px`, right: `${anchor.right}px` }}
       role="dialog"
       aria-label="Lumina Live"
     >
-      {/* Top hairline header */}
-      <div className="lumina-live-header">
-        <div className="lumina-live-brand">
-          <span className={`lumina-live-dot phase-${phase} ${isMuted ? 'is-muted' : ''}`} />
-          <span className="lumina-live-title">Lumina Live</span>
-          <span className="lumina-live-timer">{formatElapsed(elapsedSec)}</span>
-        </div>
-
-        <div className="lumina-live-header-actions">
-          <button
-            type="button"
-            className={`lumina-live-transcript-toggle ${showTranscript ? 'is-on' : ''}`}
-            onClick={toggleTranscript}
-            aria-pressed={showTranscript}
-          >
-            <Captions size={12} />
-            <span>Transcript</span>
-          </button>
-
-          <button
-            type="button"
-            className="lumina-live-close-btn"
-            onClick={(e) => {
-              e.stopPropagation()
-              ctrl.stop()
-            }}
-            aria-label="Close Live Voice"
-            title="End (Esc)"
-          >
-            <X size={13} />
-          </button>
-        </div>
-      </div>
-
-      {/* Centered speaking avatar stage */}
-      <div
-        className="lumina-live-stage"
-        onClick={handleStageClick}
-        role="button"
-        tabIndex={0}
-        aria-label={canInterrupt ? 'Interrupt' : phaseTitle}
+      {/* Compact weightless floating orb */}
+      <button
+        type="button"
+        className="lumina-live-orb-trigger"
+        onClick={handleOrbClick}
+        aria-label={canInterrupt ? 'Interrupt speaking' : phaseTitle}
+        title={canInterrupt ? 'Click or press Space to interrupt' : phaseTitle}
       >
         <LuminaLiveAvatar
           phase={phase}
@@ -352,76 +388,26 @@ export const LuminaLiveVoiceBar: React.FC = () => {
           isMuted={isMuted}
           speechDetected={speechDetected}
         />
+      </button>
 
-        <div className="lumina-live-stage-text">
-          <span className="lumina-live-stage-phase">{phaseTitle}</span>
-          <span className={`lumina-live-stage-sub ${error ? 'is-error' : ''}`}>{subtitle}</span>
-        </div>
+      {/* Ultra-minimal whisper status line (no heavy badge) */}
+      <div className={`lumina-live-status-line ${error ? 'is-error' : ''}`}>
+        <span className={`lumina-live-status-dot phase-${phase} ${isMuted ? 'is-muted' : ''}`} />
+        <span className="lumina-live-status-label">{error || phaseTitle}</span>
+        {!error && <span className="lumina-live-status-time">{formatElapsed(elapsedSec)}</span>}
       </div>
 
-      {/* Optional collapsible in-modal transcript drawer */}
-      {showTranscript && (
-        <div className="lumina-live-drawer">
-          <div className="lumina-live-drawer-bar">
-            <span className="lumina-live-drawer-label">Transcript</span>
-            {transcript.length > 0 && (
-              <div className="lumina-live-drawer-actions">
-                <button
-                  type="button"
-                  className="lumina-live-drawer-btn"
-                  onClick={handleCopyTranscript}
-                  title="Copy transcript"
-                >
-                  {copiedTranscript ? <Check size={11} /> : <Copy size={11} />}
-                  <span>{copiedTranscript ? 'Copied' : 'Copy'}</span>
-                </button>
-                <button
-                  type="button"
-                  className="lumina-live-drawer-btn"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    ctrl.clearTranscript()
-                  }}
-                  title="Clear transcript"
-                >
-                  <Trash2 size={11} />
-                  <span>Clear</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="lumina-live-transcript">
-            {transcript.length === 0 ? (
-              <div className="lumina-live-transcript-empty">
-                Live transcript will appear here…
-              </div>
-            ) : (
-              transcript.map((item) => (
-                <div key={item.id} className={`lumina-live-msg is-${item.role}`}>
-                  <span className="lumina-live-msg-role">
-                    {item.role === 'user' ? 'You' : 'Lumina'}
-                  </span>
-                  <span className="lumina-live-msg-text">{item.text}</span>
-                </div>
-              ))
-            )}
-            <div ref={transcriptEndRef} />
-          </div>
-        </div>
-      )}
-
-      {/* Centered action dock */}
-      <div className="lumina-live-dock">
+      {/* Compact all-icon borderless floating pill dock */}
+      <div className="lumina-live-floating-dock" onClick={(e) => e.stopPropagation()}>
         {showVoiceSwitch && (
-          <ToolTip text="Switch voice" position="bottom">
+          <ToolTip text={`Voice: ${voiceLabel} (click to switch)`} position="bottom">
             <button
               type="button"
-              className="lumina-live-dock-pill"
+              className="lumina-live-round-btn"
               onClick={handleVoiceSwitch}
-              aria-label="Switch voice"
+              aria-label={`Switch voice (${voiceLabel})`}
             >
-              {voiceLabel}
+              <Volume2 size={13} />
             </button>
           </ToolTip>
         )}
@@ -429,14 +415,26 @@ export const LuminaLiveVoiceBar: React.FC = () => {
         <ToolTip text={isMuted ? 'Unmute' : 'Mute'} position="bottom">
           <button
             type="button"
-            className={`lumina-live-dock-circle ${isMuted ? 'is-muted' : ''}`}
+            className={`lumina-live-round-btn ${isMuted ? 'is-muted' : ''}`}
             onClick={(e) => {
               e.stopPropagation()
               ctrl.toggleMute()
             }}
             aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
           >
-            {isMuted ? <MicOff size={15} /> : <Mic size={15} />}
+            {isMuted ? <MicOff size={13} /> : <Mic size={13} />}
+          </button>
+        </ToolTip>
+
+        <ToolTip text={showTranscript ? 'Hide captions' : 'Show captions'} position="bottom">
+          <button
+            type="button"
+            className={`lumina-live-round-btn ${showTranscript ? 'is-active' : ''}`}
+            onClick={toggleTranscript}
+            aria-label={showTranscript ? 'Hide captions' : 'Show captions'}
+            aria-pressed={showTranscript}
+          >
+            <MessageSquareText size={13} />
           </button>
         </ToolTip>
 
@@ -444,14 +442,14 @@ export const LuminaLiveVoiceBar: React.FC = () => {
           <ToolTip text="Interrupt (Space)" position="bottom">
             <button
               type="button"
-              className="lumina-live-dock-circle"
+              className="lumina-live-round-btn"
               onClick={(e) => {
                 e.stopPropagation()
                 ctrl.interrupt()
               }}
               aria-label="Interrupt"
             >
-              <Hand size={15} />
+              <Hand size={13} />
             </button>
           </ToolTip>
         )}
@@ -459,19 +457,69 @@ export const LuminaLiveVoiceBar: React.FC = () => {
         <ToolTip text="End (Esc)" position="bottom">
           <button
             type="button"
-            className="lumina-live-dock-circle is-end"
+            className="lumina-live-round-btn is-end"
             onClick={(e) => {
               e.stopPropagation()
               ctrl.stop()
             }}
             aria-label="End Live Voice"
           >
-            <PhoneOff size={15} />
+            <PhoneOff size={13} />
           </button>
         </ToolTip>
       </div>
+
+      {/* Clean, feather-light borderless floating captions */}
+      {showTranscript && (
+        <div
+          className="lumina-live-transcript-card"
+          style={{ width: `${anchor.maxWidth}px` }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="lumina-live-transcript-scroll">
+            {transcript.length === 0 ? (
+              <div className="lumina-live-transcript-empty">Listening for speech…</div>
+            ) : (
+              transcript.map((item) => (
+                <div key={item.id} className={`lumina-live-caption is-${item.role}`}>
+                  {item.text}
+                </div>
+              ))
+            )}
+            <div ref={transcriptEndRef} />
+          </div>
+
+          {transcript.length > 0 && (
+            <div className="lumina-live-transcript-footer">
+              <ToolTip text={copiedTranscript ? 'Copied' : 'Copy'} position="top">
+                <button
+                  type="button"
+                  className="lumina-live-mini-btn"
+                  onClick={handleCopyTranscript}
+                  aria-label="Copy transcript"
+                >
+                  {copiedTranscript ? <Check size={11} /> : <Copy size={11} />}
+                </button>
+              </ToolTip>
+              <ToolTip text="Clear" position="top">
+                <button
+                  type="button"
+                  className="lumina-live-mini-btn is-danger"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    ctrl.clearTranscript()
+                  }}
+                  aria-label="Clear transcript"
+                >
+                  <Trash2 size={11} />
+                </button>
+              </ToolTip>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 
-  return createPortal(modal, document.body)
+  return createPortal(stage, document.body)
 }

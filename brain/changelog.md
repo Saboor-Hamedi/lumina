@@ -1,3 +1,14 @@
+# Lumina v3.1.0 — Changelog
+
+## Highlights
+- **Real-Time Live Voice (`Shift + Alt + L`)**: Launch hands-free two-way voice chat from anywhere in Lumina (Editor, AI Chat, Command Palette `AI: Toggle Live Voice`, or the Editor toolbar) via a borderless, right-floating liquid aurora orb strictly confined inside the active Editor pane that smoothly shifts whenever the Right Sidebar opens or resizes.
+- **Full Workspace Awareness & Live File/Canvas Writing in Live Voice**: Both Live Voice engines now see your workspace folders, currently open note (including unsaved editor drafts), open tabs, and relevant notes — and can directly create notes, write/append/update files, build `.canvas` diagrams, and organize folders in real time without cluttering your chat history.
+- **Ultra-Fast Neural Speech & Adaptive VAD**: Upgraded streaming 24kHz PCM neural voice playback (`Stella` / `Tide` voices) with adaptive ambient noise-floor VAD for sub-second first-audio latency, plus full-duplex native audio support for Gemini Live with server-side barge-in.
+- **First-Class Native Tool Calling Across Providers**: Added multi-step native function calling to both `LuminaGeminiProvider` (with automatic Gemini schema sanitization) and `DeepSeekProvider`, alongside clean all-icon Live Voice controls, non-overlapping captions Copy/Clear footer, and safe long-string wrapping in chat and voice error labels.
+- **Reliable Native `.canvas` Diagram Creation**: Added dedicated `CREATE_CANVAS` intent routing, execution directives, display status cards, and leaked-tag interception so asking Lumina to create a `.canvas`, flowchart, mindmap, or architecture diagram immediately compiles and opens a native interactive `.canvas` file.
+
+---
+
 # Lumina v2.4.0 — Changelog
 
 ## Highlights

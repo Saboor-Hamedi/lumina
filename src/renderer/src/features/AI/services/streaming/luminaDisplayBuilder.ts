@@ -42,6 +42,8 @@ export const getToolStatusDescription = (toolName: string, args: Record<string, 
       return `📁 *Moving folder '${args.sourceFolder || '...'}' to '${args.targetFolder || 'root'}'...*`
     case 'createFile':
       return `📝 *Drafting '${args.title || 'note'}'${args.folder ? ' in ' + args.folder : ''}...*`
+    case 'createCanvasDiagram':
+      return `🎨 *Creating canvas '${args.title || 'diagram'}'${args.folder ? ' in ' + args.folder : ''}...*`
     case 'moveFile':
       return `📦 *Moving '${args.title || 'note'}' to '${args.folder || 'root'}'...*`
     case 'deleteFolder':
@@ -121,6 +123,8 @@ export const getToolInputStartStatus = (toolName?: string): string => {
       return 'Planning folder creation...'
     case 'createFile':
       return 'Drafting new note in workspace...'
+    case 'createCanvasDiagram':
+      return 'Creating interactive canvas diagram...'
     case 'updateFile':
       return 'Targeting note updates...'
     case 'renameFile':
@@ -184,6 +188,8 @@ export const getToolStartThought = (toolName: string): string => {
   switch (toolName) {
     case 'createFile':
       return `Creating note in workspace...`
+    case 'createCanvasDiagram':
+      return `Compiling interactive .canvas diagram...`
     case 'createFolder':
       return `Setting up folder structure in workspace...`
     case 'updateFile':
@@ -221,6 +227,8 @@ export const getToolResultThought = (toolName: string, res: any, target: string 
   switch (toolName) {
     case 'createFile':
       return `Successfully created '${name}'. Note saved.\nReviewing structure and preparing walkthrough...`
+    case 'createCanvasDiagram':
+      return `Successfully created interactive canvas '${name}'. Opening in workspace...`
     case 'createFolder':
       return `Successfully created folder '${name}'. Workspace updated.`
     case 'updateFile':

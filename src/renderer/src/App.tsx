@@ -6,6 +6,7 @@ import { hideScreenLoader } from './components/screenLoader'
 import { useSettingsStore } from './core/store/SettingStore'
 import { useZenWindowDrag } from './core/hooks/useZenWindowDrag'
 import { markWindowResizing } from './core/tauriBridge'
+import { LuminaLiveVoiceBar } from './features/voice'
 import './assets/globalErrorHandler.css'
 
 interface AppErrorData {
@@ -105,6 +106,7 @@ function App() {
         <GlobalErrorHandler>
           <MainLayout />
         </GlobalErrorHandler>
+        <LuminaLiveVoiceBar />
       </div>
     </GlobalErrorHandler>
   )

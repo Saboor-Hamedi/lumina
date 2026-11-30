@@ -50,6 +50,7 @@ export const TOOL_TAG_NAMES = [
   'webSearch',
   'checkFile',
   'createFile',
+  'createCanvasDiagram',
   'updateFile',
   'appendToFile',
   'readFile',

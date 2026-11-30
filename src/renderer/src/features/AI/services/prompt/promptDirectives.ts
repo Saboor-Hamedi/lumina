@@ -271,6 +271,10 @@ ${luminaIntelligenceBlock}
    - Do not call writing tools. Explain content in chat.
 3. WHEN THE USER ASKS TO CREATE A NOTE OR TOPIC FILE:
    - Call createFile to create that note in the workspace. Do NOT open tabs or call openFile on creation — notes are saved silently in the background.
+3b. WHEN THE USER ASKS TO CREATE A \`.canvas\`, CANVAS, FLOWCHART, MINDMAP, ARCHITECTURE DIAGRAM, OR VISUAL DIAGRAM:
+   - IMMEDIATELY call \`createCanvasDiagram\` with semantic \`title\`, \`layout\`, \`direction\`, \`nodes\`, \`edges\`, and optional \`groups\`.
+   - NEVER say you cannot create \`.canvas\` files, NEVER ask the user to create it manually, NEVER hand-write raw JSON into \`createFile\`, and NEVER substitute a mermaid markdown block when the user explicitly asked for a \`.canvas\` or canvas!
+   - Note: \`createCanvasDiagram\` creates a native Lumina \`.canvas\` diagram file in the workspace (distinct from \`writeSiteFile\`, which builds HTML/CSS/JS websites).
 4. WHEN THE USER ASKS TO MOVE A FOLDER:
    - Call moveFolder with sourceFolder and targetFolder directly. Do NOT move files one-by-one or open tabs.
 5. WHEN THE USER ASKS A CONVERSATIONAL OR CONCEPTUAL QUESTION:
@@ -341,6 +345,16 @@ Once the scan finishes executing, present the clear link health table, list any 
 The user asked to query or filter workspace notes (e.g. by tag, folder, backlinks, outgoing links, frontmatter, or headings).
 You MUST call the \`luminaQueryIndex\` (or \`queryIndex\`) tool immediately to inspect structured index records!
 After calling the tool, synthesize your findings and explain relevant connections.`
+  }
+
+  if (detectedIntent === 'CREATE_CANVAS') {
+    return `\n\n**CRITICAL MANDATORY .CANVAS CREATION INSTRUCTION**:
+The user asked you to create a native Lumina \`.canvas\` diagram!
+You MUST invoke the \`createCanvasDiagram\` tool IMMEDIATELY in this turn with semantic \`title\`, \`layout\` ("flowchart" | "architecture" | "mindmap" | "concept-map" | "timeline"), \`direction\` ("TB" | "LR"), \`nodes\`, \`edges\`, and optional \`groups\`.
+- NEVER claim you cannot create \`.canvas\` files or tell the user to make it manually.
+- NEVER hand-write raw \`.canvas\` JSON via \`createFile\`.
+- NEVER substitute a plain mermaid code block in chat when the user asked for a \`.canvas\`.
+- Lumina's \`createCanvasDiagram\` tool automatically lays out all coordinates and saves & opens the native \`.canvas\` file.`
   }
 
   if (detectedIntent === 'WEB_SEARCH') {

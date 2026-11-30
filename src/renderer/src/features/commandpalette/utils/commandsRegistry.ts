@@ -413,6 +413,17 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
       window.dispatchEvent(new CustomEvent('toggle-voice-dictation'))
     }
   },
+  {
+    id: 'ai.liveVoice',
+    title: 'AI: Toggle Live Voice',
+    category: 'Application',
+    shortcut: 'Shift + Alt + L',
+    keywords: ['live', 'voice', 'speak', 'real time', 'realtime', 'talk', 'call', 'audio'],
+    iconName: 'Mic',
+    execute: () => {
+      window.dispatchEvent(new CustomEvent('toggle-live-voice'))
+    }
+  },
 
   // --- Preferences & Themes ---
   {

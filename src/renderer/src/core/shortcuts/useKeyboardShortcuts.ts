@@ -720,6 +720,20 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
+      // Live Voice (works anywhere: Editor, Lumina Chat, Graph, Zen Mode)
+      if (matchesShortcut(e, getKey('liveVoice'))) {
+        e.preventDefault()
+        e.stopPropagation()
+        const now = Date.now()
+        const win = window as unknown as { __lastLiveVoiceToggleDispatch?: number }
+        if (win.__lastLiveVoiceToggleDispatch && now - win.__lastLiveVoiceToggleDispatch < 450) {
+          return
+        }
+        win.__lastLiveVoiceToggleDispatch = now
+        window.dispatchEvent(new CustomEvent('toggle-live-voice'))
+        return
+      }
+
       // Switch Workspace (customizable in Settings -> Shortcuts, default Ctrl + Alt + W)
       if (matchesShortcut(e, getKey('switchWorkspace'))) {
         e.preventDefault()

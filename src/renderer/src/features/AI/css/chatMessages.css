@@ -157,7 +157,9 @@
   font-size: 13.5px;
   line-height: 1.65;
   word-wrap: break-word;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
   color: var(--text-main);
   padding: 10px 14px;
   border-radius: 8px;

@@ -33,6 +33,34 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Extract release notes from brain/changelog.md
+        id: extract_notes
+        shell: bash
+        run: |
+          VERSION="${{ steps.resolve_tag.outputs.version }}"
+          python3 - "$VERSION" <<'PY'
+          import os, re, sys
+
+          version = sys.argv[1].lstrip("v")
+          path = "brain/changelog.md"
+          notes = ""
+
+          if os.path.isfile(path):
+              text = open(path, "r", encoding="utf-8").read().strip()
+              # Split changelog into per-version sections separated by `---`
+              sections = [p.strip() for p in re.split(r'(?m)^---\s*$', text) if p.strip()]
+              pattern = re.compile(rf'(?im)^#+\s*(?:Lumina\s+)?v?{re.escape(version)}\b')
+              matched = next((s for s in sections if pattern.search(s)), None)
+              notes = (matched or (sections[0] if sections else "")).strip()
+
+          if notes:
+              with open("release_notes.md", "w", encoding="utf-8") as fh:
+                  fh.write(notes + "\n")
+              print(f"Extracted {len(notes)} chars of release notes for v{version} from {path}.")
+          else:
+              print("No changelog entry found; will fall back to GitHub generated notes.")
+          PY
+
       - name: Ensure draft release exists (single, shared across matrix)
         shell: bash
         env:
@@ -42,13 +70,25 @@ jobs:
           TAG="${{ steps.resolve_tag.outputs.tag }}"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $TAG already exists; setting draft=true for asset upload."
-            gh release edit "$TAG" --draft=true --repo "$GITHUB_REPOSITORY" || true
+            if [ -s release_notes.md ]; then
+              gh release edit "$TAG" --draft=true --notes-file release_notes.md --repo "$GITHUB_REPOSITORY" || true
+            else
+              gh release edit "$TAG" --draft=true --repo "$GITHUB_REPOSITORY" || true
+            fi
           else
-            gh release create "$TAG" \
-              --repo "$GITHUB_REPOSITORY" \
-              --draft \
-              --title "Lumina ${{ steps.resolve_tag.outputs.version }}" \
-              --generate-notes
+            if [ -s release_notes.md ]; then
+              gh release create "$TAG" \
+                --repo "$GITHUB_REPOSITORY" \
+                --draft \
+                --title "Lumina ${{ steps.resolve_tag.outputs.version }}" \
+                --notes-file release_notes.md
+            else
+              gh release create "$TAG" \
+                --repo "$GITHUB_REPOSITORY" \
+                --draft \
+                --title "Lumina ${{ steps.resolve_tag.outputs.version }}" \
+                --generate-notes
+            fi
           fi
 
   release:
@@ -129,6 +169,9 @@ jobs:
       contents: write
 
     steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
       - name: Generate SHA256SUMS.txt, latest.json, and undraft release
         shell: bash
         env:
@@ -167,11 +210,26 @@ jobs:
           fi
 
           python3 - "$TAG" "$VERSION" "$REPO" "$PUB_DATE" <<'PY'
-          import json, os, sys
+          import json, os, re, sys
 
           tag, version, repo, pub_date = sys.argv[1:5]
           base_url = f"https://github.com/{repo}/releases/download/{tag}"
           files = os.listdir("release_assets") if os.path.isdir("release_assets") else []
+
+          def extract_changelog(ver):
+              path = "brain/changelog.md"
+              if not os.path.isfile(path):
+                  return ""
+              text = open(path, "r", encoding="utf-8").read().strip()
+              sections = [p.strip() for p in re.split(r'(?m)^---\s*$', text) if p.strip()]
+              pattern = re.compile(rf'(?im)^#+\s*(?:Lumina\s+)?v?{re.escape(ver.lstrip("v"))}\b')
+              matched = next((s for s in sections if pattern.search(s)), None)
+              return (matched or (sections[0] if sections else "")).strip()
+
+          release_notes = extract_changelog(version)
+          if release_notes:
+              with open("release_notes.md", "w", encoding="utf-8") as nf:
+                  nf.write(release_notes + "\n")
 
           def pick(pred):
               for f in sorted(files):
@@ -200,7 +258,7 @@ jobs:
 
           latest_payload = {
               "version": version,
-              "notes": f"Lumina {tag}",
+              "notes": release_notes or f"Lumina {tag}",
               "pub_date": pub_date,
               "platforms": platforms,
           }
@@ -209,4 +267,8 @@ jobs:
           PY
 
           gh release upload "$TAG" latest.json --repo "$REPO" --clobber
-          gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+          if [ -s release_notes.md ]; then
+            gh release edit "$TAG" --repo "$REPO" --notes-file release_notes.md --draft=false --latest
+          else
+            gh release edit "$TAG" --repo "$REPO" --draft=false --latest
+          fi

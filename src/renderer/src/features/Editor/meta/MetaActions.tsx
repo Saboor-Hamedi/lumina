@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Sparkles, Network, MoreHorizontal, Copy, Download } from 'lucide-react'
 import ToolTip from '../../../components/atoms/ToolTip'
 import ProgressBadge, { LearnedButton } from './metadata/progress'
-import VoiceButton from '../../voice'
+import VoiceButton, { LuminaLiveVoiceButton } from '../../voice'
 import MetaDrivePush from './MetaDrivePush'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import type { Snippet } from '../../../core/editor/types'
@@ -172,6 +172,7 @@ export const MetaActions: React.FC<MetaActionsProps> = React.memo(
               {/* Quick tools row */}
               <div className="meta-compact-tools-row">
                 <VoiceButton id="editor-voice" />
+                <LuminaLiveVoiceButton tooltipPosition="bottom" />
                 <MetaDrivePush snippet={snippet} title={title} isDirty={isDirty} />
                 <LearnedButton snippet={snippet} note={snippet} />
                 <ProgressBadge snippetId={snippet?.id} noteId={snippet?.id} />

@@ -16,7 +16,7 @@
 import { AudioRecorder } from './hooks/Record'
 import {
   transcribeWithDeepSeek,
-  synthesizeDeepSeekSpeech,
+  streamDeepSeekSpeechPcm,
   stopDeepSeekSpeech,
   type DeepSeekVoiceId
 } from './hooks/deepseekVoice'
@@ -30,6 +30,16 @@ import {
   extractSpeakableChunks,
   normalizeApiKey
 } from './LuminaVoicePatterns'
+import { buildLuminaLiveWorkspaceContext } from './LuminaLiveWorkspaceContext'
+import {
+  getLuminaLiveWorkspaceTools,
+  getLuminaLiveToolStatusLabel,
+  LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT
+} from './LuminaLiveWorkspaceTools'
+import {
+  cleanRawToolLeaks,
+  parseAndExecuteDSML
+} from '../AI/services/streaming/toolCallInterceptor'
 
 export type LuminaLivePhase = 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking'
 
@@ -57,7 +67,6 @@ interface QueuedSpeechChunk {
   epoch: number
   text: string
   mode: LuminaLiveVoiceId
-  blobPromise: Promise<Blob | null> | null
 }
 
 const VOICE_STORAGE_KEY = 'lumina_live_voice_id'
@@ -67,21 +76,19 @@ const MAX_HISTORY_MESSAGES = 20
 const MAX_TRANSCRIPT_ENTRIES = 60
 const MAX_HISTORY_CHARS_PER_MSG = 1200
 
-// VAD tuning constants (normalized AnalyserNode volume is 0..1)
-const SPEECH_START_THRESHOLD = 0.075
-const SPEECH_SILENCE_THRESHOLD = 0.048
+// Adaptive VAD tuning (adapts to each laptop's ambient noise floor so it never hangs)
 const SPEECH_MIN_ACTIVE_MS = 100
-const SILENCE_AUTO_SEND_MS = 580
-const MAX_UTTERANCE_MS = 35_000
-const POST_SPEECH_ECHO_GUARD_MS = 180
-
-// Voice Barge-In tuning while Lumina is actively speaking (firm threshold to avoid false aborts)
-const BARGE_IN_THRESHOLD = 0.34
-const BARGE_IN_HOLD_MS = 260
-const BARGE_IN_GRACE_MS = 450
+const SILENCE_AUTO_SEND_MS = 520
+const MAX_UTTERANCE_MS = 15_000
+const POST_SPEECH_ECHO_GUARD_MS = 160
+const DEEPSEEK_PCM_SAMPLE_RATE = 24000
 
 const LIVE_VOICE_SYSTEM_PROMPT =
-  'You are Lumina, a calm, sharp, real-time voice assistant. ' +
+  'You are Lumina, a calm, sharp, real-time voice assistant built directly into the Lumina workspace and notes app. ' +
+  'You have live visibility into the user\'s workspace, folders, currently open note (including unsaved edits), open tabs, and relevant notes provided below. ' +
+  'Use that workspace context directly whenever the user asks about their notes, current file, or workspace—never claim you cannot see their workspace or notes. ' +
+  LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
+  ' ' +
   'Respond naturally in 1–3 concise spoken sentences unless the user asks for a deeper explanation. ' +
   'Avoid markdown tables, bullet lists, code fences, or filler preambles so your answer sounds immediate and conversational.'
 
@@ -111,11 +118,11 @@ function pickBestSystemVoice(): SpeechSynthesisVoice | null {
 function loadSavedVoiceId(): LuminaLiveVoiceId {
   try {
     const saved = localStorage.getItem(VOICE_STORAGE_KEY)
-    if (saved === 'fast' || saved === 'tide' || saved === 'stella') return saved
+    if (saved === 'tide' || saved === 'stella') return saved
   } catch {
     // ignore storage errors
   }
-  return 'fast'
+  return 'stella'
 }
 
 function getSpeechRecognitionCtor(): (new () => any) | null {
@@ -143,32 +150,23 @@ export class LuminaLiveVoiceEngine {
   private recognitionFinalText = ''
   private recognitionSilenceTimer: ReturnType<typeof setTimeout> | null = null
 
-  // VAD tracking for audio-recorder fallback listening
+  // VAD tracking for audio-recorder listening (with live ambient noise-floor calibration)
   private listenStartedAt = 0
   private speechStartedAt = 0
   private lastVoiceActiveAt = 0
   private hasDetectedSpeech = false
   private isStoppingTurn = false
+  private ambientNoiseFloor = 0.04
+  private utterancePeak = 0
 
-  // Lightweight mic monitor for automatic voice barge-in while Lumina speaks/thinks
-  private bargeStream: MediaStream | null = null
-  private bargeAudioCtx: AudioContext | null = null
-  private bargeAnalyser: AnalyserNode | null = null
-  private bargeSource: MediaStreamAudioSourceNode | null = null
-  private bargeRafId: number | null = null
-  private bargeVoiceStartedAt = 0
-  private bargeMonitorStartedAt = 0
-
-  // Streaming TTS state for the current assistant turn
+  // Streaming TTS state (gapless 24kHz PCM playback for DeepSeek + system voice fallback)
   private spokenCursor = 0
   private streamFinished = false
   private audioQueue: QueuedSpeechChunk[] = []
   private isDrainingAudio = false
-  private currentAudio: HTMLAudioElement | null = null
-  private currentAudioUrl: string | null = null
   private playbackCtx: AudioContext | null = null
-  private playbackAnalyser: AnalyserNode | null = null
-  private playbackRafId: number | null = null
+  private nextPcmPlayTime = 0
+  private activePcmSources: Set<AudioBufferSourceNode> = new Set()
   private resumeListenTimer: ReturnType<typeof setTimeout> | null = null
   private speakingPulseTimer: ReturnType<typeof setInterval> | null = null
   private speechWordPeak = 0.45
@@ -252,8 +250,13 @@ export class LuminaLiveVoiceEngine {
       }
     }
 
-    const effectiveVoice: LuminaLiveVoiceId =
-      this.state.voiceId !== 'fast' && !this.getDeepSeekKey() ? 'fast' : this.state.voiceId
+    // Always prefer real DeepSeek neural voices (Stella / Tide) when a DeepSeek key is configured
+    const hasDsKey = Boolean(this.getDeepSeekKey())
+    const effectiveVoice: LuminaLiveVoiceId = hasDsKey
+      ? this.state.voiceId === 'tide'
+        ? 'tide'
+        : 'stella'
+      : 'fast'
 
     this.turnEpoch += 1
     this.history = []
@@ -282,12 +285,20 @@ export class LuminaLiveVoiceEngine {
     this.turnEpoch += 1
     this.clearTimers()
     this.stopBrowserRecognition()
-    this.stopBargeInMonitor(true)
     this.stopCurrentPlayback()
     this.abortInFlight()
     this.recorder.cancel()
     this.recorder.cleanup(true)
     this.history = []
+
+    if (this.playbackCtx && this.playbackCtx.state !== 'closed') {
+      try {
+        void this.playbackCtx.close()
+      } catch {
+        // ignore
+      }
+      this.playbackCtx = null
+    }
 
     this.emit({
       isActive: false,
@@ -314,7 +325,6 @@ export class LuminaLiveVoiceEngine {
       this.turnEpoch += 1
       this.clearTimers()
       this.stopBrowserRecognition()
-      this.stopBargeInMonitor(false)
       this.recorder.cancel()
       this.emit({
         isMuted: true,
@@ -327,14 +337,12 @@ export class LuminaLiveVoiceEngine {
       if (this.state.phase === 'listening' || this.state.phase === 'idle') {
         this.turnEpoch += 1
         void this.beginListening(this.turnEpoch)
-      } else if (this.state.phase === 'speaking' || this.state.phase === 'thinking') {
-        void this.startBargeInMonitor(this.turnEpoch)
       }
     }
   }
 
   /**
-   * Barge-in: immediately cuts off Lumina's voice and any active LLM stream,
+   * Interrupt: immediately cuts off Lumina's voice and any active LLM stream,
    * then jumps straight back into listening.
    */
   interrupt(): void {
@@ -342,7 +350,6 @@ export class LuminaLiveVoiceEngine {
 
     this.turnEpoch += 1
     this.clearTimers()
-    this.stopBargeInMonitor(false)
     this.stopCurrentPlayback()
     this.abortInFlight()
     this.audioQueue = []
@@ -399,30 +406,63 @@ export class LuminaLiveVoiceEngine {
       })
 
       this.abortController = new AbortController()
+      const workspaceContext = buildLuminaLiveWorkspaceContext(cleanPrompt)
+      const systemContent = workspaceContext
+        ? `${LIVE_VOICE_SYSTEM_PROMPT}\n\n${workspaceContext}`
+        : LIVE_VOICE_SYSTEM_PROMPT
       const messages: ChatMessageParam[] = [
-        { role: 'system', content: LIVE_VOICE_SYSTEM_PROMPT },
+        { role: 'system', content: systemContent },
         ...this.history,
         { role: 'user', content: cleanPrompt }
       ]
 
+      const liveTools = getLuminaLiveWorkspaceTools()
+      const executedSummaries: string[] = []
       let fullReply = ''
       for await (const delta of provider.chatStream(messages, {
         model: resolved.activeModel || undefined,
         temperature: 0.7,
-        max_tokens: 2048,
-        signal: this.abortController.signal
+        max_tokens: 2500,
+        signal: this.abortController.signal,
+        tools: liveTools,
+        onToolActivity: (toolName: string, args: Record<string, any>, result: any) => {
+          if (!this.state.isActive || epoch !== this.turnEpoch) return
+          if (!result) {
+            this.emit({
+              phase: 'thinking',
+              statusDetail: getLuminaLiveToolStatusLabel(toolName, args)
+            })
+          } else if (typeof result?.summary === 'string' && result.summary.trim()) {
+            executedSummaries.push(result.summary.trim())
+          }
+        }
       })) {
         if (!this.state.isActive || epoch !== this.turnEpoch) return
         if (!delta) continue
         fullReply += delta
-        this.upsertTranscriptEntry(assistantEntryId, 'assistant', fullReply)
-        this.feedAssistantStream(fullReply, false, epoch)
+        const visibleReply = cleanRawToolLeaks(fullReply)
+        if (visibleReply) {
+          this.upsertTranscriptEntry(assistantEntryId, 'assistant', visibleReply)
+          this.feedAssistantStream(visibleReply, false, epoch)
+        }
       }
 
       if (!this.state.isActive || epoch !== this.turnEpoch) return
 
-      const trimmedReply = fullReply.trim()
-      if (!trimmedReply) {
+      // Safety fallback: if a model leaked XML/DSML tool markup instead of native tool calls, execute it now
+      if (fullReply) {
+        const intercepted = await parseAndExecuteDSML(fullReply, liveTools, executedSummaries)
+        if (intercepted.didExecute) {
+          fullReply = intercepted.cleanedText
+        }
+      }
+
+      let finalVisibleReply = cleanRawToolLeaks(fullReply).trim()
+      if (!finalVisibleReply && executedSummaries.length > 0) {
+        finalVisibleReply = `Done. ${executedSummaries.join(' ')}`
+      }
+
+      if (!finalVisibleReply) {
         this.emit({
           error: 'No response received from model.',
           statusDetail: 'No reply'
@@ -431,8 +471,9 @@ export class LuminaLiveVoiceEngine {
         return
       }
 
-      this.pushHistoryTurn(cleanPrompt, trimmedReply)
-      this.feedAssistantStream(fullReply, true, epoch)
+      this.upsertTranscriptEntry(assistantEntryId, 'assistant', finalVisibleReply)
+      this.pushHistoryTurn(cleanPrompt, finalVisibleReply)
+      this.feedAssistantStream(finalVisibleReply, true, epoch)
     } catch (err) {
       if (!this.state.isActive || epoch !== this.turnEpoch) return
       if (err instanceof Error && err.name === 'AbortError') return
@@ -488,27 +529,8 @@ export class LuminaLiveVoiceEngine {
         const dsKey = this.getDeepSeekKey()
         const effectiveMode: LuminaLiveVoiceId = mode !== 'fast' && dsKey ? mode : 'fast'
 
-        if (!this.abortController || this.abortController.signal.aborted) {
-          this.abortController = new AbortController()
-        }
-        const signal = this.abortController.signal
-
         for (const chunk of chunks) {
-          if (effectiveMode === 'fast') {
-            this.audioQueue.push({ epoch, text: chunk, mode: 'fast', blobPromise: null })
-          } else {
-            const blobPromise = synthesizeDeepSeekSpeech(
-              chunk,
-              dsKey,
-              effectiveMode,
-              signal
-            ).catch((err) => {
-              if (err instanceof Error && err.name === 'AbortError') return null
-              console.warn('[LuminaLiveVoice] TTS chunk failed:', err)
-              return null
-            })
-            this.audioQueue.push({ epoch, text: chunk, mode: effectiveMode, blobPromise })
-          }
+          this.audioQueue.push({ epoch, text: chunk, mode: effectiveMode })
         }
 
         if (!this.isDrainingAudio) {
@@ -529,7 +551,6 @@ export class LuminaLiveVoiceEngine {
 
   private async beginListening(epoch: number): Promise<void> {
     if (!this.state.isActive || epoch !== this.turnEpoch) return
-    this.stopBargeInMonitor(false)
 
     if (this.state.isMuted) {
       this.emit({ phase: 'listening', audioLevel: 0, speechDetected: false, statusDetail: 'Muted' })
@@ -684,31 +705,55 @@ export class LuminaLiveVoiceEngine {
     this.listenStartedAt = Date.now()
     this.speechStartedAt = 0
     this.lastVoiceActiveAt = 0
+    this.ambientNoiseFloor = 0.04
+    this.utterancePeak = 0
+
+    let lastUiEmitAt = 0
 
     try {
       await this.recorder.start((volume: number) => {
         if (!this.state.isActive || epoch !== this.turnEpoch || this.isStoppingTurn) return
 
         const now = Date.now()
-        this.emit({ audioLevel: volume })
-
-        if (volume >= SPEECH_START_THRESHOLD) {
-          if (this.speechStartedAt === 0) this.speechStartedAt = now
-          this.lastVoiceActiveAt = now
-
-          if (!this.hasDetectedSpeech && now - this.speechStartedAt >= SPEECH_MIN_ACTIVE_MS) {
-            this.hasDetectedSpeech = true
-            this.emit({ speechDetected: true, statusDetail: 'Listening' })
-          }
-        } else if (volume < SPEECH_SILENCE_THRESHOLD) {
-          if (!this.hasDetectedSpeech && this.speechStartedAt > 0 && now - this.lastVoiceActiveAt > 240) {
-            this.speechStartedAt = 0
-          }
-        } else if (this.hasDetectedSpeech) {
-          this.lastVoiceActiveAt = now
+        if (now - lastUiEmitAt >= 65) {
+          lastUiEmitAt = now
+          this.emit({ audioLevel: volume })
         }
 
-        if (this.hasDetectedSpeech) {
+        // Continuously adapt noise floor while idle so laptop fans / AGC never stall end-of-speech
+        if (!this.hasDetectedSpeech) {
+          const alpha = now - this.listenStartedAt < 450 ? 0.25 : 0.05
+          if (volume < this.ambientNoiseFloor * 1.8 + 0.06) {
+            this.ambientNoiseFloor = this.ambientNoiseFloor * (1 - alpha) + volume * alpha
+          }
+        }
+
+        const startThreshold = Math.max(0.08, this.ambientNoiseFloor * 1.85 + 0.035)
+        const silenceThreshold = Math.max(
+          this.ambientNoiseFloor * 1.3 + 0.018,
+          this.utterancePeak * 0.34
+        )
+
+        if (!this.hasDetectedSpeech) {
+          if (volume >= startThreshold) {
+            if (this.speechStartedAt === 0) this.speechStartedAt = now
+            this.lastVoiceActiveAt = now
+            if (volume > this.utterancePeak) this.utterancePeak = volume
+
+            if (now - this.speechStartedAt >= SPEECH_MIN_ACTIVE_MS) {
+              this.hasDetectedSpeech = true
+              this.emit({ speechDetected: true, statusDetail: 'Listening' })
+            }
+          } else if (this.speechStartedAt > 0 && now - this.lastVoiceActiveAt > 200) {
+            this.speechStartedAt = 0
+            this.utterancePeak = 0
+          }
+        } else {
+          if (volume > this.utterancePeak) this.utterancePeak = volume
+          if (volume >= silenceThreshold) {
+            this.lastVoiceActiveAt = now
+          }
+
           const silenceElapsed = now - this.lastVoiceActiveAt
           const totalElapsed = now - this.listenStartedAt
           if (silenceElapsed >= SILENCE_AUTO_SEND_MS || totalElapsed >= MAX_UTTERANCE_MS) {
@@ -783,138 +828,7 @@ export class LuminaLiveVoiceEngine {
     }
   }
 
-  // ── Automatic Voice Barge-In Monitor ───────────────────────────────────────
-
-  private async startBargeInMonitor(epoch: number): Promise<void> {
-    if (!this.state.isActive || this.state.isMuted || epoch !== this.turnEpoch) return
-    if (this.bargeRafId !== null) return
-
-    try {
-      if (!this.bargeStream || !this.bargeStream.active) {
-        this.bargeStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
-        })
-      } else {
-        this.bargeStream.getAudioTracks().forEach((t) => {
-          t.enabled = true
-        })
-      }
-
-      if (!this.state.isActive || epoch !== this.turnEpoch) return
-
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      if (!AudioCtx) return
-
-      if (!this.bargeAudioCtx || this.bargeAudioCtx.state === 'closed') {
-        this.bargeAudioCtx = new AudioCtx()
-      }
-      if (this.bargeAudioCtx.state === 'suspended') {
-        await this.bargeAudioCtx.resume().catch(() => {})
-      }
-
-      if (this.bargeSource) {
-        try {
-          this.bargeSource.disconnect()
-        } catch {
-          // ignore
-        }
-      }
-
-      this.bargeSource = this.bargeAudioCtx.createMediaStreamSource(this.bargeStream)
-      this.bargeAnalyser = this.bargeAudioCtx.createAnalyser()
-      this.bargeAnalyser.fftSize = 32
-      this.bargeAnalyser.smoothingTimeConstant = 0.25
-      this.bargeSource.connect(this.bargeAnalyser)
-
-      const bins = new Uint8Array(this.bargeAnalyser.frequencyBinCount)
-      this.bargeVoiceStartedAt = 0
-      this.bargeMonitorStartedAt = Date.now()
-
-      const tick = () => {
-        if (
-          !this.state.isActive ||
-          this.state.isMuted ||
-          epoch !== this.turnEpoch ||
-          !this.bargeAnalyser ||
-          this.state.phase !== 'speaking'
-        ) {
-          this.bargeRafId = null
-          return
-        }
-
-        const now = Date.now()
-        if (now - this.bargeMonitorStartedAt >= BARGE_IN_GRACE_MS) {
-          this.bargeAnalyser.getByteFrequencyData(bins)
-          let sum = 0
-          for (let i = 0; i < bins.length; i++) sum += bins[i]
-          const level = Math.min(1, sum / bins.length / 128)
-
-          if (level >= BARGE_IN_THRESHOLD) {
-            if (this.bargeVoiceStartedAt === 0) {
-              this.bargeVoiceStartedAt = now
-            } else if (now - this.bargeVoiceStartedAt >= BARGE_IN_HOLD_MS) {
-              this.bargeRafId = null
-              this.interrupt()
-              return
-            }
-          } else {
-            this.bargeVoiceStartedAt = 0
-          }
-        }
-
-        this.bargeRafId = requestAnimationFrame(tick)
-      }
-
-      this.bargeRafId = requestAnimationFrame(tick)
-    } catch {
-      // Non-fatal: user can still interrupt with Space or the button
-    }
-  }
-
-  private stopBargeInMonitor(releaseStream: boolean): void {
-    if (this.bargeRafId !== null) {
-      cancelAnimationFrame(this.bargeRafId)
-      this.bargeRafId = null
-    }
-    this.bargeVoiceStartedAt = 0
-    if (this.bargeSource) {
-      try {
-        this.bargeSource.disconnect()
-      } catch {
-        // ignore
-      }
-      this.bargeSource = null
-    }
-    this.bargeAnalyser = null
-
-    if (releaseStream) {
-      if (this.bargeAudioCtx && this.bargeAudioCtx.state !== 'closed') {
-        try {
-          void this.bargeAudioCtx.close()
-        } catch {
-          // ignore
-        }
-        this.bargeAudioCtx = null
-      }
-      if (this.bargeStream) {
-        this.bargeStream.getTracks().forEach((t) => t.stop())
-        this.bargeStream = null
-      }
-    } else if (this.bargeStream) {
-      this.bargeStream.getAudioTracks().forEach((t) => {
-        t.enabled = false
-      })
-    }
-  }
-
-  // ── Streaming TTS Audio Queue ──────────────────────────────────────────────
+  // ── Streaming TTS Audio Queue (24kHz PCM streaming + system voice fallback) ─
 
   private async drainAudioQueue(epoch: number): Promise<void> {
     if (this.isDrainingAudio) return
@@ -933,19 +847,26 @@ export class LuminaLiveVoiceEngine {
           continue
         }
 
-        const blob = item.blobPromise ? await item.blobPromise : null
-        if (!this.state.isActive || epoch !== this.turnEpoch) continue
-
-        if (!blob) {
-          // Graceful fallback to instant local neural voice if cloud TTS fails for a chunk
+        const dsKey = this.getDeepSeekKey()
+        if (!dsKey) {
           this.emit({ phase: 'speaking', statusDetail: 'Speaking' })
           await this.speakWithSystemVoice(item.text, epoch)
           continue
         }
 
-        this.emit({ phase: 'speaking', statusDetail: 'Speaking' })
-        await this.playBlob(blob, epoch)
+        try {
+          await this.streamAndPlayDeepSeekPcm(item.text, dsKey, item.mode, epoch)
+        } catch (err) {
+          if (!this.state.isActive || epoch !== this.turnEpoch) return
+          if (err instanceof Error && err.name === 'AbortError') return
+          console.warn('[LuminaLiveVoice] DeepSeek PCM TTS failed, falling back:', err)
+          this.emit({ phase: 'speaking', statusDetail: 'Speaking' })
+          await this.speakWithSystemVoice(item.text, epoch)
+        }
       }
+
+      // Wait for any scheduled tail PCM buffers to finish playing before returning to listening
+      await this.waitForScheduledPcmDrain(epoch)
     } finally {
       this.isDrainingAudio = false
       this.stopSpeakingPulse()
@@ -954,6 +875,100 @@ export class LuminaLiveVoiceEngine {
     if (this.state.isActive && epoch === this.turnEpoch && this.streamFinished) {
       this.scheduleResumeListening(epoch)
     }
+  }
+
+  private async ensurePlaybackContext(): Promise<AudioContext | null> {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return null
+    if (!this.playbackCtx || this.playbackCtx.state === 'closed') {
+      this.playbackCtx = new AudioCtx({ sampleRate: DEEPSEEK_PCM_SAMPLE_RATE })
+      this.nextPcmPlayTime = 0
+    }
+    if (this.playbackCtx.state === 'suspended') {
+      await this.playbackCtx.resume().catch(() => {})
+    }
+    return this.playbackCtx
+  }
+
+  /**
+   * Streams raw 24kHz PCM from DeepSeek TTS and schedules each chunk gaplessly
+   * on Web Audio the moment bytes arrive (~0.8s TTFA, with real RMS lip-sync).
+   */
+  private async streamAndPlayDeepSeekPcm(
+    text: string,
+    apiKey: string,
+    voiceId: DeepSeekVoiceId,
+    epoch: number
+  ): Promise<void> {
+    const ctx = await this.ensurePlaybackContext()
+    if (!ctx || !this.state.isActive || epoch !== this.turnEpoch) return
+
+    let smoothLevel = 0.3
+    let lastEmitAt = 0
+
+    await streamDeepSeekSpeechPcm(
+      text,
+      apiKey,
+      voiceId,
+      (floats) => {
+        if (!this.state.isActive || epoch !== this.turnEpoch || !this.playbackCtx) return
+        if (floats.length === 0) return
+
+        // Real RMS speech amplitude for smooth lip-sync
+        let sumSq = 0
+        const step = Math.max(1, Math.floor(floats.length / 128))
+        let count = 0
+        for (let i = 0; i < floats.length; i += step) {
+          sumSq += floats[i] * floats[i]
+          count += 1
+        }
+        const target = Math.min(1, Math.sqrt(sumSq / Math.max(1, count)) * 3.8)
+        smoothLevel = smoothLevel * 0.5 + target * 0.5
+
+        const nowMs = performance.now()
+        if (this.state.phase !== 'speaking' || nowMs - lastEmitAt >= 60) {
+          lastEmitAt = nowMs
+          this.emit({ phase: 'speaking', statusDetail: 'Speaking', audioLevel: smoothLevel })
+        }
+
+        const buffer = this.playbackCtx.createBuffer(1, floats.length, DEEPSEEK_PCM_SAMPLE_RATE)
+        buffer.copyToChannel(floats, 0)
+
+        const source = this.playbackCtx.createBufferSource()
+        source.buffer = buffer
+        source.connect(this.playbackCtx.destination)
+
+        const now = this.playbackCtx.currentTime
+        const startAt = Math.max(now + 0.015, this.nextPcmPlayTime)
+        this.nextPcmPlayTime = startAt + buffer.duration
+
+        this.activePcmSources.add(source)
+        source.onended = () => {
+          this.activePcmSources.delete(source)
+        }
+        source.start(startAt)
+      },
+      this.abortController?.signal
+    )
+  }
+
+  private waitForScheduledPcmDrain(epoch: number): Promise<void> {
+    if (!this.playbackCtx || this.activePcmSources.size === 0) return Promise.resolve()
+    const remainingSec = Math.max(0, this.nextPcmPlayTime - this.playbackCtx.currentTime)
+    if (remainingSec <= 0.02) return Promise.resolve()
+
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(resolve, Math.ceil(remainingSec * 1000) + 40)
+      const checkAbort = () => {
+        if (!this.state.isActive || epoch !== this.turnEpoch) {
+          window.clearTimeout(timer)
+          resolve()
+        }
+      }
+      this.abortController?.signal.addEventListener('abort', checkAbort, { once: true })
+    })
   }
 
   private speakWithSystemVoice(text: string, epoch: number): Promise<void> {
@@ -1024,105 +1039,6 @@ export class LuminaLiveVoiceEngine {
     })
   }
 
-  private async playBlob(blob: Blob, epoch: number): Promise<void> {
-    if (!this.state.isActive || epoch !== this.turnEpoch) return
-
-    this.stopCurrentPlayback()
-    const objectUrl = URL.createObjectURL(blob)
-    const audio = new Audio(objectUrl)
-    this.currentAudio = audio
-    this.currentAudioUrl = objectUrl
-
-    // Only route through Web Audio AnalyserNode if AudioContext is actively running;
-    // otherwise play <audio> directly so a suspended AudioContext can never mute playback.
-    let usingRealAnalyser = false
-    try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      if (AudioCtx) {
-        if (!this.playbackCtx || this.playbackCtx.state === 'closed') {
-          this.playbackCtx = new AudioCtx()
-        }
-        if (this.playbackCtx.state === 'suspended') {
-          await this.playbackCtx.resume().catch(() => {})
-        }
-        if (this.playbackCtx.state === 'running' && this.currentAudio === audio) {
-          const source = this.playbackCtx.createMediaElementSource(audio)
-          const analyser = this.playbackCtx.createAnalyser()
-          analyser.fftSize = 64
-          analyser.smoothingTimeConstant = 0.35
-          source.connect(analyser)
-          analyser.connect(this.playbackCtx.destination)
-          this.playbackAnalyser = analyser
-          usingRealAnalyser = true
-
-          const bins = new Uint8Array(analyser.frequencyBinCount)
-          let smoothLevel = 0.25
-          let lastEmitAt = 0
-          const sampleLoop = () => {
-            if (
-              !this.state.isActive ||
-              epoch !== this.turnEpoch ||
-              this.currentAudio !== audio ||
-              !this.playbackAnalyser
-            ) {
-              this.playbackRafId = null
-              return
-            }
-            const now = performance.now()
-            if (now - lastEmitAt >= 60) {
-              lastEmitAt = now
-              this.playbackAnalyser.getByteTimeDomainData(bins)
-              let sumSq = 0
-              for (let i = 0; i < bins.length; i++) {
-                const centered = (bins[i] - 128) / 128
-                sumSq += centered * centered
-              }
-              const target = Math.min(1, Math.sqrt(sumSq / bins.length) * 3.4)
-              smoothLevel = smoothLevel * 0.55 + target * 0.45
-              this.emit({ audioLevel: smoothLevel })
-            }
-            this.playbackRafId = requestAnimationFrame(sampleLoop)
-          }
-          this.playbackRafId = requestAnimationFrame(sampleLoop)
-        }
-      }
-    } catch {
-      usingRealAnalyser = false
-    }
-
-    if (!usingRealAnalyser) {
-      this.startSpeakingPulse(epoch)
-    }
-
-    await new Promise<void>((resolve) => {
-      let settled = false
-      const done = () => {
-        if (settled) return
-        settled = true
-        if (this.currentAudio === audio) {
-          this.stopCurrentPlayback()
-        } else {
-          try {
-            URL.revokeObjectURL(objectUrl)
-          } catch {
-            // ignore
-          }
-        }
-        resolve()
-      }
-
-      audio.addEventListener('ended', done, { once: true })
-      audio.addEventListener('error', done, { once: true })
-
-      audio.play().catch((err) => {
-        console.warn('[LuminaLiveVoice] Audio playback blocked:', err)
-        done()
-      })
-    })
-  }
-
   private startSpeakingPulse(epoch: number): void {
     this.stopSpeakingPulse()
     let tick = 0
@@ -1146,11 +1062,6 @@ export class LuminaLiveVoiceEngine {
       clearInterval(this.speakingPulseTimer)
       this.speakingPulseTimer = null
     }
-    if (this.playbackRafId !== null) {
-      cancelAnimationFrame(this.playbackRafId)
-      this.playbackRafId = null
-    }
-    this.playbackAnalyser = null
   }
 
   private stopCurrentPlayback(): void {
@@ -1162,23 +1073,17 @@ export class LuminaLiveVoiceEngine {
         // ignore
       }
     }
-    if (this.currentAudio) {
+    for (const src of this.activePcmSources) {
       try {
-        this.currentAudio.pause()
-        this.currentAudio.src = ''
+        src.onended = null
+        src.stop()
+        src.disconnect()
       } catch {
         // ignore
       }
-      this.currentAudio = null
     }
-    if (this.currentAudioUrl) {
-      try {
-        URL.revokeObjectURL(this.currentAudioUrl)
-      } catch {
-        // ignore
-      }
-      this.currentAudioUrl = null
-    }
+    this.activePcmSources.clear()
+    this.nextPcmPlayTime = 0
   }
 
   private abortInFlight(): void {

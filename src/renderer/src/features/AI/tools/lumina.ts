@@ -1370,7 +1370,9 @@ export const useAIStore = create<AIStore>((set, get) => {
           // creation requests. Other Ollama tasks and all other providers keep
           // the full tool set.
           sdkTools = Object.fromEntries(
-            Object.entries(sdkTools).filter(([name]) => name === 'createFile' || name === 'createFolder')
+            Object.entries(sdkTools).filter(
+              ([name]) => name === 'createFile' || name === 'createFolder' || name === 'createCanvasDiagram'
+            )
           )
         } else if (isCompactOllamaConversation) {
           // Ordinary local conversation has no workspace actions; omit the

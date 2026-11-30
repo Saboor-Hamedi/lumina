@@ -1,8 +1,8 @@
 /**
  * LuminaGeminiProvider.ts - Google Gemini AI Provider
  *
- * Mirrors `DeepSeekProvider.ts` and streams chat completions via Google's
- * OpenAI-compatible SSE endpoint (`generativelanguage.googleapis.com/v1beta/openai/chat/completions`),
+ * Streams chat completions and multi-step native function calling via Google's
+ * native Gemini REST SSE endpoint (`generativelanguage.googleapis.com/v1beta/models/...:streamGenerateContent?alt=sse`),
  * reusing `BaseProvider.parseSSE` with zero extra SDK dependencies.
  */
 
@@ -18,6 +18,92 @@ interface RawGeminiModel {
   name?: string
   displayName?: string
   supportedGenerationMethods?: string[]
+}
+
+/**
+ * Recursively strips JSON Schema fields not accepted by Google's Gemini
+ * `FunctionDeclaration.parameters` schema (`$schema`, `additionalProperties`, etc.).
+ */
+export function sanitizeGeminiSchema(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object') {
+    return { type: 'object', properties: {} }
+  }
+  const src = raw as Record<string, any>
+  const out: Record<string, unknown> = {}
+
+  if (typeof src.type === 'string') {
+    out.type = src.type
+  } else if (Array.isArray(src.type)) {
+    const firstValid = src.type.find((t) => typeof t === 'string' && t !== 'null')
+    if (firstValid) out.type = firstValid
+  }
+
+  if (typeof src.description === 'string' && src.description.trim()) {
+    out.description = src.description.trim()
+  }
+
+  if (Array.isArray(src.enum) && src.enum.length > 0) {
+    out.enum = src.enum.map((v) => String(v))
+    if (!out.type) out.type = 'string'
+  }
+
+  if (src.properties && typeof src.properties === 'object') {
+    const cleanProps: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(src.properties)) {
+      cleanProps[k] = sanitizeGeminiSchema(v)
+    }
+    out.properties = cleanProps
+    if (!out.type) out.type = 'object'
+  }
+
+  if (Array.isArray(src.required) && src.required.length > 0) {
+    out.required = src.required.filter((r) => typeof r === 'string')
+  }
+
+  if (src.items && typeof src.items === 'object') {
+    out.items = sanitizeGeminiSchema(src.items)
+    if (!out.type) out.type = 'array'
+  }
+
+  if (!out.type) {
+    out.type = 'string'
+  }
+  return out
+}
+
+/**
+ * Converts Lumina AI SDK tools into Gemini `functionDeclarations` format.
+ */
+export function toGeminiFunctionDeclarations(tools: Record<string, any> = {}) {
+  return Object.entries(tools).flatMap(([name, tool]) => {
+    const schema = tool?.inputSchema?.jsonSchema || tool?.inputSchema
+    if (!tool?.execute || !schema || typeof schema !== 'object') return []
+    return [
+      {
+        name,
+        description: String(tool.description || name).slice(0, 1024),
+        parameters: sanitizeGeminiSchema(schema)
+      }
+    ]
+  })
+}
+
+function serializeGeminiToolResult(result: unknown): Record<string, unknown> {
+  try {
+    if (result && typeof result === 'object' && !Array.isArray(result)) {
+      const compact = { ...(result as Record<string, unknown>) }
+      delete compact.writtenContent
+      const serialized = JSON.stringify(compact)
+      if (serialized.length <= 12000) return compact
+      return {
+        success: compact.success ?? true,
+        summary: String(compact.summary || serialized.slice(0, 4000))
+      }
+    }
+    return { result: typeof result === 'string' ? result.slice(0, 12000) : result }
+  } catch {
+    return { result: String(result) }
+  }
 }
 
 async function fetchRawGeminiModels(apiKey: string): Promise<RawGeminiModel[]> {
@@ -132,9 +218,15 @@ export class LuminaGeminiProvider extends BaseProvider {
     // Ensure generous output token budget (8192 default) so Gemini 3 Flash thinking + answer never hits MAX_TOKENS
     const maxOutputTokens = Math.max(options.max_tokens || 8192, 4096)
 
+    const sdkTools = (options.tools || {}) as Record<string, any>
+    const functionDeclarations = toGeminiFunctionDeclarations(sdkTools)
+    const onToolActivity = options.onToolActivity as
+      | ((toolName: string, args: Record<string, any>, result: any) => void)
+      | undefined
+
     // Convert Lumina chat messages into native Gemini `systemInstruction` + `contents`
     const systemParts: string[] = []
-    const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = []
+    const contents: Array<{ role: 'user' | 'model'; parts: Array<Record<string, any>> }> = []
 
     const extractMessageText = (rawContent: unknown): string => {
       if (typeof rawContent === 'string') return rawContent
@@ -177,64 +269,119 @@ export class LuminaGeminiProvider extends BaseProvider {
     }
 
     const url = `${this.baseUrl}/${encodeURIComponent(modelId)}:streamGenerateContent?alt=sse`
-    const body: Record<string, any> = {
-      contents,
-      generationConfig: {
-        temperature: options.temperature ?? 0.7,
-        maxOutputTokens
-      }
-    }
-    if (systemParts.length > 0) {
-      body.systemInstruction = {
-        parts: [{ text: systemParts.join('\n\n') }]
-      }
-    }
+    const maxSteps = 8
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': cleanKey
-      },
-      body: JSON.stringify(body),
-      signal: options.signal
-    })
-
-    if (!response.ok) {
-      const errorText = await response.text()
-      console.warn(`[LuminaGeminiProvider] HTTP ${response.status} on model "${modelId}":`, errorText)
-      if (response.status === 429 && LUMINA_PATTERNS.quotaZeroLimit.test(errorText)) {
-        throw new Error(
-          `Model "${modelId}" has 0 free-tier quota on this Gemini key. Switch to Gemini 3 Flash (gemini-3-flash-preview) in Settings > AI Assistant.`
-        )
-      }
-      if (response.status === 429) {
-        const retryMatch = errorText.match(LUMINA_PATTERNS.retryDelayHint)
-        const retryHint = retryMatch ? ` Retry in ${retryMatch[1]}.` : ''
-        throw new Error(
-          `Gemini rate limit (429 RESOURCE_EXHAUSTED) on "${modelId}".${retryHint}`
-        )
-      }
-      throw new Error(`Gemini API Error (${response.status}) on "${modelId}": ${errorText}`)
-    }
-
-    // Reuse BaseProvider's SSE parser on native Gemini `candidates[0].content.parts`
-    for await (const chunk of this.parseSSE(response)) {
-      const candidate = chunk?.candidates?.[0]
-      const parts = candidate?.content?.parts
-      if (Array.isArray(parts)) {
-        for (const part of parts) {
-          if (part?.thought) continue
-          if (typeof part?.text === 'string' && part.text.length > 0) {
-            yield part.text
-          }
+    for (let step = 0; step < maxSteps; step++) {
+      const body: Record<string, any> = {
+        contents,
+        generationConfig: {
+          temperature: options.temperature ?? 0.7,
+          maxOutputTokens
         }
       }
-      if (candidate?.finishReason === 'MAX_TOKENS') {
-        console.warn(
-          `[LuminaGeminiProvider] Stream truncated with finishReason=MAX_TOKENS (cap=${maxOutputTokens}) on "${modelId}"`
-        )
+      if (systemParts.length > 0) {
+        body.systemInstruction = {
+          parts: [{ text: systemParts.join('\n\n') }]
+        }
       }
+      if (functionDeclarations.length > 0) {
+        body.tools = [{ functionDeclarations }]
+      }
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': cleanKey
+        },
+        body: JSON.stringify(body),
+        signal: options.signal
+      })
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        console.warn(`[LuminaGeminiProvider] HTTP ${response.status} on model "${modelId}":`, errorText)
+        if (response.status === 429 && LUMINA_PATTERNS.quotaZeroLimit.test(errorText)) {
+          throw new Error(
+            `Model "${modelId}" has 0 free-tier quota on this Gemini key. Switch to Gemini 3 Flash (gemini-3-flash-preview) in Settings > AI Assistant.`
+          )
+        }
+        if (response.status === 429) {
+          const retryMatch = errorText.match(LUMINA_PATTERNS.retryDelayHint)
+          const retryHint = retryMatch ? ` Retry in ${retryMatch[1]}.` : ''
+          throw new Error(
+            `Gemini rate limit (429 RESOURCE_EXHAUSTED) on "${modelId}".${retryHint}`
+          )
+        }
+        throw new Error(`Gemini API Error (${response.status}) on "${modelId}": ${errorText}`)
+      }
+
+      const modelTurnParts: Array<Record<string, any>> = []
+      const pendingCalls: Array<{ name: string; args: Record<string, any> }> = []
+
+      // Reuse BaseProvider's SSE parser on native Gemini `candidates[0].content.parts`
+      for await (const chunk of this.parseSSE(response)) {
+        const candidate = chunk?.candidates?.[0]
+        const parts = candidate?.content?.parts
+        if (Array.isArray(parts)) {
+          for (const part of parts) {
+            if (part?.thought) continue
+            if (typeof part?.text === 'string' && part.text.length > 0) {
+              modelTurnParts.push({ text: part.text })
+              yield part.text
+            }
+            if (part?.functionCall && typeof part.functionCall.name === 'string') {
+              // Preserve the exact part (including thoughtSignature for Gemini 3 models)
+              modelTurnParts.push(part)
+              pendingCalls.push({
+                name: part.functionCall.name,
+                args:
+                  part.functionCall.args && typeof part.functionCall.args === 'object'
+                    ? part.functionCall.args
+                    : {}
+              })
+            }
+          }
+        }
+        if (candidate?.finishReason === 'MAX_TOKENS') {
+          console.warn(
+            `[LuminaGeminiProvider] Stream truncated with finishReason=MAX_TOKENS (cap=${maxOutputTokens}) on "${modelId}"`
+          )
+        }
+      }
+
+      if (pendingCalls.length === 0) {
+        break
+      }
+
+      contents.push({ role: 'model', parts: modelTurnParts })
+
+      const responseParts: Array<Record<string, any>> = []
+      for (const call of pendingCalls) {
+        const tool = sdkTools[call.name]
+        let toolResult: any
+        if (!tool?.execute) {
+          toolResult = { success: false, error: `Unknown tool "${call.name}"` }
+        } else {
+          try {
+            onToolActivity?.(call.name, call.args, null)
+            toolResult = await tool.execute(call.args)
+            onToolActivity?.(call.name, call.args, toolResult)
+          } catch (err: any) {
+            toolResult = { success: false, error: err?.message || `Failed to execute ${call.name}` }
+            onToolActivity?.(call.name, call.args, toolResult)
+          }
+        }
+
+        responseParts.push({
+          functionResponse: {
+            name: call.name,
+            response: serializeGeminiToolResult(toolResult)
+          }
+        })
+      }
+
+      contents.push({ role: 'user', parts: responseParts })
     }
   }
 }

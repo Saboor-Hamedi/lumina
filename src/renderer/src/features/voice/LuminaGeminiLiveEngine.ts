@@ -25,6 +25,13 @@ import {
   parsePcmSampleRate,
   stripLuminaTags
 } from './LuminaVoicePatterns'
+import { buildLuminaLiveWorkspaceContext } from './LuminaLiveWorkspaceContext'
+import {
+  getGeminiLiveFunctionDeclarations,
+  executeLuminaLiveTool,
+  getLuminaLiveToolStatusLabel,
+  LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT
+} from './LuminaLiveWorkspaceTools'
 
 export type LuminaGeminiVoiceName = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Aoede'
 
@@ -153,11 +160,19 @@ function buildGeminiLiveSystemInstruction(): string {
     .join('\n')
 
   const base =
-    'You are Lumina, a warm, sharp, real-time voice assistant inside the Lumina notes app. ' +
+    'You are Lumina, a warm, sharp, real-time voice assistant built directly into the Lumina workspace and notes app. ' +
+    'You have live visibility into the user\'s workspace, folders, currently open note, open tabs, and note index provided below. ' +
+    'Answer questions about their notes and workspace directly using this context—never claim you cannot see their workspace or notes. ' +
+    LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
+    ' ' +
     'Speak naturally and concisely in conversational sentences unless the user asks for detail. ' +
     'Never read raw markdown symbols aloud.'
 
-  return recent ? `${base}\n\nRecent conversation context:\n${recent}` : base
+  const workspaceContext = buildLuminaLiveWorkspaceContext()
+  const parts = [base]
+  if (workspaceContext) parts.push(workspaceContext)
+  if (recent) parts.push(`Recent conversation context:\n${recent}`)
+  return parts.join('\n\n')
 }
 
 export class LuminaGeminiLiveEngine {
@@ -392,6 +407,11 @@ export class LuminaGeminiLiveEngine {
             systemInstruction: {
               parts: [{ text: buildGeminiLiveSystemInstruction() }]
             },
+            tools: [
+              {
+                functionDeclarations: getGeminiLiveFunctionDeclarations()
+              }
+            ],
             inputAudioTranscription: {},
             outputAudioTranscription: {}
           }
@@ -470,6 +490,60 @@ export class LuminaGeminiLiveEngine {
     }
   }
 
+  private async handleToolCalls(
+    functionCalls: Array<{ id?: string; name?: string; args?: Record<string, any> }>,
+    epoch: number
+  ): Promise<void> {
+    if (!this.state.isActive || epoch !== this.sessionEpoch) return
+
+    const functionResponses: Array<{
+      id?: string
+      name: string
+      response: Record<string, unknown>
+    }> = []
+
+    for (const call of functionCalls) {
+      if (!this.state.isActive || epoch !== this.sessionEpoch) return
+      const name = String(call?.name || '').trim()
+      if (!name) continue
+      const args = call?.args && typeof call.args === 'object' ? call.args : {}
+
+      this.emit({
+        phase: 'thinking',
+        statusDetail: getLuminaLiveToolStatusLabel(name, args)
+      })
+
+      const result = await executeLuminaLiveTool(name, args)
+      functionResponses.push({
+        ...(call?.id ? { id: call.id } : {}),
+        name,
+        response: result
+      })
+    }
+
+    if (
+      !this.state.isActive ||
+      epoch !== this.sessionEpoch ||
+      !this.ws ||
+      this.ws.readyState !== WebSocket.OPEN ||
+      functionResponses.length === 0
+    ) {
+      return
+    }
+
+    try {
+      this.ws.send(
+        JSON.stringify({
+          toolResponse: {
+            functionResponses
+          }
+        })
+      )
+    } catch (err) {
+      console.warn('[LuminaGeminiLive] Failed to send toolResponse:', err)
+    }
+  }
+
   private handleServerMessage(msg: any, epoch: number): void {
     if (!this.state.isActive || epoch !== this.sessionEpoch) return
 
@@ -481,6 +555,12 @@ export class LuminaGeminiLiveEngine {
         error: null,
         statusDetail: this.state.isMuted ? 'Muted' : 'Listening…'
       })
+      return
+    }
+
+    // 1b. Native workspace tool calls from Gemini Live -> execute and reply with toolResponse
+    if (Array.isArray(msg.toolCall?.functionCalls) && msg.toolCall.functionCalls.length > 0) {
+      void this.handleToolCalls(msg.toolCall.functionCalls, epoch)
       return
     }
 

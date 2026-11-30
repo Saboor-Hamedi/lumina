@@ -1,10 +1,11 @@
 /*
- * LuminaLiveVoice.css - Native Lumina "Precision Paper & Ink" styling for the
- * top floating Live Voice modal (zero animations, 100% theme-token driven across
- * all 50 Lumina themes: Dark, Light, Porcelain, Parchment, etc.).
+ * LuminaLiveVoice.css - Compact Right-Floating Borderless Live Orb UI
+ *
+ * Zero `filter: blur`, zero `backdrop-filter`, GPU-only `transform`/`opacity`
+ * so typing in the Editor stays buttery 60fps across all 50 Lumina themes.
  */
 
-/* Composer icon button right alongside the Mic button */
+/* Composer & Editor icon button right alongside the Mic button */
 .lumina-live-trigger-btn.is-live {
   background: var(--accent-soft) !important;
   color: var(--text-accent) !important;
@@ -15,108 +16,298 @@
   background: color-mix(in srgb, var(--text-accent) 22%, transparent) !important;
 }
 
-/* Main top floating Live sheet — matches Lumina Islands geometry & elevation */
-.lumina-live-sheet {
+/* Right-aligned floating stage confined to the active Editor pane */
+.lumina-live-stage-root {
   position: fixed;
-  top: 46px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(368px, calc(100vw - 28px));
   z-index: 99990;
-  border-radius: var(--island-radius, 10px);
-  background: var(--surface-3, var(--bg-panel));
-  border: 1px solid var(--border-hairline, var(--border-dim));
-  box-shadow: var(--elev-dialog);
-  font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif);
-  color: var(--ink-1, var(--text-main));
-  user-select: none;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif);
 }
 
-.lumina-live-sheet.phase-speaking {
-  border-color: var(--border-accent);
-}
-
-/* Minimal top hairline header */
-.lumina-live-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 10px 8px 13px;
-  border-bottom: 1px solid var(--border-hairline, var(--border-dim));
-  background: color-mix(in srgb, var(--surface-1, var(--bg-sidebar)) 45%, var(--surface-3, var(--bg-panel)));
-}
-
-.lumina-live-brand {
+/* Clickable compact orb wrapper with gentle weightless float */
+.lumina-live-orb-trigger {
+  pointer-events: auto;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  outline: none;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  animation: luminaOrbFloat 4.2s ease-in-out infinite;
+  will-change: transform;
 }
 
-.lumina-live-dot {
-  width: 6px;
-  height: 6px;
+.lumina-live-stage-root.is-muted .lumina-live-orb-trigger {
+  animation-play-state: paused;
+}
+
+/* ── Compact 62px Borderless Full-Round Living Orb (Zero Blur) ─────────────── */
+
+.lumina-orb-wrap {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lumina-orb-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--text-accent) 44%, transparent) 0%,
+    color-mix(in srgb, var(--text-accent) 16%, transparent) 46%,
+    transparent 72%
+  );
+  transition: transform 95ms ease-out, opacity 140ms ease-out;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.lumina-orb-ripple {
+  position: absolute;
+  inset: 5px;
+  border-radius: 999px;
+  background: radial-gradient(
+    circle,
+    transparent 56%,
+    color-mix(in srgb, var(--text-accent) 30%, transparent) 80%,
+    transparent 100%
+  );
+  animation: luminaOrbRipple 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.lumina-orb-sphere {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: none;
+  background: radial-gradient(
+    circle at 32% 28%,
+    color-mix(in srgb, #ffffff 34%, var(--text-accent)) 0%,
+    var(--text-accent) 48%,
+    color-mix(in srgb, var(--text-accent) 56%, #0f172a) 100%
+  );
+  box-shadow:
+    0 12px 26px -6px color-mix(in srgb, var(--text-accent) 48%, rgba(0, 0, 0, 0.42)),
+    inset 0 2px 7px rgba(255, 255, 255, 0.34);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 90ms ease-out;
+  will-change: transform;
+}
+
+.lumina-orb-wrap.is-muted .lumina-orb-sphere {
+  background: radial-gradient(
+    circle at 32% 28%,
+    color-mix(in srgb, var(--ink-3, var(--text-faint)) 42%, var(--surface-3, var(--bg-panel))) 0%,
+    var(--surface-2, var(--bg-app)) 100%
+  );
+  box-shadow: var(--elev-dialog);
+}
+
+/* Pure-gradient rotating liquid aurora (no filter:blur) */
+.lumina-orb-aurora {
+  position: absolute;
+  inset: -32%;
+  border-radius: 999px;
+  background: conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--text-accent) 90%, #ffffff) 0deg,
+    color-mix(in srgb, #38bdf8 76%, var(--text-accent)) 115deg,
+    color-mix(in srgb, #a855f7 68%, var(--text-accent)) 225deg,
+    color-mix(in srgb, var(--text-accent) 90%, #ffffff) 360deg
+  );
+  opacity: 0.72;
+  animation: luminaOrbSpin 8s linear infinite;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.lumina-orb-wrap.phase-speaking .lumina-orb-aurora {
+  opacity: 0.94;
+  animation-duration: 3.4s;
+}
+
+.lumina-orb-wrap.phase-thinking .lumina-orb-aurora,
+.lumina-orb-wrap.phase-transcribing .lumina-orb-aurora {
+  opacity: 0.88;
+  animation-duration: 2.3s;
+}
+
+.lumina-orb-wrap.is-muted .lumina-orb-aurora {
+  opacity: 0.12;
+  animation-play-state: paused;
+}
+
+/* Soft dome highlight */
+.lumina-orb-gloss {
+  position: absolute;
+  top: 4px;
+  left: 11px;
+  right: 11px;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+/* Compact centered speaking waves */
+.lumina-orb-waves {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.5px;
+  height: 28px;
+}
+
+.lumina-orb-bar {
+  width: 3.2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  transition: height 80ms ease-out;
+}
+
+.lumina-orb-wrap.phase-thinking .lumina-orb-bar,
+.lumina-orb-wrap.phase-transcribing .lumina-orb-bar {
+  animation: luminaWaveThink 0.95s ease-in-out infinite;
+}
+
+.lumina-orb-wrap.is-muted .lumina-orb-bar {
+  background: color-mix(in srgb, var(--ink-3, var(--text-faint)) 65%, transparent);
+}
+
+@keyframes luminaOrbFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes luminaOrbSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes luminaOrbRipple {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.68;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes luminaWaveThink {
+  0%,
+  100% {
+    transform: scaleY(0.65);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scaleY(1.22);
+    opacity: 1;
+  }
+}
+
+/* ── Whisper-Quiet Minimal Status Line ─────────────────────────────────────── */
+
+.lumina-live-status-line {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  max-width: 220px;
+}
+
+.lumina-live-status-dot {
+  width: 5px;
+  height: 5px;
   border-radius: 999px;
   background: var(--text-accent);
   flex-shrink: 0;
 }
 
-.lumina-live-dot.is-muted {
+.lumina-live-status-dot.is-muted {
   background: var(--ink-3, var(--text-faint));
 }
 
-.lumina-live-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-1, var(--text-main));
-  letter-spacing: -0.01em;
+.lumina-live-status-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--ink-2, var(--text-muted));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.lumina-live-timer {
-  font-size: 10.5px;
+.lumina-live-status-line.is-error {
+  align-items: flex-start;
+  max-width: 240px;
+}
+
+.lumina-live-status-line.is-error .lumina-live-status-label {
+  color: var(--danger, #ef4444);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.35;
+}
+
+.lumina-live-status-time {
+  font-size: 10px;
   font-family: var(--font-mono, ui-monospace, monospace);
   color: var(--ink-3, var(--text-faint));
-  letter-spacing: 0.02em;
 }
 
-.lumina-live-header-actions {
+/* ── Compact All-Icon Borderless Floating Pill Dock ────────────────────────── */
+
+.lumina-live-floating-dock {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  border: none;
+  background: color-mix(in srgb, var(--surface-3, var(--bg-panel)) 92%, transparent);
+  box-shadow: var(--elev-dialog);
 }
 
-.lumina-live-transcript-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: var(--radius-md, 7px);
-  border: 1px solid var(--border-hairline, var(--border-dim));
-  background: transparent;
-  color: var(--ink-2, var(--text-muted));
-  font-size: 11px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.lumina-live-transcript-toggle:hover {
-  color: var(--ink-1, var(--text-main));
-  background: var(--bg-hover, color-mix(in srgb, var(--ink-1, var(--text-main)) 6%, transparent));
-}
-
-.lumina-live-transcript-toggle.is-on {
-  background: var(--accent-soft);
-  border-color: var(--border-accent);
-  color: var(--text-accent);
-}
-
-.lumina-live-close-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-md, 7px);
+.lumina-live-round-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
   border: none;
   background: transparent;
   color: var(--ink-2, var(--text-muted));
@@ -125,283 +316,113 @@
   justify-content: center;
   cursor: pointer;
   padding: 0;
+  transition: background 110ms ease, color 110ms ease, transform 90ms ease;
 }
 
-.lumina-live-close-btn:hover {
-  background: var(--bg-hover, color-mix(in srgb, var(--ink-1, var(--text-main)) 7%, transparent));
+.lumina-live-round-btn:hover {
+  background: color-mix(in srgb, var(--ink-1, var(--text-main)) 10%, transparent);
   color: var(--ink-1, var(--text-main));
+  transform: scale(1.06);
 }
 
-/* Centered speaking avatar stage */
-.lumina-live-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 14px 20px 16px;
-  cursor: pointer;
-  outline: none;
-  background: var(--surface-3, var(--bg-panel));
+.lumina-live-round-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--text-accent);
 }
 
-.lumina-live-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 104px;
-  height: 104px;
-}
-
-.lumina-live-avatar-svg {
-  display: block;
-}
-
-.lumina-avatar-halo {
-  stroke: color-mix(in srgb, var(--text-accent) 30%, transparent);
-  fill: none;
-}
-
-.lumina-avatar-ring {
-  stroke: var(--border-strong, var(--border-subtle));
-  fill: none;
-}
-
-.lumina-live-avatar.phase-speaking .lumina-avatar-ring,
-.lumina-live-avatar.is-hearing .lumina-avatar-ring {
-  stroke: var(--text-accent);
-}
-
-.lumina-avatar-head {
-  fill: var(--surface-2, var(--bg-app));
-  stroke: var(--border-hairline, var(--border-dim));
-  stroke-width: 1.5;
-}
-
-.lumina-live-avatar.phase-speaking .lumina-avatar-head {
-  fill: color-mix(in srgb, var(--text-accent) 7%, var(--surface-2, var(--bg-app)));
-  stroke: var(--border-accent);
-}
-
-.lumina-avatar-rim {
-  stroke: color-mix(in srgb, var(--ink-1, var(--text-main)) 12%, transparent);
-  fill: none;
-}
-
-.lumina-avatar-blush {
-  fill: color-mix(in srgb, var(--text-accent) 22%, transparent);
-}
-
-.lumina-avatar-brow {
-  stroke: var(--ink-2, var(--text-muted));
-  fill: none;
-}
-
-.lumina-avatar-eye {
-  fill: var(--ink-1, var(--text-main));
-}
-
-.lumina-avatar-shine {
-  fill: var(--surface-2, var(--bg-app));
-}
-
-.lumina-avatar-stroke {
-  stroke: var(--ink-1, var(--text-main));
-  fill: none;
-}
-
-.lumina-live-avatar.is-muted .lumina-avatar-stroke {
-  stroke: var(--ink-3, var(--text-faint));
-}
-
-.lumina-avatar-mouth-open {
-  fill: var(--ink-1, var(--text-main));
-}
-
-.lumina-avatar-teeth {
-  stroke: var(--surface-2, var(--bg-app));
-  fill: none;
-}
-
-.lumina-avatar-tongue {
-  fill: var(--text-accent);
-}
-
-.lumina-live-stage-text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  text-align: center;
-  max-width: 100%;
-}
-
-.lumina-live-stage-phase {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink-1, var(--text-main));
-  letter-spacing: -0.01em;
-}
-
-.lumina-live-stage-sub {
-  font-size: 11.5px;
-  color: var(--ink-2, var(--text-muted));
-  max-width: 316px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lumina-live-stage-sub.is-error {
+.lumina-live-round-btn.is-muted {
+  background: color-mix(in srgb, var(--danger, #ef4444) 14%, transparent);
   color: var(--danger, #ef4444);
-  white-space: normal;
 }
 
-/* Collapsible isolated transcript drawer */
-.lumina-live-drawer {
-  border-top: 1px solid var(--border-hairline, var(--border-dim));
-  background: var(--surface-2, var(--bg-app));
+.lumina-live-round-btn.is-end {
+  background: var(--danger, #ef4444);
+  color: #ffffff;
 }
 
-.lumina-live-drawer-bar {
+.lumina-live-round-btn.is-end:hover {
+  background: color-mix(in srgb, var(--danger, #ef4444) 88%, #000000);
+  color: #ffffff;
+}
+
+/* ── Sleek Editorial Floating Captions ─────────────────────────────────────── */
+
+.lumina-live-transcript-card {
+  pointer-events: auto;
+  position: relative;
+  border-radius: 16px;
+  border: none;
+  background: color-mix(in srgb, var(--surface-3, var(--bg-panel)) 92%, transparent);
+  box-shadow: var(--elev-dialog);
+  padding: 10px 12px;
+  overflow: hidden;
+}
+
+.lumina-live-transcript-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 6px 12px 4px 13px;
-}
-
-.lumina-live-drawer-label {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--ink-3, var(--text-faint));
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.lumina-live-drawer-actions {
-  display: inline-flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: 4px;
+  padding-top: 6px;
+  margin-top: 4px;
 }
 
-.lumina-live-drawer-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.lumina-live-mini-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
   border: none;
   background: transparent;
   color: var(--ink-3, var(--text-faint));
-  font-size: 10.5px;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  padding: 2px 6px;
-  border-radius: var(--radius-xs, 4px);
+  padding: 0;
+  transition: background 110ms ease, color 110ms ease;
 }
 
-.lumina-live-drawer-btn:hover {
-  color: var(--ink-1, var(--text-main));
-  background: var(--bg-hover, color-mix(in srgb, var(--ink-1, var(--text-main)) 6%, transparent));
+.lumina-live-mini-btn:hover {
+  background: var(--accent-soft);
+  color: var(--text-accent);
 }
 
-.lumina-live-transcript {
-  max-height: 184px;
+.lumina-live-mini-btn.is-danger:hover {
+  background: color-mix(in srgb, var(--danger, #ef4444) 14%, transparent);
+  color: var(--danger, #ef4444);
+}
+
+.lumina-live-transcript-scroll {
+  max-height: 176px;
   overflow-y: auto;
-  padding: 4px 13px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-right: 2px;
   user-select: text;
 }
 
 .lumina-live-transcript-empty {
   font-size: 11.5px;
   color: var(--ink-3, var(--text-faint));
-  padding: 6px 0;
   text-align: center;
+  padding: 4px 2px;
 }
 
-.lumina-live-msg {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.lumina-live-msg-role {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--ink-2, var(--text-muted));
-  letter-spacing: 0.01em;
-}
-
-.lumina-live-msg.is-assistant .lumina-live-msg-role {
-  color: var(--text-accent);
-}
-
-.lumina-live-msg-text {
-  font-size: 12.5px;
+.lumina-live-caption {
+  font-size: 12px;
   line-height: 1.48;
-  color: var(--ink-1, var(--text-main));
   word-break: break-word;
 }
 
-/* Centered bottom action dock */
-.lumina-live-dock {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 14px 12px;
-  border-top: 1px solid var(--border-hairline, var(--border-dim));
-  background: color-mix(in srgb, var(--surface-1, var(--bg-sidebar)) 40%, var(--surface-3, var(--bg-panel)));
+.lumina-live-caption.is-user {
+  color: var(--ink-2, var(--text-muted));
+  text-align: right;
+  padding-left: 16px;
 }
 
-.lumina-live-dock-pill {
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong, var(--border-subtle));
-  background: var(--surface-2, var(--bg-app));
+.lumina-live-caption.is-assistant {
   color: var(--ink-1, var(--text-main));
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.lumina-live-dock-pill:hover {
-  border-color: var(--border-accent);
-  color: var(--text-accent);
-}
-
-.lumina-live-dock-circle {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  border: 1px solid var(--border-strong, var(--border-subtle));
-  background: var(--surface-2, var(--bg-app));
-  color: var(--ink-1, var(--text-main));
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-}
-
-.lumina-live-dock-circle:hover {
-  background: var(--bg-hover, color-mix(in srgb, var(--ink-1, var(--text-main)) 8%, transparent));
-}
-
-.lumina-live-dock-circle.is-muted {
-  background: color-mix(in srgb, var(--danger, #ef4444) 14%, var(--surface-2, var(--bg-app)));
-  border-color: color-mix(in srgb, var(--danger, #ef4444) 40%, transparent);
-  color: var(--danger, #ef4444);
-}
-
-.lumina-live-dock-circle.is-end {
-  background: var(--danger, #ef4444);
-  border-color: var(--danger, #ef4444);
-  color: #ffffff;
-}
-
-.lumina-live-dock-circle.is-end:hover {
-  opacity: 0.9;
+  padding-left: 9px;
+  border-left: 2px solid color-mix(in srgb, var(--text-accent) 65%, transparent);
 }

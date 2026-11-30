@@ -3,7 +3,7 @@ import { Send, Square, ChevronDown, Plus, X } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import ToolTip from '../../components/atoms/ToolTip'
-import VoiceButton, { LuminaLiveVoiceButton, LuminaLiveVoiceBar } from '../voice'
+import VoiceButton, { LuminaLiveVoiceButton } from '../voice'
 import { useComposerTextarea } from './hooks/useComposerTextarea'
 import { useComposerVoice } from './hooks/useComposerVoice'
 import { useComposerAutocomplete } from './hooks/useComposerAutocomplete'
@@ -352,7 +352,6 @@ export const Composer: React.FC<ComposerProps> = ({
       )}
 
       <LuminaLocalPermissionBanner />
-      <LuminaLiveVoiceBar />
 
       <div
         ref={composerCardRef}

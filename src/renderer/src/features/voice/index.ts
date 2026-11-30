@@ -6,6 +6,7 @@ export { AudioRecorder } from './hooks/Record'
 export {
   transcribeWithDeepSeek,
   synthesizeDeepSeekSpeech,
+  streamDeepSeekSpeechPcm,
   speakWithDeepSeek,
   stopDeepSeekSpeech,
   type DeepSeekVoiceId
@@ -36,7 +37,15 @@ export {
 export {
   LuminaLiveVoiceButton,
   LuminaLiveVoiceBar,
+  toggleLuminaLiveVoice,
   useLuminaLiveVoice,
   useLuminaGeminiLive
 } from './LuminaLiveVoiceBar'
+export { buildLuminaLiveWorkspaceContext } from './LuminaLiveWorkspaceContext'
+export {
+  getLuminaLiveWorkspaceTools,
+  getGeminiLiveFunctionDeclarations,
+  executeLuminaLiveTool,
+  getLuminaLiveToolStatusLabel
+} from './LuminaLiveWorkspaceTools'
 export * from './types'

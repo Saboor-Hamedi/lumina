@@ -461,6 +461,90 @@ export function stopDeepSeekSpeech(): void {
 }
 
 /**
+ * Streams raw 24kHz 16-bit mono PCM audio chunks from DeepSeek's native TTS endpoint
+ * as soon as the first bytes arrive (~0.8s TTFA instead of waiting for a full WAV download).
+ */
+export async function streamDeepSeekSpeechPcm(
+  text: string,
+  apiKey: string,
+  voiceId: DeepSeekVoiceId = 'stella',
+  onChunk: (pcmFloat32: Float32Array<ArrayBuffer>) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  const cleanText = text.trim()
+  if (!cleanText) return
+  if (!apiKey || !apiKey.trim()) {
+    throw new Error('Add your DeepSeek API key in Settings > AI Assistant.')
+  }
+
+  const response = await fetchWithTimeout(
+    DEEPSEEK_TTS_URL,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey.trim()}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        text: cleanText,
+        voice_id: voiceId,
+        format: 'pcm',
+        filter_markdown: true
+      })
+    },
+    18_000,
+    signal
+  )
+
+  if (!response.ok) {
+    throw new Error(`DeepSeek TTS failed (HTTP ${response.status})`)
+  }
+
+  if (!response.body) {
+    throw new Error('DeepSeek TTS returned empty stream')
+  }
+
+  const reader = response.body.getReader()
+  let leftoverByte: number | null = null
+
+  try {
+    while (true) {
+      if (signal?.aborted) break
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value || value.byteLength === 0) continue
+
+      // Align to 2-byte Int16 PCM sample boundaries across network packets
+      let bytes: Uint8Array
+      if (leftoverByte !== null) {
+        bytes = new Uint8Array(value.byteLength + 1)
+        bytes[0] = leftoverByte
+        bytes.set(value, 1)
+        leftoverByte = null
+      } else {
+        bytes = value
+      }
+
+      const usableBytes = bytes.byteLength - (bytes.byteLength % 2)
+      if (bytes.byteLength % 2 === 1) {
+        leftoverByte = bytes[bytes.byteLength - 1]
+      }
+      if (usableBytes < 2) continue
+
+      const sampleCount = usableBytes / 2
+      const view = new DataView(bytes.buffer, bytes.byteOffset, usableBytes)
+      const floats = new Float32Array(new ArrayBuffer(sampleCount * 4))
+      for (let i = 0; i < sampleCount; i++) {
+        floats[i] = view.getInt16(i * 2, true) / 32768
+      }
+      onChunk(floats)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
+/**
  * Synthesizes speech into a WAV Blob using DeepSeek's native TTS endpoint.
  * Shared by both one-shot playback (`speakWithDeepSeek`) and the streaming
  * sentence queue in `LuminaLiveVoiceEngine`.

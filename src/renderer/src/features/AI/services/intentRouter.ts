@@ -6,6 +6,7 @@
 export const IntentCategory = {
   TARGETED_EDIT: 'TARGETED_EDIT',
   CREATE_NOTE: 'CREATE_NOTE',
+  CREATE_CANVAS: 'CREATE_CANVAS',
   CONVERSATIONAL_EXPLAIN: 'CONVERSATIONAL_EXPLAIN',
   CLEAR_FILE: 'CLEAR_FILE',
   RENAME_FILE: 'RENAME_FILE',
@@ -78,10 +79,19 @@ export const detectUserIntent = (
     return IntentCategory.CONVERSATIONAL_EXPLAIN
   }
 
+  const canvasCreatePatterns =
+    /(?:\.canvas\b|(?:^|\s)(?:create|make|build|draw|design|generate|draft|add|new|visualize|map\s+out|turn\s+.*\s+into|convert\s+.*\s+to)\b[^.!?\n]{0,80}\b(?:canvas|visual\s+diagram|mind\s*map|concept\s*map|flowchart|system\s+architecture\s+diagram)\b|\b(?:canvas)\b[^.!?\n]{0,60}\b(?:diagram|flowchart|mind\s*map|architecture|timeline|map|for|of|about)\b)/i
+  const isWebSiteRequest =
+    /\b(web\s+canvas|website|landing\s+page|html|web\s+app|interactive\s+site|demo\s+site)\b/i
+
+  if (canvasCreatePatterns.test(clean) && !isWebSiteRequest.test(clean)) {
+    return IntentCategory.CREATE_CANVAS
+  }
+
   const readQuestionPatterns =
     /\b(what is|what are|what was|what do you see|what's in|what is in|what does|what do|why is|why does|how does|how do|how is|how can|tell me about|tell me what|tell me how|who is|show me|explain|summarize|review|check|analyze|look at|compare|difference between|difference)\b/i
   const explicitFileDirective =
-    /\b(create|make|build|draft|save|write|put|drop|push|rename|move|delete|clear|empty|wipe)\b[^.!?\n]{0,60}\b(files?|notes?|folder|folders|directory|repo|workspace|vault)\b/i
+    /\b(create|make|build|draft|save|write|put|drop|push|rename|move|delete|clear|empty|wipe|draw|generate)\b[^.!?\n]{0,60}\b(files?|notes?|folder|folders|directory|repo|workspace|vault|canvas|\.canvas|diagram|flowchart|mind\s*map)\b/i
   const writeVerbs = /\b(write|add|append|insert|put|include|compose)\b/i
   const editVerbs =
     /\b(edit|change|replace|modify|update|fix|refactor|rewrite|remove|delete|strip|clean|clean up|deduplicate|dedup|prune|trim|simplify|correct|format)\b/i
@@ -306,6 +316,14 @@ User: "remove them" (referring to repeated sections in open note)
 Execution: Call \`updateFile\` with title="current" and the cleaned note content without the repeated sections immediately!
 User: "Change port 3000 to 8080 in @Config"
 Execution: Call \`updateFile\` with title="Config", search="3000", and replace="8080".`
+
+    case IntentCategory.CREATE_CANVAS:
+      return `\n**EXEMPLAR FOR NATIVE .CANVAS DIAGRAM CREATION**:
+User: "create a .canvas for my RAG pipeline" or "make a canvas mindmap of React hooks"
+Execution:
+1. Immediately call \`createCanvasDiagram\` with \`title\`, \`layout\` ("flowchart" | "architecture" | "mindmap" | "concept-map" | "timeline"), \`direction\` ("TB" | "LR"), semantic \`nodes\` (each with \`id\`, \`label\`, optional \`description\`, \`shape\`, \`color\`), \`edges\` (\`from\`, \`to\`, optional \`label\`), and optional \`groups\`.
+2. NEVER refuse or claim you cannot create \`.canvas\` files, NEVER write raw JSON into \`createFile\`, and NEVER substitute a mermaid code block in chat when the user asked for a \`.canvas\`.
+3. After \`createCanvasDiagram\` succeeds, summarize the created canvas diagram in 2–3 concise sentences with a clickable wikilink.`
 
     case IntentCategory.CREATE_NOTE:
       return `\n**EXEMPLAR FOR NOTE CREATION**:
