@@ -38,6 +38,7 @@ import {
   tables
 } from '@atomic-editor/editor'
 import { inlinePreview } from './inlinePreview'
+import { preciseSelectionExtension } from '../../../core/editor/preciseSelection'
 
 export interface AtomicCodeMirrorEditorHandle {
   focus: () => void
@@ -121,6 +122,7 @@ export function AtomicCodeMirrorEditor({
             highlightSpecialChars(),
             history(),
             drawSelection(),
+            preciseSelectionExtension,
             dropCursor(),
             scrollPastEnd(),
             EditorState.allowMultipleSelections.of(false),

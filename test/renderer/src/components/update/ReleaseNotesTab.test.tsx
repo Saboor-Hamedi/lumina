@@ -144,6 +144,8 @@ describe('ReleaseNotesTab & UnifiedUpdateButton', () => {
     })
     rerender(<UpdateButton />)
     expect(toastSpy).toHaveBeenCalled()
+    const availableEvent = toastSpy.mock.calls[0]?.[0] as CustomEvent
+    expect(availableEvent.detail?.action?.label).toBe('Download')
     expect(screen.getByText('v2.2.0')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('unified-update-btn'))
     expect(download).toHaveBeenCalledTimes(1)

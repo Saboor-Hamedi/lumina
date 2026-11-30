@@ -76,8 +76,17 @@ export function createTauriPtyTransport(session: TerminalSession): PtyTransport 
       resize: () => {},
       onData: (cb) => {
         dataHandlers.add(cb)
-        setTimeout(() => cb(`Lumina Terminal [${session.name}]\r\n$ `), 20)
-        return () => dataHandlers.delete(cb)
+        let cancelled = false
+        const welcomeTimer = setTimeout(() => {
+          if (!cancelled && dataHandlers.has(cb)) {
+            cb(`Lumina Terminal [${session.name}]\r\n$ `)
+          }
+        }, 20)
+        return () => {
+          cancelled = true
+          clearTimeout(welcomeTimer)
+          dataHandlers.delete(cb)
+        }
       },
       onExit: (cb) => {
         exitHandlers.add(cb)
@@ -570,13 +579,21 @@ export function useTerminalInstance({
   useEffect(() => {
     if (!term || !transport) return
 
+    let disposed = false
     let pendingChunks: string[] = []
     let pendingLen = 0
     let flushRaf = 0
 
+    const cancelPendingFlush = () => {
+      if (flushRaf && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(flushRaf)
+      }
+      flushRaf = 0
+    }
+
     const flushWrites = () => {
       flushRaf = 0
-      if (pendingChunks.length === 0) return
+      if (disposed || pendingChunks.length === 0) return
       const batch = pendingChunks.length === 1 ? pendingChunks[0] : pendingChunks.join('')
       pendingChunks = []
       pendingLen = 0
@@ -584,18 +601,20 @@ export function useTerminalInstance({
     }
 
     const enqueueWrite = (chunk: string) => {
+      if (disposed) return
       pendingChunks.push(chunk)
       pendingLen += chunk.length
       if (pendingLen >= 65536) {
-        if (flushRaf) {
-          cancelAnimationFrame(flushRaf)
-          flushRaf = 0
-        }
+        cancelPendingFlush()
         flushWrites()
         return
       }
       if (!flushRaf) {
-        flushRaf = requestAnimationFrame(flushWrites)
+        if (typeof requestAnimationFrame === 'function') {
+          flushRaf = requestAnimationFrame(flushWrites)
+        } else {
+          flushWrites()
+        }
       }
     }
 
@@ -605,7 +624,7 @@ export function useTerminalInstance({
 
     const offData = transport.onData(
       (data) => {
-        if (!data) return
+        if (disposed || !data) return
         let clean = data
         if (clean.includes('cannot set terminal process group') || clean.includes('no job control in this shell')) {
           clean = clean
@@ -620,15 +639,19 @@ export function useTerminalInstance({
       { cols: initialCols, rows: initialRows }
     )
 
-    const offExit = transport.onExit((code) => onExitRef.current?.(code))
+    const offExit = transport.onExit((code) => {
+      if (!disposed) onExitRef.current?.(code)
+    })
 
     const sub = term.onData((data) => {
+      if (disposed) return
       onDataRef.current?.(data)
       transport.write(data)
     })
 
     return () => {
-      if (flushRaf) cancelAnimationFrame(flushRaf)
+      disposed = true
+      cancelPendingFlush()
       pendingChunks = []
       pendingLen = 0
       offData()

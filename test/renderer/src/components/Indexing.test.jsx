@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import Indexing from '../../../../src/renderer/src/components/Indexing'
+import { useSettingsStore } from '../../../../src/renderer/src/core/store/SettingStore'
 
 describe('Indexing', () => {
   beforeEach(() => {
@@ -123,5 +124,42 @@ describe('Indexing', () => {
     unmount()
 
     expect(unsubscribe).toHaveBeenCalled()
+  })
+
+  it('positions indexing notification using configured notificationPosition and respects disabled settings', () => {
+    const onIndexProgress = vi.fn((cb) => {
+      cb({ progress: 50, stage: 'indexing', indexed: 5, total: 10 })
+    })
+    global.window.api.onIndexProgress = onIndexProgress
+
+    const prevSettings = { ...useSettingsStore.getState().settings }
+    act(() => {
+      useSettingsStore.setState({
+        settings: {
+          ...prevSettings,
+          notificationsEnabled: true,
+          notifyOnWorkspaceEvents: true,
+          notificationPosition: 'top-left'
+        }
+      })
+    })
+
+    const { container, rerender } = render(<Indexing />)
+    expect(container.querySelector('.indexing-toast')).toHaveClass('toast-pos-top-left')
+
+    act(() => {
+      useSettingsStore.setState({
+        settings: {
+          ...prevSettings,
+          notificationsEnabled: false
+        }
+      })
+    })
+    rerender(<Indexing />)
+    expect(container.firstChild).toBeNull()
+
+    act(() => {
+      useSettingsStore.setState({ settings: prevSettings })
+    })
   })
 })

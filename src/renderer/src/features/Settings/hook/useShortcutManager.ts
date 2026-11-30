@@ -1,153 +1,20 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { buildShortcutGroups, DEFAULT_SHORTCUTS, ShortcutItem, ShortcutGroup } from '../../../core/shortcuts/defaultShortcuts'
 import { useSettingsStore } from '../../../core/store/SettingStore'
+import {
+  normalizeCombo,
+  findConflict,
+  formatDisplayCombo,
+  getModifiers,
+  getMainKey
+} from '../../../core/shortcuts/components/ShortcutRenameBox'
 
-const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent)
+export { normalizeCombo, findConflict, formatDisplayCombo, getModifiers, getMainKey }
 
 interface WindowApiWithShortcuts {
   pauseGlobalShortcuts?: () => Promise<void>
   resumeGlobalShortcuts?: () => Promise<void>
-}
-
-/**
- * Normalizes a shortcut key combination string for accurate comparison.
- */
-export function normalizeCombo(str: string): string {
-  if (!str) return ''
-  const parts = str.split('+').map((s) => s.trim().toLowerCase()).filter(Boolean)
-  const ctrl = parts.includes('ctrl') || parts.includes('control') || parts.includes('cmd') || parts.includes('command')
-  const alt = parts.includes('alt') || parts.includes('option')
-  const shift = parts.includes('shift')
-  const win = parts.includes('win') || parts.includes('meta') || parts.includes('super')
-
-  let mainKey = ''
-  for (const p of parts) {
-    if (['ctrl', 'control', 'cmd', 'command', 'alt', 'option', 'shift', 'win', 'meta', 'super'].includes(p)) {
-      continue
-    }
-    if (p === '?') {
-      mainKey = '/'
-    } else if (p === '/') {
-      mainKey = '/'
-    } else if (p === '>') {
-      mainKey = '.'
-    } else if (p === '.') {
-      mainKey = '.'
-    } else if (p === '<') {
-      mainKey = ','
-    } else if (p === ',') {
-      mainKey = ','
-    } else if (p === ':') {
-      mainKey = ';'
-    } else if (p === ';') {
-      mainKey = ';'
-    } else if (p === '|') {
-      mainKey = '\\'
-    } else if (p === '\\') {
-      mainKey = '\\'
-    } else if (p === 'space' || p === ' ') {
-      mainKey = 'space'
-    } else if (p === 'arrowup' || p === 'up') {
-      mainKey = 'up'
-    } else if (p === 'arrowdown' || p === 'down') {
-      mainKey = 'down'
-    } else if (p === 'arrowleft' || p === 'left') {
-      mainKey = 'left'
-    } else if (p === 'arrowright' || p === 'right') {
-      mainKey = 'right'
-    } else {
-      mainKey = p
-    }
-  }
-
-  const result: string[] = []
-  if (ctrl) result.push('ctrl')
-  if (alt) result.push('alt')
-  if (shift) result.push('shift')
-  if (win) result.push('win')
-  if (mainKey) result.push(mainKey)
-
-  return result.join('+')
-}
-
-/**
- * Finds whether a shortcut combo conflicts with an existing assigned shortcut.
- */
-export function findConflict(combo: string, currentId: string, allShortcuts: ShortcutItem[]): boolean {
-  if (!combo) return false
-  const normalized = normalizeCombo(combo)
-  if (!normalized) return false
-
-  const combined = [...(allShortcuts || []), ...DEFAULT_SHORTCUTS]
-  const seenIds = new Set<string>()
-
-  for (const s of combined) {
-    if (!s || s.id === currentId || seenIds.has(s.id)) continue
-    seenIds.add(s.id)
-
-    const candidateKey = ('key' in s && s.key) ? s.key : s.defaultKey
-    if (candidateKey && normalizeCombo(candidateKey) === normalized) {
-      return true
-    }
-  }
-  return false
-}
-
-/**
- * Formats a canonical combo string for display depending on OS.
- */
-export function formatDisplayCombo(canonicalCombo: string): string {
-  if (!canonicalCombo) return ''
-  if (!isMac) return canonicalCombo
-  return canonicalCombo
-    .replace(/\bCtrl\b/g, '⌘')
-    .replace(/\bShift\b/g, '⇧')
-    .replace(/\bAlt\b/g, '⌥')
-    .replace(/\bWin\b/g, '⌃')
-}
-
-/**
- * Extracts active modifier keys from KeyboardEvent.
- */
-export function getModifiers(e: KeyboardEvent): string[] {
-  const parts: string[] = []
-  const isPrimary = isMac ? e.metaKey : e.ctrlKey
-  const isSecondary = isMac ? e.ctrlKey : e.metaKey
-
-  if (isPrimary) parts.push('Ctrl')
-  if (e.altKey) parts.push('Alt')
-  if (e.shiftKey) parts.push('Shift')
-  if (isSecondary) parts.push('Win')
-  return parts
-}
-
-/**
- * Extracts normalized non-modifier main key from KeyboardEvent.
- */
-export function getMainKey(e: KeyboardEvent): string | null {
-  const key = e.key
-  const code = e.code
-
-  if (['Control', 'Shift', 'Alt', 'Meta'].includes(key)) {
-    return null
-  }
-
-  if (code === 'Space' || key === ' ') return 'Space'
-  if (code === 'Tab' || key === 'Tab') return 'Tab'
-  if (code === 'ArrowUp' || key === 'ArrowUp') return 'Up'
-  if (code === 'ArrowDown' || key === 'ArrowDown') return 'Down'
-  if (code === 'ArrowLeft' || key === 'ArrowLeft') return 'Left'
-  if (code === 'ArrowRight' || key === 'ArrowRight') return 'Right'
-  if (code === 'Slash' || key === '/' || key === '?') return '/'
-  if (code === 'Period' || key === '.' || key === '>') return '.'
-  if (code === 'Comma' || key === ',' || key === '<') return ','
-  if (code === 'Semicolon' || key === ';' || key === ':') return ';'
-  if (code === 'Backslash' || key === '\\' || key === '|') return '\\'
-  if (code.startsWith('Key')) return code.slice(3).toUpperCase()
-  if (code.startsWith('Digit')) return code.slice(5)
-  if (key.length === 1) return key.toUpperCase()
-
-  return key
+  syncGlobalSpotlightShortcut?: (shortcut?: string) => Promise<void>
 }
 
 /**
@@ -165,6 +32,7 @@ export function useShortcutManager() {
   const isCompleteRef = useRef(isComplete)
   const committedKeyRef = useRef(committedKey)
   const isTakenRef = useRef(isTaken)
+  const editingIdRef = useRef<string | null>(editingShortcutId)
   const inlineInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -178,6 +46,10 @@ export function useShortcutManager() {
   useEffect(() => {
     isTakenRef.current = isTaken
   }, [isTaken])
+
+  useEffect(() => {
+    editingIdRef.current = editingShortcutId
+  }, [editingShortcutId])
 
   const shortcuts = useSettingsStore((state) => state.settings.shortcuts) || {}
   const updateSetting = useSettingsStore((state) => state.updateSetting)
@@ -201,6 +73,11 @@ export function useShortcutManager() {
         updated[shortcutId] = newKey
       }
       updateSetting('shortcuts', updated)
+      if (shortcutId === 'spotlight') {
+        const api = (window as unknown as { api?: WindowApiWithShortcuts }).api
+        const resolved = updated.spotlight || defaultDef?.defaultKey || 'Ctrl + Space'
+        api?.syncGlobalSpotlightShortcut?.(resolved).catch(() => {})
+      }
     },
     [shortcuts, updateSetting]
   )
@@ -212,7 +89,10 @@ export function useShortcutManager() {
     setCommittedKey('')
     setIsComplete(false)
     setIsTaken(false)
-    ;(window as unknown as { __isRecordingShortcut?: boolean }).__isRecordingShortcut = false
+    editingIdRef.current = null
+    if (typeof window !== 'undefined') {
+      ;(window as unknown as { __isRecordingShortcut?: boolean }).__isRecordingShortcut = false
+    }
 
     const api = (window as unknown as { api?: WindowApiWithShortcuts }).api
     if (api?.resumeGlobalShortcuts) {
@@ -223,17 +103,23 @@ export function useShortcutManager() {
   // Start editing a shortcut inline
   const startEditing = useCallback(
     (item: ShortcutItem) => {
+      // Mark recording immediately (synchronously) before React commits so no keydown races
+      if (typeof window !== 'undefined') {
+        ;(window as unknown as { __isRecordingShortcut?: boolean }).__isRecordingShortcut = true
+      }
+      editingIdRef.current = item.id
+
+      const api = (window as unknown as { api?: WindowApiWithShortcuts }).api
+      if (api?.pauseGlobalShortcuts) {
+        api.pauseGlobalShortcuts().catch(() => {})
+      }
+
       const currentKey = item.key || item.defaultKey || ''
       setEditingShortcutId(item.id)
       setRecordingDisplay(currentKey)
       setCommittedKey(currentKey)
       setIsComplete(Boolean(currentKey))
       setIsTaken(false)
-
-      const api = (window as unknown as { api?: WindowApiWithShortcuts }).api
-      if (api?.pauseGlobalShortcuts) {
-        api.pauseGlobalShortcuts().catch(() => {})
-      }
 
       requestAnimationFrame(() => {
         if (inlineInputRef.current) {
@@ -248,6 +134,19 @@ export function useShortcutManager() {
     },
     []
   )
+
+  // Ensure global hotkeys always resume if Settings unmounts while recording
+  useEffect(() => {
+    return () => {
+      if (editingIdRef.current) {
+        if (typeof window !== 'undefined') {
+          ;(window as unknown as { __isRecordingShortcut?: boolean }).__isRecordingShortcut = false
+        }
+        const api = (window as unknown as { api?: WindowApiWithShortcuts }).api
+        api?.resumeGlobalShortcuts?.().catch(() => {})
+      }
+    }
+  }, [])
 
   // Click outside listener to cancel editing
   useEffect(() => {
@@ -274,36 +173,33 @@ export function useShortcutManager() {
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // 1. Esc cancels
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        e.stopImmediatePropagation()
+      e.preventDefault()
+      e.stopPropagation()
+      e.stopImmediatePropagation()
+
+      if (e.repeat) {
+        return
+      }
+
+      const hasAnyModifier = e.ctrlKey || e.altKey || e.shiftKey || e.metaKey
+
+      // 1. Bare Esc cancels
+      if (e.key === 'Escape' && !hasAnyModifier) {
         cancelEditing()
         return
       }
 
-      // 2. Enter saves if valid
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        e.stopPropagation()
-        if (!isTakenRef.current && committedKeyRef.current) {
+      // 2. Bare Enter saves if valid
+      if (e.key === 'Enter' && !hasAnyModifier) {
+        if (isCompleteRef.current && !isTakenRef.current && committedKeyRef.current) {
           handleSaveShortcut(editingShortcutId, committedKeyRef.current)
           cancelEditing()
         }
         return
       }
 
-      // 3. Backspace/Delete resets to default (only if no modifiers pressed)
-      if (
-        (e.key === 'Backspace' || e.key === 'Delete') &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !e.shiftKey &&
-        !e.metaKey
-      ) {
-        e.preventDefault()
-        e.stopPropagation()
+      // 3. Bare Backspace/Delete resets to default (only if no modifiers pressed)
+      if ((e.key === 'Backspace' || e.key === 'Delete') && !hasAnyModifier) {
         const def = DEFAULT_SHORTCUTS.find((s) => s.id === editingShortcutId)
         if (def) {
           setRecordingDisplay(def.defaultKey)
@@ -314,11 +210,6 @@ export function useShortcutManager() {
         }
         return
       }
-
-      // Capture all other key combinations
-      e.preventDefault()
-      e.stopPropagation()
-      e.stopImmediatePropagation()
 
       const mainKey = getMainKey(e)
       const modifiers = getModifiers(e)
@@ -342,6 +233,10 @@ export function useShortcutManager() {
     }
 
     const handleKeyUp = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      e.stopImmediatePropagation()
+
       if (!isCompleteRef.current) {
         if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
           if (committedKeyRef.current) {

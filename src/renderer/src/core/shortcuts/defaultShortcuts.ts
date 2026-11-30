@@ -138,6 +138,9 @@ function canonicalMainKey(raw: string): string {
   if (p === '<' || p === ',') return ','
   if (p === ':' || p === ';') return ';'
   if (p === '|' || p === '\\') return '\\'
+  if (p === '~' || p === '`') return '`'
+  if (p === '_' || p === '-') return '-'
+  if (p === '+' || p === '=') return '='
   return p
 }
 
@@ -189,10 +192,20 @@ export function matchesShortcutEvent(e: KeyboardEvent, shortcutStr: string): boo
   if (code.startsWith('Key')) actualKey = code.slice(3).toLowerCase()
   else if (code.startsWith('Digit')) actualKey = code.slice(5).toLowerCase()
   else if (code === 'Space') actualKey = 'space'
+  else if (code === 'Backspace') actualKey = 'backspace'
+  else if (code === 'Delete') actualKey = 'delete'
+  else if (code === 'Enter' || code === 'NumpadEnter') actualKey = 'enter'
+  else if (code === 'Tab') actualKey = 'tab'
   else if (code === 'ArrowUp') actualKey = 'up'
   else if (code === 'ArrowDown') actualKey = 'down'
   else if (code === 'ArrowLeft') actualKey = 'left'
   else if (code === 'ArrowRight') actualKey = 'right'
+  else if (code === 'Backquote') actualKey = '`'
+  else if (code === 'Minus') actualKey = '-'
+  else if (code === 'Equal') actualKey = '='
+  else if (code === 'BracketLeft') actualKey = '['
+  else if (code === 'BracketRight') actualKey = ']'
+  else if (code === 'Quote') actualKey = "'"
   else actualKey = canonicalMainKey(e.key || '')
 
   return actualKey === expectKey

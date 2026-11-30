@@ -2,7 +2,7 @@ import { useEffect, type MutableRefObject } from 'react'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { useUpdateStore } from '../../../core/store/UpdateSetting'
-import type { ToastType } from '../../../core/notification'
+import type { ToastType, ToastItem } from '../../../core/notification'
 import { isRecordingShortcutInput } from './useLayoutShortcuts'
 
 export interface UseLayoutEventsOptions {
@@ -31,7 +31,12 @@ export interface UseLayoutEventsOptions {
   handleNewCanvas: () => void
   handleOpenTheme: () => void
   handleToggleTerminal: () => void
-  showToast: (message: string, type?: ToastType, duration?: number) => void
+  showToast: (
+    message: string,
+    type?: ToastType,
+    duration?: number,
+    action?: ToastItem['action']
+  ) => void
   clearToast: () => void
 }
 
@@ -64,18 +69,24 @@ export function useLayoutEvents({
   showToast,
   clearToast
 }: UseLayoutEventsOptions) {
-  // Global toast events
+  // Global toast events (single canonical owner for AppModals' <Notification />)
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      ;(window as unknown as { __luminaGlobalToastOwner?: boolean }).__luminaGlobalToastOwner = true
+    }
     const handleGlobalToast = (e: any) => {
-      const { message, type = 'info', duration } = e.detail || {}
+      const { message, type = 'info', duration, action } = e.detail || {}
       if (message) {
-        showToast(message, type, duration)
+        showToast(message, type, duration, action)
       }
     }
     const handleClearToast = () => clearToast()
     window.addEventListener('show-toast', handleGlobalToast as EventListener)
     window.addEventListener('clear-toast', handleClearToast)
     return () => {
+      if (typeof window !== 'undefined') {
+        ;(window as unknown as { __luminaGlobalToastOwner?: boolean }).__luminaGlobalToastOwner = false
+      }
       window.removeEventListener('show-toast', handleGlobalToast as EventListener)
       window.removeEventListener('clear-toast', handleClearToast)
     }

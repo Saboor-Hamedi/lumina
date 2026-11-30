@@ -1,24 +1,54 @@
-/* Indexing Status Styles - Matched to ToastNotification */
+/* Indexing Status Styles - Unified with Lumina Notification Pill Positioning */
 .indexing-toast {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
-  background: var(--bg-panel);
-  border: none;
+  background: var(--bg-editor, var(--bg-surface, var(--bg-panel)));
+  border: 1px solid var(--border-color, var(--border-subtle));
   overflow: hidden;
   border-radius: 10px;
   padding: 10px 12px 10px 10px;
-  box-shadow: 
-    0 12px 28px rgba(0, 0, 0, 0.32),
-    0 2px 8px rgba(0, 0, 0, 0.16);
-  z-index: 10001;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.28),
+    0 2px 8px rgba(0, 0, 0, 0.14);
+  z-index: 999999;
   width: auto;
   min-width: 220px;
-  max-width: 340px;
+  max-width: min(340px, calc(100vw - 32px));
   display: flex;
   flex-direction: column;
   animation: toastSlideInBottom var(--dur-slow, 220ms) var(--ease-snappy, cubic-bezier(0.16, 1, 0.3, 1));
   pointer-events: none; /* Non-intrusive */
+}
+
+.indexing-toast.toast-pos-bottom-center {
+  bottom: 42px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.indexing-toast.toast-pos-bottom-left {
+  bottom: 42px;
+  left: 16px;
+}
+
+.indexing-toast.toast-pos-bottom-right {
+  bottom: 42px;
+  right: 16px;
+}
+
+.indexing-toast.toast-pos-top-center {
+  top: 78px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.indexing-toast.toast-pos-top-left {
+  top: 78px;
+  left: 16px;
+}
+
+.indexing-toast.toast-pos-top-right {
+  top: 78px;
+  right: 16px;
 }
 
 .indexing-toast.complete {

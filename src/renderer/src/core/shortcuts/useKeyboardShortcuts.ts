@@ -326,6 +326,27 @@ export function matchesShortcut(e: KeyboardEvent, shortcutStr: string): boolean 
   if (targetKey === 'tab') {
     return e.key === 'Tab' || e.code === 'Tab'
   }
+  if (targetKey === 'backspace') {
+    return eventKey === 'backspace' || e.code === 'Backspace'
+  }
+  if (targetKey === 'delete') {
+    return eventKey === 'delete' || e.code === 'Delete'
+  }
+  if (targetKey === 'enter') {
+    return eventKey === 'enter' || e.code === 'Enter' || e.code === 'NumpadEnter'
+  }
+  if (targetKey === 'up' || targetKey === 'arrowup') {
+    return eventKey === 'arrowup' || e.code === 'ArrowUp'
+  }
+  if (targetKey === 'down' || targetKey === 'arrowdown') {
+    return eventKey === 'arrowdown' || e.code === 'ArrowDown'
+  }
+  if (targetKey === 'left' || targetKey === 'arrowleft') {
+    return eventKey === 'arrowleft' || e.code === 'ArrowLeft'
+  }
+  if (targetKey === 'right' || targetKey === 'arrowright') {
+    return eventKey === 'arrowright' || e.code === 'ArrowRight'
+  }
   if (targetKey === '.') {
     return eventKey === '.' || eventKey === '>' || e.code === 'Period'
   }
@@ -334,6 +355,24 @@ export function matchesShortcut(e: KeyboardEvent, shortcutStr: string): boolean 
   }
   if (targetKey === '\\') {
     return eventKey === '\\' || eventKey === '|' || e.code === 'Backslash'
+  }
+  if (targetKey === '`') {
+    return eventKey === '`' || eventKey === '~' || e.code === 'Backquote'
+  }
+  if (targetKey === '-') {
+    return eventKey === '-' || eventKey === '_' || e.code === 'Minus'
+  }
+  if (targetKey === '=') {
+    return eventKey === '=' || eventKey === '+' || e.code === 'Equal'
+  }
+  if (targetKey === '[') {
+    return eventKey === '[' || eventKey === '{' || e.code === 'BracketLeft'
+  }
+  if (targetKey === ']') {
+    return eventKey === ']' || eventKey === '}' || e.code === 'BracketRight'
+  }
+  if (targetKey === "'") {
+    return eventKey === "'" || eventKey === '"' || e.code === 'Quote'
   }
 
   // Alphabetic / numeric / other keys

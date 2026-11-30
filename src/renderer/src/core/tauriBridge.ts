@@ -1088,6 +1088,13 @@ export function initTauriBridge(): void {
         // ignore in browser mode
       }
     },
+    syncGlobalSpotlightShortcut: async (shortcut?: string) => {
+      try {
+        await invoke('sync_live_voice_hotkey', { shortcut: shortcut ?? null })
+      } catch {
+        // ignore in browser mode
+      }
+    },
     isCapsLockOn: async () => false,
     fetchLinkMetadata: (url: string) => invoke<any>('fetch_link_metadata', { url }),
     webSearch: (query: string, maxResults?: number) =>

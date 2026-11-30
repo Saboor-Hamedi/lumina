@@ -209,7 +209,7 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
     toggleLuminaLiveVoice()
   }
 
-  const tooltip = isActive ? 'End Live Voice (Shift+Alt+L)' : 'Live Voice (Shift+Alt+L)'
+  const tooltip = isActive ? 'End Live Voice (Ctrl+Shift+L)' : 'Live Voice (Ctrl+Shift+L)'
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center' }}>

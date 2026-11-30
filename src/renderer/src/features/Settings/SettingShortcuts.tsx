@@ -82,7 +82,13 @@ export const SettingShortcuts: React.FC = () => {
             <button
               type="button"
               className="shortcuts-reset-all-btn"
-              onClick={() => updateSetting('shortcuts', {})}
+              onClick={() => {
+                updateSetting('shortcuts', {})
+                const winApi = (window as unknown as {
+                  api?: { syncGlobalSpotlightShortcut?: (s?: string) => Promise<void> }
+                }).api
+                winApi?.syncGlobalSpotlightShortcut?.('Ctrl + Space').catch(() => {})
+              }}
               title="Restore all shortcuts to their default bindings"
             >
               <RotateCcw size={12} />

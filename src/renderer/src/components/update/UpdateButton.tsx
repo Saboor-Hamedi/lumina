@@ -48,7 +48,14 @@ export const UpdateButton: React.FC = React.memo(() => {
           new CustomEvent('show-toast', {
             detail: {
               message: newVersion ? `Update v${newVersion} available` : 'Update available',
-              type: 'info'
+              type: 'info',
+              duration: 5000,
+              action: {
+                label: 'Download',
+                onClick: () => {
+                  void download()
+                }
+              }
             }
           })
         )
@@ -73,7 +80,14 @@ export const UpdateButton: React.FC = React.memo(() => {
           new CustomEvent('show-toast', {
             detail: {
               message: newVersion ? `Update v${newVersion} ready` : 'Update ready',
-              type: 'success'
+              type: 'success',
+              duration: 5000,
+              action: {
+                label: 'Restart',
+                onClick: () => {
+                  void install()
+                }
+              }
             }
           })
         )
@@ -91,7 +105,7 @@ export const UpdateButton: React.FC = React.memo(() => {
         )
       }
     }
-  }, [status, newVersion])
+  }, [status, newVersion, download, install])
 
   const handleClick = useCallback(() => {
     if (status === 'checking' || status === 'downloading' || status === 'installing') return

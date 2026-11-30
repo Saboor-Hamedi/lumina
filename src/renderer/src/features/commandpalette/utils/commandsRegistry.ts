@@ -417,7 +417,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
     id: 'ai.liveVoice',
     title: 'AI: Toggle Live Voice',
     category: 'Application',
-    shortcut: 'Shift + Alt + L',
+    shortcut: 'Ctrl + Shift + L',
     keywords: ['live', 'voice', 'speak', 'real time', 'realtime', 'talk', 'call', 'audio'],
     iconName: 'Mic',
     execute: () => {

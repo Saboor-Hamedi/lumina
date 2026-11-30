@@ -1,16 +1,14 @@
 import './assets/index.css'
 import './assets/globalErrorHandler.css'
 import { initTauriBridge } from './core/tauriBridge'
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App'
 import { LuminaLiveVoiceWindow } from './features/voice/LuminaLiveVoiceWindow'
-import ScreenLoader from './components/ScreenLoader.tsx'
 import { initScreenLoader } from './components/screenLoader'
 import GlobalErrorHandler from './components/GlobalErrorHandler'
 import { initDomTooltips } from './components/atoms/domTooltip'
 
-void ScreenLoader
+const LazyApp = lazy(() => import('./App'))
 
 const tauriWindowLabel =
   typeof window !== 'undefined'
@@ -122,7 +120,13 @@ if (rootElement) {
   createRoot(rootElement).render(
     <StrictMode>
       <GlobalErrorHandler isRoot={true}>
-        {isLiveVoiceStandalone ? <LuminaLiveVoiceWindow /> : <App />}
+        {isLiveVoiceStandalone ? (
+          <LuminaLiveVoiceWindow />
+        ) : (
+          <Suspense fallback={null}>
+            <LazyApp />
+          </Suspense>
+        )}
       </GlobalErrorHandler>
     </StrictMode>
   )

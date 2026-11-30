@@ -22,7 +22,12 @@ export interface ToastItem {
 
 export interface UseNotificationReturn {
   toast: ToastItem | null
-  showToast: (message: string, type?: ToastType, duration?: number) => void
+  showToast: (
+    message: string,
+    type?: ToastType,
+    duration?: number,
+    action?: ToastItem['action']
+  ) => void
   clearToast: () => void
 }
 
@@ -33,19 +38,27 @@ export const useNotification = (): UseNotificationReturn => {
   /**
    * Displays a toast notification respecting the user's configured duration.
    */
-  const showToast = useCallback((message: string, type: ToastType = 'info', duration?: number) => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-    const pref = useSettingStore.getState().settings.notificationDuration || 'medium'
-    const resolvedDuration = typeof duration === 'number' ? duration : DURATION_MS_MAP[pref] || 3000
-    setToast({ id: Date.now(), message, type, duration: resolvedDuration })
-    timerRef.current = setTimeout(() => {
-      setToast(null)
-      timerRef.current = null
-    }, resolvedDuration)
-  }, [])
+  const showToast = useCallback(
+    (
+      message: string,
+      type: ToastType = 'info',
+      duration?: number,
+      action?: ToastItem['action']
+    ) => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+      const pref = useSettingStore.getState().settings.notificationDuration || 'medium'
+      const resolvedDuration = typeof duration === 'number' ? duration : DURATION_MS_MAP[pref] || 3000
+      setToast({ id: Date.now(), message, type, duration: resolvedDuration, action })
+      timerRef.current = setTimeout(() => {
+        setToast(null)
+        timerRef.current = null
+      }, resolvedDuration)
+    },
+    []
+  )
 
   /**
    * Clears the current toast notification.

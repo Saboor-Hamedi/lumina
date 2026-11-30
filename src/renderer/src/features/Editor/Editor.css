@@ -160,11 +160,16 @@
 }
 
 /* Global Selection Style for CM6: High visibility for "Robust" feel covering widgets & images */
-.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer {
-  z-index: 10 !important;  
+.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer,
+.markdown-editor .cm-editor .cm-scroller .cm-lumina-selectionLayer {
+  z-index: 10 !important;
   pointer-events: none !important;
 }
-.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer:not(.cm-lumina-selectionLayer) {
+  display: none !important;
+}
+.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground,
+.markdown-editor .cm-editor .cm-scroller .cm-lumina-selectionLayer .cm-selectionBackground {
   background-color: color-mix(in srgb, var(--text-accent) 18%, transparent) !important;
   border-radius: 0 !important;
   transition: none !important;

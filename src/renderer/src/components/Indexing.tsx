@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { PulseLoader } from './PulseLoader'
+import { useSettingsStore } from '../core/store/SettingStore'
 import '../assets/indexingStatus.css'
 
 export interface IndexProgressStats {
@@ -13,6 +14,9 @@ export interface IndexProgressStats {
 }
 
 const Indexing: React.FC = () => {
+  const notificationsEnabled = useSettingsStore((s) => s.settings.notificationsEnabled ?? true)
+  const notifyOnWorkspaceEvents = useSettingsStore((s) => s.settings.notifyOnWorkspaceEvents ?? true)
+  const notificationPosition = useSettingsStore((s) => s.settings.notificationPosition || 'bottom-center')
   const [stats, setStats] = useState<IndexProgressStats | null>(null)
   const [isVisible, setIsVisible] = useState<boolean>(false)
 
@@ -62,7 +66,7 @@ const Indexing: React.FC = () => {
     return () => clearTimeout(timer)
   }, [stats, isVisible])
 
-  if (!isVisible || !stats) return null
+  if (!notificationsEnabled || !notifyOnWorkspaceEvents || !isVisible || !stats) return null
 
   const isComplete = (stats.progress ?? 0) >= 100 || stats.stage === 'completed'
 
@@ -70,12 +74,10 @@ const Indexing: React.FC = () => {
 
   return (
     <div
-      className={`indexing-toast ${isComplete ? 'complete' : ''}`}
+      className={`indexing-toast toast-pos-${notificationPosition} ${isComplete ? 'complete' : ''}`}
       style={{
-        bottom: '24px',
-        top: 'auto',
         paddingBottom: !isComplete ? '10px' : '8px',
-        zIndex: 10001,
+        zIndex: 999999,
         width: '280px'
       }}
     >

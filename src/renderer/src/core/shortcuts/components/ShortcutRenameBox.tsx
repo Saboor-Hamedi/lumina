@@ -18,6 +18,28 @@ export interface ShortcutRenameBoxProps {
   allShortcuts?: ShortcutItem[]
 }
 
+const NON_MAIN_KEYS = new Set([
+  'Control',
+  'Shift',
+  'Alt',
+  'Meta',
+  'AltGraph',
+  'OS',
+  'Super',
+  'Hyper',
+  'CapsLock',
+  'NumLock',
+  'ScrollLock',
+  'Fn',
+  'FnLock',
+  'Symbol',
+  'SymbolLock',
+  'Dead',
+  'Process',
+  'Unidentified',
+  'Compose'
+])
+
 /**
  * Normalizes a shortcut key combination string for accurate comparison.
  */
@@ -40,6 +62,10 @@ export function normalizeCombo(str: string): string {
     else if (p === ':' || p === ';') mainKey = ';'
     else if (p === '|' || p === '\\') mainKey = '\\'
     else if (p === 'space' || p === ' ') mainKey = 'space'
+    else if (p === 'arrowup' || p === 'up') mainKey = 'up'
+    else if (p === 'arrowdown' || p === 'down') mainKey = 'down'
+    else if (p === 'arrowleft' || p === 'left') mainKey = 'left'
+    else if (p === 'arrowright' || p === 'right') mainKey = 'right'
     else mainKey = p
   }
 
@@ -109,21 +135,35 @@ export function getModifiers(e: KeyboardEvent): string[] {
  * Extracts normalized non-modifier main key from KeyboardEvent.
  */
 export function getMainKey(e: KeyboardEvent): string | null {
-  const key = e.key
-  const code = e.code
+  const key = e.key || ''
+  const code = e.code || ''
 
-  if (['Control', 'Shift', 'Alt', 'Meta'].includes(key)) {
+  if (!key && !code) return null
+  if (NON_MAIN_KEYS.has(key)) {
     return null
   }
 
   // Format special keys
   if (code === 'Space' || key === ' ') return 'Space'
   if (code === 'Tab' || key === 'Tab') return 'Tab'
+  if (code === 'Backspace' || key === 'Backspace') return 'Backspace'
+  if (code === 'Delete' || key === 'Delete') return 'Delete'
+  if (code === 'Enter' || code === 'NumpadEnter' || key === 'Enter') return 'Enter'
+  if (code === 'ArrowUp' || key === 'ArrowUp') return 'Up'
+  if (code === 'ArrowDown' || key === 'ArrowDown') return 'Down'
+  if (code === 'ArrowLeft' || key === 'ArrowLeft') return 'Left'
+  if (code === 'ArrowRight' || key === 'ArrowRight') return 'Right'
   if (code === 'Slash' || key === '/' || key === '?') return '/'
   if (code === 'Period' || key === '.' || key === '>') return '.'
   if (code === 'Comma' || key === ',' || key === '<') return ','
   if (code === 'Semicolon' || key === ';' || key === ':') return ';'
   if (code === 'Backslash' || key === '\\' || key === '|') return '\\'
+  if (code === 'Backquote' || key === '`' || key === '~') return '`'
+  if (code === 'Minus' || key === '-' || key === '_') return '-'
+  if (code === 'Equal' || key === '=' || key === '+') return '='
+  if (code === 'BracketLeft' || key === '[' || key === '{') return '['
+  if (code === 'BracketRight' || key === ']' || key === '}') return ']'
+  if (code === 'Quote' || key === "'" || key === '"') return "'"
   if (code.startsWith('Key')) return code.slice(3).toUpperCase()
   if (code.startsWith('Digit')) return code.slice(5)
   if (key.length === 1) return key.toUpperCase()
@@ -150,6 +190,7 @@ export const ShortcutRenameBox: React.FC<ShortcutRenameBoxProps> = ({
 
   const isCompleteRef = useRef(isComplete)
   const committedKeyRef = useRef(committedKey)
+  const isTakenRef = useRef(isTaken)
 
   useEffect(() => {
     isCompleteRef.current = isComplete
@@ -158,6 +199,10 @@ export const ShortcutRenameBox: React.FC<ShortcutRenameBoxProps> = ({
   useEffect(() => {
     committedKeyRef.current = committedKey
   }, [committedKey])
+
+  useEffect(() => {
+    isTakenRef.current = isTaken
+  }, [isTaken])
 
   // On modal open, start clean and focus
   useEffect(() => {
@@ -198,36 +243,33 @@ export const ShortcutRenameBox: React.FC<ShortcutRenameBoxProps> = ({
     if (!isOpen || !shortcutItem) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // 1. Esc to close
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        e.stopImmediatePropagation()
+      e.preventDefault()
+      e.stopPropagation()
+      e.stopImmediatePropagation()
+
+      if (e.repeat) {
+        return
+      }
+
+      const hasAnyModifier = e.ctrlKey || e.altKey || e.shiftKey || e.metaKey
+
+      // 1. Bare Esc to close
+      if (e.key === 'Escape' && !hasAnyModifier) {
         onClose()
         return
       }
 
-      // 2. Enter to save
-      if (e.key === 'Enter') {
-        e.preventDefault()
-        e.stopPropagation()
-        if (isCompleteRef.current && !isTaken && committedKeyRef.current) {
+      // 2. Bare Enter to save
+      if (e.key === 'Enter' && !hasAnyModifier) {
+        if (isCompleteRef.current && !isTakenRef.current && committedKeyRef.current) {
           onSave(shortcutItem.id, committedKeyRef.current)
           onClose()
         }
         return
       }
 
-      // 3. Backspace / Delete resets to default
-      if (
-        (e.key === 'Backspace' || e.key === 'Delete') &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !e.shiftKey &&
-        !e.metaKey
-      ) {
-        e.preventDefault()
-        e.stopPropagation()
+      // 3. Bare Backspace / Delete resets to default
+      if ((e.key === 'Backspace' || e.key === 'Delete') && !hasAnyModifier) {
         const defaultKey = shortcutItem.defaultKey
         setCurrentDisplay(defaultKey)
         setCommittedKey(defaultKey)
@@ -237,10 +279,6 @@ export const ShortcutRenameBox: React.FC<ShortcutRenameBoxProps> = ({
         setIsTaken(conflict)
         return
       }
-
-      // Intercept all other key presses for shortcut recording
-      e.preventDefault()
-      e.stopPropagation()
 
       const mainKey = getMainKey(e)
       const modifiers = getModifiers(e)
@@ -269,6 +307,10 @@ export const ShortcutRenameBox: React.FC<ShortcutRenameBoxProps> = ({
     }
 
     const handleKeyUp = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      e.stopImmediatePropagation()
+
       // If user released modifier keys without pressing a main key,
       // revert back to the last valid committed shortcut if any
       if (!isCompleteRef.current) {
@@ -294,7 +336,7 @@ export const ShortcutRenameBox: React.FC<ShortcutRenameBoxProps> = ({
       window.removeEventListener('keydown', handleKeyDown, { capture: true })
       window.removeEventListener('keyup', handleKeyUp, { capture: true })
     }
-  }, [isOpen, onClose, onSave, shortcutItem, isTaken, allShortcuts])
+  }, [isOpen, onClose, onSave, shortcutItem, allShortcuts])
 
   if (!isOpen || !shortcutItem) return null
 

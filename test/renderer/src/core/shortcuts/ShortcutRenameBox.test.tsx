@@ -47,4 +47,53 @@ describe('ShortcutRenameBox.tsx', () => {
     )
     expect(screen.getByText('Spatial Canvas')).toBeInTheDocument()
   })
+
+  it('records 3-key combinations like Alt + Shift + L and Ctrl + Alt + Backspace and ignores AltGraph noise', () => {
+    expect(getMainKey({ key: 'AltGraph', code: 'AltRight' } as any)).toBeNull()
+    expect(getMainKey({ key: 'Dead', code: '' } as any)).toBeNull()
+    expect(getMainKey({ key: 'Backspace', code: 'Backspace' } as any)).toBe('Backspace')
+
+    const onSave = vi.fn()
+    const onClose = vi.fn()
+    const item = {
+      id: 'localGraph',
+      label: 'Local Graph',
+      key: 'Alt + G',
+      defaultKey: 'Alt + G'
+    }
+
+    const { unmount } = render(
+      <ShortcutRenameBox
+        isOpen={true}
+        onClose={onClose}
+        shortcutItem={item}
+        onSave={onSave}
+      />
+    )
+
+    // Press Alt + Shift + L and hit Enter to save
+    fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+    fireEvent.keyDown(window, { key: 'Shift', altKey: true, shiftKey: true })
+    fireEvent.keyDown(window, { key: 'L', code: 'KeyL', altKey: true, shiftKey: true })
+    fireEvent.keyDown(window, { key: 'Enter' })
+
+    expect(onSave).toHaveBeenCalledWith('localGraph', 'Alt + Shift + L')
+
+    onSave.mockClear()
+    unmount()
+    render(
+      <ShortcutRenameBox
+        isOpen={true}
+        onClose={vi.fn()}
+        shortcutItem={item}
+        onSave={onSave}
+      />
+    )
+
+    fireEvent.keyDown(window, { key: 'AltGraph', ctrlKey: true, altKey: true })
+    fireEvent.keyDown(window, { key: 'Backspace', code: 'Backspace', ctrlKey: true, altKey: true })
+    fireEvent.keyDown(window, { key: 'Enter' })
+
+    expect(onSave).toHaveBeenCalledWith('localGraph', 'Ctrl + Alt + Backspace')
+  })
 })

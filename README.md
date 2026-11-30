@@ -22,14 +22,6 @@
 </p>
 
 <p align="center">
-  <a href="https://paypal.me/saboor10"><img src="docs/images/donate-paypal.svg" height="56" alt="Donate via PayPal"></a>
-  &nbsp;
-  <a href="https://buymeacoffee.com/saboorhamedi"><img src="docs/images/donate-buymeacoffee.svg" height="56" alt="Buy Me a Coffee"></a>
-  &nbsp;
-  <a href="https://saweria.co/saboorhamedi"><img src="docs/images/donate-saweria.svg" height="56" alt="Donate via Saweria (QRIS / ID Banks)"></a>
-</p>
-
-<p align="center">
   <a href="https://dev-dialect.com/"><b>Website</b></a> ·
   <a href="#download"><b>Download</b></a> ·
   <a href="#highlights">Features</a> ·
@@ -226,20 +218,6 @@ Design specs and architecture notes live in [`brain/`](./brain/):
 
 ---
 
-## Support Lumina
-
-Lumina is free, open source, and local-first with zero subscriptions or cloud lock-in. If Lumina helps your daily workflow, consider supporting ongoing updates, new features, and maintenance:
-
-<p align="center">
-  <a href="https://paypal.me/saboor10"><img src="docs/images/donate-paypal.svg" height="56" alt="Donate via PayPal"></a>
-  &nbsp;
-  <a href="https://buymeacoffee.com/saboorhamedi"><img src="docs/images/donate-buymeacoffee.svg" height="56" alt="Buy Me a Coffee"></a>
-  &nbsp;
-  <a href="https://saweria.co/saboorhamedi"><img src="docs/images/donate-saweria.svg" height="56" alt="Donate via Saweria (QRIS / ID Banks)"></a>
-</p>
-
----
-
 ## License
 
 Released under the [MIT License](./LICENSE.md).
@@ -252,3 +230,17 @@ Released under the [MIT License](./LICENSE.md).
     <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Saboor-Hamedi/lumina&type=date" />
   </picture>
 </a>
+
+---
+
+## Support Lumina
+
+Lumina is free, open source, and local-first with zero subscriptions or cloud lock-in. If Lumina helps your daily workflow, consider supporting ongoing updates, new features, and maintenance:
+
+<p align="center">
+  <a href="https://paypal.me/saboor10"><img src="docs/images/donate-paypal.svg" height="36" alt="Donate via PayPal"></a>
+  &nbsp;
+  <a href="https://buymeacoffee.com/saboorhamedi"><img src="docs/images/donate-buymeacoffee.svg" height="36" alt="Buy Me a Coffee"></a>
+  &nbsp;
+  <a href="https://saweria.co/saboorhamedi"><img src="docs/images/donate-saweria.svg" height="36" alt="Donate via Saweria (QRIS / ID Banks)"></a>
+</p>

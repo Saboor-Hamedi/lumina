@@ -1,6 +1,6 @@
 //! Standalone floating Live Voice window & OS-level global hotkey.
 //!
-//! Pressing the global shortcut (`Ctrl + Space` or `Shift + Alt + L`) from ANY
+//! Pressing the configured global shortcut (default `Ctrl + Space`) from ANY
 //! application on the desktop opens a frameless, transparent, always-on-top
 //! floating Live Voice window (`live-voice`) without ever showing or focusing
 //! the main Lumina window.
@@ -10,7 +10,9 @@
 //! inside a synchronous `#[tauri::command]` or `run_on_main_thread` — otherwise
 //! WebView2's synchronous COM initialization deadlocks the UI thread.
 
+use super::common::{get_app_config_path, read_json_file};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -20,6 +22,7 @@ const LIVE_VOICE_HEIGHT: f64 = 450.0;
 const TOGGLE_DEBOUNCE_MS: u64 = 380;
 
 static IS_TOGGLING: AtomicBool = AtomicBool::new(false);
+static IS_HOTKEYS_PAUSED: AtomicBool = AtomicBool::new(false);
 static LAST_TOGGLE_MS: AtomicU64 = AtomicU64::new(0);
 #[cfg(target_os = "windows")]
 static HOTKEY_THREAD_ID: AtomicU32 = AtomicU32::new(0);
@@ -27,6 +30,115 @@ static HOTKEY_THREAD_ID: AtomicU32 = AtomicU32::new(0);
 const WM_PAUSE_HOTKEYS: u32 = 0x8000 + 1; // WM_APP + 1
 #[cfg(target_os = "windows")]
 const WM_RESUME_HOTKEYS: u32 = 0x8000 + 2; // WM_APP + 2
+#[cfg(target_os = "windows")]
+const WM_SYNC_HOTKEYS: u32 = 0x8000 + 3; // WM_APP + 3
+
+fn spotlight_hotkey_override() -> &'static Mutex<Option<String>> {
+    static OVERRIDE: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+    OVERRIDE.get_or_init(|| Mutex::new(None))
+}
+
+fn resolve_spotlight_shortcut_string() -> String {
+    if let Ok(guard) = spotlight_hotkey_override().lock() {
+        if let Some(ref s) = *guard {
+            return s.clone();
+        }
+    }
+    let cfg = read_json_file(&get_app_config_path());
+    cfg.get("shortcuts")
+        .and_then(|s| s.get("spotlight"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| "Ctrl + Space".to_string())
+}
+
+#[cfg(target_os = "windows")]
+fn parse_win_hotkey(combo: &str) -> Option<(u32, u32)> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN,
+    };
+
+    let trimmed = combo.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("disabled") {
+        return None;
+    }
+
+    let mut mods = MOD_NOREPEAT.0;
+    let mut main_key = String::new();
+
+    for raw_part in trimmed.split('+') {
+        let p = raw_part.trim().to_ascii_lowercase();
+        if p.is_empty() {
+            continue;
+        }
+        match p.as_str() {
+            "ctrl" | "control" | "cntl" | "ctl" => mods |= MOD_CONTROL.0,
+            "alt" | "option" => mods |= MOD_ALT.0,
+            "shift" => mods |= MOD_SHIFT.0,
+            "win" | "cmd" | "meta" | "command" | "super" => mods |= MOD_WIN.0,
+            _ => main_key = p,
+        }
+    }
+
+    if main_key.is_empty() {
+        return None;
+    }
+
+    let vk: u32 = match main_key.as_str() {
+        "space" => 0x20,
+        "backspace" => 0x08,
+        "tab" => 0x09,
+        "enter" | "return" => 0x0D,
+        "esc" | "escape" => 0x1B,
+        "delete" | "del" => 0x2E,
+        "insert" | "ins" => 0x2D,
+        "home" => 0x24,
+        "end" => 0x23,
+        "pageup" => 0x21,
+        "pagedown" => 0x22,
+        "up" | "arrowup" => 0x26,
+        "down" | "arrowdown" => 0x28,
+        "left" | "arrowleft" => 0x25,
+        "right" | "arrowright" => 0x27,
+        ";" | ":" | "semicolon" => 0xBA,
+        "=" | "+" | "equal" => 0xBB,
+        "," | "<" | "comma" => 0xBC,
+        "-" | "_" | "minus" => 0xBD,
+        "." | ">" | "period" => 0xBE,
+        "/" | "?" | "slash" => 0xBF,
+        "`" | "~" | "backquote" => 0xC0,
+        "[" | "{" | "bracketleft" => 0xDB,
+        "\\" | "|" | "backslash" => 0xDC,
+        "]" | "}" | "bracketright" => 0xDD,
+        "'" | "\"" | "quote" => 0xDE,
+        "f1" => 0x70,
+        "f2" => 0x71,
+        "f3" => 0x72,
+        "f4" => 0x73,
+        "f5" => 0x74,
+        "f6" => 0x75,
+        "f7" => 0x76,
+        "f8" => 0x77,
+        "f9" => 0x78,
+        "f10" => 0x79,
+        "f11" => 0x7A,
+        "f12" => 0x7B,
+        other => {
+            let mut chars = other.chars();
+            let ch = chars.next()?;
+            if chars.next().is_some() {
+                return None;
+            }
+            match ch {
+                'a'..='z' => (ch as u8 - b'a' + b'A') as u32,
+                '0'..='9' => ch as u32,
+                _ => return None,
+            }
+        }
+    };
+
+    Some((mods, vk))
+}
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -137,6 +249,7 @@ pub async fn hide_live_voice_window(app: AppHandle) -> Result<(), String> {
 /// Temporarily unregisters OS global hotkeys while the user records a new shortcut in Settings.
 #[tauri::command]
 pub fn pause_live_voice_hotkey() -> Result<(), String> {
+    IS_HOTKEYS_PAUSED.store(true, Ordering::SeqCst);
     #[cfg(target_os = "windows")]
     {
         let tid = HOTKEY_THREAD_ID.load(Ordering::SeqCst);
@@ -154,6 +267,7 @@ pub fn pause_live_voice_hotkey() -> Result<(), String> {
 /// Re-registers OS global hotkeys after closing the shortcut recorder modal.
 #[tauri::command]
 pub fn resume_live_voice_hotkey() -> Result<(), String> {
+    IS_HOTKEYS_PAUSED.store(false, Ordering::SeqCst);
     #[cfg(target_os = "windows")]
     {
         let tid = HOTKEY_THREAD_ID.load(Ordering::SeqCst);
@@ -168,8 +282,28 @@ pub fn resume_live_voice_hotkey() -> Result<(), String> {
     Ok(())
 }
 
-/// Registers OS-wide global hotkeys (`Shift + Alt + L` and `Ctrl + Space`) on Windows
-/// so pressing the shortcut from any desktop app pops the floating Live Voice window
+/// Updates the OS-wide global hotkey to match the user's configured `spotlight` shortcut.
+#[tauri::command]
+pub fn sync_live_voice_hotkey(shortcut: Option<String>) -> Result<(), String> {
+    if let Ok(mut guard) = spotlight_hotkey_override().lock() {
+        *guard = shortcut;
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let tid = HOTKEY_THREAD_ID.load(Ordering::SeqCst);
+        if tid != 0 {
+            unsafe {
+                use windows::Win32::Foundation::{LPARAM, WPARAM};
+                use windows::Win32::UI::WindowsAndMessaging::PostThreadMessageW;
+                let _ = PostThreadMessageW(tid, WM_SYNC_HOTKEYS, WPARAM(0), LPARAM(0));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Registers the OS-wide global hotkey (`shortcuts.spotlight`, default `Ctrl + Space`)
+/// on Windows so pressing it from any desktop app pops the floating Live Voice window
 /// directly without opening or focusing the main Lumina window.
 pub fn start_live_voice_hotkey(app: AppHandle) {
     #[cfg(target_os = "windows")]
@@ -177,21 +311,22 @@ pub fn start_live_voice_hotkey(app: AppHandle) {
         std::thread::spawn(move || unsafe {
             use windows::Win32::System::Threading::GetCurrentThreadId;
             use windows::Win32::UI::Input::KeyboardAndMouse::{
-                RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
+                RegisterHotKey, UnregisterHotKey, HOT_KEY_MODIFIERS,
             };
             use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
 
             HOTKEY_THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
 
-            let register_all = || {
-                // ID 1: Shift + Alt + L (0x4C)
-                let _ = RegisterHotKey(None, 1, MOD_ALT | MOD_SHIFT | MOD_NOREPEAT, 0x4C);
-                // ID 2: Ctrl + Space (0x20) — replaces Spotlight globally with floating Live Voice
-                let _ = RegisterHotKey(None, 2, MOD_CONTROL | MOD_NOREPEAT, 0x20);
-            };
             let unregister_all = || {
                 let _ = UnregisterHotKey(None, 1);
                 let _ = UnregisterHotKey(None, 2);
+            };
+            let register_all = || {
+                unregister_all();
+                let shortcut_str = resolve_spotlight_shortcut_string();
+                if let Some((mods, vk)) = parse_win_hotkey(&shortcut_str) {
+                    let _ = RegisterHotKey(None, 2, HOT_KEY_MODIFIERS(mods), vk);
+                }
             };
 
             register_all();
@@ -200,9 +335,14 @@ pub fn start_live_voice_hotkey(app: AppHandle) {
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
                 if msg.message == WM_PAUSE_HOTKEYS {
                     unregister_all();
-                } else if msg.message == WM_RESUME_HOTKEYS {
-                    register_all();
+                } else if msg.message == WM_RESUME_HOTKEYS || msg.message == WM_SYNC_HOTKEYS {
+                    if !IS_HOTKEYS_PAUSED.load(Ordering::SeqCst) {
+                        register_all();
+                    }
                 } else if msg.message == WM_HOTKEY {
+                    if IS_HOTKEYS_PAUSED.load(Ordering::SeqCst) {
+                        continue;
+                    }
                     let app_handle = app.clone();
                     // Spawn off-thread so WebView2 window creation NEVER deadlocks the main UI loop
                     tauri::async_runtime::spawn_blocking(move || {

@@ -2,6 +2,20 @@
  * LUMINA SUBTLE MINIMAL SCREEN LOADER
  * ============================================================ */
 
+html.lumina-live-window-mode,
+html.lumina-live-window-mode body {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+html.lumina-live-window-mode #screen-loader,
+body.lumina-live-window-mode #screen-loader {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 .screen-loader-overlay {
   position: fixed;
   inset: 0;

@@ -6,14 +6,19 @@ import { applyTableSearchHighlight, clearTableSearchHighlight } from '../../feat
 import { getActiveShortcut, matchesShortcutEvent } from '../shortcuts/defaultShortcuts'
 import { useSettingsStore } from '../store/SettingStore'
 import type { Snippet } from './types'
-import type { ToastType } from '../notification'
+import type { ToastItem, ToastType } from '../notification'
 
 export interface UseEditorEventsProps {
   isActive?: boolean
   realViewRef: React.MutableRefObject<EditorView | null>
   titleRef?: React.RefObject<HTMLInputElement | null>
   snippet: Snippet | null
-  showToast: (message: string, type?: ToastType) => void
+  showToast: (
+    message: string,
+    type?: ToastType,
+    duration?: number,
+    action?: ToastItem['action']
+  ) => void
   setShowFindWidget: React.Dispatch<React.SetStateAction<boolean>>
   setReplaceModeActive: React.Dispatch<React.SetStateAction<boolean>>
   lastSaveTimeRef: React.MutableRefObject<number>
@@ -215,11 +220,14 @@ export function useEditorEvents({
     }
 
     const handleGlobalToast = (e: Event) => {
+      if ((window as unknown as { __luminaGlobalToastOwner?: boolean }).__luminaGlobalToastOwner) {
+        return
+      }
       if (!isActiveRef.current) return
       const customEvent = e as CustomEvent
-      const { message, type } = customEvent.detail || {}
+      const { message, type, duration, action } = customEvent.detail || {}
       if (message) {
-        showToast(message, type || 'info')
+        showToast(message, type || 'info', duration, action)
       }
     }
 

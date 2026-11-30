@@ -44,4 +44,25 @@ describe('SettingShortcuts', () => {
 
     expect(screen.getByText(/No shortcuts found matching/i)).toBeInTheDocument()
   })
+
+  it('records 3-key shortcuts like Alt + Shift + L and Ctrl + Alt + Backspace inline', () => {
+    render(<SettingShortcuts />)
+    const customizeBtns = screen.getAllByRole('button', { name: /Customize/i })
+    fireEvent.click(customizeBtns[0])
+
+    expect((window as any).__isRecordingShortcut).toBe(true)
+
+    fireEvent.keyDown(window, { key: 'Alt', altKey: true })
+    fireEvent.keyDown(window, { key: 'Shift', altKey: true, shiftKey: true })
+    fireEvent.keyDown(window, { key: 'L', code: 'KeyL', altKey: true, shiftKey: true })
+
+    const input = screen.getByPlaceholderText('Press keys...') as HTMLInputElement
+    expect(input.value).toBe('Alt + Shift + L')
+
+    fireEvent.keyDown(window, { key: 'Backspace', code: 'Backspace', ctrlKey: true, altKey: true })
+    expect(input.value).toBe('Ctrl + Alt + Backspace')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect((window as any).__isRecordingShortcut).toBe(false)
+  })
 })

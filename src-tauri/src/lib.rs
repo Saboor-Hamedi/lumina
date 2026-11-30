@@ -211,7 +211,8 @@ pub fn run() {
             toggle_live_voice_window,
             hide_live_voice_window,
             pause_live_voice_hotkey,
-            resume_live_voice_hotkey
+            resume_live_voice_hotkey,
+            sync_live_voice_hotkey
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");
