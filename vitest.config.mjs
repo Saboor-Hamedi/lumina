@@ -14,7 +14,7 @@ export default defineConfig({
       'src/**/*.test.{js,jsx,ts,tsx}',
       'src/renderer/**/*.test.{js,jsx,ts,tsx}'
     ],
-    exclude: ['node_modules', 'out', 'build', 'dist', 'src-tauri', 'target', 'crates'],
+    exclude: ['**/node_modules/**', 'out', 'build', 'dist', 'src-tauri', 'target', 'crates'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

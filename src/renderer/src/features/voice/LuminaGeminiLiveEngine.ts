@@ -28,6 +28,12 @@ import {
 
 export type LuminaGeminiVoiceName = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Aoede'
 
+export interface LuminaLiveTranscriptEntry {
+  id: string
+  role: 'user' | 'assistant'
+  text: string
+}
+
 export interface LuminaGeminiLiveState {
   isActive: boolean
   phase: LuminaLivePhase
@@ -37,6 +43,7 @@ export interface LuminaGeminiLiveState {
   speechDetected: boolean
   error: string | null
   statusDetail: string
+  transcript: LuminaLiveTranscriptEntry[]
 }
 
 type GeminiLiveListener = (state: LuminaGeminiLiveState) => void
@@ -188,7 +195,8 @@ export class LuminaGeminiLiveEngine {
     audioLevel: 0,
     speechDetected: false,
     error: null,
-    statusDetail: ''
+    statusDetail: '',
+    transcript: []
   }
 
   subscribe(listener: GeminiLiveListener): () => void {
@@ -220,6 +228,10 @@ export class LuminaGeminiLiveEngine {
       this.stop()
       void this.start()
     }
+  }
+
+  clearTranscript(): void {
+    this.emit({ transcript: [] })
   }
 
   /**
@@ -258,7 +270,8 @@ export class LuminaGeminiLiveEngine {
       phase: 'thinking',
       audioLevel: 0,
       speechDetected: false,
-      statusDetail: 'Connecting…'
+      statusDetail: 'Connecting…',
+      transcript: []
     })
 
     // Discover live-audio models enabled on this key while acquiring the mic in parallel
@@ -303,7 +316,8 @@ export class LuminaGeminiLiveEngine {
       audioLevel: 0,
       speechDetected: false,
       error: null,
-      statusDetail: ''
+      statusDetail: '',
+      transcript: []
     })
   }
 
@@ -665,6 +679,16 @@ export class LuminaGeminiLiveEngine {
     const floats = base64ToFloat32Pcm(base64)
     if (floats.length === 0) return
 
+    // Compute real RMS speech amplitude from incoming 24kHz PCM for accurate lip-sync
+    let sumSq = 0
+    const step = Math.max(1, Math.floor(floats.length / 256))
+    let count = 0
+    for (let i = 0; i < floats.length; i += step) {
+      sumSq += floats[i] * floats[i]
+      count += 1
+    }
+    const chunkLevel = Math.min(1, Math.sqrt(sumSq / Math.max(1, count)) * 4.2)
+
     const buffer = this.outputCtx.createBuffer(1, floats.length, sampleRate)
     buffer.copyToChannel(floats, 0)
 
@@ -677,10 +701,11 @@ export class LuminaGeminiLiveEngine {
     this.nextPlayTime = startAt + buffer.duration
 
     this.activeSources.add(source)
-    if (this.state.phase !== 'speaking') {
-      this.emit({ phase: 'speaking', statusDetail: 'Speaking…' })
-      this.startSpeakingPulse(epoch)
-    }
+    this.emit({
+      phase: 'speaking',
+      statusDetail: 'Speaking',
+      audioLevel: chunkLevel
+    })
 
     source.onended = () => {
       this.activeSources.delete(source)
@@ -733,34 +758,24 @@ export class LuminaGeminiLiveEngine {
     }
   }
 
-  // ── Non-Destructive Chat History Sync ──────────────────────────────────────
+  // ── Isolated In-Modal Live Transcript (never mutates Lumina chat) ──────────
 
   private appendUserTranscript(delta: string): void {
-    const cleanDelta = delta
-    if (!cleanDelta) return
-    this.activeUserText = `${this.activeUserText}${cleanDelta}`
+    if (!delta) return
+    this.activeUserText = `${this.activeUserText}${delta}`
     const trimmed = this.activeUserText.trim()
     if (!trimmed) return
 
-    const store = useAIStore.getState()
-    const messages = [...(store.chatMessages || [])]
-
+    const next = [...this.state.transcript]
     if (!this.activeUserMsgId) {
       this.activeUserMsgId = crypto.randomUUID()
-      messages.push({
-        id: this.activeUserMsgId,
-        role: 'user',
-        content: trimmed,
-        timestamp: Date.now()
-      })
+      next.push({ id: this.activeUserMsgId, role: 'user', text: trimmed })
     } else {
-      const idx = messages.findIndex((m) => m.id === this.activeUserMsgId)
-      if (idx !== -1) {
-        messages[idx] = { ...messages[idx], content: trimmed }
-      }
+      const idx = next.findIndex((m) => m.id === this.activeUserMsgId)
+      if (idx !== -1) next[idx] = { ...next[idx], text: trimmed }
     }
 
-    useAIStore.setState({ chatMessages: messages })
+    this.emit({ transcript: next.slice(-24) })
   }
 
   private appendAssistantTranscript(delta: string): void {
@@ -769,51 +784,27 @@ export class LuminaGeminiLiveEngine {
     const trimmed = this.activeAssistantText.trim()
     if (!trimmed) return
 
-    const store = useAIStore.getState()
-    const messages = [...(store.chatMessages || [])]
-
+    const next = [...this.state.transcript]
     if (!this.activeAssistantMsgId) {
       this.activeAssistantMsgId = crypto.randomUUID()
-      messages.push({
-        id: this.activeAssistantMsgId,
-        role: 'assistant',
-        content: trimmed,
-        timestamp: Date.now(),
-        isGenerating: true
-      })
+      next.push({ id: this.activeAssistantMsgId, role: 'assistant', text: trimmed })
     } else {
-      const idx = messages.findIndex((m) => m.id === this.activeAssistantMsgId)
-      if (idx !== -1) {
-        messages[idx] = { ...messages[idx], content: trimmed, isGenerating: true }
-      }
+      const idx = next.findIndex((m) => m.id === this.activeAssistantMsgId)
+      if (idx !== -1) next[idx] = { ...next[idx], text: trimmed }
     }
 
-    useAIStore.setState({ chatMessages: messages })
+    this.emit({ transcript: next.slice(-24) })
   }
 
   private finalizeAssistantMessage(): void {
-    if (!this.activeAssistantMsgId) return
-    const store = useAIStore.getState()
-    const messages = (store.chatMessages || []).map((m) =>
-      m.id === this.activeAssistantMsgId ? { ...m, isGenerating: false } : m
-    )
-    useAIStore.setState({ chatMessages: messages })
     this.activeAssistantMsgId = null
     this.activeAssistantText = ''
   }
 
   private finalizeTurnTranscripts(): void {
-    const hadAny = Boolean(this.activeUserMsgId || this.activeAssistantMsgId)
     this.finalizeAssistantMessage()
     this.activeUserMsgId = null
     this.activeUserText = ''
-    if (hadAny) {
-      try {
-        void useAIStore.getState().saveChatHistory()
-      } catch {
-        // ignore
-      }
-    }
   }
 
   private resetTurnTranscripts(): void {

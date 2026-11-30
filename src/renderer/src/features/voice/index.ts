@@ -15,8 +15,7 @@ export {
   LuminaLiveVoiceEngine,
   type LuminaLivePhase,
   type LuminaLiveVoiceId,
-  type LuminaLiveVoiceState,
-  type LuminaLiveChatBridge
+  type LuminaLiveVoiceState
 } from './LuminaLiveVoiceEngine'
 export {
   LUMINA_PATTERNS,
@@ -31,7 +30,8 @@ export {
   luminaGeminiLive,
   LuminaGeminiLiveEngine,
   type LuminaGeminiVoiceName,
-  type LuminaGeminiLiveState
+  type LuminaGeminiLiveState,
+  type LuminaLiveTranscriptEntry
 } from './LuminaGeminiLiveEngine'
 export {
   LuminaLiveVoiceButton,

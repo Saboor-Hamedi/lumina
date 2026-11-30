@@ -35,6 +35,7 @@ export class DeepSeekProvider extends BaseProvider {
         messages: messages,
         temperature: options.temperature ?? 0.7,
         max_tokens: options.max_tokens || 4096,
+        thinking: { type: 'disabled' },
         stream: true
       }),
       signal: options.signal

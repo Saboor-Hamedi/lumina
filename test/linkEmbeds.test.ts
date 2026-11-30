@@ -153,6 +153,7 @@ describe('Link & YouTube URL Parser', () => {
       linkCardThumbnailPosition: 'right',
       linkCardColumns: 1,
       linkCardShowDescription: true,
+      openLinksInApp: true,
       youtubeOpenInModal: true
     })
 

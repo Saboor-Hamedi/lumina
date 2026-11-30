@@ -17,6 +17,12 @@ vi.mock('../../../../../src/renderer/src/features/Settings/SettingWorkspace', ()
 vi.mock('../../../../../src/renderer/src/features/Settings/SettingAdvanced', () => ({
   default: () => <div data-testid="pane-advanced">Advanced Pane</div>
 }))
+vi.mock('../../../../../src/renderer/src/features/Settings/SettingMedia', () => ({
+  default: () => <div data-testid="pane-media">Media Pane</div>
+}))
+vi.mock('../../../../../src/renderer/src/features/Settings/SettingMemory', () => ({
+  default: () => <div data-testid="pane-memory">AI Memory Pane</div>
+}))
 vi.mock('../../../../../src/renderer/src/features/Settings/SettingMeta', () => ({
   default: () => <div data-testid="pane-meta">Meta Pane</div>
 }))
@@ -154,7 +160,7 @@ describe('Settings', () => {
       expect(screen.getByTestId('pane-look-and-feel')).toBeInTheDocument()
 
       fireEvent.keyDown(window, { key: 'Tab', ctrlKey: true })
-      expect(screen.getByTestId('pane-shortcuts')).toBeInTheDocument()
+      expect(screen.getByTestId('pane-media')).toBeInTheDocument()
     })
 
     it('switches to the previous tab on Ctrl+Shift+Tab', () => {
@@ -180,13 +186,13 @@ describe('Settings', () => {
       fireEvent.keyDown(window, { key: '1', ctrlKey: true })
       expect(screen.getByTestId('pane-workspace')).toBeInTheDocument()
 
-      // Ctrl + 4 -> Assistant (fourth tab)
+      // Ctrl + 4 -> Shortcuts (fourth tab)
       fireEvent.keyDown(window, { key: '4', ctrlKey: true })
-      expect(screen.getByTestId('pane-assistant')).toBeInTheDocument()
+      expect(screen.getByTestId('pane-shortcuts')).toBeInTheDocument()
 
-      // Ctrl + 6 -> Advanced (sixth tab)
+      // Ctrl + 6 -> AI Memory (sixth tab)
       fireEvent.keyDown(window, { key: '6', ctrlKey: true })
-      expect(screen.getByTestId('pane-advanced')).toBeInTheDocument()
+      expect(screen.getByTestId('pane-memory')).toBeInTheDocument()
     })
   })
 })

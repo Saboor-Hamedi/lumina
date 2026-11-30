@@ -9,9 +9,6 @@ import { ChatFooterStatus } from './LuminaChatFooterStatus'
 import { ChatEmptyState, ChatEmptyHero, ChatEmptySuggestions, ChatWelcomeShortcuts } from './LuminaChatEmptyState'
 import { LuminaAnalyticsDropdown } from './LuminaAnalyticsDropdown'
 import { LuminaApprovalCard } from '../safety'
-import { luminaLiveVoice, useLuminaLiveVoice } from '../../voice'
-import { useSettingsStore } from '../../../core/store/SettingStore'
-import { getAIMode } from '../modes'
 import { useChatScroll } from '../hooks/useChatScroll'
 import { useScopedSelectAll } from '../hooks/useScopedSelectAll'
 import { getBrainDocuments } from '../services/brainKnowledge'
@@ -215,64 +212,6 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
         handleSendMessage(lastUser.content)
       }
     }, [chatMessages, handleSendMessage])
-
-    // Live Voice Chat bridge: sends spoken turns directly into the current chat session
-    // and streams the newly generated assistant reply into DeepSeek TTS sentence-by-sentence.
-    const { isActive: isLiveVoiceActive, phase: liveVoicePhase } = useLuminaLiveVoice()
-    const liveTurnBaselineRef = useRef<number>(Number.MAX_SAFE_INTEGER)
-    const liveTurnActiveRef = useRef<boolean>(false)
-
-    useEffect(() => {
-      const bridge = {
-        onSendPrompt: async (spokenText: string) => {
-          liveTurnBaselineRef.current = (useAIStore.getState().chatMessages || []).length
-          liveTurnActiveRef.current = true
-          const activeMode = getAIMode(useSettingsStore.getState().settings?.activeAIMode).name
-          await handleSendMessage(spokenText, activeMode)
-        },
-        onCancelAI: () => {
-          liveTurnActiveRef.current = false
-          cancelChat()
-        }
-      }
-
-      luminaLiveVoice.registerChatBridge(bridge)
-      return () => {
-        liveTurnActiveRef.current = false
-        luminaLiveVoice.registerChatBridge(null)
-      }
-    }, [handleSendMessage, cancelChat])
-
-    useEffect(() => {
-      if (!isLiveVoiceActive) {
-        liveTurnActiveRef.current = false
-        liveTurnBaselineRef.current = Number.MAX_SAFE_INTEGER
-        return
-      }
-      if (!liveTurnActiveRef.current) return
-      if (liveVoicePhase !== 'thinking' && liveVoicePhase !== 'speaking') return
-
-      const hasNewTurn = chatMessages.length > liveTurnBaselineRef.current
-      if (!hasNewTurn) {
-        if (!isChatLoading && chatError) {
-          liveTurnActiveRef.current = false
-          luminaLiveVoice.feedAssistantStream('', true)
-        }
-        return
-      }
-
-      const lastMsg = chatMessages[chatMessages.length - 1]
-      if (lastMsg?.role === 'assistant') {
-        const isFinal = !isChatLoading && !lastMsg.isGenerating
-        luminaLiveVoice.feedAssistantStream(lastMsg.content || '', isFinal)
-        if (isFinal) {
-          liveTurnActiveRef.current = false
-        }
-      } else if (!isChatLoading) {
-        liveTurnActiveRef.current = false
-        luminaLiveVoice.feedAssistantStream('', true)
-      }
-    }, [chatMessages, isChatLoading, chatError, isLiveVoiceActive, liveVoicePhase])
 
     const visibleMessages = useMemo(() => {
       return chatMessages.filter((msg, index) => {
