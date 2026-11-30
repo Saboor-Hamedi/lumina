@@ -90,6 +90,10 @@ export const getToolStatusDescription = (toolName: string, args: Record<string, 
       return `🌐 *Building interactive Web Canvas '${args.title || 'website'}'...*`
     case 'writeSiteFile':
       return `🌐 *Writing ${args.path || 'website file'}...*`
+    case 'readSiteFiles':
+      return `📄 *Inspecting Web Canvas '${args.slug || 'site'}' files...*`
+    case 'patchSiteFile':
+      return `✏️ *Updating ${args.path || 'website file'} in '${args.slug || 'site'}'...*`
     case 'browseLocalFolder':
       return `💻 *Browsing local path '${args.path || 'drives'}'...*`
     case 'searchLocalDrive':
@@ -119,6 +123,10 @@ export const getToolInputStartStatus = (toolName?: string): string => {
       return 'Building interactive Web Canvas...'
     case 'writeSiteFile':
       return 'Writing website file...'
+    case 'readSiteFiles':
+      return 'Inspecting existing website files...'
+    case 'patchSiteFile':
+      return 'Patching website file...'
     case 'createFolder':
       return 'Planning folder creation...'
     case 'createFile':
@@ -253,7 +261,11 @@ export const getToolResultThought = (toolName: string, res: any, target: string 
     case 'queryIndex':
       return `Workspace index query returned matching records. Synthesizing insights...`
     case 'createDemoWebsite':
-      return `Interactive Web Canvas '${name}' is ready to run in Lumina Browser.`
+      return `Interactive Web Canvas '${name}' is ready to preview.`
+    case 'readSiteFiles':
+      return `Loaded existing source files for Web Canvas '${name}'. Applying targeted edits...`
+    case 'patchSiteFile':
+      return `Patched '${name}' in-place. Web Canvas updated.`
     default:
       return `Completed ${toolName}. Preparing walkthrough...`
   }

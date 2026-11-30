@@ -1,0 +1,526 @@
+/* ============================================================================
+ * Lumina Donate Module (`features/donate/donate.css`)
+ * Native Islands UI (`--bg-shell` outer frame + `--bg-surface` floating islands)
+ * Borderless · 100% Theme-Engine Driven across all 50 themes
+ * ============================================================================ */
+
+/* Status Bar Donate Button */
+.status-bar-donate-btn .status-bar-donate-icon {
+  color: var(--icon-love, var(--text-accent));
+  transition: transform var(--dur-fast, 100ms) var(--ease-snappy, ease);
+}
+
+.status-bar-donate-btn:hover .status-bar-donate-icon,
+.status-bar-donate-btn.active .status-bar-donate-icon {
+  transform: scale(1.1);
+}
+
+/* Modal Overlay */
+.donate-modal-overlay {
+  background: var(--bg-overlay, color-mix(in srgb, var(--bg-shell) 62%, transparent));
+  z-index: 10020;
+  animation: lumina-fade-in var(--dur-fast, 100ms) ease-out;
+}
+
+/* Borderless Islands Outer Shell */
+.lumina-dialog.donate-modal {
+  width: 560px;
+  max-width: calc(100vw - 28px);
+  padding: 0;
+  border: none;
+  outline: none;
+  border-radius: 13px;
+  background: var(--bg-shell);
+  color: var(--text-main);
+  box-shadow: var(--elev-dialog);
+  position: relative;
+  overflow: hidden;
+  font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  animation: donateModalIn var(--dur-base, 160ms) var(--ease-snappy, cubic-bezier(0.16, 1, 0.3, 1));
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes donateModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Shell Header Strip (Matches Lumina Islands Modals) */
+.donate-shell-header {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px 0 14px;
+  background: var(--bg-shell);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.donate-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-main);
+  line-height: 1;
+}
+
+.donate-close-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--dur-fast, 100ms) ease,
+    color var(--dur-fast, 100ms) ease;
+}
+
+.donate-close-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+  color: var(--text-main);
+}
+
+/* Islands Stack Container */
+.donate-islands-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--island-gap, 6px);
+  padding: 0 var(--island-gap, 6px);
+}
+
+/* Individual Floating Island Card */
+.donate-island {
+  background: var(--bg-surface, var(--bg-app));
+  border-radius: var(--island-radius, 10px);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Full-width Intro Text (exact same width as QR section) */
+.donate-subtitle {
+  margin: 0;
+  width: 100%;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* Prominent Top QR Row */
+.donate-qr-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.donate-qr-frame {
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  line-height: 0;
+  box-shadow: 0 2px 10px var(--shadow-soft);
+}
+
+.donate-qr-svg {
+  display: block;
+}
+
+.donate-qr-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.donate-qr-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--bg-shell);
+  align-self: flex-start;
+}
+
+.donate-qr-tab {
+  border: none;
+  border-radius: 6px;
+  padding: 5px 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast, 100ms) ease,
+    color var(--dur-fast, 100ms) ease;
+}
+
+.donate-qr-tab.is-active {
+  background: var(--text-accent);
+  color: var(--bg-surface, var(--bg-app));
+}
+
+.donate-qr-caption {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+/* Compact Support Pillars inside QR Island */
+.donate-pillars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.donate-pillar-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.donate-pillar-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-accent);
+  flex-shrink: 0;
+}
+
+.donate-pillar-text {
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+.donate-qr-url {
+  font-size: 11px;
+  color: var(--text-faint, var(--text-muted));
+  font-family: var(--font-mono, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Amount Picker */
+.donate-amount-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.donate-amount-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.donate-section-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.donate-coffee-equiv {
+  font-size: 11px;
+  color: var(--text-faint, var(--text-muted));
+  font-family: var(--font-mono, monospace);
+}
+
+/* Preset Amount Chips */
+.donate-presets {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.donate-preset-btn {
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: var(--bg-card, var(--bg-panel));
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-mono, monospace);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast, 100ms) ease,
+    color var(--dur-fast, 100ms) ease;
+}
+
+.donate-preset-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 8%, var(--bg-card, var(--bg-panel)));
+  color: var(--text-main);
+}
+
+.donate-preset-btn.is-selected {
+  background: var(--text-accent);
+  color: var(--bg-surface, var(--bg-app));
+}
+
+/* Custom Input + Slider Row */
+.donate-custom-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--bg-card, var(--bg-panel));
+}
+
+.donate-custom-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: var(--bg-surface, var(--bg-app));
+  min-width: 94px;
+  transition: box-shadow var(--dur-fast, 100ms) ease;
+}
+
+.donate-custom-input-wrap:focus-within {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--text-accent) 48%, transparent);
+}
+
+.donate-currency-prefix {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-family: var(--font-mono, monospace);
+}
+
+.donate-custom-input {
+  width: 36px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: var(--font-mono, monospace);
+  text-align: left;
+  padding: 0;
+}
+
+.donate-currency-suffix {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-faint, var(--text-muted));
+  letter-spacing: 0.03em;
+  margin-left: auto;
+}
+
+.donate-slider-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.donate-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--text-accent) 0%,
+    var(--text-accent) var(--donate-slider-pct, 5%),
+    color-mix(in srgb, var(--text-muted) 22%, transparent) var(--donate-slider-pct, 5%),
+    color-mix(in srgb, var(--text-muted) 22%, transparent) 100%
+  );
+}
+
+.donate-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-accent);
+  box-shadow: 0 1px 3px var(--shadow-soft);
+  cursor: pointer;
+}
+
+.donate-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--text-accent);
+  box-shadow: 0 1px 3px var(--shadow-soft);
+  cursor: pointer;
+}
+
+.donate-slider-bounds {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-faint, var(--text-muted));
+  font-family: var(--font-mono, monospace);
+}
+
+.donate-validation-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--icon-tertiary, var(--warning));
+}
+
+/* Donation Action Buttons */
+.donate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.donate-action-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.donate-action-btn {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background var(--dur-fast, 100ms) ease;
+}
+
+.donate-copy-btn {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 9px;
+  background: var(--bg-card, var(--bg-panel));
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast, 100ms) ease,
+    color var(--dur-fast, 100ms) ease;
+}
+
+.donate-copy-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 8%, var(--bg-card, var(--bg-panel)));
+  color: var(--text-main);
+}
+
+.donate-copy-btn.is-copied {
+  color: var(--icon-secondary, var(--success));
+}
+
+.donate-action-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.donate-action-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.72;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donate-action-paypal {
+  background: var(--text-accent);
+  color: var(--bg-surface, var(--bg-app));
+}
+
+.donate-action-paypal:hover {
+  background: color-mix(in srgb, var(--text-accent) 90%, var(--text-main));
+}
+
+.donate-action-bmc,
+.donate-action-saweria {
+  background: var(--bg-card, var(--bg-panel));
+  color: var(--text-main);
+}
+
+.donate-action-bmc:hover,
+.donate-action-saweria:hover {
+  background: color-mix(in srgb, var(--text-main) 8%, var(--bg-card, var(--bg-panel)));
+}
+
+.donate-action-bmc .donate-action-main svg,
+.donate-action-saweria .donate-action-main svg {
+  color: var(--text-muted);
+}
+
+/* Shell Footer Strip */
+.donate-footer {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  background: var(--bg-shell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.donate-footer-note {
+  font-size: 11px;
+  color: var(--text-faint, var(--text-muted));
+}
+
+.donate-thank-you {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--icon-secondary, var(--success));
+}

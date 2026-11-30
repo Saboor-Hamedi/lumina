@@ -1,5 +1,6 @@
 import { BaseProvider } from './BaseProvider'
 import type { ProviderConfig } from '../types/ai.types'
+import { resolveMaxOutputTokens } from '../types/tokenConfig'
 import type { ChatMessageParam, ChatStreamOptions } from './BaseProvider'
 import { getDefaultModel } from './modelCatalog'
 
@@ -92,7 +93,7 @@ export class OpenAIProvider extends BaseProvider {
         messages: conversation,
         ...(isReasoningModel ? {} : { temperature: options.temperature ?? 0.7 }),
         [isReasoningModel ? 'max_completion_tokens' : 'max_tokens']:
-          options.max_tokens || 4096,
+          resolveMaxOutputTokens(options.max_tokens),
         stream: true
       }
       if (openAITools.length > 0) {
@@ -205,7 +206,7 @@ export class OpenAIProvider extends BaseProvider {
       const bodyPayload: Record<string, any> = {
         model: options.model || this.defaultModel,
         input,
-        max_output_tokens: options.max_tokens || 4096,
+        max_output_tokens: resolveMaxOutputTokens(options.max_tokens),
         stream: true,
         store: false
       }

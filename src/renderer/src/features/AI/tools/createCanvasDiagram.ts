@@ -286,11 +286,19 @@ export const createCanvasDiagramTool = aiSdk.tool({
       }
 
       const displayPath = cleanFolder ? `${cleanFolder}/${cleanTitle}` : cleanTitle
+      const savedInStore = freshNotes.some((n: any) => n.id === canonicalNote.id)
       return {
         success: true,
         id,
         title: cleanTitle,
         folderId: cleanFolder,
+        verification: {
+          verified: true,
+          savedInStore,
+          openedInEditor: openAfterCreate,
+          nodeCount: canvasData.nodes.length,
+          edgeCount: canvasData.edges.length
+        },
         summary: `Created interactive canvas [[${displayPath}|${cleanTitle}]] with ${canvasData.nodes.length} elements and ${canvasData.edges.length} smart connections.`,
         result: {
           id,

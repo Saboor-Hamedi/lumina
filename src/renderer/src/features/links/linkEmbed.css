@@ -793,8 +793,11 @@ html .cm-line.lumina-link-source-line.cm-activeLine {
 }
 
 .native-web-overlay {
+  padding: 0 !important;
+  background: rgba(0, 0, 0, 0.56);
   transition: none;
-  backdrop-filter: none;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .native-web-frame {
@@ -804,6 +807,7 @@ html .cm-line.lumina-link-source-line.cm-activeLine {
   transform: translateY(14px);
   pointer-events: none;
   flex-shrink: 0;
+  box-sizing: border-box;
 }
 
 .yt-modal-controls.native-web-controls {
@@ -811,7 +815,7 @@ html .cm-line.lumina-link-source-line.cm-activeLine {
   top: auto;
   bottom: calc(100% + 8px);
   right: 0;
-  opacity: 0.92;
+  opacity: 0.96;
   pointer-events: auto;
   background: rgba(18, 18, 22, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.14);

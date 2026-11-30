@@ -1,11 +1,12 @@
 import type { AIModeConfig } from '../types/ai.types'
+import { MAX_OUTPUT_TOKENS } from '../types/tokenConfig'
 
 export const luminaCodeMode: AIModeConfig = {
   id: 'Execute',
   name: 'Execution & Action',
   description: 'Auto Mode, Executor, Operator & Builder Mode — direct workspace implementation, file creation, and edits.',
   temperature: 0.2,
-  max_tokens: 8192,
+  max_tokens: MAX_OUTPUT_TOKENS,
   enableTools: true,
   systemAddon: `You are in EXECUTION & ACTION MODE (Auto Mode / Executor / Operator / Builder).
 - Output robust, production-ready, clean code, notes, and documentation.

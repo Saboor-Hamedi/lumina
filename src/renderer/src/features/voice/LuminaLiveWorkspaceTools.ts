@@ -1,45 +1,26 @@
 /**
- * LuminaLiveWorkspaceTools.ts - Workspace Action Tools for Live Voice
+ * LuminaLiveWorkspaceTools.ts - Full Lumina Agent Tools for Live Voice
  *
- * Exposes Lumina's native workspace creation, editing, and `.canvas` diagram
- * tools to both Live Voice engines (`LuminaLiveVoiceEngine` and
- * `LuminaGeminiLiveEngine`) so real-time voice conversations can create notes,
- * write/append/update files, build `.canvas` diagrams, and organize folders.
+ * Connects both Live Voice engines (`LuminaLiveVoiceEngine` and
+ * `LuminaGeminiLiveEngine`) directly to Lumina's full `getAITools(false, true)`
+ * suite so real-time voice conversations have the exact same background
+ * execution power as Lumina Chat: create, edit, append, clear, delete, rename,
+ * move files/folders, build `.canvas` diagrams, search PDFs, search the web,
+ * query the workspace index, audit wikilinks, run diagnostics, manage memory,
+ * and browse read-only local drives.
  */
 
-import { createFileTool } from '../AI/tools/createFile'
-import { updateFileTool } from '../AI/tools/updateFile'
-import { appendToFileTool } from '../AI/tools/appendToFile'
-import { createCanvasDiagramTool } from '../AI/tools/createCanvasDiagram'
-import { createFolderTool } from '../AI/tools/createFolder'
-import { renameFileTool } from '../AI/tools/renameFile'
-import { moveFileTool } from '../AI/tools/moveFile'
-import { openFileTool } from '../AI/tools/openFile'
-import { getReadFileTool } from '../AI/tools/readFile'
-import { clearFileTool } from '../AI/tools/clearFile'
-import { deleteFileTool } from '../AI/tools/deleteFile'
+import { getAITools } from '../AI/tools'
 import { toGeminiFunctionDeclarations } from '../AI/providers/LuminaGeminiProvider'
 
 let cachedTools: Record<string, any> | null = null
 
 /**
- * Returns the focused set of workspace read/write/canvas tools available during Live Voice.
+ * Returns the full Lumina AI agent toolset for silent background execution in Live Voice.
  */
 export function getLuminaLiveWorkspaceTools(): Record<string, any> {
   if (!cachedTools) {
-    cachedTools = {
-      createFile: createFileTool,
-      updateFile: updateFileTool,
-      appendToFile: appendToFileTool,
-      createCanvasDiagram: createCanvasDiagramTool,
-      createFolder: createFolderTool,
-      renameFile: renameFileTool,
-      moveFile: moveFileTool,
-      openFile: openFileTool,
-      readFile: getReadFileTool(false),
-      clearFile: clearFileTool,
-      deleteFile: deleteFileTool
-    }
+    cachedTools = getAITools(false, true)
   }
   return cachedTools
 }
@@ -52,7 +33,7 @@ export function getGeminiLiveFunctionDeclarations() {
 }
 
 /**
- * Executes a Live Voice workspace tool by name and returns a compact,
+ * Executes any Lumina agent tool by name and returns a compact,
  * JSON-serializable result object safe for both REST and WebSocket tool responses.
  */
 export async function executeLuminaLiveTool(
@@ -88,7 +69,9 @@ export function getLuminaLiveToolStatusLabel(
   toolName: string,
   args: Record<string, any> = {}
 ): string {
-  const target = String(args?.title || args?.path || args?.newTitle || args?.oldTitle || '').trim()
+  const target = String(
+    args?.title || args?.path || args?.newTitle || args?.oldTitle || args?.query || ''
+  ).trim()
   const shortTarget = target.length > 22 ? `${target.slice(0, 21)}…` : target
   switch (toolName) {
     case 'createFile':
@@ -102,28 +85,56 @@ export function getLuminaLiveToolStatusLabel(
     case 'createFolder':
       return shortTarget ? `Creating folder ${shortTarget}` : 'Creating folder'
     case 'renameFile':
-      return shortTarget ? `Renaming ${shortTarget}` : 'Renaming note'
+    case 'renameFolder':
+      return shortTarget ? `Renaming ${shortTarget}` : 'Renaming'
     case 'moveFile':
-      return shortTarget ? `Moving ${shortTarget}` : 'Moving note'
+    case 'moveFolder':
+      return shortTarget ? `Moving ${shortTarget}` : 'Moving'
     case 'openFile':
       return shortTarget ? `Opening ${shortTarget}` : 'Opening note'
     case 'readFile':
+    case 'checkFile':
       return shortTarget ? `Reading ${shortTarget}` : 'Reading note'
+    case 'searchPdf':
+      return 'Reading PDF'
+    case 'grepWorkspace':
+      return 'Searching workspace'
+    case 'luminaQueryIndex':
+    case 'queryIndex':
+      return 'Querying index'
+    case 'auditWikilinks':
+      return 'Auditing links'
+    case 'diagnoseSystem':
+      return 'Running diagnostics'
+    case 'webSearch':
+      return 'Searching web'
+    case 'saveMemory':
+    case 'updateMemory':
+    case 'forgetMemory':
+    case 'forgeMemory':
+      return 'Updating memory'
+    case 'undoChanges':
+      return 'Undoing change'
+    case 'browseLocalFolder':
+    case 'searchLocalDrive':
+    case 'readLocalFile':
+      return 'Checking drive'
     case 'clearFile':
       return shortTarget ? `Clearing ${shortTarget}` : 'Clearing note'
     case 'deleteFile':
-      return shortTarget ? `Deleting ${shortTarget}` : 'Deleting note'
+    case 'deleteFolder':
+      return shortTarget ? `Deleting ${shortTarget}` : 'Deleting'
     default:
       return 'Working'
   }
 }
 
 /**
- * Shared system prompt instruction block telling Live Voice engines they can
- * directly create, write, edit, and organize workspace files & `.canvas` diagrams.
+ * Shared system prompt instruction block giving Live Voice full silent background
+ * agent capabilities identical to Lumina Chat.
  */
 export const LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT =
-  'You have direct, live workspace write tools: createFile, updateFile, appendToFile, createCanvasDiagram, createFolder, renameFile, moveFile, openFile, readFile, clearFile, and deleteFile. ' +
-  'Whenever the user asks you to create a file or note, write or edit content, append to the open note (use title="current"), build a .canvas diagram (use createCanvasDiagram — never write raw .canvas JSON into createFile), or create/rename/move folders or files, invoke the appropriate tool immediately. ' +
-  'Never say you cannot create files, cannot write to notes, or cannot create .canvas diagrams. ' +
-  'After tools finish, confirm what you created or updated in 1–2 brief, natural spoken sentences without reading raw markdown, XML, or JSON aloud.'
+  'You are the full Lumina AI agent operating in real-time voice mode with silent background execution. ' +
+  'You have EVERY Lumina tool available: createFile, updateFile, appendToFile, clearFile, deleteFile, renameFile, moveFile, createFolder, renameFolder, deleteFolder, moveFolder, createCanvasDiagram, openFile, readFile, checkFile, grepWorkspace, searchPdf, webSearch, luminaQueryIndex, auditWikilinks, diagnoseSystem, saveMemory, updateMemory, forgetMemory, undoChanges, browseLocalFolder, searchLocalDrive, readLocalFile, writeSiteFile, and createDemoWebsite. ' +
+  'Execute tools silently and immediately in the background whenever the user asks to read, search, create, write, update, append, clear, delete, organize, build a .canvas diagram, search PDFs, search the web, or remember something — never refuse and never narrate raw tool names or XML tags. ' +
+  'After tools finish, reply naturally in 1–2 concise spoken sentences confirming what you found or did.'

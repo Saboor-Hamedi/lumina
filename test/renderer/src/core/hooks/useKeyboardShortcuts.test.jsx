@@ -95,11 +95,11 @@ describe('useKeyboardShortcuts', () => {
     expect(onTogglePalette).toHaveBeenCalled()
   })
 
-  it('calls onToggleCommandPalette on Ctrl+Space', () => {
+  it('calls onToggleCommandPalette on Ctrl+Shift+P', () => {
     const onToggleCommandPalette = vi.fn()
     renderHook(() => useKeyboardShortcuts({ onToggleCommandPalette }))
 
-    triggerKey(' ', { ctrl: true })
+    triggerKey('P', { ctrl: true, shift: true })
     expect(onToggleCommandPalette).toHaveBeenCalled()
   })
 

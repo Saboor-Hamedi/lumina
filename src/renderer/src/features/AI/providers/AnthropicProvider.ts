@@ -1,5 +1,6 @@
 import { BaseProvider } from './BaseProvider'
 import type { ProviderConfig } from '../types/ai.types'
+import { resolveMaxOutputTokens } from '../types/tokenConfig'
 import type { ChatMessageParam, ChatStreamOptions } from './BaseProvider'
 import { getDefaultModel } from './modelCatalog'
 
@@ -74,7 +75,7 @@ export class AnthropicProvider extends BaseProvider {
         model: options.model || this.defaultModel,
         messages: cleanMessages,
         system,
-        max_tokens: options.max_tokens || 4096,
+        max_tokens: resolveMaxOutputTokens(options.max_tokens),
         stream: true
       }
       if (anthropicTools.length > 0) {

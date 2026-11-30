@@ -424,7 +424,10 @@ export function initTauriBridge(): void {
     openPath: (filePath: string) => invoke('open_path_in_os', { path: filePath }),
     openExternal: (url: string) => invoke('open_path_in_os', { path: url }),
     openInAppBrowser: (url: string, title?: string) =>
-      invoke('open_in_app_browser', { url, title: title || null }),
+      invoke<{ x: number; y: number; width: number; height: number } | null>('open_in_app_browser', {
+        url,
+        title: title || null
+      }),
     closeInAppBrowser: () => invoke('close_in_app_browser'),
     saveDemoSite: (payload: {
       slug: string
@@ -545,6 +548,27 @@ export function initTauriBridge(): void {
       let unlisten: (() => void) | null = null
       let cancelled = false
       listen('lumina-browser:closed', () => cb())
+        .then((fn) => {
+          if (cancelled) fn()
+          else unlisten = fn
+        })
+        .catch(() => {})
+      return () => {
+        cancelled = true
+        if (unlisten) unlisten()
+      }
+    },
+    onInAppBrowserBounds: (
+      cb: (bounds: { x: number; y: number; width: number; height: number }) => void
+    ) => {
+      let unlisten: (() => void) | null = null
+      let cancelled = false
+      listen<{ x: number; y: number; width: number; height: number }>(
+        'lumina-browser:bounds',
+        (ev) => {
+          if (ev?.payload) cb(ev.payload)
+        }
+      )
         .then((fn) => {
           if (cancelled) fn()
           else unlisten = fn
@@ -1050,8 +1074,20 @@ export function initTauriBridge(): void {
       }
     },
 
-    pauseGlobalShortcuts: async () => {},
-    resumeGlobalShortcuts: async () => {},
+    pauseGlobalShortcuts: async () => {
+      try {
+        await invoke('pause_live_voice_hotkey')
+      } catch {
+        // ignore in browser mode
+      }
+    },
+    resumeGlobalShortcuts: async () => {
+      try {
+        await invoke('resume_live_voice_hotkey')
+      } catch {
+        // ignore in browser mode
+      }
+    },
     isCapsLockOn: async () => false,
     fetchLinkMetadata: (url: string) => invoke<any>('fetch_link_metadata', { url }),
     webSearch: (query: string, maxResults?: number) =>

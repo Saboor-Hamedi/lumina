@@ -20,6 +20,7 @@
  */
 
 import type { AIModeConfig } from '../../types/ai.types'
+import { resolveDeepSeekMaxTokens } from '../../types/tokenConfig'
 import type { LuminaStreamAbortController } from './luminaAndStreamHeartbeat'
 import {
   buildRealtimeDisplay,
@@ -88,12 +89,15 @@ export const runDeepSeekStream = async ({
     controller.signal.addEventListener('abort', onOuterAbort, { once: true })
   }
 
+  const dsModelId = activeModel || 'deepseek-flash'
+  const dsMaxTokens = resolveDeepSeekMaxTokens(dsModelId, modeCfg.max_tokens)
+
   let activeResult = sdk.streamText({
-    model: createDs({ apiKey })(activeModel || 'deepseek-flash'),
+    model: createDs({ apiKey })(dsModelId),
     system: systemPrompt,
     messages: finalMessages,
     temperature: modeCfg.temperature,
-    maxTokens: modeCfg.max_tokens,
+    maxTokens: dsMaxTokens,
     providerOptions: {
       deepseek: {
         thinking: { type: 'disabled' }
@@ -259,7 +263,9 @@ export const runDeepSeekStream = async ({
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(streamingToolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(streamingToolName)
       const isSiteTool =
-        streamingToolName === 'createDemoWebsite' || streamingToolName === 'writeSiteFile'
+        streamingToolName === 'createDemoWebsite' ||
+        streamingToolName === 'writeSiteFile' ||
+        streamingToolName === 'patchSiteFile'
       if (isMemoryTool) {
         timeline.push({
           type: 'memory',
@@ -323,7 +329,11 @@ export const runDeepSeekStream = async ({
         const extractedPath = pathMatch ? pathMatch[1] : ''
         const currentTarget = extractedTitle || extractedPath
 
-        if (streamingToolName === 'createDemoWebsite' || streamingToolName === 'writeSiteFile') {
+        if (
+          streamingToolName === 'createDemoWebsite' ||
+          streamingToolName === 'writeSiteFile' ||
+          streamingToolName === 'patchSiteFile'
+        ) {
           const now = Date.now()
           if (now - lastSiteProgressAt >= 250) {
             lastSiteProgressAt = now
@@ -336,7 +346,7 @@ export const runDeepSeekStream = async ({
             updateDisplay(false)
             const fileLabel = extractedPath || extractedTitle || 'website'
             onThinkingStatusUpdate(
-              `Writing ${fileLabel} (${(streamingArgsRaw.length / 1024).toFixed(1)} KB)...`
+              `${streamingToolName === 'patchSiteFile' ? 'Updating' : 'Writing'} ${fileLabel} (${(streamingArgsRaw.length / 1024).toFixed(1)} KB)...`
             )
           }
         } else if (currentTarget && currentTarget !== recordedTarget) {
@@ -366,7 +376,9 @@ export const runDeepSeekStream = async ({
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(chunk.toolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(chunk.toolName)
       const isSiteTool =
-        chunk.toolName === 'createDemoWebsite' || chunk.toolName === 'writeSiteFile'
+        chunk.toolName === 'createDemoWebsite' ||
+        chunk.toolName === 'writeSiteFile' ||
+        chunk.toolName === 'patchSiteFile'
 
       let targetSeg = timeline.slice().reverse().find(
         (s) =>
@@ -417,7 +429,9 @@ export const runDeepSeekStream = async ({
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(chunk.toolName)
       const isIndexTool = ['luminaQueryIndex', 'queryIndex'].includes(chunk.toolName)
       const isSiteTool =
-        chunk.toolName === 'createDemoWebsite' || chunk.toolName === 'writeSiteFile'
+        chunk.toolName === 'createDemoWebsite' ||
+        chunk.toolName === 'writeSiteFile' ||
+        chunk.toolName === 'patchSiteFile'
 
       let targetSeg = timeline.slice().reverse().find(
         (s) =>
@@ -510,9 +524,11 @@ export const runDeepSeekStream = async ({
           siteSeg.siteState.activeFile = ''
           siteSeg.siteState.activeBytes = 0
           siteSeg.siteState.error = undefined
-          // Keep building spinner active between incremental writeSiteFile steps until `done: true`
+          // Keep building spinner active between incremental writeSiteFile/patchSiteFile steps until `done: true`
           siteSeg.siteState.isBuilding =
-            chunk.toolName === 'writeSiteFile' ? !Boolean(res?.done) : false
+            chunk.toolName === 'writeSiteFile' || chunk.toolName === 'patchSiteFile'
+              ? !Boolean(res?.done)
+              : false
         }
         syncSiteSegmentContent(siteSeg)
         siteSeg.isExecuting = siteSeg.siteState.isBuilding
@@ -641,11 +657,11 @@ export const runDeepSeekStream = async ({
   if (skippedThinking && !hasAnswerText && !controller.signal.aborted && innerAbort.signal.aborted) {
     isParsingModelThink = false
     activeResult = sdk.streamText({
-      model: createDs({ apiKey })(activeModel || 'deepseek-flash'),
+      model: createDs({ apiKey })(dsModelId),
       system: `${systemPrompt}\n\n[User skipped reasoning — respond directly and concisely without <think> blocks.]`,
       messages: finalMessages,
       temperature: modeCfg.temperature,
-      maxTokens: modeCfg.max_tokens,
+      maxTokens: dsMaxTokens,
       providerOptions: {
         deepseek: {
           thinking: { type: 'disabled' }

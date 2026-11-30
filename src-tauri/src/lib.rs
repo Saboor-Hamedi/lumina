@@ -12,6 +12,18 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
         .on_window_event(|window, event| {
+            if window.label() == "main" {
+                use tauri::Manager;
+                match event {
+                    tauri::WindowEvent::Focused(true) => {
+                        commands::sync_in_app_browser_with_main(window.app_handle(), true);
+                    }
+                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                        commands::sync_in_app_browser_with_main(window.app_handle(), false);
+                    }
+                    _ => {}
+                }
+            }
             #[cfg(target_os = "windows")]
             if let tauri::WindowEvent::Focused(focused) = event {
                 use std::sync::atomic::Ordering;
@@ -101,6 +113,7 @@ pub fn run() {
                 }
             }
             commands::start_workspace_watcher(app.handle().clone());
+            commands::start_live_voice_hotkey(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -194,7 +207,11 @@ pub fn run() {
             metadata_clear_note,
             metadata_reorder,
             metadata_get_layout,
-            metadata_set_layout
+            metadata_set_layout,
+            toggle_live_voice_window,
+            hide_live_voice_window,
+            pause_live_voice_hotkey,
+            resume_live_voice_hotkey
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

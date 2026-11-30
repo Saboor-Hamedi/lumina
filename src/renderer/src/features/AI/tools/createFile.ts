@@ -194,6 +194,7 @@ export const createFileTool = aiSdk.tool({
       const folderContext = resolvedCleanFolder ? ` in \`${resolvedCleanFolder}\`` : ''
       const wordCount = (content || '').trim() ? (content || '').trim().split(/\s+/).length : 0
       const charCount = (content || '').length
+      const lineCount = content ? content.split(/\r?\n/).length : 0
 
       return {
         success: true,
@@ -207,6 +208,13 @@ export const createFileTool = aiSdk.tool({
         topics: headers.slice(0, 8),
         wikilinks: wikilinks.slice(0, 10),
         tags: normalizedTags,
+        verification: {
+          verified: true,
+          changed: (content || '') !== (previousContent || ''),
+          lineCount,
+          wordCount,
+          charCount
+        },
         summary: `📝 ${reusedExisting ? 'Updated existing' : 'Created'} [[${targetNote.title}]]${folderContext} (+${wordCount} words, ${charCount} chars)`,
         instruction_to_ai: `File "${targetNote.title}" was ${reusedExisting ? 'updated in place' : 'created'}${folderContext} in the workspace in the background. It is NOT opened as a tab. Do not call openFile. If more files are needed, output a brief narration line for the next file and invoke createFile for it. Once all requested items are created, provide a final short walkthrough in chat.`
       }

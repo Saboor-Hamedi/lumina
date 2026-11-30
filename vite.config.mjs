@@ -5,6 +5,8 @@ import { visualizer } from 'rollup-plugin-visualizer'
 
 export default defineConfig(({ mode }) => ({
   root: resolve('src/renderer'),
+  envDir: resolve('.'),
+  envPrefix: ['VITE_', 'MAX_TOKEN'],
   base: './',
   worker: {
     format: 'es'

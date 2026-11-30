@@ -5,6 +5,43 @@
  * so typing in the Editor stays buttery 60fps across all 50 Lumina themes.
  */
 
+/* Standalone OS-level floating Live Voice window (transparent, always-on-top) */
+html.lumina-live-window-mode,
+body.lumina-live-window-mode,
+body.lumina-live-window-mode #root {
+  background: transparent !important;
+  background-color: transparent !important;
+  overflow: hidden !important;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+}
+
+body.lumina-live-window-mode #screen-loader {
+  display: none !important;
+}
+
+.lumina-live-standalone-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 12px 10px;
+  box-sizing: border-box;
+  background: transparent;
+}
+
+.lumina-live-stage-root.is-standalone {
+  position: relative;
+  top: auto;
+  right: auto;
+  left: auto;
+  z-index: 1;
+}
+
 /* Composer & Editor icon button right alongside the Mic button */
 .lumina-live-trigger-btn.is-live {
   background: var(--accent-soft) !important;
@@ -16,27 +53,64 @@
   background: color-mix(in srgb, var(--text-accent) 22%, transparent) !important;
 }
 
-/* Right-aligned floating stage confined to the active Editor pane */
+/* Floating stage confined inside the active Editor pane (absolute) or viewport fallback (fixed) */
 .lumina-live-stage-root {
   position: fixed;
   z-index: 99990;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 7px;
+  align-items: center;
+  gap: 10px;
   pointer-events: none;
   user-select: none;
   font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif);
 }
 
-/* Clickable compact orb wrapper with gentle weightless float */
+/* Locked-geometry top row: zero horizontal/vertical shake during status or button changes */
+.lumina-live-head-row {
+  display: grid;
+  grid-template-columns: 38px 136px 38px;
+  align-items: start;
+  justify-items: center;
+  gap: 8px;
+  min-height: 158px;
+  pointer-events: none;
+}
+
+.lumina-live-head-spacer {
+  width: 38px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.lumina-live-orb-column {
+  width: 136px;
+  padding-top: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.lumina-live-stage-root.is-in-pane {
+  position: absolute;
+  z-index: 45;
+}
+
+.lumina-live-stage-root.is-dragging {
+  cursor: grabbing;
+}
+
+/* Clickable + draggable compact orb wrapper with gentle weightless float */
 .lumina-live-orb-trigger {
   pointer-events: auto;
   border: none;
   background: transparent;
   padding: 0;
   margin: 0;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   outline: none;
   border-radius: 999px;
   display: inline-flex;
@@ -44,6 +118,11 @@
   justify-content: center;
   animation: luminaOrbFloat 4.2s ease-in-out infinite;
   will-change: transform;
+}
+
+.lumina-live-stage-root.is-dragging .lumina-live-orb-trigger {
+  cursor: grabbing;
+  animation-play-state: paused;
 }
 
 .lumina-live-stage-root.is-muted .lumina-live-orb-trigger {
@@ -286,22 +365,53 @@
 .lumina-live-status-time {
   font-size: 10px;
   font-family: var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
   color: var(--ink-3, var(--text-faint));
 }
 
-/* ── Compact All-Icon Borderless Floating Pill Dock ────────────────────────── */
+/* ── Compact All-Icon Vertical Pill Rail ──────────────────────────────────── */
 
 .lumina-live-floating-dock {
   pointer-events: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   padding: 4px 6px;
   border-radius: 999px;
-  border: none;
-  background: color-mix(in srgb, var(--surface-3, var(--bg-panel)) 92%, transparent);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-3, var(--bg-panel));
   box-shadow: var(--elev-dialog);
+}
+
+.lumina-live-floating-dock.is-vertical {
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 4px;
+  border-radius: 999px;
+}
+
+.lumina-live-drag-grip {
+  width: 26px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3, var(--text-faint));
+  cursor: grab;
+  touch-action: none;
+  transition: color 110ms ease, background 110ms ease;
+}
+
+.lumina-live-drag-grip:hover {
+  color: var(--ink-1, var(--text-main));
+  background: color-mix(in srgb, var(--ink-1, var(--text-main)) 8%, transparent);
+}
+
+.lumina-live-stage-root.is-dragging .lumina-live-drag-grip {
+  cursor: grabbing;
 }
 
 .lumina-live-round-btn {
@@ -345,26 +455,33 @@
   color: #ffffff;
 }
 
-/* ── Sleek Editorial Floating Captions ─────────────────────────────────────── */
+/* ── Minimal Editorial Floating Transcript (No Header, No Message Bubbles) ─── */
 
 .lumina-live-transcript-card {
   pointer-events: auto;
   position: relative;
-  border-radius: 16px;
+  border-radius: 14px;
   border: none;
-  background: color-mix(in srgb, var(--surface-3, var(--bg-panel)) 92%, transparent);
+  background: color-mix(in srgb, var(--surface-2, var(--bg-panel)) 88%, transparent);
   box-shadow: var(--elev-dialog);
-  padding: 10px 12px;
+  padding: 10px 14px 8px;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.lumina-live-transcript-footer {
+.lumina-live-transcript-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
-  padding-top: 6px;
-  margin-top: 4px;
+  gap: 2px;
+  opacity: 0.45;
+  transition: opacity 140ms ease;
+}
+
+.lumina-live-transcript-card:hover .lumina-live-transcript-actions {
+  opacity: 1;
 }
 
 .lumina-live-mini-btn {
@@ -393,13 +510,17 @@
 }
 
 .lumina-live-transcript-scroll {
-  max-height: 176px;
+  max-height: 210px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-right: 2px;
+  gap: 10px;
   user-select: text;
+  scrollbar-width: none;
+}
+
+.lumina-live-transcript-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .lumina-live-transcript-empty {
@@ -409,20 +530,50 @@
   padding: 4px 2px;
 }
 
+.lumina-live-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lumina-live-turn.is-user {
+  align-items: flex-end;
+}
+
+.lumina-live-turn.is-assistant {
+  align-items: flex-start;
+}
+
+.lumina-live-turn-speaker {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3, var(--text-faint));
+}
+
+.lumina-live-turn-speaker.is-assistant {
+  color: var(--text-accent);
+}
+
 .lumina-live-caption {
-  font-size: 12px;
-  line-height: 1.48;
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
   word-break: break-word;
+  background: transparent;
+  border: none;
+  padding: 0;
 }
 
 .lumina-live-caption.is-user {
   color: var(--ink-2, var(--text-muted));
   text-align: right;
-  padding-left: 16px;
+  max-width: 92%;
 }
 
 .lumina-live-caption.is-assistant {
   color: var(--ink-1, var(--text-main));
-  padding-left: 9px;
-  border-left: 2px solid color-mix(in srgb, var(--text-accent) 65%, transparent);
+  text-align: left;
+  max-width: 100%;
 }

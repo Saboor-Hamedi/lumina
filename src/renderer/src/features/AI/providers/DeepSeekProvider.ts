@@ -1,5 +1,6 @@
 import { BaseProvider } from './BaseProvider'
 import type { ProviderConfig } from '../types/ai.types'
+import { resolveDeepSeekMaxTokens } from '../types/tokenConfig'
 import { getDefaultModel } from './modelCatalog'
 import type { ChatMessageParam, ChatStreamOptions } from './BaseProvider'
 
@@ -65,11 +66,12 @@ export class DeepSeekProvider extends BaseProvider {
     const maxSteps = 8
 
     for (let step = 0; step < maxSteps; step++) {
+      const modelId = options.model || this.defaultModel
       const bodyPayload: Record<string, any> = {
-        model: options.model || this.defaultModel,
+        model: modelId,
         messages: conversation,
         temperature: options.temperature ?? 0.7,
-        max_tokens: options.max_tokens || 4096,
+        max_tokens: resolveDeepSeekMaxTokens(modelId, options.max_tokens),
         thinking: { type: 'disabled' },
         stream: true
       }

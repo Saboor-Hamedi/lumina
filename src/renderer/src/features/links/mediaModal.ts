@@ -63,6 +63,17 @@ export function openInLuminaBrowser(url: string, title?: string): void {
 
   let closed = false
   let unlistenNative: (() => void) | null = null
+  let unlistenBounds: (() => void) | null = null
+
+  const applyFrameBounds = (bounds?: { x: number; y: number; width: number; height: number } | null) => {
+    if (!bounds || typeof bounds.x !== 'number' || typeof bounds.width !== 'number') return
+    frame.style.position = 'fixed'
+    frame.style.left = `${Math.round(bounds.x)}px`
+    frame.style.top = `${Math.round(bounds.y)}px`
+    frame.style.width = `${Math.round(bounds.width)}px`
+    frame.style.height = `${Math.round(bounds.height)}px`
+    frame.style.transform = 'none'
+  }
 
   const close = (fromNative = false) => {
     if (closed) return
@@ -71,6 +82,10 @@ export function openInLuminaBrowser(url: string, title?: string): void {
     if (unlistenNative) {
       unlistenNative()
       unlistenNative = null
+    }
+    if (unlistenBounds) {
+      unlistenBounds()
+      unlistenBounds = null
     }
     window.removeEventListener('keydown', onKeyDown, true)
     window.removeEventListener('close-lightbox', closeModal)
@@ -121,13 +136,20 @@ export function openInLuminaBrowser(url: string, title?: string): void {
   if (typeof api.onInAppBrowserClosed === 'function') {
     unlistenNative = api.onInAppBrowserClosed(() => close(true))
   }
+  if (typeof api.onInAppBrowserBounds === 'function') {
+    unlistenBounds = api.onInAppBrowserBounds((bounds: any) => applyFrameBounds(bounds))
+  }
 
   requestAnimationFrame(() => overlay.classList.add('show'))
 
-  Promise.resolve(api.openInAppBrowser(url, title)).catch(() => {
-    close(true)
-    if (!openWebModal(url, title)) openExternalUrl(url)
-  })
+  Promise.resolve(api.openInAppBrowser(url, title))
+    .then((bounds: any) => {
+      if (!closed && bounds) applyFrameBounds(bounds)
+    })
+    .catch(() => {
+      close(true)
+      if (!openWebModal(url, title)) openExternalUrl(url)
+    })
 }
 
 function mountModalOverlay(

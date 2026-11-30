@@ -15,12 +15,22 @@ import {
   isVirtualTabId,
   type WorkspaceNote
 } from '../../core/store/workspaceStore'
+import {
+  formatPdfHitsForPrompt,
+  isPdfSnippetOrPath,
+  resolvePdfRelativePath,
+  searchPdfIndex
+} from '../media/pdf'
 
-const ACTIVE_NOTE_MAX_CHARS = 3600
-const OPEN_TAB_PREVIEW_CHARS = 360
-const MATCHED_NOTE_MAX_CHARS = 1200
-const MAX_CATALOG_NOTES = 70
-const MAX_FOLDERS = 30
+const ACTIVE_NOTE_MAX_CHARS = 1400
+const MATCHED_NOTE_MAX_CHARS = 600
+const MAX_CATALOG_NOTES = 25
+const MAX_FOLDERS = 16
+const PDF_LIVE_HIT_LIMIT = 3
+const PDF_LIVE_HIT_MAX_CHARS = 450
+
+const CASUAL_CHITCHAT_RE =
+  /^(?:hi|hey|hello|yo|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you|ok(?:ay)?|got\s+it|cool|nice|great|awesome|sure|yes|no|bye|goodbye|see\s+you)[\s!.,?]*$/i
 
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'that', 'this', 'from', 'have', 'what', 'about',
@@ -100,7 +110,7 @@ function findMatchingNotes(
 
   scored.sort((a, b) => b.score - a.score)
 
-  return scored.slice(0, 2).map(({ note, content }) => {
+  return scored.slice(0, 1).map(({ note, content }) => {
     // Center excerpt around the first matching keyword if possible
     const lower = content.toLowerCase()
     let startIdx = 0
@@ -129,47 +139,66 @@ export function buildLuminaLiveWorkspaceContext(userQuery?: string): string {
   const drafts = ws.drafts || {}
   const activeNote = resolveActiveNote()
 
+  // Fast ultra-low-token path for casual greetings/acks (saves ~95% context tokens)
+  if (userQuery && CASUAL_CHITCHAT_RE.test(userQuery.trim())) {
+    const activeLabel = activeNote ? ` | Active: "${getNoteDisplayPath(activeNote)}"` : ''
+    return `WORKSPACE: ${notes.length} notes, ${folders.length} folders${activeLabel}`
+  }
+
   const sections: string[] = []
 
   // 1. High-level workspace overview
   const folderList = folders.slice(0, MAX_FOLDERS).join(', ')
   sections.push(
-    `LUMINA WORKSPACE OVERVIEW: ${notes.length} notes across ${folders.length} folders.` +
-      (folderList ? `\nFolders: ${folderList}` : '')
+    `WORKSPACE: ${notes.length} notes, ${folders.length} folders` +
+      (folderList ? ` (${folderList})` : '')
   )
 
-  // 2. Currently open / active note (with live unsaved edits)
-  if (activeNote) {
+  // 2. Currently open / active note (with live unsaved edits; keyword-windowed if long)
+  if (activeNote && !isPdfSnippetOrPath(activeNote)) {
     const body = getLiveNoteContent(activeNote, drafts)
-    const trimmedBody =
-      body.length > ACTIVE_NOTE_MAX_CHARS
-        ? `${body.slice(0, ACTIVE_NOTE_MAX_CHARS)}\n…[truncated, ${body.length} chars total]`
-        : body || '(empty note)'
+    let trimmedBody = body || '(empty note)'
+    if (body.length > ACTIVE_NOTE_MAX_CHARS) {
+      let startIdx = 0
+      if (userQuery) {
+        const lower = body.toLowerCase()
+        for (const kw of extractQueryKeywords(userQuery)) {
+          const pos = lower.indexOf(kw)
+          if (pos > 240) {
+            startIdx = Math.max(0, pos - 240)
+            break
+          }
+        }
+      }
+      const prefix = startIdx > 0 ? '…' : ''
+      const suffix =
+        startIdx + ACTIVE_NOTE_MAX_CHARS < body.length
+          ? `\n…[truncated, ${body.length} chars total]`
+          : ''
+      trimmedBody = `${prefix}${body.slice(startIdx, startIdx + ACTIVE_NOTE_MAX_CHARS)}${suffix}`
+    }
     const tags = activeNote.tags ? ` | Tags: ${activeNote.tags}` : ''
     sections.push(
-      `CURRENTLY OPEN NOTE: "${getNoteDisplayPath(activeNote)}"${tags}\n---\n${trimmedBody}\n---`
+      `OPEN NOTE: "${getNoteDisplayPath(activeNote)}"${tags}\n---\n${trimmedBody}\n---`
     )
+  } else if (activeNote && isPdfSnippetOrPath(activeNote)) {
+    sections.push(`OPEN PDF: "${getNoteDisplayPath(activeNote)}"`)
   } else {
-    sections.push('CURRENTLY OPEN NOTE: None (user is on Lumina Chat or Graph view).')
+    sections.push('OPEN NOTE: None')
   }
 
-  // 3. Other open tabs (compact previews)
+  // 3. Other open tab titles only (zero body tokens)
   const openTabIds = (ws.openTabs || []).filter(
     (id) => !isVirtualTabId(id) && id !== activeNote?.id
   )
   if (openTabIds.length > 0) {
-    const tabSnippets = openTabIds
-      .slice(0, 3)
+    const tabTitles = openTabIds
+      .slice(0, 6)
       .map((id) => notes.find((n) => n.id === id))
       .filter((n): n is WorkspaceNote => Boolean(n))
-      .map((n) => {
-        const preview = getLiveNoteContent(n, drafts)
-          .replace(/\s+/g, ' ')
-          .slice(0, OPEN_TAB_PREVIEW_CHARS)
-        return `- ${getNoteDisplayPath(n)}${preview ? `: ${preview}` : ''}`
-      })
-    if (tabSnippets.length > 0) {
-      sections.push(`OTHER OPEN TABS:\n${tabSnippets.join('\n')}`)
+      .map((n) => getNoteDisplayPath(n))
+    if (tabTitles.length > 0) {
+      sections.push(`OTHER OPEN TABS: ${tabTitles.join(', ')}`)
     }
   }
 
@@ -199,4 +228,143 @@ export function buildLuminaLiveWorkspaceContext(userQuery?: string): string {
   }
 
   return sections.join('\n\n')
+}
+
+/**
+ * Builds a compact snapshot of the currently active editor note for silent
+ * mid-session context updates (e.g., when switching tabs during Gemini Live).
+ */
+export function buildLuminaLiveActiveNoteSnapshot(): {
+  noteId: string
+  text: string
+} | null {
+  const ws = useWorkspaceStore.getState()
+  const activeNote = resolveActiveNote()
+  if (!activeNote) return null
+
+  const drafts = ws.drafts || {}
+  const content = getLiveNoteContent(activeNote, drafts)
+  const trimmed =
+    content.length > ACTIVE_NOTE_MAX_CHARS
+      ? `${content.slice(0, ACTIVE_NOTE_MAX_CHARS)}\n…[truncated]`
+      : content
+  const path = getNoteDisplayPath(activeNote)
+  const tags = activeNote.tags ? ` | Tags: ${activeNote.tags}` : ''
+
+  return {
+    noteId: activeNote.id,
+    text:
+      `[Silent Workspace Context Update — do not reply until the user speaks]\n` +
+      `The user just switched to note: "${path}"${tags}.\n` +
+      `Current content:\n${trimmed || '(empty note)'}`
+  }
+}
+
+async function fetchPdfExcerptsForLive(
+  note: WorkspaceNote,
+  userQuery?: string,
+  limit: number = PDF_LIVE_HIT_LIMIT
+): Promise<string> {
+  const relPath = resolvePdfRelativePath(note)
+  if (!relPath) return ''
+  const query = (userQuery || '').trim() || note.title || 'summary overview introduction abstract'
+  try {
+    let hits = await searchPdfIndex(query, { relativePath: relPath, limit })
+    if (hits.length === 0 && query !== 'summary overview introduction abstract') {
+      hits = await searchPdfIndex('summary overview introduction abstract', {
+        relativePath: relPath,
+        limit
+      })
+    }
+    return formatPdfHitsForPrompt(hits, PDF_LIVE_HIT_MAX_CHARS)
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * Async workspace context builder for Live Voice that ALSO extracts token-budgeted
+ * page-cited content (`[p. X]`) from the currently open PDF or query-matched PDFs.
+ */
+export async function buildLuminaLiveWorkspaceContextAsync(userQuery?: string): Promise<string> {
+  const baseContext = buildLuminaLiveWorkspaceContext(userQuery)
+  if (userQuery && CASUAL_CHITCHAT_RE.test(userQuery.trim())) {
+    return baseContext
+  }
+
+  const ws = useWorkspaceStore.getState()
+  const notes = ws.notes || []
+  const activeNote = resolveActiveNote()
+
+  const pdfBlocks: string[] = []
+
+  // 1. Currently open PDF document — inject top 3 compact page excerpts (~1350 chars max)
+  if (activeNote && isPdfSnippetOrPath(activeNote)) {
+    const excerpts = await fetchPdfExcerptsForLive(activeNote, userQuery, PDF_LIVE_HIT_LIMIT)
+    const path = getNoteDisplayPath(activeNote)
+    pdfBlocks.push(
+      excerpts
+        ? `OPEN PDF EXCERPTS ("${path}"):\n${excerpts}\n(Cite page numbers as "page X" when speaking.)`
+        : `OPEN PDF ("${path}"): No extractable text indexed yet.`
+    )
+  }
+
+  // 2. If user explicitly asked about another PDF in the workspace, pull top 2 excerpts
+  if (userQuery && userQuery.trim().length > 2) {
+    const qLower = userQuery.toLowerCase()
+    const pdfNotes = notes.filter(
+      (n) => isPdfSnippetOrPath(n) && (!activeNote || n.id !== activeNote.id)
+    )
+    const mentionedPdf = pdfNotes.find((n) => {
+      const base = (n.title || n.fileName || '').replace(/\.pdf$/i, '').toLowerCase()
+      return base.length >= 3 && qLower.includes(base)
+    })
+    if (mentionedPdf) {
+      const excerpts = await fetchPdfExcerptsForLive(mentionedPdf, userQuery, 2)
+      if (excerpts) {
+        pdfBlocks.push(`MATCHED PDF ("${getNoteDisplayPath(mentionedPdf)}"):\n${excerpts}`)
+      }
+    } else if (/\bpdf\b|paper|document|page/i.test(qLower) && pdfNotes.length > 0 && !(activeNote && isPdfSnippetOrPath(activeNote))) {
+      try {
+        const hits = await searchPdfIndex(userQuery.trim(), { limit: 2 })
+        const formatted = formatPdfHitsForPrompt(hits, PDF_LIVE_HIT_MAX_CHARS)
+        if (formatted) {
+          pdfBlocks.push(`RELEVANT PDF EXCERPTS:\n${formatted}`)
+        }
+      } catch {
+        // ignore search errors
+      }
+    }
+  }
+
+  if (pdfBlocks.length === 0) return baseContext
+  return baseContext ? `${baseContext}\n\n${pdfBlocks.join('\n\n')}` : pdfBlocks.join('\n\n')
+}
+
+/**
+ * Async version of `buildLuminaLiveActiveNoteSnapshot` that reads real PDF
+ * page excerpts when the user switches to a PDF tab mid-session.
+ */
+export async function buildLuminaLiveActiveNoteSnapshotAsync(): Promise<{
+  noteId: string
+  text: string
+} | null> {
+  const activeNote = resolveActiveNote()
+  if (!activeNote) return null
+
+  if (isPdfSnippetOrPath(activeNote)) {
+    const path = getNoteDisplayPath(activeNote)
+    const excerpts = await fetchPdfExcerptsForLive(activeNote, undefined, 8)
+    return {
+      noteId: activeNote.id,
+      text:
+        `[Silent Workspace Context Update — do not reply until the user speaks]\n` +
+        `The user just switched to PDF document: "${path}".\n` +
+        (excerpts
+          ? `Extracted PDF pages:\n${excerpts}`
+          : 'No extractable text indexed yet for this PDF.')
+    }
+  }
+
+  return buildLuminaLiveActiveNoteSnapshot()
 }

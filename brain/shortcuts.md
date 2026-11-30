@@ -90,6 +90,7 @@ All formatting shortcuts work in the Editor (and inline marks also work inside t
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl + Shift + \` | Open Lumina AI chat |
+| `Shift + Alt + L` | Toggle Real-Time Live Voice |
 | `Shift + Alt + V` | Start voice dictation (`Enter` to transcribe, `Esc` to cancel) |
 | `Ctrl + K` | Open Inline AI at cursor |
 | `Ctrl + T` | Open theme picker |

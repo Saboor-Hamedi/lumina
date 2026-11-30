@@ -59,6 +59,124 @@ export const LUMINA_PATTERNS = {
 
 const MIN_FIRST_CLAUSE_CHARS = 12
 const MAX_SPEECH_CHUNK_CHARS = 200
+const CJK_CHARS_GLOBAL_RE = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/g
+const ANY_XML_TAG_RE = /<\/?[a-zA-Z_][a-zA-Z0-9_:-]*[^>]*>/g
+const TRAILING_OPEN_TAG_RE = /<\/?[a-zA-Z_][a-zA-Z0-9_:-]*[^>]*$/
+
+const ONES = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
+  'seventeen', 'eighteen', 'nineteen'
+]
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+const ORDINALS: Record<number, string> = {
+  1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth',
+  6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth',
+  11: 'eleventh', 12: 'twelfth', 13: 'thirteenth', 14: 'fourteenth', 15: 'fifteenth',
+  16: 'sixteenth', 17: 'seventeenth', 18: 'eighteenth', 19: 'nineteenth', 20: 'twentieth',
+  30: 'thirtieth'
+}
+
+function intToEnglishWords(n: number): string {
+  if (!Number.isFinite(n) || n < 0) return String(n)
+  if (n < 20) return ONES[n]
+  if (n < 100) {
+    const t = Math.floor(n / 10)
+    const r = n % 10
+    return r ? `${TENS[t]} ${ONES[r]}` : TENS[t]
+  }
+  if (n < 1000) {
+    const h = Math.floor(n / 100)
+    const r = n % 100
+    return r ? `${ONES[h]} hundred ${intToEnglishWords(r)}` : `${ONES[h]} hundred`
+  }
+  if (n < 1_000_000) {
+    // Natural spoken years like 1998 or 2026
+    if (n >= 1900 && n <= 2099 && n % 100 !== 0) {
+      const hi = Math.floor(n / 100)
+      const lo = n % 100
+      return `${intToEnglishWords(hi)} ${lo < 10 ? `oh ${ONES[lo]}` : intToEnglishWords(lo)}`
+    }
+    const th = Math.floor(n / 1000)
+    const r = n % 1000
+    return r ? `${intToEnglishWords(th)} thousand ${intToEnglishWords(r)}` : `${intToEnglishWords(th)} thousand`
+  }
+  return String(n)
+}
+
+function ordinalToEnglishWords(n: number): string {
+  if (ORDINALS[n]) return ORDINALS[n]
+  if (n > 20 && n < 100) {
+    const t = Math.floor(n / 10) * 10
+    const r = n % 10
+    if (r && ORDINALS[r]) return `${TENS[Math.floor(n / 10)]} ${ORDINALS[r]}`
+  }
+  return intToEnglishWords(n)
+}
+
+/**
+ * Converts citations (`[p. 4]`, `§2`), file paths, acronyms, symbols, ordinals,
+ * percentages, decimals, and numbers into pure ASCII spoken English words when
+ * text is predominantly non-CJK so bilingual neural TTS voices (DeepSeek Stella/Tide)
+ * never switch to Chinese when reading search results, references, or filenames.
+ */
+export function normalizeEnglishNumbersForSpeech(text: string): string {
+  if (!text) return text
+  const cjkMatches = text.match(CJK_CHARS_GLOBAL_RE)
+  if (cjkMatches && cjkMatches.length >= 3) return text
+
+  return text
+    // Strip any stray 1-2 CJK characters that leaked into an English reply
+    .replace(CJK_CHARS_GLOBAL_RE, ' ')
+    // Normalize full-width CJK punctuation & typographic dashes/ellipsis to plain ASCII
+    .replace(/[，、]/g, ', ')
+    .replace(/[。]/g, '. ')
+    .replace(/[：]/g, ': ')
+    .replace(/[；]/g, '; ')
+    .replace(/[—–]/g, ', ')
+    .replace(/…/g, '. ')
+    .replace(/[“”„«»「」『』《》]/g, '')
+    .replace(/[‘’]/g, "'")
+    .replace(/[（【\[\]()]/g, ' ')
+    .replace(/[）】]/g, ' ')
+    // Wikilinks: [[Folder/Title|Alias]] -> Alias, [[Title]] -> Title
+    .replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, '$1')
+    // Humanize file paths & extensions (e.g. docs/paper.pdf -> paper, auth.canvas -> auth canvas)
+    .replace(/\b(?:[a-zA-Z0-9_-]+\/)+([a-zA-Z0-9 _-]+)\.(?:md|txt|json|ts|tsx|js|jsx|py|rs|csv)\b/gi, '$1')
+    .replace(/\b([a-zA-Z0-9 _-]+)\.canvas\b/gi, '$1 canvas')
+    .replace(/\b([a-zA-Z0-9 _-]+)\.pdf\b/gi, '$1 P D F')
+    .replace(/\b([a-zA-Z0-9 _-]+)\.(?:md|txt|json|ts|tsx|js|jsx|py|rs|csv)\b/gi, '$1')
+    // Page citations: p. 4-6, p. 4, pages 2-5
+    .replace(/\bp{1,2}\.?\s*(\d+)\s*-\s*(\d+)\b/gi, (_, a, b) =>
+      `pages ${intToEnglishWords(Number(a))} to ${intToEnglishWords(Number(b))}`
+    )
+    .replace(/\bp\.\s*(\d+)\b/gi, (_, a) => `page ${intToEnglishWords(Number(a))}`)
+    .replace(/§\s*(\d+(?:\.\d+)?)/g, (_, num) => `section ${num}`)
+    // Common abbreviations & acronyms that can trigger Chinese fallback in bilingual TTS
+    .replace(/\be\.g\.\b/gi, 'for example')
+    .replace(/\bi\.e\.\b/gi, 'that is')
+    .replace(/\bvs\.?\b/gi, 'versus')
+    .replace(/\bPDFs?\b/g, (m) => (m.endsWith('s') ? 'P D Fs' : 'P D F'))
+    .replace(/\bAPIs?\b/g, (m) => (m.endsWith('s') ? 'A P Is' : 'A P I'))
+    .replace(/\bURLs?\b/g, (m) => (m.endsWith('s') ? 'U R Ls' : 'U R L'))
+    .replace(/\bUI\b/g, 'U I')
+    .replace(/\bAI\b/g, 'A I')
+    // Ordinals: 1st, 2nd, 3rd, 4th
+    .replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/gi, (_, a) => ordinalToEnglishWords(Number(a)))
+    // Percentages: 42% -> forty two percent
+    .replace(/\b(\d{1,6})%/g, (_, a) => `${intToEnglishWords(Number(a))} percent`)
+    // Multi-part dotted numbers (e.g. 3.1.0 or 2.4)
+    .replace(/\b(\d{1,4})\.(\d{1,4})(?:\.(\d{1,4}))?\b/g, (_, a, b, c) => {
+      const head = `${intToEnglishWords(Number(a))} point ${b.split('').map((d: string) => ONES[Number(d)]).join(' ')}`
+      return c !== undefined
+        ? `${head} point ${c.split('').map((d: string) => ONES[Number(d)]).join(' ')}`
+        : head
+    })
+    // Remaining standalone integers (0..999999)
+    .replace(/\b(\d{1,6})\b/g, (_, a) => intToEnglishWords(Number(a)))
+    // Strip remaining non-speech symbols (slashes, underscores, bullets, arrows, hashes)
+    .replace(/[_/\\•→←↔#{}<>]/g, ' ')
+}
 
 /**
  * Trims whitespace and accidental surrounding quotes from an API key.
@@ -123,7 +241,9 @@ export function sanitizeTextForSpeech(raw: string, isFinal: boolean): string {
     if (unclosedFence !== -1) text = text.slice(0, unclosedFence)
   }
 
-  return text
+  const cleaned = text
+    .replace(ANY_XML_TAG_RE, ' ')
+    .replace(TRAILING_OPEN_TAG_RE, '')
     .replace(LUMINA_PATTERNS.markdownImage, ' ')
     .replace(LUMINA_PATTERNS.markdownLink, '$1')
     .replace(LUMINA_PATTERNS.bareUrl, ' ')
@@ -134,6 +254,8 @@ export function sanitizeTextForSpeech(raw: string, isFinal: boolean): string {
     .replace(LUMINA_PATTERNS.markdownOrderedList, '')
     .replace(LUMINA_PATTERNS.markdownEmphasis, '')
     .replace(LUMINA_PATTERNS.tablePipe, ' ')
+
+  return normalizeEnglishNumbersForSpeech(cleaned)
     .replace(LUMINA_PATTERNS.extraHorizontalSpaces, ' ')
     .replace(LUMINA_PATTERNS.extraNewlines, '\n\n')
     .trim()

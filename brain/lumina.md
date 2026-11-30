@@ -49,11 +49,10 @@ Unlike generic AI tools that forget who you are every time you start a new conve
 
 ---
 
-### 🎙️ Speak Your Mind with Voice Dictation
+### 🎙️ Speak Your Mind with Voice Dictation & Live Voice
 When your thoughts are racing faster than your fingers can type, let your voice take the lead:
-- Press `Shift + Alt + V` to toggle dictation.
-- Speak naturally—Lumina transcribes your voice directly into text right inside your note.
-- Your voice processing is completely private and happens on your own computer.
+- **Voice Dictation (`Shift + Alt + V`):** Speak naturally—Lumina transcribes your voice directly into text inside your note or composer.
+- **Real-Time Live Voice (`Shift + Alt + L`):** Start a hands-free, two-way voice conversation right beside your open note. Lumina sees your workspace and active draft in real time and can create notes, update sections, or build `.canvas` diagrams on the spot.
 
 ---
 

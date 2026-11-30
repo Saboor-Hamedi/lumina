@@ -1,11 +1,12 @@
 import type { AIModeConfig } from '../types/ai.types'
+import { MAX_OUTPUT_TOKENS } from '../types/tokenConfig'
 
 export const luminaCreativeMode: AIModeConfig = {
   id: 'Creative',
   name: 'Creative',
   description: 'Vivid storytelling, expressive writing, rich analogies, and inventive ideation.',
   temperature: 0.9,
-  max_tokens: 8192,
+  max_tokens: MAX_OUTPUT_TOKENS,
   enableTools: true,
   systemAddon: `You are in CREATIVE MODE.
 Your primary role is imaginative writing, engaging storytelling, vivid metaphors, inventive ideation, and crafting compelling narratives.

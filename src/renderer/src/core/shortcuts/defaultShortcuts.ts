@@ -5,7 +5,7 @@ export type ShortcutItem = DisplayShortcutItem
 
 export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   // General
-  { id: 'spotlight', label: 'Spotlight (Internal & Global)', defaultKey: 'Ctrl + Space', category: 'General', isGlobal: true },
+  { id: 'spotlight', label: 'Floating Live Voice (Global)', defaultKey: 'Ctrl + Space', category: 'General', isGlobal: true },
   { id: 'commandPalette', label: 'Command Palette', defaultKey: 'Ctrl + Shift + P', category: 'General' },
   { id: 'settings', label: 'Settings', defaultKey: 'Ctrl + ,', category: 'General' },
   { id: 'shortcuts', label: 'Keyboard Shortcuts', defaultKey: 'Ctrl + /', category: 'General' },
@@ -15,7 +15,7 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'aiChat', label: 'AI Chat', defaultKey: 'Ctrl + Shift + \\', category: 'General' },
   { id: 'canvasDrawer', label: 'Spatial Canvas', defaultKey: 'Ctrl + Shift + ;', category: 'General' },
   { id: 'voiceDictation', label: 'Voice Dictation', defaultKey: 'Shift + Alt + V', category: 'General' },
-  { id: 'liveVoice', label: 'Live Voice', defaultKey: 'Shift + Alt + L', category: 'General' },
+  { id: 'liveVoice', label: 'In-Editor Live Voice', defaultKey: 'Ctrl + Shift + L', category: 'General' },
   { id: 'switchWorkspace', label: 'Switch Workspace', defaultKey: 'Ctrl + Alt + W', category: 'General' },
 
   // File

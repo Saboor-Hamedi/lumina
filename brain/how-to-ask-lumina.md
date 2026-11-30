@@ -51,6 +51,7 @@ You do not need to give coordinates—Lumina calculates spacing, frames, and arr
 - **Chat Mode**: Use for Q&A, brainstorming, reviewing notes, and web research without changing files.
 - **Agent Mode**: Use when you want Lumina to create or edit notes, build `.canvas` files, or organize folders.
 - **Voice Dictation (`Shift + Alt + V`)**: Dictate a prompt and press `Enter`. Toggle **Review Voice in Composer** in **Settings → AI Assistant** if you want to edit the transcript before sending; turn it off to send right away.
+- **Real-Time Live Voice (`Shift + Alt + L`)**: Launch hands-free two-way voice chat from the Editor or AI Chat. Live Voice sees your workspace and active note (including unsaved edits) and can create notes, edit files, and build `.canvas` diagrams while you speak.
 
 ## Starter Templates
 

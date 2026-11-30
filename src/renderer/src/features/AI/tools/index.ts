@@ -21,7 +21,12 @@ import { undoChangesTool } from './undoChanges'
 import { luminWebSearchTool as webSearchTool } from './luminWebSearch'
 import { searchPdfTool } from './searchPdf'
 import { createCanvasDiagramTool } from './createCanvasDiagram'
-import { createDemoWebsiteTool, writeSiteFileTool } from './createDemoWebsite'
+import {
+  createDemoWebsiteTool,
+  writeSiteFileTool,
+  readSiteFilesTool,
+  patchSiteFileTool
+} from './createDemoWebsite'
 import { getLocalAccessTools } from '../../localAccess'
 import { saveMemoryTool, updateMemoryTool, forgetMemoryTool } from '../../../core/ai/memory'
 
@@ -36,7 +41,9 @@ export {
   searchPdfTool,
   createCanvasDiagramTool,
   createDemoWebsiteTool,
-  writeSiteFileTool
+  writeSiteFileTool,
+  readSiteFilesTool,
+  patchSiteFileTool
 }
 
 export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = false): Record<string, any> => {
@@ -44,6 +51,8 @@ export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = fal
     createFile: createFileTool,
     createCanvasDiagram: createCanvasDiagramTool,
     writeSiteFile: writeSiteFileTool,
+    readSiteFiles: readSiteFilesTool,
+    patchSiteFile: patchSiteFileTool,
     createDemoWebsite: createDemoWebsiteTool,
     ...getLocalAccessTools(),
     readFile: getReadFileTool(blockReadFile),
@@ -87,6 +96,8 @@ export const getMemoryTools = (): Record<string, any> => {
   return {
     webSearch: webSearchTool,
     writeSiteFile: writeSiteFileTool,
+    readSiteFiles: readSiteFilesTool,
+    patchSiteFile: patchSiteFileTool,
     createDemoWebsite: createDemoWebsiteTool,
     ...getLocalAccessTools(),
     saveMemory: saveMemoryTool,

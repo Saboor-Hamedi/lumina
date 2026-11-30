@@ -192,12 +192,27 @@ fn handle_http_request(mut stream: std::net::TcpStream) {
         return;
     }
 
-    let Ok(body) = fs::read(&canon_file) else {
+    let query_str = raw_target.split('?').nth(1).unwrap_or("");
+    let is_embedded = query_str.split('&').any(|kv| kv == "embedded=1");
+
+    let Ok(mut body) = fs::read(&canon_file) else {
         let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         return;
     };
 
     let mime = content_type_for(&canon_file);
+    if is_embedded && mime.starts_with("text/html") {
+        let html = String::from_utf8_lossy(&body);
+        if !html.contains("__lumina_hide_scrollbars") {
+            let hide_css = "<style id=\"__lumina_hide_scrollbars\">html,body,*{scrollbar-width:none!important;-ms-overflow-style:none!important}html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none!important;width:0!important;height:0!important}</style>";
+            let patched = if let Some(pos) = html.to_ascii_lowercase().rfind("</head>") {
+                format!("{}{}{}", &html[..pos], hide_css, &html[pos..])
+            } else {
+                format!("{}{}", hide_css, html)
+            };
+            body = patched.into_bytes();
+        }
+    }
     let header = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
         mime,

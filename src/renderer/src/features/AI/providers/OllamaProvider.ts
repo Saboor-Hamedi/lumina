@@ -1,5 +1,6 @@
 import { BaseProvider } from './BaseProvider'
 import type { ProviderConfig } from '../types/ai.types'
+import { resolveMaxOutputTokens } from '../types/tokenConfig'
 import type { ChatMessageParam, ChatStreamOptions } from './BaseProvider'
 
 interface OllamaToolDefinition {
@@ -193,7 +194,7 @@ export class OllamaProvider extends BaseProvider {
               stream: true,
               options: {
                 temperature: options.temperature ?? 0.7,
-                num_predict: options.max_tokens || 4096
+                num_predict: resolveMaxOutputTokens(options.max_tokens)
               }
             }),
             signal: options.signal
@@ -210,7 +211,7 @@ export class OllamaProvider extends BaseProvider {
           tools: ollamaTools.length ? ollamaTools : undefined,
           options: {
             temperature: options.temperature ?? 0.7,
-            num_predict: options.max_tokens || 4096
+            num_predict: resolveMaxOutputTokens(options.max_tokens)
           }
         }, options.signal)
       }
@@ -227,7 +228,7 @@ export class OllamaProvider extends BaseProvider {
           tools: ollamaTools.length ? ollamaTools : undefined,
           options: {
             temperature: options.temperature ?? 0.7,
-            num_predict: options.max_tokens || 4096
+            num_predict: resolveMaxOutputTokens(options.max_tokens)
           }
         }
         let ipcRes = await api.chatOllama(request)
@@ -262,7 +263,7 @@ export class OllamaProvider extends BaseProvider {
               tools: undefined,
               options: {
                 temperature: options.temperature ?? 0.7,
-                num_predict: options.max_tokens || 4096
+                num_predict: resolveMaxOutputTokens(options.max_tokens)
               }
             }
             response = useNativeBridge && typeof api?.startOllamaChat === 'function'

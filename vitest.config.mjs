@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
 
 export default defineConfig({
+  envPrefix: ['VITE_', 'MAX_TOKEN'],
   plugins: [react()],
   test: {
     globals: true,

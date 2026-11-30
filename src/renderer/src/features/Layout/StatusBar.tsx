@@ -23,6 +23,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
   FileText,
   Hash,
+  Heart,
   Navigation,
   Settings,
   Type,
@@ -37,6 +38,7 @@ import SettingDropdown from '../Navigation/components/SettingDropdown'
 import ToolTip from '../../components/atoms/ToolTip'
 import CapsLock from '../../components/capsLock'
 import StatusbarMenu from './StatusbarMenu'
+import { DonateButton } from '../donate'
 
 export interface StatusBarProps {
   /** Toggle right inspector sidebar */
@@ -94,6 +96,14 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
     group: 'left',
     menuGroup: 'Settings',
     icon: null,
+    defaultVisible: true
+  },
+  {
+    id: 'donate',
+    label: 'Donate',
+    group: 'left',
+    menuGroup: 'Settings',
+    icon: <Heart size={14} />,
     defaultVisible: true
   },
   {
@@ -328,6 +338,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             </button>
           </ToolTip>
         )
+      case 'donate':
+        return <DonateButton />
       default:
         return null
     }

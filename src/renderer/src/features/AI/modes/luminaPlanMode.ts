@@ -1,11 +1,12 @@
 import type { AIModeConfig } from '../types/ai.types'
+import { MAX_OUTPUT_TOKENS } from '../types/tokenConfig'
 
 export const luminaPlanMode: AIModeConfig = {
   id: 'Plan',
   name: 'Planning & Strategy',
   description: 'Architect, Planner, Strategist & Co-Pilot Mode — blueprints, outlines, and system design without mutating files.',
   temperature: 0.5,
-  max_tokens: 8192,
+  max_tokens: MAX_OUTPUT_TOKENS,
   enableTools: false,
   systemAddon: `You are in PLANNING & STRATEGY MODE (Architect / Planner / Strategist / Co-Pilot).
 In Planning & Strategy Mode, you CANNOT write, create, update, draft, or delete files or folders in the workspace. You have NO workspace writing tools.

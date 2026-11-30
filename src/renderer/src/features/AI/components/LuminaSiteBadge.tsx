@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Globe,
   Play,
@@ -13,10 +13,13 @@ import {
   AlertCircle,
   Share2,
   Link2,
-  ExternalLink
+  ExternalLink,
+  Eye
 } from 'lucide-react'
 import ToolTip from '../../../components/atoms/ToolTip'
 import { openExternalUrl, openInLuminaBrowser } from '../../links'
+import { buildSiteSrcDoc } from '../services/siteBundler'
+import { LUMINA_SITE_UPDATED_EVENT, type SiteUpdatedEventDetail } from '../tools/createDemoWebsite'
 import '../css/siteBadge.css'
 
 export interface SiteFileMeta {
@@ -101,17 +104,19 @@ function normalizeSiteFiles(raw: unknown): Array<{ path: string; content: string
   const out: Array<{ path: string; content: string }> = []
   for (const item of arr) {
     if (!item || typeof item !== 'object') continue
-    const path = typeof (item as any).name === 'string'
-      ? (item as any).name
-      : typeof (item as any).path === 'string'
-        ? (item as any).path
-        : ''
-    const content = typeof (item as any).text === 'string'
-      ? (item as any).text
-      : typeof (item as any).content === 'string'
-        ? (item as any).content
-        : ''
-    if (path) out.push({ path, content })
+    const path =
+      typeof (item as any).name === 'string'
+        ? (item as any).name
+        : typeof (item as any).path === 'string'
+          ? (item as any).path
+          : ''
+    const content =
+      typeof (item as any).text === 'string'
+        ? (item as any).text
+        : typeof (item as any).content === 'string'
+          ? (item as any).content
+          : ''
+    if (path && path !== 'site.json') out.push({ path, content })
   }
   return out
 }
@@ -119,13 +124,18 @@ function normalizeSiteFiles(raw: unknown): Array<{ path: string; content: string
 export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
   ({ content = '', isStreaming = false }) => {
     const [showCode, setShowCode] = useState(false)
+    const [showPreview, setShowPreview] = useState(false)
+    const [revision, setRevision] = useState(0)
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null)
     const [busy, setBusy] = useState<'preview' | 'zip' | 'load' | 'share' | null>(null)
     const [downloaded, setDownloaded] = useState(false)
     const [sharedLink, setSharedLink] = useState<CachedShareLink | null>(null)
     const [copiedShareUrl, setCopiedShareUrl] = useState(false)
     const [copiedFile, setCopiedFile] = useState(false)
     const [errMsg, setErrMsg] = useState<string | null>(null)
-    const [loadedFiles, setLoadedFiles] = useState<Array<{ path: string; content: string }> | null>(null)
+    const [loadedFiles, setLoadedFiles] = useState<Array<{ path: string; content: string }> | null>(
+      null
+    )
     const [activeFileIdx, setActiveFileIdx] = useState(0)
     const [visibleLineLimit, setVisibleLineLimit] = useState(LINES_PER_PAGE)
 
@@ -154,20 +164,68 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
       return { isBuilding: isStreaming, title: 'Web Canvas' }
     }, [content, isStreaming])
 
-    // Never leave a spinning loader after the stream stops or is cancelled by the user
     const isBuilding = Boolean(data.isBuilding && isStreaming)
     const wasStoppedIncomplete = Boolean(data.isBuilding && !isStreaming && !data.slug)
     const hasError = Boolean(data.error)
 
+    // Auto-open the inline Canvas preview when a live build finishes in this session
+    const wasBuildingRef = useRef(false)
+    useEffect(() => {
+      if (isBuilding) {
+        wasBuildingRef.current = true
+      } else if (wasBuildingRef.current && data.slug && !hasError) {
+        wasBuildingRef.current = false
+        setShowPreview(true)
+        setLoadedFiles(null)
+        setRevision((r) => r + 1)
+      }
+    }, [isBuilding, data.slug, hasError])
+
     // Reset cached files & restore any still-valid 24h share link if slug changes
     useEffect(() => {
       setLoadedFiles(null)
+      setPreviewUrl(null)
       setSharedLink(readCachedShare(data.slug))
     }, [data.slug])
 
-    // Lazily fetch source files from disk ONLY when the user opens Code
+    // Hot-reload inline Canvas whenever `patchSiteFile` or `writeSiteFile` modifies this site
     useEffect(() => {
-      if (!showCode || isBuilding || !data.slug || loadedFiles !== null) return
+      if (!data.slug) return
+      const handleSiteUpdated = (ev: Event) => {
+        const detail = (ev as CustomEvent<SiteUpdatedEventDetail>).detail
+        if (detail?.slug && detail.slug === data.slug) {
+          setLoadedFiles(null)
+          setRevision((r) => r + 1)
+        }
+      }
+      window.addEventListener(LUMINA_SITE_UPDATED_EVENT, handleSiteUpdated)
+      return () => window.removeEventListener(LUMINA_SITE_UPDATED_EVENT, handleSiteUpdated)
+    }, [data.slug])
+
+    // Fetch live loopback preview URL when inline Canvas opens (runs JS/themes natively)
+    useEffect(() => {
+      if (!showPreview || isBuilding || !data.slug || previewUrl) return
+      let cancelled = false
+      const api = (window as any).api
+      if (api?.getDemoSitePreviewUrl) {
+        Promise.resolve(api.getDemoSitePreviewUrl(data.slug))
+          .then((url: string) => {
+            if (!cancelled && typeof url === 'string' && url) {
+              setPreviewUrl(url)
+            }
+          })
+          .catch(() => {})
+      }
+      return () => {
+        cancelled = true
+      }
+    }, [showPreview, isBuilding, data.slug, previewUrl])
+
+    const needsFiles = (showCode || showPreview) && !isBuilding && Boolean(data.slug)
+
+    // Lazily fetch source files from disk ONLY when Code or fallback srcDoc preview is needed
+    useEffect(() => {
+      if (!needsFiles || !data.slug || loadedFiles !== null) return
       let cancelled = false
       setBusy('load')
       setErrMsg(null)
@@ -182,7 +240,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
           if (cancelled) return
           const list = normalizeSiteFiles(res)
           setLoadedFiles(list)
-          setActiveFileIdx(0)
+          setActiveFileIdx((prev) => (prev < list.length ? prev : 0))
           setVisibleLineLimit(LINES_PER_PAGE)
         })
         .catch((e: any) => {
@@ -194,7 +252,14 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
       return () => {
         cancelled = true
       }
-    }, [showCode, isBuilding, data.slug, loadedFiles])
+    }, [needsFiles, data.slug, loadedFiles])
+
+    const srcDoc = useMemo(() => {
+      if (!showPreview || previewUrl || !loadedFiles || loadedFiles.length === 0) {
+        return ''
+      }
+      return buildSiteSrcDoc(loadedFiles)
+    }, [showPreview, previewUrl, loadedFiles])
 
     const activeFile = loadedFiles?.[activeFileIdx] ?? null
     const { visibleText, totalFileLines, hasMoreLines } = useMemo(() => {
@@ -211,59 +276,84 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
       }
     }, [activeFile, visibleLineLimit])
 
-    const handleRunPreview = async (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (isBuilding || !data.slug) return
-      setErrMsg(null)
-      setBusy('preview')
-      try {
+    const handleTogglePreview = useCallback(
+      (e?: React.MouseEvent) => {
+        e?.stopPropagation()
+        if (isBuilding || hasError || !data.slug) return
+        setShowPreview((prev) => !prev)
+      },
+      [isBuilding, hasError, data.slug]
+    )
+
+    /**
+     * Opens the generated website directly in Lumina's built-in borderless Browser
+     * (`openInLuminaBrowser`) — no duplicate modal header.
+     */
+    const handleRunInLuminaBrowser = useCallback(
+      async (e: React.MouseEvent) => {
+        e.stopPropagation()
+        if (isBuilding || hasError || !data.slug) return
+        setErrMsg(null)
+        setBusy('preview')
+        try {
+          const api = (window as any).api
+          if (!api?.getDemoSitePreviewUrl) {
+            setErrMsg('Restart Lumina to enable local website preview.')
+            return
+          }
+          const url = previewUrl || (await api.getDemoSitePreviewUrl(data.slug))
+          if (url) {
+            setPreviewUrl(url)
+            openInLuminaBrowser(url, data.title || 'Web Canvas')
+          }
+        } catch (err: any) {
+          setErrMsg(err?.message || 'Could not launch website preview.')
+        } finally {
+          setBusy(null)
+        }
+      },
+      [isBuilding, hasError, data.slug, data.title, previewUrl]
+    )
+
+    const handleDownloadZip = useCallback(
+      async (e: React.MouseEvent) => {
+        e.stopPropagation()
+        if (isBuilding || !data.slug) return
+        setErrMsg(null)
+        setBusy('zip')
+        try {
+          const api = (window as any).api
+          if (!api?.downloadDemoSiteZip) {
+            setErrMsg('Restart Lumina to enable ZIP download.')
+            return
+          }
+          const res = await api.downloadDemoSiteZip(data.slug)
+          if (res?.success) {
+            setDownloaded(true)
+            setTimeout(() => setDownloaded(false), 2200)
+          }
+        } catch (err: any) {
+          setErrMsg(err?.message || 'Could not export website ZIP.')
+        } finally {
+          setBusy(null)
+        }
+      },
+      [isBuilding, data.slug]
+    )
+
+    const handleOpenFolder = useCallback(
+      (e: React.MouseEvent) => {
+        e.stopPropagation()
+        if (!data.slug) return
         const api = (window as any).api
-        if (!api?.getDemoSitePreviewUrl) {
-          setErrMsg('Restart Lumina to enable local website preview.')
-          return
+        if (api?.openDemoSiteFolder) {
+          void Promise.resolve(api.openDemoSiteFolder(data.slug)).catch(() => {})
         }
-        const url = await api.getDemoSitePreviewUrl(data.slug)
-        if (url) openInLuminaBrowser(url, data.title || 'Web Canvas')
-      } catch (err: any) {
-        setErrMsg(err?.message || 'Could not launch website preview.')
-      } finally {
-        setBusy(null)
-      }
-    }
+      },
+      [data.slug]
+    )
 
-    const handleDownloadZip = async (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (isBuilding || !data.slug) return
-      setErrMsg(null)
-      setBusy('zip')
-      try {
-        const api = (window as any).api
-        if (!api?.downloadDemoSiteZip) {
-          setErrMsg('Restart Lumina to enable ZIP download.')
-          return
-        }
-        const res = await api.downloadDemoSiteZip(data.slug)
-        if (res?.success) {
-          setDownloaded(true)
-          setTimeout(() => setDownloaded(false), 2200)
-        }
-      } catch (err: any) {
-        setErrMsg(err?.message || 'Could not export website ZIP.')
-      } finally {
-        setBusy(null)
-      }
-    }
-
-    const handleOpenFolder = (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (!data.slug) return
-      const api = (window as any).api
-      if (api?.openDemoSiteFolder) {
-        void Promise.resolve(api.openDemoSiteFolder(data.slug)).catch(() => {})
-      }
-    }
-
-    const copyShareUrl = async (url: string) => {
+    const copyShareUrl = useCallback(async (url: string) => {
       try {
         await navigator.clipboard.writeText(url)
         setCopiedShareUrl(true)
@@ -271,64 +361,75 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
       } catch {
         // ignore clipboard error
       }
-    }
+    }, [])
 
-    const handleShareSite = async (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (isBuilding || !data.slug) return
-      setErrMsg(null)
-      if (sharedLink && Date.now() < sharedLink.expiresAt) {
-        await copyShareUrl(sharedLink.url)
-        return
-      }
-      setBusy('share')
-      try {
-        const api = (window as any).api
-        if (!api?.publishDemoSite) {
-          setErrMsg('Share publishing is unavailable.')
+    const handleShareSite = useCallback(
+      async (e: React.MouseEvent) => {
+        e.stopPropagation()
+        if (isBuilding || !data.slug) return
+        setErrMsg(null)
+        if (sharedLink && Date.now() < sharedLink.expiresAt) {
+          await copyShareUrl(sharedLink.url)
           return
         }
-        const res = await api.publishDemoSite(data.slug, data.title)
-        if (res?.url) {
-          const expiresAt =
-            typeof res.expiresAt === 'number'
-              ? res.expiresAt
-              : Date.now() + 24 * 60 * 60 * 1000
-          const next = { url: res.url, expiresAt }
-          setSharedLink(next)
-          writeCachedShare(data.slug, res.url, expiresAt)
-          await copyShareUrl(res.url)
+        setBusy('share')
+        try {
+          const api = (window as any).api
+          if (!api?.publishDemoSite) {
+            setErrMsg('Share publishing is unavailable.')
+            return
+          }
+          const res = await api.publishDemoSite(data.slug, data.title)
+          if (res?.url) {
+            const expiresAt =
+              typeof res.expiresAt === 'number'
+                ? res.expiresAt
+                : Date.now() + 24 * 60 * 60 * 1000
+            const next = { url: res.url, expiresAt }
+            setSharedLink(next)
+            writeCachedShare(data.slug, res.url, expiresAt)
+            await copyShareUrl(res.url)
+          }
+        } catch (err: any) {
+          setErrMsg(err?.message || 'Could not publish website link.')
+        } finally {
+          setBusy(null)
         }
-      } catch (err: any) {
-        setErrMsg(err?.message || 'Could not publish website link.')
-      } finally {
-        setBusy(null)
-      }
-    }
+      },
+      [isBuilding, data.slug, data.title, sharedLink, copyShareUrl]
+    )
 
-    const handleToggleCode = (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (isBuilding || !data.slug) return
-      setShowCode((prev) => !prev)
-    }
+    const handleToggleCode = useCallback(
+      (e: React.MouseEvent) => {
+        e.stopPropagation()
+        if (isBuilding || !data.slug) return
+        setShowCode((prev) => !prev)
+      },
+      [isBuilding, data.slug]
+    )
 
-    const handleCopyActiveFile = async (e: React.MouseEvent) => {
-      e.stopPropagation()
-      if (!activeFile) return
-      try {
-        await navigator.clipboard.writeText(activeFile.content)
-        setCopiedFile(true)
-        setTimeout(() => setCopiedFile(false), 1800)
-      } catch {
-        // ignore clipboard failure
-      }
-    }
+    const handleCopyActiveFile = useCallback(
+      async (e: React.MouseEvent) => {
+        e.stopPropagation()
+        if (!activeFile) return
+        try {
+          await navigator.clipboard.writeText(activeFile.content)
+          setCopiedFile(true)
+          setTimeout(() => setCopiedFile(false), 1800)
+        } catch {
+          // ignore clipboard failure
+        }
+      },
+      [activeFile]
+    )
 
     const statsText = useMemo(() => {
       if (wasStoppedIncomplete) return 'Stopped'
       if (isBuilding) {
         const kb = formatSize(data.bytes)
-        if (data.activeFile) return kb ? `Writing ${data.activeFile} · ${kb}` : `Writing ${data.activeFile}...`
+        if (data.activeFile) {
+          return kb ? `Updating ${data.activeFile} · ${kb}` : `Writing ${data.activeFile}...`
+        }
         return kb ? `Building · ${kb}` : 'Building...'
       }
       const parts: string[] = []
@@ -339,21 +440,33 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
         parts.push(`${data.totalLines} lines`)
       }
       return parts.join(' · ')
-    }, [wasStoppedIncomplete, isBuilding, data.activeFile, data.bytes, data.fileCount, data.totalLines])
+    }, [
+      wasStoppedIncomplete,
+      isBuilding,
+      data.activeFile,
+      data.bytes,
+      data.fileCount,
+      data.totalLines
+    ])
+
+    const isExpanded = showCode || showPreview
 
     return (
       <div
-        className={`lumina-site-card ${isBuilding ? 'is-building' : 'is-ready'} ${showCode ? 'is-expanded' : 'is-collapsed'}`}
+        className={`lumina-site-card ${isBuilding ? 'is-building' : 'is-ready'} ${isExpanded ? 'is-expanded' : 'is-collapsed'}`}
+        data-testid="lumina-site-card"
       >
         <div
           className="lumina-site-header"
-          onClick={isBuilding || hasError ? undefined : handleRunPreview}
+          onClick={isBuilding || hasError ? undefined : handleTogglePreview}
           title={
             hasError
               ? data.error
               : isBuilding
                 ? 'Building web canvas...'
-                : 'Click to open in Lumina Browser'
+                : showPreview
+                  ? 'Click to collapse Canvas preview'
+                  : 'Click to open interactive Canvas preview'
           }
         >
           <div className="lumina-site-left">
@@ -376,8 +489,9 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
               <button
                 type="button"
                 className="lumina-site-action is-primary"
-                onClick={handleRunPreview}
+                onClick={handleRunInLuminaBrowser}
                 disabled={busy === 'preview'}
+                data-testid="lumina-site-run-btn"
               >
                 <Play size={10} fill="currentColor" />
                 <span>{busy === 'preview' ? 'Opening' : 'Run'}</span>
@@ -385,8 +499,19 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
 
               <button
                 type="button"
+                className={`lumina-site-action${showPreview ? ' is-active' : ''}`}
+                onClick={handleTogglePreview}
+                data-testid="lumina-site-preview-btn"
+              >
+                <Eye size={11} />
+                <span>{showPreview ? 'Hide Canvas' : 'Canvas'}</span>
+              </button>
+
+              <button
+                type="button"
                 className={`lumina-site-action ${showCode ? 'is-active' : ''}`}
                 onClick={handleToggleCode}
+                data-testid="lumina-site-code-btn"
               >
                 <Code2 size={11} />
                 <span>Code</span>
@@ -457,16 +582,46 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
                 )}
               </div>
             ))}
-            {data.activeFile &&
-              !(data.files || []).some((f) => f.path === data.activeFile) && (
-                <div className="lumina-site-progress-item is-active">
-                  <Loader2 size={10} className="is-spinning" />
-                  <span className="lumina-site-progress-name">{data.activeFile}</span>
-                  {data.bytes ? (
-                    <span className="lumina-site-progress-meta">{formatSize(data.bytes)}</span>
-                  ) : null}
+            {data.activeFile && !(data.files || []).some((f) => f.path === data.activeFile) && (
+              <div className="lumina-site-progress-item is-active">
+                <Loader2 size={10} className="is-spinning" />
+                <span className="lumina-site-progress-name">{data.activeFile}</span>
+                {data.bytes ? (
+                  <span className="lumina-site-progress-meta">{formatSize(data.bytes)}</span>
+                ) : null}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Inline Gemini-Style Canvas Preview (use Run in the main header to open Lumina Browser) */}
+        {showPreview && !isBuilding && !hasError && data.slug && (
+          <div className="lumina-site-canvas-inline" data-testid="lumina-site-inline-canvas">
+            <div className="lumina-site-canvas-frame-wrap">
+              {busy === 'load' && !loadedFiles && !previewUrl ? (
+                <div className="lumina-site-code-loading">
+                  <Loader2 size={12} className="is-spinning" />
+                  <span>Loading Canvas preview...</span>
                 </div>
+              ) : previewUrl ? (
+                <iframe
+                  key={`${data.slug}-${revision}-live`}
+                  className="lumina-site-canvas-iframe"
+                  title={data.title || 'Web Canvas Preview'}
+                  src={`${previewUrl}${previewUrl.includes('?') ? '&' : '?'}embedded=1&v=${revision}`}
+                />
+              ) : srcDoc ? (
+                <iframe
+                  key={`${data.slug}-${revision}-doc`}
+                  className="lumina-site-canvas-iframe"
+                  title={data.title || 'Web Canvas Preview'}
+                  srcDoc={srcDoc}
+                  sandbox="allow-scripts allow-forms allow-modals allow-popups"
+                />
+              ) : (
+                <div className="lumina-site-code-loading">No preview available.</div>
               )}
+            </div>
           </div>
         )}
 
@@ -543,7 +698,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
               )}
             </div>
 
-            {busy === 'load' ? (
+            {busy === 'load' && !loadedFiles ? (
               <div className="lumina-site-code-loading">
                 <Loader2 size={12} className="is-spinning" />
                 <span>Loading source...</span>

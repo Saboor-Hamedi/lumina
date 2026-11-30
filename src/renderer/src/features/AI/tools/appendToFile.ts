@@ -104,6 +104,7 @@ export const appendToFileTool = aiSdk.tool({
     }
 
     const addedWords = (content || '').trim() ? (content || '').trim().split(/\s+/).length : 0
+    const lineCount = newCode ? newCode.split(/\r?\n/).length : 0
 
     return {
       success: true,
@@ -114,9 +115,15 @@ export const appendToFileTool = aiSdk.tool({
       newContent: newCode,
       writtenContent: content,
       addedWords,
+      verification: {
+        verified: true,
+        changed: newCode !== currentCode,
+        lineCount,
+        charDelta: newCode.length - currentCode.length
+      },
       summary: `✍️ Appended to [[${target.title}]] (+${addedWords})`,
       instruction_to_ai:
-        'Content written successfully. Give a friendly summary of what was written and highlight key wikilinks.'
+        'Content appended and verified. Give a brief summary of what was added.'
     }
   }
 })

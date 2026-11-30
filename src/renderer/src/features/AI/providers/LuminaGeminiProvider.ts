@@ -8,6 +8,7 @@
 
 import { BaseProvider } from './BaseProvider'
 import type { ProviderConfig } from '../types/ai.types'
+import { resolveMaxOutputTokens } from '../types/tokenConfig'
 import { getDefaultModel } from './modelCatalog'
 import type { ChatMessageParam, ChatStreamOptions } from './BaseProvider'
 import { LUMINA_PATTERNS, normalizeApiKey } from '../../voice/LuminaVoicePatterns'
@@ -215,8 +216,7 @@ export class LuminaGeminiProvider extends BaseProvider {
       LUMINA_PATTERNS.modelPathPrefix,
       ''
     )
-    // Ensure generous output token budget (8192 default) so Gemini 3 Flash thinking + answer never hits MAX_TOKENS
-    const maxOutputTokens = Math.max(options.max_tokens || 8192, 4096)
+    const maxOutputTokens = resolveMaxOutputTokens(options.max_tokens, { floor: 8192 })
 
     const sdkTools = (options.tools || {}) as Record<string, any>
     const functionDeclarations = toGeminiFunctionDeclarations(sdkTools)

@@ -1325,7 +1325,20 @@ export const useAIStore = create<AIStore>((set, get) => {
               .replace(/<think>[\s\S]*?<\/think>/gi, '')
               .replace(/<lumina-activity>[\s\S]*?<\/lumina-activity>/gi, '')
               .replace(/<lumina-memory>[\s\S]*?<\/lumina-memory>/gi, '')
-              .replace(/<lumina-site>[\s\S]*?<\/lumina-site>/gi, '')
+              .replace(/<lumina-site>([\s\S]*?)<\/lumina-site>/gi, (_m, inner) => {
+                try {
+                  const p = JSON.parse(String(inner || '').trim())
+                  if (p?.slug) {
+                    const fileList = Array.isArray(p.files)
+                      ? p.files.map((f: any) => f.path).filter(Boolean).join(', ')
+                      : 'index.html'
+                    return `[Generated Web Canvas: slug="${p.slug}", title="${p.title || p.slug}", files=[${fileList}]]`
+                  }
+                } catch {
+                  // ignore malformed badge JSON
+                }
+                return ''
+              })
               .replace(/<[^>]*[｜|][^>]*>/g, '')
               .replace(/<[^>]*(?:DSML|tool_calls?)[^>]*>/gi, '')
               .trim()

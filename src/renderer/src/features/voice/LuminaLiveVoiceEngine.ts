@@ -30,7 +30,7 @@ import {
   extractSpeakableChunks,
   normalizeApiKey
 } from './LuminaVoicePatterns'
-import { buildLuminaLiveWorkspaceContext } from './LuminaLiveWorkspaceContext'
+import { buildLuminaLiveWorkspaceContextAsync } from './LuminaLiveWorkspaceContext'
 import {
   getLuminaLiveWorkspaceTools,
   getLuminaLiveToolStatusLabel,
@@ -71,10 +71,14 @@ interface QueuedSpeechChunk {
 
 const VOICE_STORAGE_KEY = 'lumina_live_voice_id'
 
-// Bounded sliding windows so memory & DOM stay O(1) even across millions of words
-const MAX_HISTORY_MESSAGES = 20
+// Bounded sliding windows so memory & token spend stay low across non-stop voice sessions
+const MAX_HISTORY_MESSAGES = 10
 const MAX_TRANSCRIPT_ENTRIES = 60
-const MAX_HISTORY_CHARS_PER_MSG = 1200
+const MAX_HISTORY_CHARS_PER_MSG = 400
+
+// Only skip tool schemas on trivial 1-2 word greetings/acks to keep tokens lean
+const PURE_GREETING_RE =
+  /^(?:hi|hey|hello|yo|thanks?|thank\s+you|ok(?:ay)?|got\s+it|cool|nice|great|bye|goodbye)[\s!.,?]*$/i
 
 // Adaptive VAD tuning (adapts to each laptop's ambient noise floor so it never hangs)
 const SPEECH_MIN_ACTIVE_MS = 100
@@ -85,10 +89,12 @@ const DEEPSEEK_PCM_SAMPLE_RATE = 24000
 
 const LIVE_VOICE_SYSTEM_PROMPT =
   'You are Lumina, a calm, sharp, real-time voice assistant built directly into the Lumina workspace and notes app. ' +
-  'You have live visibility into the user\'s workspace, folders, currently open note (including unsaved edits), open tabs, and relevant notes provided below. ' +
-  'Use that workspace context directly whenever the user asks about their notes, current file, or workspace—never claim you cannot see their workspace or notes. ' +
+  'You have live visibility into the user\'s workspace, folders, currently open note or PDF (including unsaved edits), open tabs, and relevant notes provided below. ' +
+  'Use that workspace context directly whenever the user asks about their notes, PDFs, current file, or workspace—never claim you cannot see them. ' +
   LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
   ' ' +
+  'Always reply strictly in the same language the user spoke (pure English when spoken to in English — never output Chinese characters, full-width punctuation, or raw XML/tool tags like <searchPdf> or </searchPdf>). ' +
+  'Spell out page and section numbers naturally in words (e.g. "page four", "section two"). ' +
   'Respond naturally in 1–3 concise spoken sentences unless the user asks for a deeper explanation. ' +
   'Avoid markdown tables, bullet lists, code fences, or filler preambles so your answer sounds immediate and conversational.'
 
@@ -406,7 +412,7 @@ export class LuminaLiveVoiceEngine {
       })
 
       this.abortController = new AbortController()
-      const workspaceContext = buildLuminaLiveWorkspaceContext(cleanPrompt)
+      const workspaceContext = await buildLuminaLiveWorkspaceContextAsync(cleanPrompt)
       const systemContent = workspaceContext
         ? `${LIVE_VOICE_SYSTEM_PROMPT}\n\n${workspaceContext}`
         : LIVE_VOICE_SYSTEM_PROMPT
@@ -416,13 +422,14 @@ export class LuminaLiveVoiceEngine {
         { role: 'user', content: cleanPrompt }
       ]
 
-      const liveTools = getLuminaLiveWorkspaceTools()
+      const needsWorkspaceTools = !PURE_GREETING_RE.test(cleanPrompt)
+      const liveTools = needsWorkspaceTools ? getLuminaLiveWorkspaceTools() : undefined
       const executedSummaries: string[] = []
       let fullReply = ''
       for await (const delta of provider.chatStream(messages, {
         model: resolved.activeModel || undefined,
         temperature: 0.7,
-        max_tokens: 2500,
+        max_tokens: needsWorkspaceTools ? 2048 : 256,
         signal: this.abortController.signal,
         tools: liveTools,
         onToolActivity: (toolName: string, args: Record<string, any>, result: any) => {
@@ -450,7 +457,7 @@ export class LuminaLiveVoiceEngine {
       if (!this.state.isActive || epoch !== this.turnEpoch) return
 
       // Safety fallback: if a model leaked XML/DSML tool markup instead of native tool calls, execute it now
-      if (fullReply) {
+      if (fullReply && liveTools) {
         const intercepted = await parseAndExecuteDSML(fullReply, liveTools, executedSummaries)
         if (intercepted.didExecute) {
           fullReply = intercepted.cleanedText

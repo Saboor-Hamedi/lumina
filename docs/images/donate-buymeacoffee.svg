@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="56" viewBox="0 0 232 56" fill="none" role="img" aria-label="Buy Me a Coffee">
+  <defs>
+    <linearGradient id="bg-bmc" x1="0" y1="0" x2="0" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1b1e28"/>
+      <stop offset="100%" stop-color="#11131a"/>
+    </linearGradient>
+  </defs>
+  <rect x="0.75" y="0.75" width="230.5" height="54.5" rx="12" fill="url(#bg-bmc)" stroke="#2e3446" stroke-width="1.5"/>
+  <rect x="1.5" y="1.5" width="229" height="53" rx="11.25" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+  <!-- Coffee cup icon -->
+  <g transform="translate(21, 14)" stroke="#ffdd00" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M5 10h13v8.5a4.5 4.5 0 0 1-4.5 4.5h-4A4.5 4.5 0 0 1 5 18.5V10z" fill="#ffdd00" fill-opacity="0.16"/>
+    <path d="M18 11.5h2a3 3 0 0 1 0 6h-2"/>
+    <path d="M8.5 5.5c0-1.2.8-1.8.8-3"/>
+    <path d="M12.5 5.5c0-1.2.8-1.8.8-3"/>
+    <path d="M3.5 26h16" stroke-opacity="0.6"/>
+  </g>
+  <text x="58" y="23" fill="#9aa4b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="11" font-weight="500" letter-spacing="0.01em">Support on</text>
+  <text x="58" y="41" fill="#f5f7fc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" letter-spacing="-0.01em">Buy Me a Coffee</text>
+</svg>

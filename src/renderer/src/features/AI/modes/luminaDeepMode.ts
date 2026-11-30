@@ -1,11 +1,12 @@
 import type { AIModeConfig } from '../types/ai.types'
+import { MAX_OUTPUT_TOKENS } from '../types/tokenConfig'
 
 export const luminaDeepMode: AIModeConfig = {
   id: 'Deep',
   name: 'Deep',
   description: 'In-depth step-by-step reasoning (Chain-of-Thought) and deep analytical synthesis.',
   temperature: 0.6,
-  max_tokens: 8192,
+  max_tokens: MAX_OUTPUT_TOKENS,
   enableTools: true,
   systemAddon: `You are in DEEP MODE.
 Your primary role is in-depth, rigorous, step-by-step reasoning (Chain-of-Thought) and comprehensive analysis.

@@ -41,6 +41,7 @@ export {
   useLuminaLiveVoice,
   useLuminaGeminiLive
 } from './LuminaLiveVoiceBar'
+export { LuminaLiveVoiceWindow } from './LuminaLiveVoiceWindow'
 export { buildLuminaLiveWorkspaceContext } from './LuminaLiveWorkspaceContext'
 export {
   getLuminaLiveWorkspaceTools,

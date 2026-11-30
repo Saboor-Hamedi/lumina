@@ -8,6 +8,7 @@ export const IntentCategory = {
   CREATE_NOTE: 'CREATE_NOTE',
   CREATE_CANVAS: 'CREATE_CANVAS',
   CONVERSATIONAL_EXPLAIN: 'CONVERSATIONAL_EXPLAIN',
+  CONVERSATIONAL_OVERRIDE: 'CONVERSATIONAL_OVERRIDE',
   CLEAR_FILE: 'CLEAR_FILE',
   RENAME_FILE: 'RENAME_FILE',
   MOVE_FILE: 'MOVE_FILE',
@@ -34,7 +35,7 @@ export const detectUserIntent = (
   const conversationalOverridePatterns =
     /\b(let'?s talk|just talk|talk first|don'?t write|do not write|don'?t create|do not create|don'?t run|do not run|no files?(?: yet)?|don'?t save|do not save|just discuss|discuss first|in chat(?: only)?|brainstorm(?:ing)? (?:in|only in) chat|keep (?:it )?in chat|without (?:writing|creating|saving))\b/i
   if (conversationalOverridePatterns.test(clean)) {
-    return IntentCategory.CONVERSATIONAL_EXPLAIN
+    return IntentCategory.CONVERSATIONAL_OVERRIDE
   }
 
   const webSearchPatterns =
@@ -414,13 +415,13 @@ Execution:
 2. Synthesize a clear, up-to-date answer grounded in the returned live web results.
 3. Include clickable Markdown links with the website name for every source you reference (e.g. [tauri.app](https://v2.tauri.app/...), [github.com](https://github.com/...)) both inline and in a compact **Sources** list so the user can click to open the website directly.`
 
+    case IntentCategory.CONVERSATIONAL_OVERRIDE:
+      return `\n**CONVERSATIONAL OVERRIDE**: The user explicitly asked to keep this purely in chat without creating or editing workspace files. Do NOT call workspace write tools.`
+
     case IntentCategory.CONVERSATIONAL_EXPLAIN:
     default:
-      return `\n**EXEMPLAR FOR CONVERSATIONAL / READ QUERY**:
-User: "What are Lumina badges?"
-Execution: DO NOT call file tools. Clearly and warmly explain the 5 interactive badges (Health Badge, Audit Badge, Index Badge, Memory Badge, Activity Card) and describe the live cards and visual diagnostics they render in the chat interface!
-
-User: "What do you see in @Types of RAG?"
-Execution: DO NOT call file tools. The note content is already in the prompt above. Immediately explain and summarize what is inside the note with clear headings and bullet points!`
+      // Tool-first routing: never inject "DO NOT call file tools" on neutral/unmatched
+      // queries (including non-English requests) so native tool calling decides naturally.
+      return ''
   }
 }

@@ -536,9 +536,18 @@ const LUMINA_BROWSER_CONTROLS_SCRIPT: &str = r#"(function() {
   }, true);
 })();"#;
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InAppBrowserBounds {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
 /// Computes YouTube-modal-matched logical bounds (x, y, width, height) centered inside `main`,
 /// leaving a clean aligned strip directly above the browser for the external-open & close icons.
-fn compute_centered_browser_bounds(app: &tauri::AppHandle) -> (Option<(f64, f64)>, f64, f64) {
+fn compute_centered_browser_bounds(app: &tauri::AppHandle) -> (Option<(f64, f64)>, f64, f64, Option<InAppBrowserBounds>) {
     use tauri::Manager;
     if let Some(main) = app.get_webview_window("main") {
         let scale = main.scale_factor().unwrap_or(1.0).max(0.5);
@@ -547,28 +556,79 @@ fn compute_centered_browser_bounds(app: &tauri::AppHandle) -> (Option<(f64, f64)
             let main_y = pos.y as f64 / scale;
             let main_w = size.width as f64 / scale;
             let main_h = size.height as f64 / scale;
-            let w = (main_w * 0.90).min(1240.0).max(480.0);
-            let h = (main_h * 0.84)
+            let w = ((main_w * 0.90).min(1240.0).max(480.0)).round();
+            let h = ((main_h * 0.84)
                 .min(760.0)
                 .min((main_h - 92.0).max(360.0))
-                .max(360.0);
-            let x = main_x + (main_w - w) / 2.0;
-            let y = main_y + (main_h - h) / 2.0 + 14.0;
-            return (Some((x, y)), w, h);
+                .max(360.0))
+            .round();
+            let rel_x = ((main_w - w) / 2.0).round();
+            let rel_y = ((main_h - h) / 2.0 + 14.0).round();
+            let x = main_x + rel_x;
+            let y = main_y + rel_y;
+            return (
+                Some((x, y)),
+                w,
+                h,
+                Some(InAppBrowserBounds {
+                    x: rel_x,
+                    y: rel_y,
+                    width: w,
+                    height: h,
+                }),
+            );
         }
     }
-    (None, 1140.0, 740.0)
+    (None, 1140.0, 740.0, None)
+}
+
+/// Keeps `lumina-browser` aligned with `main` if `main` moves or resizes, and ensures it stays
+/// visible above `main` when returning from another application.
+pub fn sync_in_app_browser_with_main(app: &tauri::AppHandle, re_raise: bool) {
+    use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, Position, Size};
+    let Some(browser) = app.get_webview_window(IN_APP_BROWSER_LABEL) else {
+        return;
+    };
+    let (origin, width, height, rel) = compute_centered_browser_bounds(app);
+    let _ = browser.set_size(Size::Logical(LogicalSize::new(width, height)));
+    if let Some((x, y)) = origin {
+        let _ = browser.set_position(Position::Logical(LogicalPosition::new(x, y)));
+    }
+    if re_raise {
+        let _ = browser.unminimize();
+        let _ = browser.show();
+    }
+    if let (Some(main), Ok(b_pos), Ok(b_size)) = (
+        app.get_webview_window("main"),
+        browser.inner_position(),
+        browser.inner_size(),
+    ) {
+        if let Ok(m_pos) = main.inner_position() {
+            let scale = main.scale_factor().unwrap_or(1.0).max(0.5);
+            let actual = InAppBrowserBounds {
+                x: (b_pos.x - m_pos.x) as f64 / scale,
+                y: (b_pos.y - m_pos.y) as f64 / scale,
+                width: b_size.width as f64 / scale,
+                height: b_size.height as f64 / scale,
+            };
+            let _ = app.emit_to("main", "lumina-browser:bounds", actual);
+            return;
+        }
+    }
+    if let Some(bounds) = rel {
+        let _ = app.emit_to("main", "lumina-browser:bounds", bounds);
+    }
 }
 
 /// Opens any validated http/https website (or Lumina's own local demo site preview) inside
 /// a borderless, sandboxed native Tauri WebView modal (`lumina-browser`, zero Tauri IPC),
-/// centered over Lumina's main window with hover-revealed in-browser controls.
+/// centered over Lumina's main window with exact-aligned top-right controls.
 #[tauri::command]
 pub async fn open_in_app_browser(
     app: tauri::AppHandle,
     url: String,
     title: Option<String>,
-) -> Result<(), String> {
+) -> Result<Option<InAppBrowserBounds>, String> {
     use tauri::{
         Emitter, LogicalPosition, LogicalSize, Manager, Position, Size, Url, WebviewUrl,
         WebviewWindowBuilder, WindowEvent,
@@ -587,7 +647,21 @@ pub async fn open_in_app_browser(
         None => format!("{} — Lumina Browser", host),
     };
 
-    let (origin, width, height) = compute_centered_browser_bounds(&app);
+    let (origin, width, height, rel_bounds) = compute_centered_browser_bounds(&app);
+
+    let compute_actual_bounds = |browser: &tauri::WebviewWindow| -> Option<InAppBrowserBounds> {
+        let main = app.get_webview_window("main")?;
+        let scale = main.scale_factor().unwrap_or(1.0).max(0.5);
+        let m_pos = main.inner_position().ok()?;
+        let b_pos = browser.inner_position().ok()?;
+        let b_size = browser.inner_size().ok()?;
+        Some(InAppBrowserBounds {
+            x: (b_pos.x - m_pos.x) as f64 / scale,
+            y: (b_pos.y - m_pos.y) as f64 / scale,
+            width: b_size.width as f64 / scale,
+            height: b_size.height as f64 / scale,
+        })
+    };
 
     if let Some(existing) = app.get_webview_window(IN_APP_BROWSER_LABEL) {
         let _ = existing.navigate(parsed);
@@ -600,7 +674,7 @@ pub async fn open_in_app_browser(
         let _ = existing.unminimize();
         let _ = existing.show();
         let _ = existing.set_focus();
-        return Ok(());
+        return Ok(compute_actual_bounds(&existing).or(rel_bounds));
     }
 
     let nav_app = app.clone();
@@ -609,7 +683,7 @@ pub async fn open_in_app_browser(
             .title(&window_title)
             .inner_size(width, height)
             .min_inner_size(480.0, 360.0)
-            .resizable(true)
+            .resizable(false)
             .decorations(false)
             .shadow(true)
             .skip_taskbar(true)
@@ -641,6 +715,12 @@ pub async fn open_in_app_browser(
                 true
             });
 
+    if let Some(main_win) = app.get_webview_window("main") {
+        builder = builder
+            .parent(&main_win)
+            .map_err(|e| format!("Failed to attach parent window: {}", e))?;
+    }
+
     builder = if let Some((x, y)) = origin {
         builder.position(x, y)
     } else {
@@ -658,7 +738,7 @@ pub async fn open_in_app_browser(
         }
     });
 
-    Ok(())
+    Ok(compute_actual_bounds(&window).or(rel_bounds))
 }
 
 /// Closes the borderless Lumina Browser modal window if currently open.

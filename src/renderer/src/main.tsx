@@ -4,6 +4,7 @@ import { initTauriBridge } from './core/tauriBridge'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { LuminaLiveVoiceWindow } from './features/voice/LuminaLiveVoiceWindow'
 import ScreenLoader from './components/ScreenLoader.tsx'
 import { initScreenLoader } from './components/screenLoader'
 import GlobalErrorHandler from './components/GlobalErrorHandler'
@@ -11,8 +12,32 @@ import { initDomTooltips } from './components/atoms/domTooltip'
 
 void ScreenLoader
 
+const tauriWindowLabel =
+  typeof window !== 'undefined'
+    ? (window as unknown as {
+        __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } }
+      }).__TAURI_INTERNALS__?.metadata?.currentWindow?.label
+    : undefined
+
+const isLiveVoiceStandalone =
+  tauriWindowLabel === 'live-voice' ||
+  (typeof window !== 'undefined' &&
+    (new URLSearchParams(window.location.search).get('mode') === 'live-voice' ||
+      window.location.hash.includes('live-voice')))
+
 initTauriBridge()
-initScreenLoader()
+if (isLiveVoiceStandalone) {
+  document.documentElement.classList.add('lumina-live-window-mode')
+  document.body?.classList.add('lumina-live-window-mode')
+  ;(
+    window as unknown as {
+      __LUMINA_SCREEN_LOADER__?: { stopSimulation?: () => void }
+    }
+  ).__LUMINA_SCREEN_LOADER__?.stopSimulation?.()
+  document.getElementById('screen-loader')?.remove()
+} else {
+  initScreenLoader()
+}
 initDomTooltips()
 
 // Prevent WebView2 native page-scale pinch-zoom on non-zoomable UI chrome
@@ -41,6 +66,7 @@ const bootTheme = (): void => {
   try {
     const themeId = localStorage.getItem('theme-id') || 'dark'
     document.documentElement.setAttribute('data-theme', themeId)
+    if (isLiveVoiceStandalone) return
     // Apply basic theme colors immediately to prevent flash
     const root = document.documentElement
     if (themeId === 'dark') {
@@ -96,7 +122,7 @@ if (rootElement) {
   createRoot(rootElement).render(
     <StrictMode>
       <GlobalErrorHandler isRoot={true}>
-        <App />
+        {isLiveVoiceStandalone ? <LuminaLiveVoiceWindow /> : <App />}
       </GlobalErrorHandler>
     </StrictMode>
   )

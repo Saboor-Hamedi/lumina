@@ -522,10 +522,15 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
-      // Spotlight (Internal)
-      if (matchesShortcut(e, getKey('spotlight')) && shortcutsRef.current.onToggleCommandPalette) {
+      // Global Floating Live Voice Window (replaces Spotlight)
+      if (matchesShortcut(e, getKey('spotlight'))) {
         e.preventDefault()
-        shortcutsRef.current.onToggleCommandPalette()
+        e.stopPropagation()
+        void import('@tauri-apps/api/core')
+          .then(({ invoke }) => invoke('toggle_live_voice_window'))
+          .catch(() => {
+            window.dispatchEvent(new CustomEvent('toggle-live-voice'))
+          })
         return
       }
 

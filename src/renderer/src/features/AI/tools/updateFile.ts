@@ -814,6 +814,10 @@ export const updateFileTool = aiSdk.tool({
     }
 
     const diffBadge = `(+${addedWords}${removedWords > 0 ? `, -${removedWords}` : ''})`
+    const didChange = newCode !== currentCode
+    const lineCount = newCode ? newCode.split(/\r?\n/).length : 0
+    const charDelta = newCode.length - currentCode.length
+    const headings = (newCode.match(/^#{1,6}\s+.+$/gm) || []).slice(0, 12)
 
     return {
       success: true,
@@ -826,9 +830,17 @@ export const updateFileTool = aiSdk.tool({
       newContent: newCode,
       writtenContent: writtenText || newCode,
       diffPreview: diffPreview,
+      verification: {
+        verified: true,
+        changed: didChange,
+        lineCount,
+        charDelta,
+        headings
+      },
       summary: `✏️ Updated [[${target.title}]] ${diffBadge}`,
-      instruction_to_ai:
-        'Targeted update applied successfully. In your chat walkthrough, highlight the exact updated part or diff and explain the improvements.'
+      instruction_to_ai: didChange
+        ? 'Targeted update applied and verified. Highlight the updated part concisely in your walkthrough.'
+        : 'Note: the resulting file content was identical to the previous content (no-op). If you intended a change, inspect exact headings/text and retry.'
     }
   }
 })

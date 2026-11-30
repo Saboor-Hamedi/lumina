@@ -254,7 +254,8 @@ export const applyTheme = (
   const runSideEffects = () => {
     localStorage.setItem('lumina_active_theme_colors', JSON.stringify(computedColors))
     const bgWindow = computedColors['--bg-activitybar'] || computedColors['--bg-app'] || theme.colors['--bg-app']
-    if (bgWindow && /^#[0-9a-f]{6}$/i.test(bgWindow)) {
+    const isTransparentLiveWindow = document.documentElement.classList.contains('lumina-live-window-mode')
+    if (!isTransparentLiveWindow && bgWindow && /^#[0-9a-f]{6}$/i.test(bgWindow)) {
       ;(window as any).api?.setWindowBackgroundColor?.(bgWindow)
     }
     if (typeof window !== 'undefined') {

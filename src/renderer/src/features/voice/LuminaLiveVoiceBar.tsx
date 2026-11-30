@@ -1,13 +1,15 @@
 /**
- * LuminaLiveVoiceBar.tsx - App-Wide Right-Floating Borderless Live Voice Stage
+ * LuminaLiveVoiceBar.tsx - Draggable In-Editor Borderless Live Voice Stage
  *
  * Mounted once at app root (`App.tsx`) so Live Voice works anywhere via
  * `Shift+Alt+L`, Command Palette, or the Live Voice button in Editor / Composer.
- * Confines itself cleanly to the top-right corner of the active Editor pane
- * (or Chat pane when in chat) with zero layout polling and zero blur overhead.
+ * Portals directly inside the active `.markdown-editor` pane (falling back to
+ * `.lumina-chat` or `document.body`), supports smooth 60fps pointer dragging
+ * clamped strictly inside the pane, and includes a clean Islands-style
+ * floating transcript card.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   AudioLines,
@@ -19,7 +21,8 @@ import {
   Volume2,
   Trash2,
   Copy,
-  Check
+  Check,
+  GripHorizontal
 } from 'lucide-react'
 import ToolTip from '../../components/atoms/ToolTip'
 import { useSettingsStore } from '../../core/store/SettingStore'
@@ -40,44 +43,74 @@ import './LuminaLiveVoice.css'
 const TRANSCRIPT_PREF_KEY = 'lumina_live_show_transcript'
 const GEMINI_VOICES: LuminaGeminiVoiceName[] = ['Puck', 'Kore', 'Aoede', 'Charon', 'Fenrir']
 const DEEPSEEK_VOICES: LuminaLiveVoiceId[] = ['stella', 'tide']
+const EDGE_PAD = 14
+const DRAG_THRESHOLD_PX = 5
 
-interface AnchorPos {
+interface DragPos {
+  left: number
   top: number
-  right: number
-  maxWidth: number
 }
 
-function findAnchorElement(): HTMLElement | null {
+interface DragState {
+  pointerId: number
+  startClientX: number
+  startClientY: number
+  originLeft: number
+  originTop: number
+  moved: boolean
+}
+
+function findPortalHost(): HTMLElement | null {
   if (typeof document === 'undefined') return null
-  const selectors = ['.markdown-editor', '.lumina-chat']
-  for (const selector of selectors) {
-    const nodes = document.querySelectorAll<HTMLElement>(selector)
-    for (const el of nodes) {
-      const rect = el.getBoundingClientRect()
-      if (rect.width >= 240 && rect.height >= 160) {
-        return el
-      }
-    }
-  }
-  return null
-}
 
-function computeEditorAnchor(targetEl?: HTMLElement | null): AnchorPos {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return { top: 56, right: 20, maxWidth: 276 }
-  }
-  const el = targetEl ?? findAnchorElement()
-  if (el) {
+  // Prefer the visible Markdown Editor pane so the stage lives literally inside the Editor
+  const editors = document.querySelectorAll<HTMLElement>('.markdown-editor')
+  for (const el of editors) {
     const rect = el.getBoundingClientRect()
     if (rect.width >= 240 && rect.height >= 160) {
-      const vw = window.innerWidth
-      const right = Math.max(14, Math.round(vw - rect.right + 18))
-      const top = Math.max(46, Math.round(rect.top + 16))
-      const maxWidth = Math.max(210, Math.min(276, Math.round(rect.width - 36)))
-      return { top, right, maxWidth }
+      return el
     }
   }
-  return { top: 56, right: 20, maxWidth: 276 }
+
+  // Fallback to AI Chat pane if positioned
+  const chats = document.querySelectorAll<HTMLElement>('.lumina-chat')
+  for (const el of chats) {
+    const rect = el.getBoundingClientRect()
+    if (rect.width >= 240 && rect.height >= 160) {
+      const pos = window.getComputedStyle(el).position
+      if (pos && pos !== 'static') return el
+    }
+  }
+
+  return document.body
+}
+
+function getHostDimensions(host: HTMLElement | null): { width: number; height: number } {
+  if (typeof window === 'undefined') return { width: 960, height: 640 }
+  if (!host || host === document.body) {
+    return { width: window.innerWidth, height: window.innerHeight }
+  }
+  return {
+    width: Math.max(240, host.clientWidth || host.getBoundingClientRect().width),
+    height: Math.max(160, host.clientHeight || host.getBoundingClientRect().height)
+  }
+}
+
+function clampPosition(
+  pos: DragPos,
+  host: HTMLElement | null,
+  stageEl: HTMLElement | null
+): DragPos {
+  const { width: hostW, height: hostH } = getHostDimensions(host)
+  const stageW = stageEl?.offsetWidth || 168
+  const stageH = stageEl?.offsetHeight || 140
+  const minTop = host === document.body ? 48 : EDGE_PAD
+  const maxLeft = Math.max(EDGE_PAD, hostW - stageW - EDGE_PAD)
+  const maxTop = Math.max(minTop, hostH - stageH - EDGE_PAD)
+  return {
+    left: Math.round(Math.min(Math.max(EDGE_PAD, pos.left), maxLeft)),
+    top: Math.round(Math.min(Math.max(minTop, pos.top), maxTop))
+  }
 }
 
 function loadTranscriptPref(): boolean {
@@ -119,9 +152,28 @@ function resolvePreferredEngine(): 'universal' | 'gemini' {
 }
 
 /**
- * Toggles Live Voice globally from anywhere in Lumina.
+ * Toggles Live Voice globally — opens the single transparent floating Live Voice
+ * window in Tauri (identical whether clicked in the toolbar or triggered by hotkey),
+ * falling back to the in-pane overlay only in plain browser mode.
  */
 export function toggleLuminaLiveVoice(): void {
+  const isTauri =
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__)
+  const currentLabel =
+    typeof window !== 'undefined'
+      ? (window as unknown as {
+          __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } }
+        }).__TAURI_INTERNALS__?.metadata?.currentWindow?.label
+      : undefined
+
+  if (isTauri && currentLabel !== 'live-voice') {
+    void import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke('toggle_live_voice_window'))
+      .catch(() => {})
+    return
+  }
+
   if (luminaLiveVoice.state.isActive) {
     luminaLiveVoice.stop()
     return
@@ -176,10 +228,22 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
   )
 }
 
+export interface LuminaLiveVoiceBarProps {
+  /** When true, renders inside the standalone transparent Tauri floating window. */
+  standalone?: boolean
+  /** Optional close handler used by the standalone floating window to hide itself. */
+  onStandaloneClose?: () => void
+}
+
 /**
- * Right-floating, borderless, compact Live Voice stage confined inside the Editor.
+ * Draggable, borderless, compact Live Voice stage.
+ * Renders identically both inside the active Editor pane and inside the standalone
+ * floating desktop window (`standalone={true}`).
  */
-export const LuminaLiveVoiceBar: React.FC = () => {
+export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
+  standalone = false,
+  onStandaloneClose
+}) => {
   const universalState = useLuminaLiveVoice()
   const geminiState = useLuminaGeminiLive()
   const hasDeepSeekKey = useSettingsStore((s) => Boolean(s.settings?.deepSeekKey?.trim()))
@@ -189,15 +253,23 @@ export const LuminaLiveVoiceBar: React.FC = () => {
   const [showTranscript, setShowTranscript] = useState<boolean>(loadTranscriptPref)
   const [elapsedSec, setElapsedSec] = useState<number>(0)
   const [copiedTranscript, setCopiedTranscript] = useState<boolean>(false)
-  const [anchor, setAnchor] = useState<AnchorPos>(() => computeEditorAnchor())
-  const transcriptEndRef = useRef<HTMLDivElement | null>(null)
+  const [portalHost, setPortalHost] = useState<HTMLElement | null>(null)
+  const [dragPos, setDragPos] = useState<DragPos | null>(null)
+  const [isDragging, setIsDragging] = useState<boolean>(false)
+  const [cardWidth, setCardWidth] = useState<number>(288)
 
-  // Global shortcut & Command Palette listener (works anywhere in Lumina)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const dragRef = useRef<DragState | null>(null)
+  const suppressClickRef = useRef<boolean>(false)
+  const transcriptScrollRef = useRef<HTMLDivElement | null>(null)
+
+  // Global shortcut & Command Palette listener (works anywhere in Lumina; skipped in standalone window)
   useEffect(() => {
+    if (standalone) return
     const onToggleLive = () => toggleLuminaLiveVoice()
     window.addEventListener('toggle-live-voice', onToggleLive)
     return () => window.removeEventListener('toggle-live-voice', onToggleLive)
-  }, [])
+  }, [standalone])
 
   const activeEngine: 'gemini' | 'universal' | null = geminiState.isActive
     ? 'gemini'
@@ -209,38 +281,64 @@ export const LuminaLiveVoiceBar: React.FC = () => {
   const { isActive, phase, isMuted, audioLevel, speechDetected, statusDetail, error, transcript } =
     activeState
 
-  // Confine inside the visible Editor pane — automatically shifts when right/left sidebar or splits resize
+  // Resolve and track the active Editor host so the widget lives literally inside the Editor
   useEffect(() => {
-    if (!isActive) return
+    if (standalone || !isActive) {
+      setPortalHost(null)
+      return
+    }
+
     let rafId = 0
-    const targetEl = findAnchorElement()
-    const update = () => {
+    const syncHostAndBounds = () => {
       if (rafId) cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
         rafId = 0
-        setAnchor(computeEditorAnchor(targetEl && targetEl.isConnected ? targetEl : null))
+        const nextHost = findPortalHost()
+        setPortalHost((prev) => (prev === nextHost ? prev : nextHost))
+
+        const { width } = getHostDimensions(nextHost)
+        setCardWidth(Math.max(228, Math.min(296, Math.round(width - EDGE_PAD * 2 - 12))))
+
+        setDragPos((prev) => (prev ? clampPosition(prev, nextHost, stageRef.current) : null))
       })
     }
-    update()
 
+    syncHostAndBounds()
+    const hostNow = findPortalHost()
     let ro: ResizeObserver | null = null
-    if (typeof ResizeObserver !== 'undefined' && targetEl) {
-      ro = new ResizeObserver(update)
-      ro.observe(targetEl)
+    if (typeof ResizeObserver !== 'undefined' && hostNow && hostNow !== document.body) {
+      ro = new ResizeObserver(syncHostAndBounds)
+      ro.observe(hostNow)
     }
-    window.addEventListener('resize', update, { passive: true })
+    window.addEventListener('resize', syncHostAndBounds, { passive: true })
+
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       ro?.disconnect()
-      window.removeEventListener('resize', update)
+      window.removeEventListener('resize', syncHostAndBounds)
     }
   }, [isActive, activeTabId, splitDirection])
 
+  // Re-clamp dragged position whenever transcript opens/closes so the card never clips off-pane
+  useEffect(() => {
+    if (!isActive || !dragPos) return
+    const id = requestAnimationFrame(() => {
+      setDragPos((prev) => (prev ? clampPosition(prev, portalHost, stageRef.current) : null))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [isActive, showTranscript, portalHost])
+
   const ctrl = useMemo(() => {
+    const closeStandalone = () => {
+      if (standalone && onStandaloneClose) onStandaloneClose()
+    }
     if (activeEngine === 'gemini') {
       return {
         isGemini: true,
-        stop: () => luminaGeminiLive.stop(),
+        stop: () => {
+          luminaGeminiLive.stop()
+          closeStandalone()
+        },
         toggleMute: () => luminaGeminiLive.toggleMute(),
         interrupt: () => luminaGeminiLive.interrupt(),
         sendNow: () => {},
@@ -249,13 +347,16 @@ export const LuminaLiveVoiceBar: React.FC = () => {
     }
     return {
       isGemini: false,
-      stop: () => luminaLiveVoice.stop(),
+      stop: () => {
+        luminaLiveVoice.stop()
+        closeStandalone()
+      },
       toggleMute: () => luminaLiveVoice.toggleMute(),
       interrupt: () => luminaLiveVoice.interrupt(),
       sendNow: () => luminaLiveVoice.sendNow(),
       clearTranscript: () => luminaLiveVoice.clearTranscript()
     }
-  }, [activeEngine])
+  }, [activeEngine, standalone, onStandaloneClose])
 
   useEffect(() => {
     if (!isActive) {
@@ -267,8 +368,8 @@ export const LuminaLiveVoiceBar: React.FC = () => {
   }, [isActive])
 
   useEffect(() => {
-    if (showTranscript && transcriptEndRef.current) {
-      transcriptEndRef.current.scrollIntoView({ behavior: 'auto', block: 'end' })
+    if (showTranscript && transcriptScrollRef.current) {
+      transcriptScrollRef.current.scrollTop = transcriptScrollRef.current.scrollHeight
     }
   }, [showTranscript, transcript])
 
@@ -302,7 +403,99 @@ export const LuminaLiveVoiceBar: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isActive, activeEngine, phase, speechDetected, ctrl])
 
-  if (!isActive || !activeEngine || typeof document === 'undefined') return null
+  // Smooth 60fps pointer dragging (native OS window drag in standalone mode; clamped pane drag in-editor)
+  const beginDrag = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return
+      if (standalone) {
+        void import('@tauri-apps/api/window')
+          .then(({ getCurrentWindow }) => getCurrentWindow().startDragging())
+          .catch(() => {})
+        return
+      }
+      const stageEl = stageRef.current
+      if (!stageEl) return
+
+      const host = portalHost || findPortalHost()
+      const stageRect = stageEl.getBoundingClientRect()
+      const hostRect =
+        host && host !== document.body
+          ? host.getBoundingClientRect()
+          : { left: 0, top: 0 }
+
+      const originLeft = dragPos ? dragPos.left : Math.round(stageRect.left - hostRect.left)
+      const originTop = dragPos ? dragPos.top : Math.round(stageRect.top - hostRect.top)
+
+      dragRef.current = {
+        pointerId: e.pointerId,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        originLeft,
+        originTop,
+        moved: false
+      }
+      suppressClickRef.current = false
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId)
+      } catch {
+        // ignore capture errors on synthetic events
+      }
+    },
+    [dragPos, portalHost, standalone]
+  )
+
+  const moveDrag = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      const d = dragRef.current
+      if (!d || d.pointerId !== e.pointerId) return
+      const dx = e.clientX - d.startClientX
+      const dy = e.clientY - d.startClientY
+
+      if (!d.moved) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
+        d.moved = true
+        suppressClickRef.current = true
+        setIsDragging(true)
+      }
+
+      const host = portalHost || findPortalHost()
+      const clamped = clampPosition(
+        { left: d.originLeft + dx, top: d.originTop + dy },
+        host,
+        stageRef.current
+      )
+      setDragPos(clamped)
+    },
+    [portalHost]
+  )
+
+  const endDrag = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const d = dragRef.current
+    if (!d || d.pointerId !== e.pointerId) return
+    dragRef.current = null
+    if (d.moved) {
+      setIsDragging(false)
+      window.setTimeout(() => {
+        suppressClickRef.current = false
+      }, 60)
+    }
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  const resetPosition = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation()
+    setDragPos(null)
+  }, [])
+
+  if (!standalone && (!isActive || !activeEngine || typeof document === 'undefined')) return null
+  if (typeof document === 'undefined') return null
+
+  const effectiveHost = portalHost && portalHost.isConnected ? portalHost : document.body
+  const isInPane = !standalone && effectiveHost !== document.body
 
   const canInterrupt = phase === 'speaking' || (!ctrl.isGemini && phase === 'thinking')
   const canSendNow = !ctrl.isGemini && phase === 'listening' && speechDetected
@@ -324,6 +517,7 @@ export const LuminaLiveVoiceBar: React.FC = () => {
 
   const handleOrbClick = (e: React.MouseEvent) => {
     e.stopPropagation()
+    if (suppressClickRef.current) return
     if (canInterrupt) ctrl.interrupt()
     else if (canSendNow) ctrl.sendNow()
     else if (isMuted) ctrl.toggleMute()
@@ -367,130 +561,169 @@ export const LuminaLiveVoiceBar: React.FC = () => {
     ? 'Muted'
     : statusDetail || (phase === 'speaking' ? 'Speaking' : phase === 'thinking' ? 'Thinking' : 'Listening')
 
+  const stageStyle: React.CSSProperties = standalone
+    ? {}
+    : dragPos
+      ? { left: `${dragPos.left}px`, top: `${dragPos.top}px`, right: 'auto' }
+      : { top: isInPane ? `${EDGE_PAD}px` : '56px', right: `${EDGE_PAD}px` }
+
   const stage = (
     <div
-      className={`lumina-live-stage-root phase-${phase} ${isMuted ? 'is-muted' : ''}`}
-      style={{ top: `${anchor.top}px`, right: `${anchor.right}px` }}
+      ref={stageRef}
+      className={`lumina-live-stage-root phase-${phase} ${isMuted ? 'is-muted' : ''} ${standalone ? 'is-standalone' : isInPane ? 'is-in-pane' : ''} ${isDragging ? 'is-dragging' : ''}`}
+      style={stageStyle}
       role="dialog"
       aria-label="Lumina Live"
     >
-      {/* Compact weightless floating orb */}
-      <button
-        type="button"
-        className="lumina-live-orb-trigger"
-        onClick={handleOrbClick}
-        aria-label={canInterrupt ? 'Interrupt speaking' : phaseTitle}
-        title={canInterrupt ? 'Click or press Space to interrupt' : phaseTitle}
-      >
-        <LuminaLiveAvatar
-          phase={phase}
-          audioLevel={audioLevel}
-          isMuted={isMuted}
-          speechDetected={speechDetected}
-        />
-      </button>
+      {/* Balanced top row: orb centered + vertical action rail on its right */}
+      <div className="lumina-live-head-row">
+        <div className="lumina-live-head-spacer" aria-hidden="true" />
 
-      {/* Ultra-minimal whisper status line (no heavy badge) */}
-      <div className={`lumina-live-status-line ${error ? 'is-error' : ''}`}>
-        <span className={`lumina-live-status-dot phase-${phase} ${isMuted ? 'is-muted' : ''}`} />
-        <span className="lumina-live-status-label">{error || phaseTitle}</span>
-        {!error && <span className="lumina-live-status-time">{formatElapsed(elapsedSec)}</span>}
-      </div>
+        <div className="lumina-live-orb-column">
+          <button
+            type="button"
+            className="lumina-live-orb-trigger"
+            onPointerDown={beginDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onDoubleClick={resetPosition}
+            onClick={handleOrbClick}
+            aria-label={canInterrupt ? 'Interrupt speaking (drag to move)' : `${phaseTitle} (drag to move)`}
+            title={canInterrupt ? 'Click to interrupt • Drag to move' : 'Drag to move • Double-click to reset'}
+          >
+            <LuminaLiveAvatar
+              phase={phase}
+              audioLevel={audioLevel}
+              isMuted={isMuted}
+              speechDetected={speechDetected}
+            />
+          </button>
 
-      {/* Compact all-icon borderless floating pill dock */}
-      <div className="lumina-live-floating-dock" onClick={(e) => e.stopPropagation()}>
-        {showVoiceSwitch && (
-          <ToolTip text={`Voice: ${voiceLabel} (click to switch)`} position="bottom">
-            <button
-              type="button"
-              className="lumina-live-round-btn"
-              onClick={handleVoiceSwitch}
-              aria-label={`Switch voice (${voiceLabel})`}
+          <div className={`lumina-live-status-line ${error ? 'is-error' : ''}`}>
+            <span className={`lumina-live-status-dot phase-${phase} ${isMuted ? 'is-muted' : ''}`} />
+            <span className="lumina-live-status-label">{error || phaseTitle}</span>
+            {!error && <span className="lumina-live-status-time">{formatElapsed(elapsedSec)}</span>}
+          </div>
+        </div>
+
+        {/* Vertical compact icon rail on the right side of the orb */}
+        <div className="lumina-live-floating-dock is-vertical" onClick={(e) => e.stopPropagation()}>
+          <ToolTip text="Drag to move (double-click to reset)" position="left">
+            <div
+              className="lumina-live-drag-grip"
+              onPointerDown={beginDrag}
+              onPointerMove={moveDrag}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onDoubleClick={resetPosition}
+              aria-label="Move Live Voice"
             >
-              <Volume2 size={13} />
-            </button>
+              <GripHorizontal size={12} />
+            </div>
           </ToolTip>
-        )}
 
-        <ToolTip text={isMuted ? 'Unmute' : 'Mute'} position="bottom">
-          <button
-            type="button"
-            className={`lumina-live-round-btn ${isMuted ? 'is-muted' : ''}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              ctrl.toggleMute()
-            }}
-            aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
-          >
-            {isMuted ? <MicOff size={13} /> : <Mic size={13} />}
-          </button>
-        </ToolTip>
+          {showVoiceSwitch && (
+            <ToolTip text={`Voice: ${voiceLabel} (click to switch)`} position="left">
+              <button
+                type="button"
+                className="lumina-live-round-btn"
+                onClick={handleVoiceSwitch}
+                aria-label={`Switch voice (${voiceLabel})`}
+              >
+                <Volume2 size={13} />
+              </button>
+            </ToolTip>
+          )}
 
-        <ToolTip text={showTranscript ? 'Hide captions' : 'Show captions'} position="bottom">
-          <button
-            type="button"
-            className={`lumina-live-round-btn ${showTranscript ? 'is-active' : ''}`}
-            onClick={toggleTranscript}
-            aria-label={showTranscript ? 'Hide captions' : 'Show captions'}
-            aria-pressed={showTranscript}
-          >
-            <MessageSquareText size={13} />
-          </button>
-        </ToolTip>
-
-        {canInterrupt && (
-          <ToolTip text="Interrupt (Space)" position="bottom">
+          <ToolTip text={isMuted ? 'Unmute' : 'Mute'} position="left">
             <button
               type="button"
-              className="lumina-live-round-btn"
+              className={`lumina-live-round-btn ${isMuted ? 'is-muted' : ''}`}
               onClick={(e) => {
                 e.stopPropagation()
-                ctrl.interrupt()
+                ctrl.toggleMute()
               }}
-              aria-label="Interrupt"
+              aria-label={isMuted ? 'Unmute microphone' : 'Mute microphone'}
             >
-              <Hand size={13} />
+              {isMuted ? <MicOff size={13} /> : <Mic size={13} />}
             </button>
           </ToolTip>
-        )}
 
-        <ToolTip text="End (Esc)" position="bottom">
-          <button
-            type="button"
-            className="lumina-live-round-btn is-end"
-            onClick={(e) => {
-              e.stopPropagation()
-              ctrl.stop()
-            }}
-            aria-label="End Live Voice"
-          >
-            <PhoneOff size={13} />
-          </button>
-        </ToolTip>
+          <ToolTip text={showTranscript ? 'Hide transcript' : 'Show transcript'} position="left">
+            <button
+              type="button"
+              className={`lumina-live-round-btn ${showTranscript ? 'is-active' : ''}`}
+              onClick={toggleTranscript}
+              aria-label={showTranscript ? 'Hide transcript' : 'Show transcript'}
+              aria-pressed={showTranscript}
+            >
+              <MessageSquareText size={13} />
+            </button>
+          </ToolTip>
+
+          {canInterrupt && (
+            <ToolTip text="Interrupt (Space)" position="left">
+              <button
+                type="button"
+                className="lumina-live-round-btn"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  ctrl.interrupt()
+                }}
+                aria-label="Interrupt"
+              >
+                <Hand size={13} />
+              </button>
+            </ToolTip>
+          )}
+
+          <ToolTip text="End (Esc)" position="left">
+            <button
+              type="button"
+              className="lumina-live-round-btn is-end"
+              onClick={(e) => {
+                e.stopPropagation()
+                ctrl.stop()
+              }}
+              aria-label="End Live Voice"
+            >
+              <PhoneOff size={13} />
+            </button>
+          </ToolTip>
+        </div>
       </div>
 
-      {/* Clean, feather-light borderless floating captions */}
+      {/* Minimal borderless editorial transcript (no header, no bubble backgrounds) */}
       {showTranscript && (
         <div
           className="lumina-live-transcript-card"
-          style={{ width: `${anchor.maxWidth}px` }}
+          style={{ width: `${cardWidth}px` }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="lumina-live-transcript-scroll">
+          <div className="lumina-live-transcript-scroll" ref={transcriptScrollRef}>
             {transcript.length === 0 ? (
-              <div className="lumina-live-transcript-empty">Listening for speech…</div>
+              <div className="lumina-live-transcript-empty">Listening…</div>
             ) : (
-              transcript.map((item) => (
-                <div key={item.id} className={`lumina-live-caption is-${item.role}`}>
-                  {item.text}
-                </div>
-              ))
+              transcript.map((item, idx) => {
+                const prevRole = idx > 0 ? transcript[idx - 1].role : null
+                const showSpeaker = item.role !== prevRole
+                return (
+                  <div key={item.id} className={`lumina-live-turn is-${item.role}`}>
+                    {showSpeaker && (
+                      <span className={`lumina-live-turn-speaker is-${item.role}`}>
+                        {item.role === 'user' ? 'You' : 'Lumina'}
+                      </span>
+                    )}
+                    <div className={`lumina-live-caption is-${item.role}`}>{item.text}</div>
+                  </div>
+                )
+              })
             )}
-            <div ref={transcriptEndRef} />
           </div>
 
           {transcript.length > 0 && (
-            <div className="lumina-live-transcript-footer">
+            <div className="lumina-live-transcript-actions">
               <ToolTip text={copiedTranscript ? 'Copied' : 'Copy'} position="top">
                 <button
                   type="button"
@@ -521,5 +754,9 @@ export const LuminaLiveVoiceBar: React.FC = () => {
     </div>
   )
 
-  return createPortal(stage, document.body)
+  if (standalone) {
+    return <div className="lumina-live-standalone-shell">{stage}</div>
+  }
+
+  return createPortal(stage, effectiveHost)
 }

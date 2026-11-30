@@ -22,12 +22,21 @@
 </p>
 
 <p align="center">
+  <a href="https://paypal.me/saboor10"><img src="docs/images/donate-paypal.svg" height="56" alt="Donate via PayPal"></a>
+  &nbsp;
+  <a href="https://buymeacoffee.com/saboorhamedi"><img src="docs/images/donate-buymeacoffee.svg" height="56" alt="Buy Me a Coffee"></a>
+  &nbsp;
+  <a href="https://saweria.co/saboorhamedi"><img src="docs/images/donate-saweria.svg" height="56" alt="Donate via Saweria (QRIS / ID Banks)"></a>
+</p>
+
+<p align="center">
   <a href="https://dev-dialect.com/"><b>Website</b></a> ·
   <a href="#download"><b>Download</b></a> ·
   <a href="#highlights">Features</a> ·
   <a href="#essential-shortcuts">Shortcuts</a> ·
   <a href="#build-from-source">Build</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="#support-lumina"><b>Donate</b></a>
 </p>
 
 https://github.com/user-attachments/assets/401b0c3b-976c-4578-bc70-2fd9216b0747
@@ -214,6 +223,20 @@ Design specs and architecture notes live in [`brain/`](./brain/):
 - [`brain/lumina.md`](./brain/lumina.md) — System guide, theme engine, and UX principles.
 - [`brain/shortcuts.md`](./brain/shortcuts.md) — Complete keyboard shortcuts map.
 - [`brain/specs/scope.md`](./brain/specs/scope.md) — Technical specifications and deliverables.
+
+---
+
+## Support Lumina
+
+Lumina is free, open source, and local-first with zero subscriptions or cloud lock-in. If Lumina helps your daily workflow, consider supporting ongoing updates, new features, and maintenance:
+
+<p align="center">
+  <a href="https://paypal.me/saboor10"><img src="docs/images/donate-paypal.svg" height="56" alt="Donate via PayPal"></a>
+  &nbsp;
+  <a href="https://buymeacoffee.com/saboorhamedi"><img src="docs/images/donate-buymeacoffee.svg" height="56" alt="Buy Me a Coffee"></a>
+  &nbsp;
+  <a href="https://saweria.co/saboorhamedi"><img src="docs/images/donate-saweria.svg" height="56" alt="Donate via Saweria (QRIS / ID Banks)"></a>
+</p>
 
 ---
 

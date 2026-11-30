@@ -15,6 +15,7 @@
  */
 
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { useAIStore } from '../AI/tools/lumina'
 import { discoverGeminiLiveModels } from '../AI/providers/LuminaGeminiProvider'
 import { voiceService } from './hooks/Services'
@@ -25,7 +26,10 @@ import {
   parsePcmSampleRate,
   stripLuminaTags
 } from './LuminaVoicePatterns'
-import { buildLuminaLiveWorkspaceContext } from './LuminaLiveWorkspaceContext'
+import {
+  buildLuminaLiveWorkspaceContextAsync,
+  buildLuminaLiveActiveNoteSnapshotAsync
+} from './LuminaLiveWorkspaceContext'
 import {
   getGeminiLiveFunctionDeclarations,
   executeLuminaLiveTool,
@@ -148,7 +152,7 @@ function base64ToFloat32Pcm(b64: string): Float32Array<ArrayBuffer> {
  * Builds a concise system instruction seeded with the last few turns of the
  * active Lumina chat so Gemini Live picks up seamlessly where you left off.
  */
-function buildGeminiLiveSystemInstruction(): string {
+async function buildGeminiLiveSystemInstruction(): Promise<string> {
   const messages = useAIStore.getState().chatMessages || []
   const recent = messages
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content?.trim())
@@ -161,14 +165,14 @@ function buildGeminiLiveSystemInstruction(): string {
 
   const base =
     'You are Lumina, a warm, sharp, real-time voice assistant built directly into the Lumina workspace and notes app. ' +
-    'You have live visibility into the user\'s workspace, folders, currently open note, open tabs, and note index provided below. ' +
-    'Answer questions about their notes and workspace directly using this context—never claim you cannot see their workspace or notes. ' +
+    'You have live visibility into the user\'s workspace, folders, currently open note or PDF, open tabs, and note index provided below. ' +
+    'Answer questions about their notes, PDFs, and workspace directly using this context—never claim you cannot see their workspace, notes, or PDFs. ' +
     LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
     ' ' +
     'Speak naturally and concisely in conversational sentences unless the user asks for detail. ' +
     'Never read raw markdown symbols aloud.'
 
-  const workspaceContext = buildLuminaLiveWorkspaceContext()
+  const workspaceContext = await buildLuminaLiveWorkspaceContextAsync()
   const parts = [base]
   if (workspaceContext) parts.push(workspaceContext)
   if (recent) parts.push(`Recent conversation context:\n${recent}`)
@@ -201,6 +205,10 @@ export class LuminaGeminiLiveEngine {
   private activeUserText = ''
   private activeAssistantMsgId: string | null = null
   private activeAssistantText = ''
+
+  // Mid-session active-note sync (pushes silent context update on tab switch)
+  private workspaceUnsub: (() => void) | null = null
+  private lastSyncedNoteId: string | null = null
 
   public state: LuminaGeminiLiveState = {
     isActive: false,
@@ -310,6 +318,7 @@ export class LuminaGeminiLiveEngine {
     if (!this.state.isActive) return
 
     this.sessionEpoch += 1
+    this.detachWorkspaceSync()
     this.finalizeTurnTranscripts()
     this.stopOutputPlayback()
     this.teardownMicrophone()
@@ -389,8 +398,10 @@ export class LuminaGeminiLiveEngine {
       const ws = new WebSocket(wsUrl)
       this.ws = ws
 
-      ws.onopen = () => {
+      ws.onopen = async () => {
         if (epoch !== this.sessionEpoch || this.ws !== ws) return
+        const systemText = await buildGeminiLiveSystemInstruction()
+        if (epoch !== this.sessionEpoch || this.ws !== ws || ws.readyState !== WebSocket.OPEN) return
         const setupPayload = {
           setup: {
             model: modelName,
@@ -405,7 +416,7 @@ export class LuminaGeminiLiveEngine {
               }
             },
             systemInstruction: {
-              parts: [{ text: buildGeminiLiveSystemInstruction() }]
+              parts: [{ text: systemText }]
             },
             tools: [
               {
@@ -490,6 +501,55 @@ export class LuminaGeminiLiveEngine {
     }
   }
 
+  private attachWorkspaceSync(epoch: number): void {
+    this.detachWorkspaceSync()
+    this.lastSyncedNoteId = useWorkspaceStore.getState().selectedNote?.id || null
+
+    this.workspaceUnsub = useWorkspaceStore.subscribe((state) => {
+      if (!this.state.isActive || epoch !== this.sessionEpoch || !this.setupCompleted) return
+      const nextId = state.selectedNote?.id || null
+      if (!nextId || nextId === this.lastSyncedNoteId) return
+      this.lastSyncedNoteId = nextId
+
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
+      void (async () => {
+        const snapshot = await buildLuminaLiveActiveNoteSnapshotAsync()
+        if (!snapshot || !this.state.isActive || epoch !== this.sessionEpoch) return
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
+
+        try {
+          this.ws.send(
+            JSON.stringify({
+              clientContent: {
+                turns: [
+                  {
+                    role: 'user',
+                    parts: [{ text: snapshot.text }]
+                  }
+                ],
+                turnComplete: false
+              }
+            })
+          )
+        } catch (err) {
+          console.warn('[LuminaGeminiLive] Failed to sync active note switch:', err)
+        }
+      })()
+    })
+  }
+
+  private detachWorkspaceSync(): void {
+    if (this.workspaceUnsub) {
+      try {
+        this.workspaceUnsub()
+      } catch {
+        // ignore
+      }
+      this.workspaceUnsub = null
+    }
+    this.lastSyncedNoteId = null
+  }
+
   private async handleToolCalls(
     functionCalls: Array<{ id?: string; name?: string; args?: Record<string, any> }>,
     epoch: number
@@ -550,6 +610,7 @@ export class LuminaGeminiLiveEngine {
     // 1. Setup acknowledged — Gemini is now live and listening!
     if (msg.setupComplete) {
       this.setupCompleted = true
+      this.attachWorkspaceSync(epoch)
       this.emit({
         phase: 'listening',
         error: null,

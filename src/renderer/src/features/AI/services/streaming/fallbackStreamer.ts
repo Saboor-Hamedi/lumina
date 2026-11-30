@@ -85,7 +85,11 @@ export const runFallbackProviderStream = async ({
             isQuerying: false
           })
           specialBadges.push(`<lumina-index>\n${payload}\n</lumina-index>`)
-        } else if (toolName === 'createDemoWebsite' || toolName === 'writeSiteFile') {
+        } else if (
+          toolName === 'createDemoWebsite' ||
+          toolName === 'writeSiteFile' ||
+          toolName === 'patchSiteFile'
+        ) {
           const payload = JSON.stringify(
             result?.success === false
               ? { error: result?.error || 'Failed to build website', isBuilding: false }
