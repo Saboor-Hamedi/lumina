@@ -72,9 +72,12 @@ export class BaseProvider {
 
         for (const rawLine of lines) {
           const line = rawLine.trim()
-          if (line.startsWith('data: ')) {
-            const data = line.slice(6).trim()
-            if (data === '[DONE]') return
+          if (line.startsWith('data:')) {
+            const data = line.slice(5).trim()
+            if (!data || data === '[DONE]') {
+              if (data === '[DONE]') return
+              continue
+            }
 
             try {
               const parsed = JSON.parse(data)
@@ -87,9 +90,10 @@ export class BaseProvider {
       }
 
       // Flush remainder in buffer if any
-      if (buffer.trim().startsWith('data: ')) {
-        const data = buffer.trim().slice(6).trim()
-        if (data !== '[DONE]') {
+      const trimmedBuf = buffer.trim()
+      if (trimmedBuf.startsWith('data:')) {
+        const data = trimmedBuf.slice(5).trim()
+        if (data && data !== '[DONE]') {
           try {
             yield JSON.parse(data)
           } catch {

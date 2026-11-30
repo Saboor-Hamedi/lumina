@@ -93,9 +93,12 @@ export const luminaDiagnoseSystemTool = aiSdk.tool({
 
       // 3. Settings & Active AI Model
       const { useSettingsStore } = await import('../../../core/store/SettingStore')
+      const { resolveProviderConfig } = await import('../providers')
       const settings = (useSettingsStore as any).getState()?.settings || {}
-      const activeProvider = settings.activeProvider || 'deepseek'
-      const activeModel = settings.activeModel || settings.deepSeekModel || 'deepseek-flash'
+      const resolved = resolveProviderConfig(settings)
+      const activeProvider = resolved.providerType || settings.activeProvider || 'deepseek'
+      const activeModel =
+        resolved.activeModel || settings.activeModel || settings.deepSeekModel || 'deepseek-flash'
       const activeAIMode = settings.activeAIMode || 'Code'
 
       // 4. Memory & Background AI Tasks

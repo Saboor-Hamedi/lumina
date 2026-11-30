@@ -3,12 +3,12 @@ import { Send, Square, ChevronDown, Plus, X } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import ToolTip from '../../components/atoms/ToolTip'
-import VoiceButton from '../voice'
+import VoiceButton, { LuminaLiveVoiceButton, LuminaLiveVoiceBar } from '../voice'
 import { useComposerTextarea } from './hooks/useComposerTextarea'
 import { useComposerVoice } from './hooks/useComposerVoice'
 import { useComposerAutocomplete } from './hooks/useComposerAutocomplete'
 import { getEntityIconForTarget } from './components/LuminaEntityMention'
-import { LocalPermissionBanner, LocalPermissionDropdown } from '../localAccess'
+import { LuminaLocalPermissionBanner, LuminaLocalPermissionDropdown } from '../localAccess'
 import { getAIMode } from './modes'
 import './css/composer.css'
 
@@ -199,6 +199,8 @@ export const Composer: React.FC<ComposerProps> = ({
         return 'GPT-4o'
       case 'anthropic':
         return 'Claude'
+      case 'gemini':
+        return 'Gemini'
       case 'ollama':
         return 'Ollama'
       default:
@@ -349,7 +351,8 @@ export const Composer: React.FC<ComposerProps> = ({
         </Suspense>
       )}
 
-      <LocalPermissionBanner />
+      <LuminaLocalPermissionBanner />
+      <LuminaLiveVoiceBar />
 
       <div
         ref={composerCardRef}
@@ -478,7 +481,7 @@ export const Composer: React.FC<ComposerProps> = ({
               </button>
             </ToolTip>
 
-            <LocalPermissionDropdown />
+            <LuminaLocalPermissionDropdown />
           </div>
 
           <div className="composer-right">
@@ -492,6 +495,7 @@ export const Composer: React.FC<ComposerProps> = ({
             )}
 
             <VoiceButton id="composer-voice" tooltipPosition="top" />
+            <LuminaLiveVoiceButton tooltipPosition="top" />
 
             {isLoading ? (
               <ToolTip text="Stop generation" position="top">

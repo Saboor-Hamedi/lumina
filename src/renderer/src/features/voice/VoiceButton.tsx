@@ -94,8 +94,8 @@ export const VoiceButton: React.FC<VoiceButtonProps> = ({
   const tooltipText = isThisRecording
     ? 'Stop recording'
     : isThisTranscribing
-      ? 'Transcribing with DeepSeek Voice...'
-      : 'DeepSeek Voice (Shift+Alt+V)'
+      ? 'Transcribing...'
+      : 'Voice Dictation (Shift+Alt+V)'
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center' }}>

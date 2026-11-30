@@ -125,6 +125,7 @@ export interface Settings {
   aiChatDisplayMode: string
   openaiKey: string | null
   anthropicKey: string | null
+  geminiKey?: string | null
   ollamaUrl: string
   ollamaModel: string | null
 
@@ -149,6 +150,7 @@ export interface Settings {
 
   // Voice
   voiceAutoSend?: boolean
+  liveVoiceEngine?: 'deepseek' | 'gemini'
   // Local Computer Access Permissions ('review' | 'default' | 'auto' | 'turbo')
   localPermissions?: 'review' | 'default' | 'auto' | 'turbo'
 
@@ -317,6 +319,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     aiChatDisplayMode: 'sidebar',
     openaiKey: null,
     anthropicKey: null,
+    geminiKey: null,
     ollamaUrl: 'http://localhost:11434/api/chat',
     ollamaModel: null,
 
@@ -936,6 +939,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       huggingFaceKey: current.huggingFaceKey,
       openaiKey: current.openaiKey,
       anthropicKey: current.anthropicKey,
+      geminiKey: current.geminiKey,
       ollamaUrl: current.ollamaUrl,
       ollamaModel: current.ollamaModel,
       activeProvider: current.activeProvider,

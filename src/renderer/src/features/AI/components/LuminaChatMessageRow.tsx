@@ -1,6 +1,10 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { MessageContent } from './LuminaMessageContent'
 import { ChatActions } from './LuminaChatActions'
+import {
+  LuminaUserMessageActions,
+  LuminaUserMessageEditor
+} from './LuminaUserMessageActions'
 import { ThinkingIndicator } from './LuminaThinkingIndicator'
 import { LuminaEntityMention, getEntityIconForTarget } from './LuminaEntityMention'
 import { useAIStore } from '../tools/lumina'
@@ -20,6 +24,7 @@ export interface ChatMessageRowProps {
   userMentionRegex: RegExp
   handleCopy: (content: string) => void
   handleRating: (index: number, rating: 'up' | 'down') => void
+  handleEditUserMessage?: (msgId: string | undefined, index: number, newContent: string) => void
 }
 
 /**
@@ -35,10 +40,12 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
     activeThinkingStatus: propThinkingStatus,
     userMentionRegex,
     handleCopy,
-    handleRating
+    handleRating,
+    handleEditUserMessage
   }) => {
     const storeThinkingStatus = useAIStore((s) => s.activeThinkingStatus)
     const activeThinkingStatus = propThinkingStatus ?? storeThinkingStatus
+    const [isEditingUser, setIsEditingUser] = useState(false)
 
     return (
       <div
@@ -61,18 +68,18 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
             display: 'flex',
             flexDirection: 'column',
             alignItems: msg.role === 'user' ? 'flex-end' : 'flex-start',
-            maxWidth: msg.role === 'user' ? '85%' : '100%',
+            maxWidth: msg.role === 'user' ? (isEditingUser ? '100%' : '85%') : '100%',
             minWidth: 0,
             flexShrink: 1,
-            width: msg.role === 'user' ? 'auto' : '100%',
+            width: msg.role === 'user' ? (isEditingUser ? '100%' : 'auto') : '100%',
             marginLeft: msg.role === 'user' ? 'auto' : '0'
           }}
         >
           <div
-            className={`chat-bubble ${msg.role}`}
+            className={`chat-bubble ${msg.role}${isEditingUser ? ' is-editing' : ''}`}
             style={{
               padding: msg.role === 'user' ? '4px 0' : undefined,
-              width: msg.role === 'user' ? 'auto' : '100%',
+              width: msg.role === 'user' ? (isEditingUser ? '100%' : 'auto') : '100%',
               maxWidth: '100%',
               boxSizing: 'border-box'
             }}
@@ -91,6 +98,23 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
                   const clean = m[1].trim()
                   if (clean) leadingAttachments.push(clean)
                   remainingText = remainingText.slice(m[0].length)
+                }
+
+                if (isEditingUser) {
+                  const attachmentPrefix =
+                    leadingAttachments.length > 0
+                      ? `${leadingAttachments.map((a) => `@[${a}]`).join(' ')} `
+                      : ''
+                  return (
+                    <LuminaUserMessageEditor
+                      initialText={remainingText}
+                      onCancel={() => setIsEditingUser(false)}
+                      onSave={(nextText) => {
+                        setIsEditingUser(false)
+                        handleEditUserMessage?.(msg.id, index, `${attachmentPrefix}${nextText}`.trim())
+                      }}
+                    />
+                  )
                 }
 
                 const parts = remainingText.split(userMentionRegex)
@@ -192,6 +216,13 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
               </>
             )}
           </div>
+          {msg.role === 'user' && !isEditingUser && (
+            <LuminaUserMessageActions
+              content={msg.content || ''}
+              onCopy={handleCopy}
+              onStartEdit={() => setIsEditingUser(true)}
+            />
+          )}
           {msg.role === 'assistant' && !(isLast && isChatLoading) && (
             <ChatActions
               msg={msg}

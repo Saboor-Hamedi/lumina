@@ -1120,3 +1120,115 @@
 .lumina-workspace-sources .chat-entity-mention {
   font-size: inherit;
 }
+
+/* User Message Copy & Inline Edit Actions */
+.lumina-user-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 3px;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.chat-row.user:hover .lumina-user-actions,
+.chat-row.user:focus-within .lumina-user-actions {
+  opacity: 1;
+}
+
+.lumina-user-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.lumina-user-action-btn:hover {
+  background: var(--bg-hover, color-mix(in srgb, var(--text-primary) 8%, transparent));
+  color: var(--text-primary);
+}
+
+.lumina-user-action-btn.is-copied {
+  color: #22c55e;
+}
+
+.lumina-user-editor {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--bg-panel);
+  border: 1px solid color-mix(in srgb, var(--text-accent) 45%, var(--border-subtle));
+  box-sizing: border-box;
+}
+
+.lumina-user-editor-input {
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-editor, 'Inter', sans-serif);
+  font-size: 13.5px;
+  line-height: 1.5;
+  padding: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.lumina-user-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.lumina-user-editor-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: var(--font-editor, 'Inter', sans-serif);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.lumina-user-editor-btn:hover {
+  background: var(--bg-hover, rgba(128, 128, 128, 0.12));
+  color: var(--text-primary);
+}
+
+.lumina-user-editor-btn.is-save {
+  border-color: var(--text-accent);
+  background: var(--text-accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.lumina-user-editor-btn.is-save:hover:not(:disabled) {
+  filter: brightness(1.08);
+  color: #ffffff;
+}
+
+.lumina-user-editor-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

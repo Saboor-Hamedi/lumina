@@ -17,7 +17,7 @@ import {
   type LocalPermissionDecision,
   type LocalPermissionMode,
   type LocalPermissionRequest
-} from './types'
+} from './LuminaLocalTypes'
 
 interface PendingGateEntry {
   request: LocalPermissionRequest

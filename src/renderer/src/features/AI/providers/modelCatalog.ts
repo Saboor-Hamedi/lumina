@@ -6,7 +6,7 @@
 export interface AIModelDefinition {
   id: string
   name: string
-  provider: 'deepseek' | 'openai' | 'anthropic'
+  provider: 'deepseek' | 'openai' | 'anthropic' | 'gemini'
   isDefault?: boolean
 }
 
@@ -30,7 +30,11 @@ export const AI_MODEL_CATALOG: AIModelDefinition[] = [
   { provider: 'anthropic', id: 'claude-opus-4-8', name: 'Claude Opus 4.8' },
   { provider: 'anthropic', id: 'claude-opus-4-6', name: 'Claude Opus 4.6' },
   { provider: 'anthropic', id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' },
-  { provider: 'anthropic', id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5' }
+  { provider: 'anthropic', id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5' },
+
+  { provider: 'gemini', id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash', isDefault: true },
+  { provider: 'gemini', id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite' },
+  { provider: 'gemini', id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro (Paid)' }
 ]
 
 export function getProviderModels(provider: string): AIModelDefinition[] {

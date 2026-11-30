@@ -12,8 +12,8 @@
  */
 import * as aiSdk from 'ai'
 import type { AIToolExecutionResult } from '../AI/types/ai.types'
-import { requestLocalPermission } from './permissionGate'
-import type { LocalFsEntry } from './types'
+import { requestLocalPermission } from './LuminaPermissionGate'
+import type { LocalFsEntry } from './LuminaLocalTypes'
 
 interface BrowseLocalFolderInput {
   path?: string

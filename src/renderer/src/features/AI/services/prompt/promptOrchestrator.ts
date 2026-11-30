@@ -25,6 +25,7 @@
  */
 
 import { extractGraphContext } from '../graphContext'
+import { luminaLiveVoice } from '../../../voice'
 import { getDynamicExemplars } from '../intentRouter'
 import type { IntentCategoryType } from '../intentRouter'
 // @ts-ignore
@@ -379,6 +380,14 @@ export const buildSystemPrompt = async ({
     if (intentDirectives) {
       systemPrompt += intentDirectives
     }
+  }
+
+  // ── Live Voice Mode: keep spoken replies fast, natural, and concise ───────
+  if (luminaLiveVoice.state.isActive) {
+    systemPrompt +=
+      '\n\n**LIVE VOICE MODE ACTIVE**: The user is speaking with you in real time. ' +
+      'Respond naturally in 1–3 concise spoken sentences unless they explicitly ask for a detailed breakdown. ' +
+      'Avoid markdown tables, long bullet lists, and filler preambles so your answer sounds immediate and conversational.'
   }
 
   return systemPrompt

@@ -4,6 +4,7 @@ import { useSettingsStore } from '../../core/store/SettingStore'
 import Toggle from '../../components/toggle'
 import SettingSelect from './components/SettingSelect'
 import { AI_MODEL_CATALOG, getDefaultModel, getProviderModels } from '../AI/providers/modelCatalog'
+import { discoverGeminiChatModels } from '../AI/providers/LuminaGeminiProvider'
 
 interface ApiKeyInputProps {
   value: string
@@ -119,22 +120,29 @@ export const SettingAssistant: React.FC = () => {
   const discoveryRequest = useRef(0)
 
   const fetchCloudModels = useCallback(async (provider: string, apiKey: string) => {
+    if (!apiKey) return
     const api = (window as any)?.api
-    if (!api || typeof api.listAIProviderModels !== 'function' || !apiKey) return
+    if (provider !== 'gemini' && (!api || typeof api.listAIProviderModels !== 'function')) return
     const requestId = ++discoveryRequest.current
     setCloudModelLoading(true)
     setCloudModelError(null)
     try {
-      const result = await api.listAIProviderModels(provider, apiKey)
-      if (requestId !== discoveryRequest.current) return
-      if (!result?.ok || !Array.isArray(result.models)) {
-        setCloudModelError(result?.error || 'Could not load models from this provider.')
-        return
+      let models: { id: string; name: string }[] = []
+      if (provider === 'gemini') {
+        models = await discoverGeminiChatModels(apiKey)
+        if (requestId !== discoveryRequest.current) return
+      } else {
+        const result = await api.listAIProviderModels(provider, apiKey)
+        if (requestId !== discoveryRequest.current) return
+        if (!result?.ok || !Array.isArray(result.models)) {
+          setCloudModelError(result?.error || 'Could not load models from this provider.')
+          return
+        }
+        models = result.models.map((item: { id: string; name?: string }) => {
+          const known = AI_MODEL_CATALOG.find((entry) => entry.provider === provider && entry.id === item.id)
+          return { id: item.id, name: known?.name || item.name || item.id }
+        })
       }
-      const models = result.models.map((item: { id: string; name?: string }) => {
-        const known = AI_MODEL_CATALOG.find((entry) => entry.provider === provider && entry.id === item.id)
-        return { id: item.id, name: known?.name || item.name || item.id }
-      })
       setCloudModels((current) => ({ ...current, [provider]: models }))
       if (!models.length) {
         setCloudModelError('This provider returned no conversational models for this key.')
@@ -227,7 +235,8 @@ export const SettingAssistant: React.FC = () => {
     setCloudModelError(null)
     const apiKey = provider === 'deepseek' ? settings.deepSeekKey :
       provider === 'openai' ? settings.openaiKey :
-        provider === 'anthropic' ? settings.anthropicKey : null
+        provider === 'anthropic' ? settings.anthropicKey :
+          provider === 'gemini' ? settings.geminiKey : null
     if (provider && apiKey) {
       const timer = setTimeout(() => fetchCloudModels(provider, apiKey), 500)
       return () => {
@@ -236,7 +245,7 @@ export const SettingAssistant: React.FC = () => {
         setCloudModelLoading(false)
       }
     }
-  }, [settings.activeProvider, settings.deepSeekKey, settings.openaiKey, settings.anthropicKey, fetchCloudModels])
+  }, [settings.activeProvider, settings.deepSeekKey, settings.openaiKey, settings.anthropicKey, settings.geminiKey, fetchCloudModels])
 
   const isMountedRef = useRef(true)
   useEffect(() => {
@@ -367,6 +376,7 @@ export const SettingAssistant: React.FC = () => {
               { value: 'deepseek', label: 'DeepSeek (Default)' },
               { value: 'openai', label: 'OpenAI' },
               { value: 'anthropic', label: 'Anthropic (Claude)' },
+              { value: 'gemini', label: 'Google Gemini' },
               { value: 'ollama', label: 'Ollama (Local / Offline)' }
             ]}
             onChange={(newProvider) => {
@@ -542,6 +552,58 @@ export const SettingAssistant: React.FC = () => {
                 disabled={!settings.anthropicKey || cloudModelLoading}
                 className="settings-action-btn"
                 title="Refresh models from Anthropic"
+              >
+                <RefreshCw size={12} className={cloudModelLoading ? 'spin' : ''} />
+                <span>{cloudModelLoading ? 'Loading…' : 'Refresh'}</span>
+              </button>
+            </div>
+          </div>
+          {cloudModelError && <div className="settings-row"><div className="row-hint" role="status">{cloudModelError}. The saved catalog is still available.</div></div>}
+        </section>
+      )}
+
+      {/* Google Gemini Configuration */}
+      {settings.activeProvider === 'gemini' && (
+        <section style={{ marginTop: '24px', animation: 'fadeIn 0.3s' }}>
+          <h3>Google Gemini Configuration</h3>
+          <div className="settings-row">
+            <div className="row-info">
+              <div className="row-label">Gemini API Key</div>
+              <div className="row-hint">
+                One key powers Gemini chat and real-time Live Voice.{' '}
+                <a
+                  href="https://aistudio.google.com/apikey"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: 'var(--text-accent)' }}
+                >
+                  Where do I find this?
+                </a>
+              </div>
+            </div>
+            <ApiKeyInput
+              value={settings.geminiKey || ''}
+              onChange={(next) => updateSetting('geminiKey', next)}
+              placeholder="Paste Gemini API key..."
+              ariaLabel="Gemini API key"
+            />
+          </div>
+          <div className="settings-row">
+            <div className="row-info"><div className="row-label">Model</div></div>
+            <div className="settings-model-controls">
+              <SettingSelect
+                value={selectedModelFor('gemini')}
+                ariaLabel="Gemini Model"
+                options={modelsFor('gemini').map((model) => ({ value: model.id, label: model.name }))}
+                onChange={(val) => selectCloudModel('gemini', val)}
+                disabled={!modelsFor('gemini').length}
+              />
+              <button
+                type="button"
+                onClick={() => fetchCloudModels('gemini', settings.geminiKey || '')}
+                disabled={!settings.geminiKey || cloudModelLoading}
+                className="settings-action-btn"
+                title="Refresh models from Google Gemini"
               >
                 <RefreshCw size={12} className={cloudModelLoading ? 'spin' : ''} />
                 <span>{cloudModelLoading ? 'Loading…' : 'Refresh'}</span>

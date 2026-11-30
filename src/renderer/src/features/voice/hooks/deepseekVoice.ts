@@ -238,7 +238,25 @@ async function ensureDeepSeekAudioBlob(
     if (peak < 0.004) {
       throw new Error('NO_SPEECH_DETECTED')
     }
-    const pcm16k = downsampleMono(channelData, decoded.sampleRate, 16000)
+    // Trim leading/trailing silence (keeping ~120ms padding) so ASR uploads are smaller and faster
+    const trimThreshold = Math.max(0.004, peak * 0.04)
+    let firstVoice = 0
+    while (firstVoice < channelData.length && Math.abs(channelData[firstVoice]) < trimThreshold) {
+      firstVoice += 8
+    }
+    let lastVoice = channelData.length - 1
+    while (lastVoice > firstVoice && Math.abs(channelData[lastVoice]) < trimThreshold) {
+      lastVoice -= 8
+    }
+    const padSamples = Math.floor(decoded.sampleRate * 0.12)
+    const sliceStart = Math.max(0, firstVoice - padSamples)
+    const sliceEnd = Math.min(channelData.length, lastVoice + padSamples)
+    const trimmed =
+      sliceEnd - sliceStart > Math.floor(decoded.sampleRate * 0.15)
+        ? channelData.subarray(sliceStart, sliceEnd)
+        : channelData
+
+    const pcm16k = downsampleMono(trimmed, decoded.sampleRate, 16000)
     const wavBlob = encodePcm16Wav(pcm16k, 16000)
     return { blob: wavBlob, filename: 'speech.wav' }
   } finally {
@@ -443,13 +461,16 @@ export function stopDeepSeekSpeech(): void {
 }
 
 /**
- * Synthesizes and plays speech using DeepSeek's native Text-to-Speech (TTS) endpoint.
+ * Synthesizes speech into a WAV Blob using DeepSeek's native TTS endpoint.
+ * Shared by both one-shot playback (`speakWithDeepSeek`) and the streaming
+ * sentence queue in `LuminaLiveVoiceEngine`.
  */
-export async function speakWithDeepSeek(
+export async function synthesizeDeepSeekSpeech(
   text: string,
   apiKey: string,
-  voiceId: DeepSeekVoiceId = 'stella'
-): Promise<HTMLAudioElement> {
+  voiceId: DeepSeekVoiceId = 'stella',
+  signal?: AbortSignal
+): Promise<Blob> {
   const cleanText = text.trim()
   if (!cleanText) {
     throw new Error('Nothing to read aloud.')
@@ -458,26 +479,42 @@ export async function speakWithDeepSeek(
     throw new Error('Add your DeepSeek API key in Settings > AI Assistant.')
   }
 
-  stopDeepSeekSpeech()
-
-  const response = await fetch(DEEPSEEK_TTS_URL, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey.trim()}`,
-      'Content-Type': 'application/json'
+  const response = await fetchWithTimeout(
+    DEEPSEEK_TTS_URL,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey.trim()}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        text: cleanText,
+        voice_id: voiceId,
+        format: 'wav'
+      })
     },
-    body: JSON.stringify({
-      text: cleanText,
-      voice_id: voiceId,
-      format: 'wav'
-    })
-  })
+    20_000,
+    signal
+  )
 
   if (!response.ok) {
     throw new Error(`DeepSeek TTS failed (HTTP ${response.status})`)
   }
 
-  const audioBlob = await response.blob()
+  return response.blob()
+}
+
+/**
+ * Synthesizes and plays speech using DeepSeek's native Text-to-Speech (TTS) endpoint.
+ */
+export async function speakWithDeepSeek(
+  text: string,
+  apiKey: string,
+  voiceId: DeepSeekVoiceId = 'stella'
+): Promise<HTMLAudioElement> {
+  stopDeepSeekSpeech()
+
+  const audioBlob = await synthesizeDeepSeekSpeech(text, apiKey, voiceId)
   const objectUrl = URL.createObjectURL(audioBlob)
   const audio = new Audio(objectUrl)
 

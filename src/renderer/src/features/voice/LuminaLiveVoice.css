@@ -1,0 +1,218 @@
+/*
+ * LuminaLiveVoice.css - Styles for the Composer Live Voice button and
+ * compact hands-free Live Voice bar. Uses Lumina semantic theme tokens so it
+ * adapts cleanly across Dark, Light, Porcelain, and Parchment themes.
+ */
+
+/* Composer icon button right alongside the Mic button */
+.lumina-live-trigger-btn.is-live {
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent) !important;
+  color: var(--text-accent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 34%, transparent);
+}
+
+.lumina-live-trigger-btn.is-live:hover {
+  background: color-mix(in srgb, var(--text-accent) 24%, transparent) !important;
+}
+
+.lumina-live-trigger-btn.is-speaking {
+  animation: luminaLiveBtnPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes luminaLiveBtnPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 38%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-accent) 22%, transparent);
+  }
+}
+
+/* Compact bar docked right above the Composer card */
+.lumina-live-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 7px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: var(--bg-panel, #16161a);
+  border: 1px solid color-mix(in srgb, var(--text-accent) 28%, var(--border-subtle, rgba(255, 255, 255, 0.08)));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  user-select: none;
+  animation: luminaLiveBarIn 140ms ease-out;
+}
+
+@keyframes luminaLiveBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lumina-live-bar.phase-speaking {
+  border-color: color-mix(in srgb, var(--text-accent) 48%, var(--border-subtle, rgba(255, 255, 255, 0.1)));
+}
+
+/* Interactive waveform orb */
+.lumina-live-orb-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--text-accent) 34%, transparent);
+  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: background 120ms ease, transform 120ms ease, border-color 120ms ease;
+}
+
+.lumina-live-orb-btn:hover {
+  background: color-mix(in srgb, var(--text-accent) 24%, transparent);
+  transform: scale(1.04);
+}
+
+.lumina-live-bar.is-muted .lumina-live-orb-btn {
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.12));
+  background: var(--bg-hover, rgba(255, 255, 255, 0.05));
+}
+
+.lumina-live-wave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 14px;
+}
+
+.lumina-live-wave-bar {
+  width: 2px;
+  min-height: 3px;
+  border-radius: 999px;
+  background: var(--text-accent);
+  transition: height 70ms cubic-bezier(0.2, 0.8, 0.4, 1);
+}
+
+.lumina-live-bar.is-muted .lumina-live-wave-bar {
+  background: var(--text-faint);
+}
+
+.lumina-live-bar.phase-thinking .lumina-live-wave-bar {
+  animation: luminaThinkingWave 900ms ease-in-out infinite;
+}
+
+.lumina-live-bar.phase-thinking .lumina-live-wave-bar:nth-child(2) { animation-delay: 110ms; }
+.lumina-live-bar.phase-thinking .lumina-live-wave-bar:nth-child(3) { animation-delay: 220ms; }
+.lumina-live-bar.phase-thinking .lumina-live-wave-bar:nth-child(4) { animation-delay: 330ms; }
+.lumina-live-bar.phase-thinking .lumina-live-wave-bar:nth-child(5) { animation-delay: 440ms; }
+
+@keyframes luminaThinkingWave {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scaleY(0.65);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.25);
+  }
+}
+
+/* Status text */
+.lumina-live-status {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  gap: 1px;
+}
+
+.lumina-live-phase-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-live-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Right-side controls */
+.lumina-live-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.lumina-live-voice-pill {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  background: var(--bg-hover, rgba(255, 255, 255, 0.04));
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.lumina-live-voice-pill:hover {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--text-accent) 35%, var(--border-subtle, transparent));
+}
+
+.lumina-live-ctrl-btn,
+.lumina-live-end-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.lumina-live-ctrl-btn {
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.lumina-live-ctrl-btn:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.08));
+  color: var(--text-primary);
+}
+
+.lumina-live-ctrl-btn.is-muted-btn {
+  background: color-mix(in srgb, var(--danger, #ef4444) 14%, transparent);
+  color: var(--danger, #ef4444);
+}
+
+.lumina-live-end-btn {
+  background: color-mix(in srgb, var(--danger, #ef4444) 16%, transparent);
+  color: var(--danger, #ef4444);
+}
+
+.lumina-live-end-btn:hover {
+  background: var(--danger, #ef4444);
+  color: #ffffff;
+}

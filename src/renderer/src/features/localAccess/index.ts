@@ -6,17 +6,17 @@
  * cards in chat — all gated by the user's Local Permissions setting and backed by
  * `src-tauri/src/commands/local_fs.rs`.
  */
-export * from './types'
+export * from './LuminaLocalTypes'
 export {
   useLocalPermissionStore,
   requestLocalPermission
-} from './permissionGate'
-export { LocalPermissionBanner } from './LocalPermissionBanner'
-export { LocalPermissionDropdown } from './LocalPermissionDropdown'
-export { LocalFileBadge } from './LocalFileBadge'
+} from './LuminaPermissionGate'
+export { LuminaLocalPermissionBanner, LocalPermissionBanner } from './LuminaLocalPermissionBanner'
+export { LuminaLocalPermissionDropdown, LocalPermissionDropdown } from './LuminaLocalPermissionDropdown'
+export { LuminaLocalFileBadge, LocalFileBadge } from './LuminaLocalFileBadge'
 export {
   browseLocalFolderTool,
   searchLocalDriveTool,
   readLocalFileTool,
   getLocalAccessTools
-} from './tools'
+} from './LuminaLocalTools'

@@ -2,6 +2,7 @@ import { BaseProvider } from './BaseProvider'
 import { DeepSeekProvider } from './DeepSeekProvider'
 import { OpenAIProvider } from './OpenAIProvider'
 import { AnthropicProvider } from './AnthropicProvider'
+import { LuminaGeminiProvider } from './LuminaGeminiProvider'
 import { OllamaProvider } from './OllamaProvider'
 import { getDefaultModel, getProviderModels } from './modelCatalog'
 import type { ProviderConfig, ResolvedProviderConfig } from '../types/ai.types'
@@ -20,6 +21,8 @@ export class AIProviderFactory {
         return new OpenAIProvider(config)
       case 'anthropic':
         return new AnthropicProvider(config)
+      case 'gemini':
+        return new LuminaGeminiProvider(config)
       case 'ollama':
         return new OllamaProvider(config)
       default:
@@ -32,6 +35,7 @@ export class AIProviderFactory {
       { id: 'deepseek', name: 'DeepSeek' },
       { id: 'openai', name: 'OpenAI' },
       { id: 'anthropic', name: 'Anthropic' },
+      { id: 'gemini', name: 'Google Gemini' },
       { id: 'ollama', name: 'Ollama (Local)' }
     ]
   }
@@ -64,6 +68,9 @@ export function resolveProviderConfig(settingsObj: Record<string, any> = {}): Re
   } else if (providerType === 'anthropic') {
     apiKey = settingsObj.anthropicKey || null
     if (!activeModel) activeModel = defaultForProvider
+  } else if (providerType === 'gemini') {
+    apiKey = settingsObj.geminiKey || null
+    if (!activeModel) activeModel = defaultForProvider
   } else if (providerType === 'ollama') {
     apiKey = 'unused'
     // activeModel is shared across providers and can contain a stale cloud
@@ -87,4 +94,4 @@ export function resolveProviderConfig(settingsObj: Record<string, any> = {}): Re
   }
 }
 
-export { BaseProvider, DeepSeekProvider, OpenAIProvider, AnthropicProvider, OllamaProvider }
+export { BaseProvider, DeepSeekProvider, OpenAIProvider, AnthropicProvider, LuminaGeminiProvider, OllamaProvider }

@@ -29,6 +29,7 @@ import {
   cleanRawToolLeaks,
   parseAndExecuteDSML
 } from './toolCallInterceptor'
+import { luminaLiveVoice } from '../../../voice'
 
 let aiSdk: any
 let createDeepseekProvider: any
@@ -105,12 +106,14 @@ export const runDeepSeekStream = async ({
     toolChoice: 'auto',
     stopWhen: sdk.stepCountIs ? sdk.stepCountIs(30) : ({ steps }: any) => steps.length >= 30,
     maxSteps: 30,
-    experimental_transform: sdk.smoothStream
-      ? sdk.smoothStream({
-          chunking: 'word',
-          delayInMs: 15
-        })
-      : undefined
+    // Skip artificial word-by-word smoothing during Live Voice so TTS starts immediately
+    experimental_transform:
+      !luminaLiveVoice.state.isActive && sdk.smoothStream
+        ? sdk.smoothStream({
+            chunking: 'word',
+            delayInMs: 15
+          })
+        : undefined
   })
 
   const timeline: any[] = initialTimeline ? [...initialTimeline] : []

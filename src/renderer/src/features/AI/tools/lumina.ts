@@ -1158,8 +1158,22 @@ export const useAIStore = create<AIStore>((set, get) => {
       const isCompactOllamaConversation =
         configuredProviderType === 'ollama' && !isOllamaWorkspaceRequest && !isOllamaProductQuestion
 
+      // In Live Voice mode, skip heavy brain-doc & vault RAG lookups on casual conversational
+      // turns (tools stay enabled so Lumina can still read/search files whenever asked).
+      const { luminaLiveVoice, isWorkspaceVoiceQuery } = await import('../../voice')
+      const isLiveVoiceCasualTurn =
+        luminaLiveVoice.state.isActive &&
+        attachedMentions.length === 0 &&
+        mentionedSnippets.length === 0 &&
+        requestedFiles.length === 0 &&
+        !isWorkspaceVoiceQuery(cleanMessage)
+
       const requestedBrainDocs: any[] = []
-      if (!isOllamaCreationRequest && (!isCompactOllamaConversation || isOllamaProductQuestion)) {
+      if (
+        !isLiveVoiceCasualTurn &&
+        !isOllamaCreationRequest &&
+        (!isCompactOllamaConversation || isOllamaProductQuestion)
+      ) {
         try {
           const { retrieveRelevantKnowledge } = await import('../services/brainKnowledge')
           const brainQuery = cleanMessage.replace(/^\/brain\s*/i, '').trim() || cleanMessage
@@ -1207,9 +1221,12 @@ export const useAIStore = create<AIStore>((set, get) => {
 
       try {
         const { vaultContext, vaultAccessNote } =
-          isOllamaCreationRequest || isCompactOllamaConversation || isOllamaProductQuestion
-          ? { vaultContext: [], vaultAccessNote: 'No workspace retrieval is needed for this request.' }
-          : await retrieveWorkspaceRAG(cleanMessage)
+          isLiveVoiceCasualTurn ||
+          isOllamaCreationRequest ||
+          isCompactOllamaConversation ||
+          isOllamaProductQuestion
+            ? { vaultContext: [], vaultAccessNote: 'No workspace retrieval is needed for this request.' }
+            : await retrieveWorkspaceRAG(cleanMessage)
         const workspaceSources = Array.from(new Set([
           ...contextSources,
           ...vaultContext.map((item) => item.file)

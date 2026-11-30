@@ -12,7 +12,7 @@
  */
 import React, { useMemo, useState } from 'react'
 import { ExternalLink, FolderOpen } from 'lucide-react'
-import './localAccess.css'
+import './LuminaLocalAccess.css'
 
 export interface LocalFileBadgeItem {
   path: string
@@ -110,7 +110,7 @@ function parseLocalFileItems(raw: string): LocalFileBadgeItem[] {
   }
 }
 
-export const LocalFileBadge: React.FC<{ content: string }> = React.memo(({ content }) => {
+export const LuminaLocalFileBadge: React.FC<{ content: string }> = React.memo(({ content }) => {
   const items = useMemo(() => parseLocalFileItems(content), [content])
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
@@ -202,4 +202,6 @@ export const LocalFileBadge: React.FC<{ content: string }> = React.memo(({ conte
   )
 })
 
-LocalFileBadge.displayName = 'LocalFileBadge'
+LuminaLocalFileBadge.displayName = 'LuminaLocalFileBadge'
+export const LocalFileBadge = LuminaLocalFileBadge
+export default LuminaLocalFileBadge

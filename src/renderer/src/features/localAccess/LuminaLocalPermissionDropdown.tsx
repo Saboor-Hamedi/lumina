@@ -10,19 +10,19 @@ import { createPortal } from 'react-dom'
 import { Shield, ChevronDown, Check, Lock } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import ToolTip from '../../components/atoms/ToolTip'
-import { useLocalPermissionStore } from './permissionGate'
+import { useLocalPermissionStore } from './LuminaPermissionGate'
 import {
   DEFAULT_LOCAL_PERMISSION_MODE,
   LOCAL_PERMISSION_OPTIONS,
   type LocalPermissionMode
-} from './types'
-import './localAccess.css'
+} from './LuminaLocalTypes'
+import './LuminaLocalAccess.css'
 
 /**
  * Compact Local Permissions dropdown pill for the AI Composer footer.
  * Opens a crisp portaled menu above the composer with Request Review / Default / Auto / Turbo.
  */
-export const LocalPermissionDropdown: React.FC = React.memo(() => {
+export const LuminaLocalPermissionDropdown: React.FC = React.memo(() => {
   const localPermissions = useSettingsStore(
     (s) => (s.settings.localPermissions as LocalPermissionMode) || DEFAULT_LOCAL_PERMISSION_MODE
   )
@@ -157,5 +157,6 @@ export const LocalPermissionDropdown: React.FC = React.memo(() => {
   )
 })
 
-LocalPermissionDropdown.displayName = 'LocalPermissionDropdown'
-export default LocalPermissionDropdown
+LuminaLocalPermissionDropdown.displayName = 'LuminaLocalPermissionDropdown'
+export const LocalPermissionDropdown = LuminaLocalPermissionDropdown
+export default LuminaLocalPermissionDropdown
