@@ -16,6 +16,8 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'canvasDrawer', label: 'Spatial Canvas', defaultKey: 'Ctrl + Shift + ;', category: 'General' },
   { id: 'voiceDictation', label: 'Voice Dictation', defaultKey: 'Shift + Alt + V', category: 'General' },
   { id: 'liveVoice', label: 'In-Editor Live Voice', defaultKey: 'Ctrl + Shift + L', category: 'General' },
+  { id: 'toggleRecorder', label: 'Lumina Screen Recorder', defaultKey: 'Ctrl + Shift + R', category: 'General' },
+  { id: 'toggleBackdrop', label: 'Toggle App Backdrop Frame', defaultKey: 'Ctrl + Alt + B', category: 'General' },
   { id: 'switchWorkspace', label: 'Switch Workspace', defaultKey: 'Ctrl + Alt + W', category: 'General' },
 
   // File

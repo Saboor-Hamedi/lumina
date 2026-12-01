@@ -608,6 +608,7 @@ export function initTauriBridge(): void {
     bulkDelete: ({ folderIds, snippetIds }: { folderIds?: string[]; snippetIds?: string[] }) =>
       invoke('bulk_delete', { folderIds, snippetIds }),
     deleteChunks: async () => true,
+    pickImportFilesDialog: () => invoke<string[]>('pick_import_files_dialog'),
     importExternalPaths: (paths: string[], targetFolder = '') =>
       invoke('import_external_paths', { paths, targetFolder: targetFolder || '' }),
 

@@ -13,6 +13,30 @@ type EscapeHandler = (e: KeyboardEvent) => boolean | void
 const escapeHandlers: EscapeHandler[] = []
 const blockedZenEscapeEvents = new WeakSet<KeyboardEvent>()
 
+/**
+ * Registers a LIFO Escape handler on the global stack so modals/popovers close
+ * one layer at a time without accidentally exiting Zen Mode.
+ */
+export function registerEscapeHandler(handler: EscapeHandler): () => void {
+  escapeHandlers.push(handler)
+  return () => {
+    const idx = escapeHandlers.lastIndexOf(handler)
+    if (idx !== -1) {
+      escapeHandlers.splice(idx, 1)
+    }
+  }
+}
+
+export function useEscapeKeyHandler(handler: () => boolean, active = true): void {
+  const handlerRef = useRef(handler)
+  handlerRef.current = handler
+
+  useEffect(() => {
+    if (!active) return undefined
+    return registerEscapeHandler(() => handlerRef.current())
+  }, [active])
+}
+
 export const ZEN_ESCAPE_BLOCKING_SELECTORS = [
   '[role="dialog"]',
   '[role="alertdialog"]',
@@ -53,7 +77,11 @@ export const ZEN_ESCAPE_BLOCKING_SELECTORS = [
   '.cm-tooltip-autocomplete',
   '.cm-image-widget-wrapper.is-source-mode',
   '.cm-table-cell-selected',
-  '.cm-atomic-table-menu-backdrop'
+  '.cm-atomic-table-menu-backdrop',
+  '.lumina-recorder-panel',
+  '.lumina-recorder-preview',
+  '.lumina-recorder-countdown',
+  '.lumina-backdrop-popover'
 ].join(', ')
 
 function isElementVisible(el: Element): boolean {
@@ -633,10 +661,22 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
-      // Keyboard Shortcuts Dialog
-      if (matchesShortcut(e, getKey('shortcuts')) && shortcutsRef.current.onOpenShortcuts) {
+      // Keyboard Shortcuts Dialog (Ctrl + / or Ctrl + ? / Cmd + ? on macOS)
+      const shortcutsBinding = getKey('shortcuts')
+      const isCtrlQuestion =
+        shortcutsBinding === 'Ctrl + /' &&
+        (matchesShortcut(e, 'Ctrl + Shift + /') || matchesShortcut(e, 'Ctrl + Shift + ?'))
+      if ((matchesShortcut(e, shortcutsBinding) || isCtrlQuestion) && shortcutsRef.current.onOpenShortcuts) {
         e.preventDefault()
+        e.stopPropagation()
         shortcutsRef.current.onOpenShortcuts()
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(() => {
+            window.dispatchEvent(new CustomEvent('focus-shortcuts-search'))
+          })
+        } else {
+          window.dispatchEvent(new CustomEvent('focus-shortcuts-search'))
+        }
         return
       }
 
@@ -783,6 +823,22 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         e.preventDefault()
         e.stopPropagation()
         window.dispatchEvent(new CustomEvent('toggle-workspace-switcher'))
+        return
+      }
+
+      // Lumina Screen Recorder (default Ctrl + Shift + R)
+      if (matchesShortcut(e, getKey('toggleRecorder'))) {
+        e.preventDefault()
+        e.stopPropagation()
+        window.dispatchEvent(new CustomEvent('toggle-lumina-recorder'))
+        return
+      }
+
+      // App Backdrop Frame (default Ctrl + Alt + B)
+      if (matchesShortcut(e, getKey('toggleBackdrop'))) {
+        e.preventDefault()
+        e.stopPropagation()
+        window.dispatchEvent(new CustomEvent('toggle-app-backdrop'))
         return
       }
 

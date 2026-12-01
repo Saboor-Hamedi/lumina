@@ -12,6 +12,10 @@ import { create } from 'zustand'
 import { applyTheme } from '../../features/theme/hooks/themeDefinitions'
 import { saveWorkspaceProfile } from '../../features/Settings/hook/workspaceProfile'
 import {
+  DEFAULT_APP_BACKDROP_SETTINGS,
+  type AppBackdropSettings
+} from '../../features/backdrop/utils/backdropConfig'
+import {
   applyLinkCardDomAttributes,
   DEFAULT_LINK_CARD_SETTINGS,
   LINK_CARDS_CONFIG_EVENT,
@@ -138,6 +142,7 @@ export interface Settings {
   globalShortcut: string
   windowOpacity: number
   modernUi: boolean
+  appBackdrop?: AppBackdropSettings
 
   // Notifications
   notificationsEnabled?: boolean
@@ -297,6 +302,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     noteOrder: null, // Array of snippet IDs for custom drag sort order
     inlineMetadata: true,
     inlineTitle: true,
+    appBackdrop: { ...DEFAULT_APP_BACKDROP_SETTINGS },
     ...DEFAULT_LINK_CARD_SETTINGS,
     graphTheme: 'default',
     graphNodeSize: 1.5,

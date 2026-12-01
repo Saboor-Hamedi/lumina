@@ -1,3 +1,4 @@
+import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 /**
  * =========================================================================
  * AccentColor Component (`AccentColor.tsx`)
@@ -129,15 +130,14 @@ const VerticalOpacitySlider: React.FC = React.memo(() => {
 
   return (
     <div className="accent-vertical-slider-track-wrap" title={`App Transparency: ${localVal}%`}>
-      <input
-        type="range"
-        min="70"
-        max="100"
-        step="1"
+      <LuminaSlider
+        orientation="vertical"
+        min={70}
+        max={100}
+        step={1}
         value={localVal}
         onInput={handleInput}
         onChange={handleInput}
-        className="lumina-vertical-range-slider"
         aria-label="App Transparency"
       />
     </div>

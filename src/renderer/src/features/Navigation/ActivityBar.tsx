@@ -16,19 +16,23 @@
  * - 100% TypeScript with strict memoization (`React.memo`) to avoid unneeded re-renders.
  */
 
-import React, { memo, useState, useEffect } from 'react'
+import React, { memo, useState, useEffect, useRef } from 'react'
 import {
   Files,
   MessageSquare,
   Terminal,
   Palette,
-  Book
+  Book,
+  Video,
+  Frame
 } from 'lucide-react'
 import ToolTip from '../../components/atoms/ToolTip'
 import DailyNotes from './components/DailyNotes'
 import ActivityBarMail from './components/ActivityBarMail'
 import { useSettingStore } from '../../core/store/SettingStore'
 import { useSidebarViewStore, toggleSidebarView } from './sidebarViewStore'
+import { useRecorderStore } from '../recorder/utils/recorderStore'
+import { BackdropPopover } from '../backdrop'
 import './css/activitybar.css'
 
 export interface ActivityBarProps {
@@ -60,6 +64,12 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(({
   const sidebarActiveView = useSidebarViewStore((s) => s.activeView)
   const activeActivityItem = useSidebarViewStore((s) => s.activeActivityItem)
   const setActiveActivityItem = useSidebarViewStore((s) => s.setActiveActivityItem)
+  const isRecorderOpen = useRecorderStore((s) => s.isOpen)
+  const recorderStatus = useRecorderStore((s) => s.status)
+  const toggleRecorder = useRecorderStore((s) => s.toggleOpen)
+  const isRecording = recorderStatus === 'recording' || recorderStatus === 'paused'
+  const [isBackdropPopoverOpen, setIsBackdropPopoverOpen] = useState<boolean>(false)
+  const backdropBtnRef = useRef<HTMLButtonElement | null>(null)
 
   useEffect(() => {
     const handleLeftSidebarChange = (e: Event) => {
@@ -174,6 +184,42 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(({
               <Palette size={16} />
             </button>
           </ToolTip>
+
+          {/* 5. App Backdrop Frame Popover & Controls */}
+          <ToolTip
+            text={`App Backdrop (${isMac ? '⌘⌥B' : 'Ctrl+Alt+B'})`}
+            position="right"
+          >
+            <button
+              ref={backdropBtnRef}
+              type="button"
+              className={`activity-bar-btn${isBackdropPopoverOpen ? ' active' : ''}`}
+              onClick={() => setIsBackdropPopoverOpen((prev) => !prev)}
+              aria-label="App Backdrop Frame"
+              aria-expanded={isBackdropPopoverOpen}
+              data-testid="activity-bar-backdrop-btn"
+            >
+              <Frame size={16} />
+            </button>
+          </ToolTip>
+
+          {/* 6. Lumina Studio Screen Recorder */}
+          <ToolTip
+            text={`Screen Recorder (${isMac ? '⌘⇧R' : 'Ctrl+Shift+R'})`}
+            position="right"
+          >
+            <button
+              type="button"
+              className={`activity-bar-btn${isRecorderOpen ? ' active' : ''}${isRecording ? ' is-recording' : ''}`}
+              onClick={toggleRecorder}
+              aria-label="Screen Recorder"
+              aria-pressed={isRecorderOpen || isRecording}
+              data-testid="activity-bar-recorder-btn"
+            >
+              <Video size={16} />
+              {isRecording && <span className="activity-bar-recording-dot" aria-hidden="true" />}
+            </button>
+          </ToolTip>
         </div>
 
         <div className="activity-bar-bottom">
@@ -193,6 +239,11 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(({
           <ActivityBarMail />
         </div>
       </div>
+      <BackdropPopover
+        isOpen={isBackdropPopoverOpen}
+        onClose={() => setIsBackdropPopoverOpen(false)}
+        anchorRef={backdropBtnRef}
+      />
     </aside>
   )
 })

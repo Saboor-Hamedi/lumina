@@ -111,7 +111,9 @@
 
 /* Body */
 .start-menu-body {
+  position: relative;
   flex: 1;
+  width: 100%;
   overflow-y: hidden; /* Let Virtuoso handle scroll */
   overflow-x: hidden !important;
   padding: 0;
@@ -131,7 +133,8 @@
 }
 
 .explorer-embedded-container .start-menu-body {
-  padding: 0 0.5px 0 0;
+  padding: 0;
+  width: 100%;
   overflow-x: hidden !important;
   box-sizing: border-box;
 }
@@ -1062,11 +1065,21 @@
 }
 
 .start-menu-body.root-body-focused {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--text-accent, #40bafa) 40%, transparent),
-    inset 0 0 10px color-mix(in srgb, var(--text-accent, #40bafa) 6%, transparent) !important;
+  position: relative;
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--text-accent, #40bafa) 6%, transparent) !important;
   border-radius: 6px;
   transition: box-shadow 0.15s ease-out;
+}
+
+.start-menu-body.root-body-focused::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--text-accent, #40bafa) 45%, transparent);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 30;
+  box-sizing: border-box;
 }
 
 .recommended-list.root-body-focused {

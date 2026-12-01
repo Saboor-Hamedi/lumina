@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useMemo } from 'react'
+import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 import { Heart, Coffee, QrCode, ExternalLink, X, Check, Copy } from 'lucide-react'
 import { Dialog } from '../../ui'
 import {
@@ -371,16 +372,13 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
               </label>
 
               <div className="donate-slider-wrap">
-                <input
-                  type="range"
+                <LuminaSlider
                   min={DONATE_MIN_AMOUNT}
                   max={DONATE_MAX_AMOUNT}
                   step={1}
                   value={amount}
                   onChange={handleSliderChange}
-                  className="donate-slider"
                   aria-label="Donation amount slider"
-                  style={{ '--donate-slider-pct': `${sliderProgress}%` } as React.CSSProperties}
                   data-testid="donate-amount-slider"
                 />
                 <div className="donate-slider-bounds" aria-hidden="true">

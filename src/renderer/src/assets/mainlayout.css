@@ -373,6 +373,8 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
 .app-shell.left-open .shell-sidebar-left > *,
 .app-shell.left-open .shell-sidebar-left .unified-sidebar,
 .app-shell.left-open .shell-sidebar-left .error-boundary {
+  min-width: 0 !important;
+  width: 100% !important;
   transform: translate3d(0, 0, 0);
 }
 
@@ -383,7 +385,7 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
 .shell-sidebar-left .start-section,
 .shell-sidebar-left .start-menu-body {
   flex-shrink: 0 !important;
-  min-width: var(--left-sidebar-content-width, 130px) !important;
+  min-width: 0 !important;
   max-width: none !important;
   width: 100% !important;
   box-sizing: border-box !important;

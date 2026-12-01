@@ -20,6 +20,9 @@ Most actions in Lumina have a keyboard shortcut, and you can rebind any of them 
 | `Ctrl + G` | Open Knowledge Graph |
 | `Alt + G` | Open Local Graph |
 | `Ctrl + J` | Toggle built-in terminal |
+| `Ctrl + Shift + R` | Open Lumina Studio Screen Recorder |
+| `Ctrl + Alt + B` | Toggle Studio App Backdrop Frame |
+| `Ctrl + /` or `Ctrl + ?` | Open Keyboard Shortcuts and focus search |
 | `Ctrl + Shift + .` | Focus breadcrumbs |
 | `Ctrl + Tab` / `Ctrl + Shift + Tab` | Next / previous tab |
 | `Ctrl + 1` … `Ctrl + 9` | Jump to tab 1–9 |

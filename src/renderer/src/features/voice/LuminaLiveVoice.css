@@ -461,10 +461,12 @@ body.lumina-live-window-mode #screen-loader {
   pointer-events: auto;
   position: relative;
   border-radius: 14px;
-  border: none;
-  background: color-mix(in srgb, var(--surface-2, var(--bg-panel)) 88%, transparent);
-  box-shadow: var(--elev-dialog);
-  padding: 10px 14px 8px;
+  border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.14));
+  background: var(--bg-panel, var(--surface-2, #18181c));
+  box-shadow:
+    0 16px 42px rgba(0, 0, 0, 0.42),
+    0 4px 12px rgba(0, 0, 0, 0.24);
+  padding: 12px 14px 10px;
   overflow: hidden;
   display: flex;
   flex-direction: column;

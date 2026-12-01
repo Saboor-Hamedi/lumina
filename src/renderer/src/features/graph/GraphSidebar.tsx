@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 import {
   RefreshCw,
   Layers,
@@ -305,12 +306,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>Node Size</span>
                 <span className="nexus-slider-value">{(settings.graphNodeSize || 1.5).toFixed(1)}×</span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.5"
-                max="2.0"
-                step="0.1"
+              <LuminaSlider
+                min={0.5}
+                max={2.0}
+                step={0.1}
                 value={settings.graphNodeSize || 1.5}
                 onChange={(e) => fastUpdate('graphNodeSize', parseFloat(e.target.value))}
                 onMouseUp={(e: any) => updateSetting('graphNodeSize', parseFloat(e.target.value))}
@@ -322,12 +321,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>Center Force</span>
                 <span className="nexus-slider-value">{(settings.graphCenterForce ?? 0.05).toFixed(2)}</span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.0"
-                max="1.0"
-                step="0.01"
+              <LuminaSlider
+                min={0.0}
+                max={1.0}
+                step={0.01}
                 value={settings.graphCenterForce ?? 0.05}
                 onChange={(e) => fastUpdate('graphCenterForce', parseFloat(e.target.value))}
                 onMouseUp={(e: any) => updateSetting('graphCenterForce', parseFloat(e.target.value))}
@@ -339,12 +336,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>Repel Force</span>
                 <span className="nexus-slider-value">{(settings.graphRepelForce ?? 0.3).toFixed(2)}</span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.0"
-                max="1.0"
-                step="0.01"
+              <LuminaSlider
+                min={0.0}
+                max={1.0}
+                step={0.01}
                 value={settings.graphRepelForce ?? 0.3}
                 onChange={(e) => fastUpdate('graphRepelForce', parseFloat(e.target.value))}
                 onMouseUp={(e: any) => updateSetting('graphRepelForce', parseFloat(e.target.value))}
@@ -356,12 +351,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>Link Force</span>
                 <span className="nexus-slider-value">{(settings.graphLinkForce ?? 0.05).toFixed(2)}</span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.0"
-                max="1.0"
-                step="0.01"
+              <LuminaSlider
+                min={0.0}
+                max={1.0}
+                step={0.01}
                 value={settings.graphLinkForce ?? 0.05}
                 onChange={(e) => fastUpdate('graphLinkForce', parseFloat(e.target.value))}
                 onMouseUp={(e: any) => updateSetting('graphLinkForce', parseFloat(e.target.value))}
@@ -375,12 +368,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                   {Math.round((settings.graphLinkHighlightOpacity ?? 0.6) * 100)}%
                 </span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.1"
-                max="1.0"
-                step="0.05"
+              <LuminaSlider
+                min={0.1}
+                max={1.0}
+                step={0.05}
                 value={settings.graphLinkHighlightOpacity ?? 0.6}
                 onChange={(e) => fastUpdate('graphLinkHighlightOpacity', parseFloat(e.target.value))}
                 onMouseUp={(e: any) =>

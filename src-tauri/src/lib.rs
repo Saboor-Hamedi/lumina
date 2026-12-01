@@ -78,12 +78,47 @@ pub fn run() {
                 use tauri::Manager;
                 use webview2_com::Microsoft::Web::WebView2::Win32::{
                     ICoreWebView2Settings3, ICoreWebView2Settings5,
+                    COREWEBVIEW2_PERMISSION_KIND_CAMERA,
+                    COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
+                    COREWEBVIEW2_PERMISSION_STATE_ALLOW,
                 };
-                use windows::core::Interface;
+                use webview2_com::PermissionRequestedEventHandler;
+                use windows::core::{Interface, PWSTR};
 
                 for window in app.webview_windows().values() {
                     let _ = window.with_webview(|webview| unsafe {
                         if let Ok(core) = webview.controller().CoreWebView2() {
+                            // Auto-approve trusted local Lumina origins for mic/media permissions
+                            // so WebView2 never interrupts with raw localhost/tauri.localhost prompts.
+                            let mut perm_token: i64 = 0;
+                            let perm_handler = PermissionRequestedEventHandler::create(Box::new(
+                                |_webview, args| {
+                                    if let Some(args) = args {
+                                        let mut uri_pwstr = PWSTR::null();
+                                        let uri_str = if args.Uri(&mut uri_pwstr).is_ok() {
+                                            webview2_com::take_pwstr(uri_pwstr)
+                                        } else {
+                                            String::new()
+                                        };
+                                        let is_lumina_origin = uri_str.starts_with("http://localhost:")
+                                            || uri_str.starts_with("http://tauri.localhost")
+                                            || uri_str.starts_with("https://tauri.localhost")
+                                            || uri_str.starts_with("tauri://");
+
+                                        let mut kind = Default::default();
+                                        if is_lumina_origin && args.PermissionKind(&mut kind).is_ok() {
+                                            if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE
+                                                || kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA
+                                            {
+                                                let _ = args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
+                                            }
+                                        }
+                                    }
+                                    Ok(())
+                                },
+                            ));
+                            let _ = core.add_PermissionRequested(&perm_handler, &mut perm_token);
+
                             if let Ok(settings) = core.Settings() {
                                 // Disable WebView2's built-in browser accelerators (Ctrl+P Print,
                                 // Ctrl+R/F5 Reload, Ctrl+F Find, Alt+Left/Right navigation, etc.)
@@ -134,6 +169,7 @@ pub fn run() {
             switch_workspace,
             remove_recent_workspace,
             open_file_dialog,
+            pick_import_files_dialog,
             import_external_paths,
             save_image_from_path,
             clean_orphans,
@@ -149,6 +185,8 @@ pub fn run() {
             export_write_markdown_bundle,
             export_write_zip,
             export_render_pdf,
+            pick_recording_save_path,
+            write_recording_chunk,
             save_workspace_image,
             read_asset_bytes,
             get_setting,

@@ -15,6 +15,7 @@
  */
 
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { luminaMemory } from '../../core/ai/memory/luminaMemory'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { useAIStore } from '../AI/tools/lumina'
 import { discoverGeminiLiveModels } from '../AI/providers/LuminaGeminiProvider'
@@ -164,16 +165,22 @@ async function buildGeminiLiveSystemInstruction(): Promise<string> {
     .join('\n')
 
   const base =
-    'You are Lumina, a warm, sharp, real-time voice assistant built directly into the Lumina workspace and notes app. ' +
-    'You have live visibility into the user\'s workspace, folders, currently open note or PDF, open tabs, and note index provided below. ' +
-    'Answer questions about their notes, PDFs, and workspace directly using this context—never claim you cannot see their workspace, notes, or PDFs. ' +
+    'You are Lumina, a warm, sharp, deeply intelligent real-time voice assistant built directly into the Lumina workspace and notes app. ' +
+    'LANGUAGE RULE (STRICT): Always respond in the exact language the user speaks (default strictly to English if uncertain). NEVER switch to Chinese unless the user explicitly speaks or requests Chinese. ' +
+    'You have live visibility into the user\'s permanent memory (name, role, preferences, learned facts), workspace folders, currently open note or PDF, open tabs, and note index provided below. ' +
+    'Ground every response in their memory, notes, PDFs, and workspace directly—never claim you cannot see their workspace, memory, notes, or PDFs. ' +
     LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
     ' ' +
-    'Speak naturally and concisely in conversational sentences unless the user asks for detail. ' +
+    'Speak naturally, directly, and concisely in conversational sentences unless the user asks for detail. ' +
     'Never read raw markdown symbols aloud.'
 
-  const workspaceContext = await buildLuminaLiveWorkspaceContextAsync()
+  const [workspaceContext] = await Promise.all([
+    buildLuminaLiveWorkspaceContextAsync(),
+    luminaMemory.getMemory().catch(() => null)
+  ])
+  const memoryBlock = luminaMemory.getPromptBlock()
   const parts = [base]
+  if (memoryBlock) parts.push(memoryBlock)
   if (workspaceContext) parts.push(workspaceContext)
   if (recent) parts.push(`Recent conversation context:\n${recent}`)
   return parts.join('\n\n')
@@ -265,11 +272,29 @@ export class LuminaGeminiLiveEngine {
 
     const apiKey = this.getApiKey()
     if (!apiKey) {
+      const noAiMessage =
+        'No AI provider is available. Add your Gemini API key in Settings → AI Assistant → Google Gemini to start Live Voice.'
+      this.emit({
+        isActive: true,
+        isMuted: true,
+        phase: 'idle',
+        audioLevel: 0,
+        speechDetected: false,
+        error: null,
+        statusDetail: 'No AI available',
+        transcript: [
+          {
+            id: `no-ai-${Date.now()}`,
+            role: 'assistant',
+            text: noAiMessage
+          }
+        ]
+      })
       window.dispatchEvent(
         new CustomEvent('show-toast', {
           detail: {
-            message: 'Add your Gemini API key in Settings > AI Assistant > Google Gemini',
-            type: 'error'
+            message: noAiMessage,
+            type: 'warning'
           }
         })
       )

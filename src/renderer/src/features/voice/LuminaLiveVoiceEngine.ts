@@ -22,6 +22,7 @@ import {
 } from './hooks/deepseekVoice'
 import { voiceService } from './hooks/Services'
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { extractMemoryCapture, luminaMemory } from '../../core/ai/memory/luminaMemory'
 import { AIProviderFactory, resolveProviderConfig } from '../AI/providers'
 import type { ChatMessageParam } from '../AI/providers/BaseProvider'
 import type { LuminaLiveTranscriptEntry } from './LuminaGeminiLiveEngine'
@@ -87,16 +88,33 @@ const MAX_UTTERANCE_MS = 15_000
 const POST_SPEECH_ECHO_GUARD_MS = 160
 const DEEPSEEK_PCM_SAMPLE_RATE = 24000
 
+// Common Whisper/ASR silence hallucinations (often stray Chinese subtitle phrases on quiet mic noise)
+const STT_HALLUCINATION_RE =
+  /^(?:谢谢观看|感谢观看|感谢收看|请不吝点赞|订阅|字幕由|中文字幕|谢谢大家|拜拜|thank you for watching|thanks for watching|subtitles by|amara\.org|\.{2,}|[。\s,，!?！？]+)$/i
+
+function isLikelySttHallucination(text: string): boolean {
+  const trimmed = text.trim()
+  if (!trimmed) return true
+  if (STT_HALLUCINATION_RE.test(trimmed)) return true
+  // Filter stray short CJK-only bursts (<= 6 chars) when browser locale is non-Chinese
+  const lang = typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : 'en'
+  if (!lang.startsWith('zh') && /^[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef\s]{1,8}$/.test(trimmed)) {
+    return true
+  }
+  return false
+}
+
 const LIVE_VOICE_SYSTEM_PROMPT =
-  'You are Lumina, a calm, sharp, real-time voice assistant built directly into the Lumina workspace and notes app. ' +
-  'You have live visibility into the user\'s workspace, folders, currently open note or PDF (including unsaved edits), open tabs, and relevant notes provided below. ' +
-  'Use that workspace context directly whenever the user asks about their notes, PDFs, current file, or workspace—never claim you cannot see them. ' +
+  'You are Lumina, a calm, sharp, deeply intelligent real-time voice assistant built directly into the Lumina workspace and notes app. ' +
+  'LANGUAGE RULE (STRICT): Always respond in the exact language the user spoke (default strictly to English if uncertain or mixed). NEVER output Chinese characters, full-width CJK punctuation, or switch to Chinese unless the user explicitly speaks Chinese or asks for Chinese. ' +
+  'You have live visibility into the user\'s permanent memory (name, role, preferences, learned facts), workspace folders, currently open note or PDF (including unsaved edits), open tabs, and relevant notes provided below. ' +
+  'Ground your answers directly in that memory and workspace context—never claim you cannot see their notes, PDFs, memory, or workspace. ' +
   LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
   ' ' +
-  'Always reply strictly in the same language the user spoke (pure English when spoken to in English — never output Chinese characters, full-width punctuation, or raw XML/tool tags like <searchPdf> or </searchPdf>). ' +
+  'Never output raw XML/tool tags like <searchPdf> or </searchPdf>. ' +
   'Spell out page and section numbers naturally in words (e.g. "page four", "section two"). ' +
-  'Respond naturally in 1–3 concise spoken sentences unless the user asks for a deeper explanation. ' +
-  'Avoid markdown tables, bullet lists, code fences, or filler preambles so your answer sounds immediate and conversational.'
+  'Be direct, insightful, and conversational in 1–3 concise spoken sentences unless the user asks for depth. ' +
+  'Avoid markdown tables, bullet lists, code fences, or filler preambles so your answer sounds immediate and natural.'
 
 function pickBestSystemVoice(): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null
@@ -232,11 +250,29 @@ export class LuminaLiveVoiceEngine {
     const settings = useSettingsStore.getState().settings || {}
     const resolved = resolveProviderConfig(settings)
     if (resolved.providerType !== 'ollama' && !normalizeApiKey(resolved.apiKey)) {
+      const noAiMessage =
+        'No AI provider is available. Add an API key in Settings → AI Assistant to start Live Voice.'
+      this.emit({
+        isActive: true,
+        isMuted: true,
+        phase: 'idle',
+        audioLevel: 0,
+        speechDetected: false,
+        error: null,
+        statusDetail: 'No AI available',
+        transcript: [
+          {
+            id: `no-ai-${Date.now()}`,
+            role: 'assistant',
+            text: noAiMessage
+          }
+        ]
+      })
       window.dispatchEvent(
         new CustomEvent('show-toast', {
           detail: {
-            message: 'Add your API key in Settings > AI Assistant to use Live Voice',
-            type: 'error'
+            message: noAiMessage,
+            type: 'warning'
           }
         })
       )
@@ -412,10 +448,26 @@ export class LuminaLiveVoiceEngine {
       })
 
       this.abortController = new AbortController()
-      const workspaceContext = await buildLuminaLiveWorkspaceContextAsync(cleanPrompt)
-      const systemContent = workspaceContext
-        ? `${LIVE_VOICE_SYSTEM_PROMPT}\n\n${workspaceContext}`
-        : LIVE_VOICE_SYSTEM_PROMPT
+      // Load permanent memory & workspace context in parallel and auto-capture memorable facts
+      const memoryCapture = extractMemoryCapture(cleanPrompt)
+      const [workspaceContext] = await Promise.all([
+        buildLuminaLiveWorkspaceContextAsync(cleanPrompt),
+        luminaMemory.getMemory().catch(() => null),
+        memoryCapture
+          ? luminaMemory
+              .saveFact({
+                fact: memoryCapture.fact,
+                category: memoryCapture.category,
+                key: memoryCapture.key
+              })
+              .catch(() => null)
+          : Promise.resolve(null)
+      ])
+      const memoryBlock = luminaMemory.getPromptBlock()
+      const systemSections = [LIVE_VOICE_SYSTEM_PROMPT]
+      if (memoryBlock) systemSections.push(memoryBlock)
+      if (workspaceContext) systemSections.push(workspaceContext)
+      const systemContent = systemSections.join('\n\n')
       const messages: ChatMessageParam[] = [
         { role: 'system', content: systemContent },
         ...this.history,
@@ -428,8 +480,8 @@ export class LuminaLiveVoiceEngine {
       let fullReply = ''
       for await (const delta of provider.chatStream(messages, {
         model: resolved.activeModel || undefined,
-        temperature: 0.7,
-        max_tokens: needsWorkspaceTools ? 2048 : 256,
+        temperature: 0.45,
+        max_tokens: needsWorkspaceTools ? 2048 : 320,
         signal: this.abortController.signal,
         tools: liveTools,
         onToolActivity: (toolName: string, args: Record<string, any>, result: any) => {
@@ -816,7 +868,7 @@ export class LuminaLiveVoiceEngine {
       if (!this.state.isActive || epoch !== this.turnEpoch) return
 
       const cleanPrompt = transcript.trim()
-      if (!cleanPrompt) {
+      if (!cleanPrompt || isLikelySttHallucination(cleanPrompt)) {
         await this.beginListening(epoch)
         return
       }

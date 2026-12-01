@@ -4,7 +4,9 @@ import { getTheme } from '../theme/hooks/themeDefinitions'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useFontSettings } from '../../core/hooks/useFontSettings'
 import Toggle from '../../components/toggle'
+import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 import SettingSelect, { type SettingSelectOption } from './components/SettingSelect'
+import { BackdropSettingsSection } from '../backdrop'
 
 const FONT_FAMILY_OPTIONS: SettingSelectOption[] = [
   { value: 'Inter', label: 'Inter' },
@@ -287,17 +289,17 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
               <div className="row-hint">Text scale in pixels.</div>
             </div>
             <div className="range-wrap">
-              <input
-                type="range"
-                min="12"
-                max="28"
-                step="1"
+              <LuminaSlider
+                min={12}
+                max={28}
+                step={1}
                 value={currentFontSize}
                 onChange={(e) => {
                   const val = parseInt(e.target.value, 10)
                   updateSetting('fontSize', val)
                   updateEditorFontSize(val)
                 }}
+                aria-label="Font size slider"
               />
               <span>{currentFontSize}px</span>
             </div>
@@ -328,11 +330,10 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
               <div className="row-hint">Cursor thickness (1px to 10px).</div>
             </div>
             <div className="range-wrap">
-              <input
-                type="range"
-                min="1"
-                max="10"
-                step="1"
+              <LuminaSlider
+                min={1}
+                max={10}
+                step={1}
                 value={currentCaretWidth}
                 onChange={(e) => {
                   const value = parseInt(e.target.value, 10)
@@ -384,19 +385,21 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
                 <div className="row-hint">Sound effects volume level.</div>
               </div>
               <div className="range-wrap">
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
+                <LuminaSlider
+                  min={0}
+                  max={100}
+                  step={1}
                   value={settings.typeSoundVolume ?? 50}
                   onChange={(e) => updateSetting('typeSoundVolume', parseInt(e.target.value, 10))}
+                  aria-label="Typing volume slider"
                 />
                 <span>{settings.typeSoundVolume ?? 50}%</span>
               </div>
             </div>
           )}
         </section>
+
+        <BackdropSettingsSection />
       </div>
     </div>
   )

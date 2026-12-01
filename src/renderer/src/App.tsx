@@ -7,6 +7,8 @@ import { useSettingsStore } from './core/store/SettingStore'
 import { useZenWindowDrag } from './core/hooks/useZenWindowDrag'
 import { markWindowResizing } from './core/tauriBridge'
 import { LuminaLiveVoiceBar } from './features/voice'
+import { AppBackdrop } from './features/backdrop'
+import { LuminaRecorder } from './features/recorder'
 import './assets/globalErrorHandler.css'
 
 interface AppErrorData {
@@ -91,23 +93,26 @@ function App() {
 
   return (
     <GlobalErrorHandler>
-      <div
-        className={`lumina-app ${isZenMode ? 'zen-mode' : ''}`}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          width: '100%',
-          overflow: 'hidden',
-          position: 'relative'
-        }}
-      >
-        <TitleBar isHidden={!isTitleBarVisible} />
-        <GlobalErrorHandler>
-          <MainLayout />
-        </GlobalErrorHandler>
-        <LuminaLiveVoiceBar />
-      </div>
+      <AppBackdrop>
+        <div
+          className={`lumina-app ${isZenMode ? 'zen-mode' : ''}`}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100%',
+            width: '100%',
+            overflow: 'hidden',
+            position: 'relative'
+          }}
+        >
+          <TitleBar isHidden={!isTitleBarVisible} />
+          <GlobalErrorHandler>
+            <MainLayout />
+          </GlobalErrorHandler>
+          <LuminaLiveVoiceBar />
+          <LuminaRecorder />
+        </div>
+      </AppBackdrop>
     </GlobalErrorHandler>
   )
 }

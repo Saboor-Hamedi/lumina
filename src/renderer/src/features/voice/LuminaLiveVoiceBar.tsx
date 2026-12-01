@@ -319,6 +319,17 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
     }
   }, [isActive, activeTabId, splitDirection])
 
+  // Auto-open transcript card when no AI key is configured so the chat message is immediately visible
+  useEffect(() => {
+    if (
+      isActive &&
+      (geminiState.statusDetail === 'No AI available' ||
+        universalState.statusDetail === 'No AI available')
+    ) {
+      setShowTranscript(true)
+    }
+  }, [isActive, geminiState.statusDetail, universalState.statusDetail])
+
   // Re-clamp dragged position whenever transcript opens/closes so the card never clips off-pane
   useEffect(() => {
     if (!isActive || !dragPos) return
