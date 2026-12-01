@@ -154,7 +154,7 @@ export const TabContentPane: React.FC<TabContentPaneProps> = React.memo(
           zIndex: isSelected ? 10 : 1
         }}
       >
-        <GlobalErrorHandler>{paneContent}</GlobalErrorHandler>
+        <GlobalErrorHandler source={snippet.fileName?.endsWith('.canvas') ? 'Canvas' : 'Editor'}>{paneContent}</GlobalErrorHandler>
       </div>
     )
   },

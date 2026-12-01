@@ -9,12 +9,11 @@
  * - Eraser tool (E) + Clear Ink action
  * - Quick Text tool (T)
  * - Quick sticky note creation
- * - Shapes & diagramming menu (34 draw.io shapes)
  * - Undo / Redo & Clear Canvas (fully undoable)
  * ============================================================================
  */
 
-import React, { useState } from 'react'
+import React from 'react'
 import {
   Plus,
   MousePointer,
@@ -23,23 +22,20 @@ import {
   Eraser,
   Type,
   StickyNote,
-  Shapes,
-  ChevronDown,
   Undo2,
   Redo2,
   Trash2,
   Highlighter
 } from 'lucide-react'
 import ToolTip from '../../../../components/atoms/ToolTip'
-import { CanvasShapeType, CanvasNodeColor, CanvasToolMode } from '../../types'
-import ConvasShapes, { SHAPE_COLOR_OPTIONS } from './CanvasShapes'
+import { CanvasNodeColor, CanvasToolMode } from '../../types'
+import { SHAPE_COLOR_OPTIONS } from './CanvasShapes'
 
 export interface ConvasToolBarCenterProps {
   toolMode: CanvasToolMode
   setToolMode: (mode: CanvasToolMode) => void
   onCreateNewCanvas?: () => void
   onAddSticky: () => void
-  onAddShape?: (shapeType: CanvasShapeType, width: number, height: number, color?: CanvasNodeColor) => void
   pencilColor?: CanvasNodeColor
   onChangePencilColor?: (color: CanvasNodeColor) => void
   pencilWidth?: number
@@ -68,7 +64,6 @@ export const ConvasToolBarCenter: React.FC<ConvasToolBarCenterProps> = React.mem
     setToolMode,
     onCreateNewCanvas,
     onAddSticky,
-    onAddShape,
     pencilColor = 'default',
     onChangePencilColor,
     pencilWidth = 4,
@@ -84,7 +79,6 @@ export const ConvasToolBarCenter: React.FC<ConvasToolBarCenterProps> = React.mem
     onClearCanvas,
     hasContent = false
   }) => {
-    const [isShapesOpen, setIsShapesOpen] = useState(false)
     const showDrawBar = toolMode === 'pencil' || toolMode === 'eraser'
 
     return (
@@ -263,35 +257,6 @@ export const ConvasToolBarCenter: React.FC<ConvasToolBarCenterProps> = React.mem
               <StickyNote size={14} />
             </button>
           </ToolTip>
-
-          {/* Shapes Menu Tool in Center Dock */}
-          {onAddShape && (
-            <div style={{ position: 'relative' }}>
-              <ToolTip text="Shapes & Diagrams" position="top">
-                <button
-                  type="button"
-                  className={`lumina-canvas-tool-btn has-dropdown ${isShapesOpen ? 'active' : ''}`}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setIsShapesOpen((prev) => !prev)
-                  }}
-                  aria-label="Shapes & Diagrams"
-                >
-                  <Shapes size={13} />
-                  <ChevronDown size={9} className="lumina-canvas-dropdown-caret" />
-                </button>
-              </ToolTip>
-
-              <ConvasShapes
-                isOpen={isShapesOpen}
-                position="top"
-                onClose={() => setIsShapesOpen(false)}
-                onSelectShape={(shapeType, w, h, color) => {
-                  onAddShape(shapeType, w, h, color)
-                }}
-              />
-            </div>
-          )}
 
           {/* Undo / Redo / Clear Canvas */}
           {(onUndo || onRedo || onClearCanvas) && (

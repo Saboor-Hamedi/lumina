@@ -491,6 +491,7 @@ export const TabBar: React.FC<TabBarProps> = ({ paneId = 'primary' }) => {
   const showCloseOthersIcon = isAltPressed && canCloseOthers
 
   const renderTab = (id: string) => {
+    if (id === LUMINA_TAB_ID) return null
     const snippet = snippetMap.get(id)
     if (
       !snippet &&

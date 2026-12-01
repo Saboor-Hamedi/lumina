@@ -4,8 +4,9 @@
 
 .lumina-backdrop-stage {
   position: relative;
+  isolation: isolate;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -14,12 +15,13 @@
 
 .lumina-backdrop-stage.is-active {
   padding: var(--lumina-backdrop-padding, 14px);
+  gap: 0;
 }
 
 .lumina-backdrop-bg-layer {
   position: absolute;
   inset: -24px;
-  z-index: 0;
+  z-index: -2;
   pointer-events: none;
   overflow: hidden;
   contain: strict;
@@ -38,31 +40,32 @@
 .lumina-backdrop-scrim {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
   background: rgba(0, 0, 0, var(--lumina-backdrop-dim, 0.12));
 }
 
 .lumina-backdrop-frame {
   position: relative;
-  z-index: 2;
+  order: 1;
   display: flex;
   flex-direction: column;
+  flex: 1 1 0%;
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--bg-app);
+  background: var(--bg-shell, var(--bg-app));
 }
 
-.lumina-backdrop-stage.is-active .lumina-backdrop-frame {
+.lumina-backdrop-stage.is-active .lumina-backdrop-frame,
+.lumina-backdrop-stage.is-active .lumina-isolated-dock {
   border-radius: var(--lumina-backdrop-radius, 14px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.45),
-    0 8px 24px rgba(0, 0, 0, 0.25),
-    0 0 0 1px rgba(0, 0, 0, 0.18);
+    0 10px 28px -6px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(0, 0, 0, 0.16);
 }
 
 /* ============================================================================

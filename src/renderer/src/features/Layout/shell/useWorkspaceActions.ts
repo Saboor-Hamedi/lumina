@@ -13,6 +13,8 @@ export function isCanvasNote(note: any): boolean {
   )
 }
 
+import { useLuminaDockStore } from '../../AI/store/luminaDockStore'
+
 export interface UseWorkspaceActionsOptions {
   selectedSnippet: any
   saveSnippet: (note: any) => Promise<any>
@@ -233,17 +235,11 @@ export function useWorkspaceActions({
     [setShowExplorerModal]
   )
   const handleToggleAIChat = useCallback(() => {
-    const currentMode =
-      (useSettingsStore.getState().settings as any)?.aiChatDisplayMode || 'sidebar'
-    if (currentMode === 'modal') {
-      setShowAIChatModal((prev) => !prev)
-    } else {
-      useWorkspaceStore.getState().openLuminaTab()
-    }
+    useLuminaDockStore.getState().toggle()
     setTimeout(() => {
       window.dispatchEvent(new CustomEvent('focus-ai-composer'))
     }, 50)
-  }, [setShowAIChatModal])
+  }, [])
 
   return {
     handleNew,

@@ -7,7 +7,7 @@ import { ChatBlockquote } from './LuminaChatBlockquote'
 import { ChatLink } from './LuminaChatLink'
 import { ThinkingBlock } from './LuminaThinkingBlock'
 import { ActivityCard } from './LuminaActivityCard'
-import { MemoryBadge } from './LuminaMemoryBadge'
+import { MemoryBadge, classifyMemoryBadgeKind } from './LuminaMemoryBadge'
 import { LuminaAuditBadge } from './LuminaAuditBadge'
 import { LuminaHealthBadge } from './LuminaHealthBadge'
 import { LuminaIndexBadge } from './LuminaIndexBadge'
@@ -59,9 +59,37 @@ const MarkdownBlock: React.FC<{ content: string; components: any }> = React.memo
  */
 export const MessageContent: React.FC<MessageContentProps> = React.memo(
   ({ content, isStreaming = false, onSkipThinking }) => {
-    const blocks = useMemo(() => {
+    const rawBlocks = useMemo(() => {
       return parseMessageBlocks(content)
     }, [content])
+
+    // Collapse/batch multiple memory blocks of the same action (e.g. 100 deleted memory items -> 1 badge)
+    const blocks = useMemo(() => {
+      const result: Array<any> = []
+      const seenMemoryByKind = new Map<string, number>()
+
+      for (const block of rawBlocks) {
+        if (block.type === 'memory') {
+          const kind = classifyMemoryBadgeKind(block.content)
+          const existingIdx = seenMemoryByKind.get(kind)
+          if (existingIdx !== undefined) {
+            const existing = result[existingIdx]
+            existing.batchCount = (existing.batchCount || 1) + 1
+            if (existing.batchCount <= 5 && block.content) {
+              existing.content = existing.content
+                ? `${existing.content}\n${block.content}`
+                : block.content
+            }
+          } else {
+            seenMemoryByKind.set(kind, result.length)
+            result.push({ ...block, batchCount: 1 })
+          }
+          continue
+        }
+        result.push(block)
+      }
+      return result
+    }, [rawBlocks])
 
     const hasExplicitMemoryBlock = useMemo(() => {
       return blocks.some((b) => b.type === 'memory')
@@ -131,7 +159,7 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
           if (block.type === 'memory') {
             return (
               <div key={`mem-${idx}`} className="lumina-memory-block-wrap">
-                <MemoryBadge content={block.content} />
+                <MemoryBadge content={block.content} count={block.batchCount || 1} />
               </div>
             )
           }

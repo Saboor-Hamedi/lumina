@@ -19,7 +19,6 @@
 import React, { memo, useState, useEffect, useRef } from 'react'
 import {
   Files,
-  MessageSquare,
   Terminal,
   Palette,
   Book,
@@ -99,15 +98,6 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(({
     toggleSidebarView('theme')
   }
 
-  const handleOpenLumina = () => {
-    setActiveActivityItem('lumina')
-    if (onToggleAIChat) {
-      onToggleAIChat()
-    } else {
-      window.dispatchEvent(new CustomEvent('open-ai-chat'))
-    }
-  }
-
   const handleOpenDocs = () => {
     setActiveActivityItem('docs')
     if (onOpenDocs) {
@@ -143,18 +133,6 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(({
               aria-label="Explorer"
             >
               <Files size={16} />
-            </button>
-          </ToolTip>
-
-          {/* 1. Lumina AI */}
-          <ToolTip text={`Lumina AI (${isMac ? '⌘⇧\\' : 'Ctrl+Shift+\\'})`} position="right">
-            <button
-              type="button"
-              className={`activity-bar-btn ${activeActivityItem === 'lumina' ? 'active' : ''}`}
-              onClick={handleOpenLumina}
-              aria-label="Lumina AI"
-            >
-              <MessageSquare size={16} />
             </button>
           </ToolTip>
 

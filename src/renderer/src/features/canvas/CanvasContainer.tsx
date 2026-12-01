@@ -521,7 +521,6 @@ export const CanvasContainer: React.FC<CanvasContainerProps> = ({
         setToolMode={setToolMode}
         onCreateNewCanvas={handleCreateNewCanvas}
         onAddSticky={handleAddSticky}
-        onAddShape={handleAddShape}
         pencilColor={pencilColor}
         onChangePencilColor={setPencilColor}
         pencilWidth={pencilWidth}

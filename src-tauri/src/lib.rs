@@ -248,6 +248,7 @@ pub fn run() {
             metadata_set_layout,
             toggle_live_voice_window,
             hide_live_voice_window,
+            handle_live_voice_space,
             pause_live_voice_hotkey,
             resume_live_voice_hotkey,
             sync_live_voice_hotkey

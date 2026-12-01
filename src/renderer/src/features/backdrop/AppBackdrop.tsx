@@ -4,6 +4,7 @@ import {
   normalizeBackdropSettings,
   resolveBackdropImageSrc
 } from './utils/backdropConfig'
+import LuminaIsolatedDock from '../AI/LuminaIsolatedDock'
 import './css/backdrop.css'
 
 export interface AppBackdropProps {
@@ -109,6 +110,7 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
       <div className="lumina-backdrop-frame" data-testid="app-backdrop-frame">
         {children}
       </div>
+      <LuminaIsolatedDock />
     </div>
   )
 }

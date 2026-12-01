@@ -23,6 +23,7 @@ import {
 import { voiceService } from './hooks/Services'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { extractMemoryCapture, luminaMemory } from '../../core/ai/memory/luminaMemory'
+import { useAIStore } from '../AI/tools/lumina'
 import { AIProviderFactory, resolveProviderConfig } from '../AI/providers'
 import type { ChatMessageParam } from '../AI/providers/BaseProvider'
 import type { LuminaLiveTranscriptEntry } from './LuminaGeminiLiveEngine'
@@ -35,12 +36,17 @@ import { buildLuminaLiveWorkspaceContextAsync } from './LuminaLiveWorkspaceConte
 import {
   getLuminaLiveWorkspaceTools,
   getLuminaLiveToolStatusLabel,
+  publishLiveToolResultToChat,
   LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT
 } from './LuminaLiveWorkspaceTools'
 import {
   cleanRawToolLeaks,
   parseAndExecuteDSML
 } from '../AI/services/streaming/toolCallInterceptor'
+import {
+  luminaQuietListen,
+  QUIET_LISTEN_LANGUAGE_RULE
+} from './LuminaQuietListenMode'
 
 export type LuminaLivePhase = 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking'
 
@@ -106,7 +112,8 @@ function isLikelySttHallucination(text: string): boolean {
 
 const LIVE_VOICE_SYSTEM_PROMPT =
   'You are Lumina, a calm, sharp, deeply intelligent real-time voice assistant built directly into the Lumina workspace and notes app. ' +
-  'LANGUAGE RULE (STRICT): Always respond in the exact language the user spoke (default strictly to English if uncertain or mixed). NEVER output Chinese characters, full-width CJK punctuation, or switch to Chinese unless the user explicitly speaks Chinese or asks for Chinese. ' +
+  QUIET_LISTEN_LANGUAGE_RULE +
+  ' ' +
   'You have live visibility into the user\'s permanent memory (name, role, preferences, learned facts), workspace folders, currently open note or PDF (including unsaved edits), open tabs, and relevant notes provided below. ' +
   'Ground your answers directly in that memory and workspace context—never claim you cannot see their notes, PDFs, memory, or workspace. ' +
   LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
@@ -427,6 +434,31 @@ export class LuminaLiveVoiceEngine {
     const assistantEntryId = crypto.randomUUID()
     this.upsertTranscriptEntry(userEntryId, 'user', cleanPrompt)
 
+    // Quiet / Silent-Listening Mode check (isolated controller)
+    const quietResult = await luminaQuietListen.handleUtterance(cleanPrompt)
+    if (!this.state.isActive || epoch !== this.turnEpoch) return
+    if (quietResult.handledSilently) {
+      this.audioQueue = []
+      stopDeepSeekSpeech()
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel()
+        } catch {
+          // ignore
+        }
+      }
+      this.emit({
+        phase: 'listening',
+        audioLevel: 0,
+        speechDetected: false,
+        error: null,
+        statusDetail: quietResult.statusLabel || 'Quietly listening'
+      })
+      this.scheduleResumeListening(epoch, 80)
+      return
+    }
+    const effectivePrompt = quietResult.resumePrompt || cleanPrompt
+
     this.spokenCursor = 0
     this.streamFinished = false
     this.audioQueue = []
@@ -449,9 +481,9 @@ export class LuminaLiveVoiceEngine {
 
       this.abortController = new AbortController()
       // Load permanent memory & workspace context in parallel and auto-capture memorable facts
-      const memoryCapture = extractMemoryCapture(cleanPrompt)
+      const memoryCapture = extractMemoryCapture(effectivePrompt)
       const [workspaceContext] = await Promise.all([
-        buildLuminaLiveWorkspaceContextAsync(cleanPrompt),
+        buildLuminaLiveWorkspaceContextAsync(effectivePrompt),
         luminaMemory.getMemory().catch(() => null),
         memoryCapture
           ? luminaMemory
@@ -471,10 +503,10 @@ export class LuminaLiveVoiceEngine {
       const messages: ChatMessageParam[] = [
         { role: 'system', content: systemContent },
         ...this.history,
-        { role: 'user', content: cleanPrompt }
+        { role: 'user', content: effectivePrompt }
       ]
 
-      const needsWorkspaceTools = !PURE_GREETING_RE.test(cleanPrompt)
+      const needsWorkspaceTools = !PURE_GREETING_RE.test(effectivePrompt)
       const liveTools = needsWorkspaceTools ? getLuminaLiveWorkspaceTools() : undefined
       const executedSummaries: string[] = []
       let fullReply = ''
@@ -486,6 +518,9 @@ export class LuminaLiveVoiceEngine {
         tools: liveTools,
         onToolActivity: (toolName: string, args: Record<string, any>, result: any) => {
           if (!this.state.isActive || epoch !== this.turnEpoch) return
+          if (result) {
+            publishLiveToolResultToChat(toolName, args || {}, result)
+          }
           if (!result) {
             this.emit({
               phase: 'thinking',
@@ -567,6 +602,26 @@ export class LuminaLiveVoiceEngine {
     this.emit({
       transcript: list.length > MAX_TRANSCRIPT_ENTRIES ? list.slice(-MAX_TRANSCRIPT_ENTRIES) : list
     })
+
+    // Mirror live turns directly into Lumina Chat so replies, badges, and search results appear in-chat
+    try {
+      const ai = useAIStore.getState()
+      const current = [...(ai.chatMessages || [])]
+      const msgIdx = current.findIndex((m: any) => m.id === id)
+      if (msgIdx !== -1) {
+        current[msgIdx] = { ...current[msgIdx], content: clean }
+      } else {
+        current.push({
+          id,
+          role,
+          content: clean,
+          timestamp: Date.now()
+        })
+      }
+      useAIStore.setState({ chatMessages: current })
+    } catch {
+      // ignore store sync errors
+    }
   }
 
   private feedAssistantStream(rawContent: string, isFinal: boolean, epoch: number): void {

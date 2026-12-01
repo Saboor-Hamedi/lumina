@@ -127,6 +127,8 @@ export interface Settings {
   aiAvailableModelsByProvider: Record<string, string[]> | null
   activeAIMode: string
   aiChatDisplayMode: string
+  luminaDockSide?: 'left' | 'right'
+  luminaDockWidth?: number
   openaiKey: string | null
   anthropicKey: string | null
   geminiKey?: string | null
@@ -323,6 +325,8 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     aiAvailableModelsByProvider: null,
     activeAIMode: 'Code',
     aiChatDisplayMode: 'sidebar',
+    luminaDockSide: 'right',
+    luminaDockWidth: 390,
     openaiKey: null,
     anthropicKey: null,
     geminiKey: null,

@@ -1,0 +1,248 @@
+/* ============================================================================
+ * Isolated Lumina AI Side Dock (`luminaIsolatedDock.css`)
+ * ============================================================================
+ * Identical surface, border, radius, and shadow to `.lumina-backdrop-frame`
+ * (the main editor window), with the exact `.sidebar-resizer` gap & knob.
+ * ============================================================================ */
+
+.lumina-isolated-dock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  background: var(--bg-surface, var(--bg-app));
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Without Backdrop, match the Editor island surface & elevation identically */
+.lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock {
+  border: 1px solid var(--border-color, var(--border-dim));
+  border-top: none;
+  border-bottom: none;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
+}
+
+.lumina-isolated-dock.is-open {
+  min-width: 300px;
+  max-width: 640px;
+}
+
+.lumina-isolated-dock.is-collapsed {
+  width: 38px;
+  min-width: 38px;
+  max-width: 38px;
+  background: var(--bg-surface, var(--bg-app));
+}
+
+.lumina-isolated-dock.side-left {
+  order: -1;
+}
+
+.lumina-isolated-dock.side-right {
+  order: 3;
+}
+
+.lumina-isolated-dock.is-resizing {
+  transition: none;
+}
+
+/* Lifted floating state while dragging between left and right — always above TitleBar (9999) */
+.lumina-isolated-dock.is-floating-drag {
+  z-index: 99999 !important;
+  transition: none;
+  opacity: 0.94;
+  border-radius: var(--lumina-backdrop-radius, 14px);
+  border: 1px solid color-mix(in srgb, var(--text-accent, #38bdf8) 45%, transparent) !important;
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.45),
+    0 8px 24px rgba(0, 0, 0, 0.25),
+    0 0 0 1px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+/* Exact `.sidebar-resizer` positioning inside `.lumina-backdrop-stage` */
+.lumina-dock-resizer {
+  z-index: auto;
+  background: transparent !important;
+}
+
+.lumina-dock-resizer.side-left {
+  order: 0;
+}
+
+.lumina-dock-resizer.side-right {
+  order: 2;
+}
+
+/* Full-height centered indicator line (no top/bottom gap) */
+.lumina-dock-resizer::after {
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 50% !important;
+  width: 2px !important;
+  transform: translateX(-50%) !important;
+  border-radius: 0 !important;
+}
+
+/* Backdrop active: tight transparent wallpaper gap between the two frames */
+.lumina-backdrop-stage.is-active .lumina-dock-resizer.open,
+.lumina-backdrop-stage.is-active .lumina-dock-resizer.closed {
+  width: 4px !important;
+  flex: 0 0 4px !important;
+  background: transparent !important;
+}
+
+/* Backdrop inactive: tight gap when open, 1px divider when collapsed */
+.lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open {
+  width: 4px !important;
+  flex: 0 0 4px !important;
+  background: var(--bg-shell, var(--bg-app)) !important;
+}
+
+.lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.closed {
+  width: 1px !important;
+  flex: 0 0 1px !important;
+  background: var(--border-dim, rgba(255, 255, 255, 0.08)) !important;
+}
+
+.lumina-dock-resizer.is-resizing::after {
+  background: var(--accent-color, var(--text-accent)) !important;
+}
+
+/* Match the Editor surface (`--bg-surface`) identically — no dark sunken `--bg-shell` look */
+.lumina-isolated-dock .ai-chat-content-root,
+.lumina-isolated-dock .lumina-session-header,
+.lumina-isolated-dock .chat-container,
+.lumina-isolated-dock .chat-main {
+  background: var(--bg-surface, var(--bg-app)) !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+/* Opening the Lumina session sidebar PUSHES chat + composer intact without shrinking them */
+.lumina-isolated-dock .chat-container {
+  display: flex !important;
+  flex-direction: row !important;
+  overflow: hidden !important;
+}
+
+.lumina-isolated-dock .lumina-session-sidebar {
+  position: relative !important;
+  z-index: 25 !important;
+  width: 220px;
+  max-width: 240px;
+  flex-shrink: 0;
+  background: var(--bg-sidebar, var(--bg-panel, var(--bg-app)));
+  border-right: 1px solid var(--border-dim, var(--border-color));
+}
+
+.lumina-isolated-dock .chat-main {
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  overflow: hidden !important;
+}
+
+.lumina-isolated-dock .modal-composer-dock-wrapper {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  z-index: 10 !important;
+}
+
+/* Real flex layout placeholder that jumps directly to left or right while dragging */
+.lumina-dock-placeholder {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: var(--lumina-backdrop-radius, 14px);
+  background: color-mix(in srgb, var(--text-accent, #38bdf8) 10%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--text-accent, #38bdf8) 55%, transparent);
+  pointer-events: none;
+  animation: lumina-placeholder-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.lumina-dock-placeholder.side-left {
+  order: -1;
+  margin-right: var(--island-gap, 6px);
+}
+
+.lumina-dock-placeholder.side-right {
+  order: 3;
+  margin-left: var(--island-gap, 6px);
+}
+
+@keyframes lumina-placeholder-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Collapsed Activity-Bar Rail */
+.lumina-isolated-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding-top: 10px;
+  box-sizing: border-box;
+  cursor: grab;
+  user-select: none;
+}
+
+.lumina-isolated-rail:active {
+  cursor: grabbing;
+}
+
+.lumina-isolated-rail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted, #94a3b8);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.lumina-isolated-rail-btn:hover {
+  background: var(--bg-active, rgba(255, 255, 255, 0.08));
+  color: var(--text-main, #f1f5f9);
+}
+
+.lumina-isolated-dock-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.lumina-isolated-dock-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+}

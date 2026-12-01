@@ -21,8 +21,8 @@ import { useSettingsStore } from '../../core/store/SettingStore'
 import { useTabDragStore } from './tabDragDrop'
 import { ExternalDropOverlay } from '../Explorer/drop'
 import { FolderDown, FileText } from 'lucide-react'
-import { LuminaChatContent } from '../AI/components/LuminaChatContent'
 import type { WorkspaceDropState } from '../Explorer/drop/hooks/useWorkspaceDrop'
+import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 
 const Graph = React.lazy(() => import('../graph/Graph'))
 const ReleaseNotesTab = React.lazy(() => import('../../components/update/ReleaseNotesTab'))
@@ -57,37 +57,15 @@ const GraphTabPane = React.memo<PaneSpecialTabProps>(({ paneId, onNavigate }) =>
         transition: 'opacity 0.08s ease-out'
       }}
     >
-      <React.Suspense fallback={null}>
-        <Graph embedded={true} isOpen={isSelected} onNavigate={onNavigate} />
-      </React.Suspense>
+      <GlobalErrorHandler source="Graph">
+        <React.Suspense fallback={null}>
+          <Graph embedded={true} isOpen={isSelected} onNavigate={onNavigate} />
+        </React.Suspense>
+      </GlobalErrorHandler>
     </div>
   )
 })
 GraphTabPane.displayName = 'GraphTabPane'
-
-const LuminaTabPane = React.memo<{ paneId: WorkspacePaneId }>(({ paneId }) => {
-  const isSelected = useWorkspaceStore((state) =>
-    paneId === 'primary'
-      ? state.activeTabId === LUMINA_TAB_ID
-      : state.panes[paneId]?.activeTabId === LUMINA_TAB_ID
-  )
-  return (
-    <div
-      style={{
-        display: isSelected ? 'flex' : 'none',
-        flex: 1,
-        width: '100%',
-        height: '100%',
-        position: 'relative',
-        overflow: 'hidden',
-        flexDirection: 'column'
-      }}
-    >
-      <LuminaChatContent isSidebar={false} isModal={false} />
-    </div>
-  )
-})
-LuminaTabPane.displayName = 'LuminaTabPane'
 
 const ReleaseNotesTabPane = React.memo<{ paneId: WorkspacePaneId }>(({ paneId }) => {
   const isSelected = useWorkspaceStore((state) =>
@@ -108,9 +86,11 @@ const ReleaseNotesTabPane = React.memo<{ paneId: WorkspacePaneId }>(({ paneId })
         flexDirection: 'column'
       }}
     >
-      <React.Suspense fallback={null}>
-        <ReleaseNotesTab />
-      </React.Suspense>
+      <GlobalErrorHandler source="Release Notes">
+        <React.Suspense fallback={null}>
+          <ReleaseNotesTab />
+        </React.Suspense>
+      </GlobalErrorHandler>
     </div>
   )
 })
@@ -202,7 +182,7 @@ export const WorkspacePane: React.FC<WorkspacePaneProps> = React.memo(
           return <GraphTabPane key={`${paneId}:${tabId}`} paneId={paneId} onNavigate={onNavigate} />
         }
         if (tabId === LUMINA_TAB_ID) {
-          return <LuminaTabPane key={`${paneId}:${tabId}`} paneId={paneId} />
+          return null
         }
         if (tabId === RELEASE_NOTES_TAB_ID) {
           return <ReleaseNotesTabPane key={`${paneId}:${tabId}`} paneId={paneId} />

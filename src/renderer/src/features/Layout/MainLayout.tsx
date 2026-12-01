@@ -277,7 +277,6 @@ export const MainLayout: React.FC = () => {
       openTabs.some(
         (id: string) =>
           id === GRAPH_TAB_ID ||
-          id === LUMINA_TAB_ID ||
           id === RELEASE_NOTES_TAB_ID ||
           snippetMap.has(id)
       ),
@@ -351,6 +350,7 @@ export const MainLayout: React.FC = () => {
     >
       <div className="shell-body">
         <ActivityBar
+          onToggleAIChat={handleToggleAIChat}
           onToggleGraph={handleToggleGraph}
           onToggleTerminal={handleToggleTerminal}
           isTerminalOpen={isTerminalOpen}

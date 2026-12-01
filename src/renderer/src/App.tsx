@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { MainLayout, TitleBar } from './features/Layout'
 import { applyTheme } from './features/theme/hooks/themeDefinitions'
 import GlobalErrorHandler from './components/GlobalErrorHandler'
+import { useErrorStore } from './core/store/errorStore'
 import { hideScreenLoader } from './components/screenLoader'
 import { useSettingsStore } from './core/store/SettingStore'
 import { useZenWindowDrag } from './core/hooks/useZenWindowDrag'
@@ -77,14 +78,12 @@ function App() {
     if (window.api?.onAppError) {
       const handleError = (errorData?: AppErrorData | null) => {
         console.error('[App] Main process error:', errorData)
-        window.dispatchEvent(
-          new CustomEvent('show-toast', {
-            detail: {
-              message: `Background Task: ${errorData?.message || 'A service error occurred'}`,
-              type: 'warning'
-            }
-          })
-        )
+        useErrorStore.getState().reportError({
+          name: 'BackendError',
+          message: errorData?.message || 'A service error occurred',
+          stack: (errorData as any)?.stack || '',
+          source: 'Backend'
+        })
       }
       return window.api.onAppError(handleError)
     }

@@ -27,6 +27,7 @@ import {
 import ToolTip from '../../components/atoms/ToolTip'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
+import { useLuminaDockStore } from '../AI/store/luminaDockStore'
 import {
   luminaLiveVoice,
   type LuminaLiveVoiceId,
@@ -152,28 +153,11 @@ function resolvePreferredEngine(): 'universal' | 'gemini' {
 }
 
 /**
- * Toggles Live Voice globally — opens the single transparent floating Live Voice
- * window in Tauri (identical whether clicked in the toolbar or triggered by hotkey),
- * falling back to the in-pane overlay only in plain browser mode.
+ * Toggles Live Voice directly inline inside Lumina Chat (no popup modal or floating window).
+ * All spoken messages & replies stream directly into the Lumina chat dock.
+ * The standalone transparent floating window is reserved for the OS Spotlight hotkey.
  */
 export function toggleLuminaLiveVoice(): void {
-  const isTauri =
-    typeof window !== 'undefined' &&
-    Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__)
-  const currentLabel =
-    typeof window !== 'undefined'
-      ? (window as unknown as {
-          __TAURI_INTERNALS__?: { metadata?: { currentWindow?: { label?: string } } }
-        }).__TAURI_INTERNALS__?.metadata?.currentWindow?.label
-      : undefined
-
-  if (isTauri && currentLabel !== 'live-voice') {
-    void import('@tauri-apps/api/core')
-      .then(({ invoke }) => invoke('toggle_live_voice_window'))
-      .catch(() => {})
-    return
-  }
-
   if (luminaLiveVoice.state.isActive) {
     luminaLiveVoice.stop()
     return
@@ -182,6 +166,8 @@ export function toggleLuminaLiveVoice(): void {
     luminaGeminiLive.stop()
     return
   }
+  // Ensure the isolated Lumina chat dock is open so live conversation appears right in chat
+  useLuminaDockStore.getState().open()
   if (resolvePreferredEngine() === 'gemini') {
     void luminaGeminiLive.start()
   } else {
@@ -195,6 +181,7 @@ export interface LuminaLiveVoiceButtonProps {
 
 /**
  * Compact live-voice trigger button placed alongside the mic button in Composer & Editor.
+ * Shows a lightweight pulsing/wave animation whenever live voice is active.
  */
 export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
   tooltipPosition = 'top'
@@ -202,6 +189,11 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
   const universalState = useLuminaLiveVoice()
   const geminiState = useLuminaGeminiLive()
   const isActive = universalState.isActive || geminiState.isActive
+  const activePhase = geminiState.isActive
+    ? geminiState.phase
+    : universalState.isActive
+      ? universalState.phase
+      : 'idle'
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault()
@@ -209,19 +201,19 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
     toggleLuminaLiveVoice()
   }
 
-  const tooltip = isActive ? 'End Live Voice (Ctrl+Shift+L)' : 'Live Voice (Ctrl+Shift+L)'
+  const tooltip = isActive ? 'End Live Voice (Space to interrupt)' : 'Live Voice'
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center' }}>
       <ToolTip text={tooltip} position={tooltipPosition}>
         <button
           type="button"
-          className={`voice-trigger-btn lumina-live-trigger-btn ${isActive ? 'is-live' : ''}`}
+          className={`voice-trigger-btn lumina-live-trigger-btn${isActive ? ` is-live phase-${activePhase}` : ''}`}
           onClick={handleClick}
           aria-label={tooltip}
           aria-pressed={isActive}
         >
-          <AudioLines size={13} />
+          <AudioLines size={13} className={isActive ? 'lumina-live-icon-anim' : undefined} />
         </button>
       </ToolTip>
     </div>
@@ -385,34 +377,57 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
   }, [showTranscript, transcript])
 
   useEffect(() => {
-    if (!isActive || !activeEngine) return
-
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.key !== 'Escape') return
       const target = e.target as HTMLElement | null
       const inEditable = Boolean(
         target &&
           (target.tagName === 'TEXTAREA' ||
             target.tagName === 'INPUT' ||
-            target.isContentEditable)
+            target.tagName === 'SELECT' ||
+            target.tagName === 'BUTTON' ||
+            target.tagName === 'A' ||
+            target.isContentEditable ||
+            target.closest('.cm-editor, .cm-content, .xterm, [contenteditable="true"]'))
       )
       if (inEditable) return
 
       if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault()
-        if (phase === 'speaking' || (!ctrl.isGemini && phase === 'thinking')) {
-          ctrl.interrupt()
-        } else if (!ctrl.isGemini && phase === 'listening' && speechDetected) {
-          ctrl.sendNow()
+        if (isActive && activeEngine) {
+          if (phase === 'speaking' || (!ctrl.isGemini && phase === 'thinking')) {
+            e.preventDefault()
+            ctrl.interrupt()
+          } else if (!ctrl.isGemini && phase === 'listening' && speechDetected) {
+            e.preventDefault()
+            ctrl.sendNow()
+          }
+          return
         }
-      } else if (e.key === 'Escape') {
+
+        // Global Spacebar from main window: interrupt standalone Live Voice if visible,
+        // or open Live Voice when closed.
+        if (!standalone) {
+          e.preventDefault()
+          const isTauri = Boolean(
+            (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+          )
+          if (isTauri) {
+            void import('@tauri-apps/api/core')
+              .then(({ invoke }) => invoke('handle_live_voice_space'))
+              .catch(() => toggleLuminaLiveVoice())
+          } else {
+            toggleLuminaLiveVoice()
+          }
+        }
+      } else if (e.key === 'Escape' && isActive && activeEngine) {
         e.preventDefault()
         ctrl.stop()
       }
     }
 
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isActive, activeEngine, phase, speechDetected, ctrl])
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [isActive, activeEngine, phase, speechDetected, ctrl, standalone])
 
   // Smooth 60fps pointer dragging (native OS window drag in standalone mode; clamped pane drag in-editor)
   const beginDrag = useCallback(
@@ -769,5 +784,7 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
     return <div className="lumina-live-standalone-shell">{stage}</div>
   }
 
-  return createPortal(stage, effectiveHost)
+  // In-app Live Voice streams directly inside Lumina Chat with the animated Composer icon —
+  // no floating popup over the editor (the floating orb stage is reserved for Spotlight).
+  return null
 }

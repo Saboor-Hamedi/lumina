@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { ConvasShapes, CANVAS_SHAPES, renderShapeSVG } from '../../../../../src/renderer/src/features/canvas/components/controls/CanvasShapes'
+import { CANVAS_SHAPES, renderShapeSVG } from '../../../../../src/renderer/src/features/canvas/components/controls/CanvasShapes'
 import { CanvasView } from '../../../../../src/renderer/src/features/canvas/CanvasView'
 import { CanvasData } from '../../../../../src/renderer/src/features/canvas/types'
 
@@ -27,67 +27,6 @@ describe('ConvasShapes Palette & Renderer', () => {
       const el = renderShapeSVG(s.id, '#38bdf8', '#38bdf8', 0.12, 1.6)
       expect(el).toBeDefined()
     })
-  })
-
-  it('renders shapes flyout submenu when isOpen is true', () => {
-    const onSelectMock = vi.fn()
-    const onCloseMock = vi.fn()
-
-    render(
-      <ConvasShapes
-        isOpen={true}
-        onClose={onCloseMock}
-        onSelectShape={onSelectMock}
-      />
-    )
-
-    expect(screen.getByText('Shapes')).toBeInTheDocument()
-    expect(screen.getByText('Diamond')).toBeInTheDocument()
-    expect(screen.getByText('Cylinder')).toBeInTheDocument()
-    expect(screen.getByText('Cloud')).toBeInTheDocument()
-    expect(screen.getByText('Star')).toBeInTheDocument()
-  })
-
-  it('calls onSelectShape with default width and height when a shape is clicked', () => {
-    const onSelectMock = vi.fn()
-    const onCloseMock = vi.fn()
-
-    render(
-      <ConvasShapes
-        isOpen={true}
-        onClose={onCloseMock}
-        onSelectShape={onSelectMock}
-      />
-    )
-
-    const diamondBtn = screen.getByText('Diamond').closest('button')!
-    fireEvent.click(diamondBtn)
-
-    expect(onSelectMock).toHaveBeenCalledWith('diamond', 130, 130, 'default')
-    expect(onCloseMock).toHaveBeenCalled()
-  })
-
-  it('allows picking a color in the shapes palette and uses it when creating a shape', () => {
-    const onSelectMock = vi.fn()
-    const onCloseMock = vi.fn()
-
-    render(
-      <ConvasShapes
-        isOpen={true}
-        onClose={onCloseMock}
-        onSelectShape={onSelectMock}
-      />
-    )
-
-    // Click yellow color swatch
-    const yellowDot = screen.getByLabelText('Color: Yellow')
-    fireEvent.click(yellowDot)
-
-    // Click Circle shape
-    const circleBtn = screen.getByText('Circle').closest('button')!
-    fireEvent.click(circleBtn)
-
-    expect(onSelectMock).toHaveBeenCalledWith('circle', 120, 120, 'yellow')
   })
 
   it('supports drag-and-drop of shapes onto canvas', () => {

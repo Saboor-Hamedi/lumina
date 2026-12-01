@@ -37,6 +37,11 @@ import {
   getLuminaLiveToolStatusLabel,
   LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT
 } from './LuminaLiveWorkspaceTools'
+import {
+  luminaQuietListen,
+  detectQuietListenIntent,
+  QUIET_LISTEN_LANGUAGE_RULE
+} from './LuminaQuietListenMode'
 
 export type LuminaGeminiVoiceName = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Aoede'
 
@@ -166,7 +171,8 @@ async function buildGeminiLiveSystemInstruction(): Promise<string> {
 
   const base =
     'You are Lumina, a warm, sharp, deeply intelligent real-time voice assistant built directly into the Lumina workspace and notes app. ' +
-    'LANGUAGE RULE (STRICT): Always respond in the exact language the user speaks (default strictly to English if uncertain). NEVER switch to Chinese unless the user explicitly speaks or requests Chinese. ' +
+    QUIET_LISTEN_LANGUAGE_RULE +
+    ' ' +
     'You have live visibility into the user\'s permanent memory (name, role, preferences, learned facts), workspace folders, currently open note or PDF, open tabs, and note index provided below. ' +
     'Ground every response in their memory, notes, PDFs, and workspace directly—never claim you cannot see their workspace, memory, notes, or PDFs. ' +
     LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
@@ -193,6 +199,7 @@ export class LuminaGeminiLiveEngine {
   private candidateModels: string[] = [...GEMINI_LIVE_MODELS]
   private modelIndex = 0
   private setupCompleted = false
+  private pendingQuietUserText = ''
 
   // Input mic capture (16kHz PCM16)
   private micStream: MediaStream | null = null
@@ -665,19 +672,38 @@ export class LuminaGeminiLiveEngine {
       return
     }
 
-    // 3. Live user speech transcription -> sync into current chat session
+    // 3. Live user speech transcription -> check quiet-listen mode & sync into current chat session
     if (sc.inputTranscription?.text) {
-      this.appendUserTranscript(String(sc.inputTranscription.text))
+      const frag = String(sc.inputTranscription.text)
+      this.appendUserTranscript(frag)
+      this.pendingQuietUserText = `${this.pendingQuietUserText} ${frag}`.trim()
+
+      // Immediately cut audio if the user asks Lumina to stay quiet mid-turn
+      const earlyIntent = detectQuietListenIntent(this.pendingQuietUserText)
+      if (earlyIntent === 'enter-quiet' || earlyIntent === 'enter-quiet-note') {
+        this.stopOutputPlayback()
+        void luminaQuietListen.handleUtterance(this.pendingQuietUserText).then((res) => {
+          if (res.handledSilently) {
+            this.emit({
+              phase: 'listening',
+              audioLevel: 0,
+              statusDetail: res.statusLabel || 'Quietly listening'
+            })
+          }
+        })
+        this.pendingQuietUserText = ''
+        return
+      }
     }
 
-    // 4. Live assistant speech transcription -> sync into current chat session
-    if (sc.outputTranscription?.text) {
+    // 4. Live assistant speech transcription -> suppress while in quiet-listen mode
+    if (sc.outputTranscription?.text && !luminaQuietListen.isQuiet) {
       this.appendAssistantTranscript(String(sc.outputTranscription.text))
     }
 
-    // 5. Incoming 24kHz PCM audio chunks -> play gaplessly
+    // 5. Incoming 24kHz PCM audio chunks -> suppress while in quiet-listen mode
     const parts = sc.modelTurn?.parts
-    if (Array.isArray(parts)) {
+    if (Array.isArray(parts) && !luminaQuietListen.isQuiet) {
       for (const part of parts) {
         const inline = part?.inlineData
         if (inline?.data && String(inline.mimeType || '').toLowerCase().startsWith('audio/pcm')) {
@@ -687,8 +713,28 @@ export class LuminaGeminiLiveEngine {
       }
     }
 
-    // 6. Turn complete -> save chat history cleanly
+    // 6. Turn complete -> process buffered quiet-listen utterance & save chat history cleanly
     if (sc.turnComplete) {
+      const spokenTurn = this.pendingQuietUserText.trim()
+      this.pendingQuietUserText = ''
+      if (spokenTurn && luminaQuietListen.isQuiet) {
+        void luminaQuietListen.handleUtterance(spokenTurn).then((res) => {
+          if (!res.handledSilently && res.resumePrompt && this.ws?.readyState === WebSocket.OPEN) {
+            try {
+              this.ws.send(
+                JSON.stringify({
+                  clientContent: {
+                    turns: [{ role: 'user', parts: [{ text: res.resumePrompt }] }],
+                    turnComplete: true
+                  }
+                })
+              )
+            } catch {
+              // ignore send error
+            }
+          }
+        })
+      }
       this.finalizeTurnTranscripts()
     }
   }

@@ -21,6 +21,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
+  AlertCircle,
   FileText,
   Hash,
   Heart,
@@ -38,6 +39,7 @@ import SettingDropdown from '../Navigation/components/SettingDropdown'
 import ToolTip from '../../components/atoms/ToolTip'
 import CapsLock from '../../components/capsLock'
 import StatusbarMenu from './StatusbarMenu'
+import StatusBarErrorIndicator from './StatusBarErrorIndicator'
 import { DonateButton } from '../donate'
 
 export interface StatusBarProps {
@@ -104,6 +106,14 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
     group: 'left',
     menuGroup: 'Settings',
     icon: <Heart size={14} />,
+    defaultVisible: true
+  },
+  {
+    id: 'errors',
+    label: 'Errors',
+    group: 'left',
+    menuGroup: 'Settings',
+    icon: <AlertCircle size={14} />,
     defaultVisible: true
   },
   {
@@ -340,6 +350,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         )
       case 'donate':
         return <DonateButton />
+      case 'errors':
+        return <StatusBarErrorIndicator />
       default:
         return null
     }

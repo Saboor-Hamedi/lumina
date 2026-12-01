@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useLuminaDockStore } from '../../features/AI/store/luminaDockStore'
 import { useSettingsStore } from './SettingStore'
 import {
   type WorkspacePaneId,
@@ -24,11 +25,11 @@ export const isVirtualTabId = (id: string | null | undefined): boolean =>
   id === GRAPH_TAB_ID || id === LUMINA_TAB_ID || id === RELEASE_NOTES_TAB_ID
 
 /**
- * Guarantees the Lumina AI tab is always present in the primary pane's tab strip.
+ * Deduplicates tab IDs and strips any legacy LUMINA_TAB_ID entries so Lumina AI
+ * lives exclusively in the isolated right/left side dock rather than a workspace tab.
  */
 const ensureLuminaTab = (tabs: string[]): string[] => {
-  const deduped = Array.from(new Set(tabs))
-  return deduped.includes(LUMINA_TAB_ID) ? deduped : [LUMINA_TAB_ID, ...deduped]
+  return Array.from(new Set(tabs)).filter((id) => id !== LUMINA_TAB_ID)
 }
 
 const normalizeNotePathKey = (n: Partial<WorkspaceNote> | null | undefined): string => {
@@ -497,27 +498,6 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   },
 
   closeTab: (id: string) => {
-    const curr = get()
-    if (id === LUMINA_TAB_ID && curr.splitTree.kind !== 'split') {
-      // Closing Lumina tab in single-pane mode resets to a fresh AI session (Obsidian-style)
-      import('../../features/AI/tools/lumina')
-        .then((m) => m.useAIStore.getState().createNewSession?.())
-        .catch(() => {})
-      set((state) => {
-        const nextTabs = ensureLuminaTab(state.openTabs)
-        return {
-          openTabs: nextTabs,
-          activeTabId: LUMINA_TAB_ID,
-          selectedNote: null,
-          selectedSnippet: null,
-          panes: {
-            ...state.panes,
-            primary: { id: 'primary', tabs: nextTabs, activeTabId: LUMINA_TAB_ID }
-          }
-        }
-      })
-      return
-    }
     set((state) => {
       const nextTabs = state.openTabs.filter((tid) => tid !== id)
       const isClosingActive = state.activeTabId === id || state.selectedNote?.id === id
@@ -626,7 +606,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((state) => {
       const allNotes = state.notes || []
       const nextTabs = ensureLuminaTab(state.openTabs.filter((id) => state.pinnedTabIds.includes(id)))
-      const activeId = nextTabs[0] || LUMINA_TAB_ID
+      const activeId = nextTabs[0] || null
       const activeNote = isVirtualTabId(activeId) ? null : allNotes.find((n) => n.id === activeId) || null
       return {
         openTabs: nextTabs,
@@ -680,21 +660,30 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     })
   },
 
-  openLuminaTab: () =>
+  openLuminaTab: () => {
+    useLuminaDockStore.getState().open()
     set((state) => {
-      const isAlreadyOpen = state.openTabs.includes(LUMINA_TAB_ID)
-      const nextTabs = isAlreadyOpen ? state.openTabs : [...state.openTabs, LUMINA_TAB_ID]
+      if (!state.openTabs.includes(LUMINA_TAB_ID)) return state
+      const nextTabs = state.openTabs.filter((id) => id !== LUMINA_TAB_ID)
+      const nextActive =
+        state.activeTabId === LUMINA_TAB_ID ? nextTabs[nextTabs.length - 1] || null : state.activeTabId
       return {
         openTabs: nextTabs,
-        activeTabId: LUMINA_TAB_ID,
-        selectedNote: null,
-        selectedSnippet: null,
+        activeTabId: nextActive,
         panes: {
           ...state.panes,
-          primary: { id: 'primary', tabs: nextTabs, activeTabId: LUMINA_TAB_ID }
+          primary: {
+            id: 'primary',
+            tabs: (state.panes.primary?.tabs || []).filter((id) => id !== LUMINA_TAB_ID),
+            activeTabId:
+              state.panes.primary?.activeTabId === LUMINA_TAB_ID
+                ? nextActive
+                : state.panes.primary?.activeTabId || null
+          }
         }
       }
-    }),
+    })
+  },
 
   openReleaseNotesTab: () =>
     set((state) => {

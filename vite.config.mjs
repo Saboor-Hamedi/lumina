@@ -59,37 +59,47 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined
-          if (id.includes('node_modules/mermaid') || id.includes('node_modules/@mermaid-js') || id.includes('node_modules/cytoscape') || id.includes('node_modules/dagre') || id.includes('node_modules/elkjs')) {
+          // Normalize Windows backslashes so chunk matching is consistent across platforms
+          const normId = id.replace(/\\/g, '/')
+          // Shared leaf utilities used by both mermaid and force-graph must live in their own
+          // chunks so vendor-mermaid and vendor-graph never form a circular chunk import.
+          if (normId.includes('node_modules/lodash') || normId.includes('node_modules/lodash-es')) {
+            return 'vendor-lodash'
+          }
+          if (normId.includes('node_modules/d3-') || normId.includes('node_modules/d3/') || normId.includes('node_modules/internmap') || normId.includes('node_modules/delaunator') || normId.includes('node_modules/robust-predicates')) {
+            return 'vendor-d3'
+          }
+          if (normId.includes('node_modules/mermaid') || normId.includes('node_modules/@mermaid-js') || normId.includes('node_modules/cytoscape') || normId.includes('node_modules/dagre') || normId.includes('node_modules/elkjs')) {
             return 'vendor-mermaid'
           }
-          if (id.includes('node_modules/react-force-graph') || id.includes('node_modules/three') || id.includes('node_modules/force-graph') || id.includes('node_modules/d3-')) {
+          if (normId.includes('node_modules/react-force-graph') || normId.includes('node_modules/three') || normId.includes('node_modules/force-graph') || normId.includes('node_modules/kapsule') || normId.includes('node_modules/ngraph')) {
             return 'vendor-graph'
           }
-          if (id.includes('node_modules/@codemirror') || id.includes('node_modules/codemirror') || id.includes('node_modules/@lezer') || id.includes('node_modules/@atomic-editor')) {
+          if (normId.includes('node_modules/@codemirror') || normId.includes('node_modules/codemirror') || normId.includes('node_modules/@lezer') || normId.includes('node_modules/@atomic-editor')) {
             return 'vendor-codemirror'
           }
-          if (id.includes('node_modules/katex')) {
+          if (normId.includes('node_modules/katex')) {
             return 'vendor-katex'
           }
-          if (id.includes('node_modules/highlight.js')) {
+          if (normId.includes('node_modules/highlight.js')) {
             return 'vendor-highlight'
           }
-          if (id.includes('node_modules/@xterm')) {
+          if (normId.includes('node_modules/@xterm')) {
             return 'vendor-xterm'
           }
-          if (id.includes('node_modules/@xenova/transformers') || id.includes('node_modules/onnxruntime')) {
+          if (normId.includes('node_modules/@xenova/transformers') || normId.includes('node_modules/onnxruntime')) {
             return 'vendor-ai-wasm'
           }
-          if (id.includes('node_modules/react-dom') || id.includes('node_modules/react/') || id.includes('node_modules/react-router')) {
+          if (normId.includes('node_modules/react-dom') || normId.includes('node_modules/react/') || normId.includes('node_modules/react-router')) {
             return 'vendor-react'
           }
-          if (id.includes('node_modules/marked') || id.includes('node_modules/react-markdown') || id.includes('node_modules/remark') || id.includes('node_modules/unified') || id.includes('node_modules/micromark')) {
+          if (normId.includes('node_modules/marked') || normId.includes('node_modules/react-markdown') || normId.includes('node_modules/remark') || normId.includes('node_modules/unified') || normId.includes('node_modules/micromark')) {
             return 'vendor-markdown'
           }
-          if (id.includes('node_modules/@dnd-kit')) {
+          if (normId.includes('node_modules/@dnd-kit')) {
             return 'vendor-dnd'
           }
-          if (id.includes('node_modules/lucide-react')) {
+          if (normId.includes('node_modules/lucide-react')) {
             return 'vendor-icons'
           }
           return undefined

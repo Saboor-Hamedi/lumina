@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAIStore } from '../tools/lumina'
-import { useWorkspaceStore, LUMINA_TAB_ID } from '../../../core/store/workspaceStore'
+import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { Composer } from '../Composer'
 import { ChatMessageRow } from './LuminaChatMessageRow'
 import { LuminaSession } from './LuminaSession'
@@ -14,7 +14,7 @@ import { useScopedSelectAll } from '../hooks/useScopedSelectAll'
 import { getBrainDocuments } from '../services/brainKnowledge'
 import ToolTip from '../../../components/atoms/ToolTip'
 import { Popover } from '../../../ui'
-import { BarChart3, Plus, History, Trash2, Pin, MoreHorizontal } from 'lucide-react'
+import { BarChart3, Plus, PanelLeft, Trash2, MoreHorizontal } from 'lucide-react'
 import '../css/lumina.css'
 import '../css/luminaWorkbench.css'
 
@@ -22,6 +22,8 @@ export interface LuminaChatContentProps {
   isSidebar?: boolean
   isModal?: boolean
   onPopOut?: (() => void) | null
+  onHeaderPointerDown?: (e: React.PointerEvent) => void
+  headerEndAction?: React.ReactNode
 }
 
 /**
@@ -30,7 +32,7 @@ export interface LuminaChatContentProps {
  * copy/rating reactions, and the docked composer.
  */
 export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
-  ({ isSidebar = false, isModal = false }) => {
+  ({ isSidebar = false, isModal = false, onHeaderPointerDown, headerEndAction }) => {
     const {
       chatMessages,
       isChatLoading,
@@ -71,17 +73,14 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
       }))
     )
 
-    const { selectedNote, notes, folders, activeTabId, openLuminaTab } = useWorkspaceStore(
+    const { selectedNote, notes, folders } = useWorkspaceStore(
       useShallow((state: any) => ({
         selectedNote: state.selectedNote,
         notes: state.notes || [],
-        folders: state.folders || [],
-        activeTabId: state.activeTabId,
-        openLuminaTab: state.openLuminaTab
+        folders: state.folders || []
       }))
     )
 
-    const isInTab = activeTabId === LUMINA_TAB_ID
     const [isActionsOpen, setIsActionsOpen] = useState(false)
     const actionsMenuRef = useRef<HTMLDivElement | null>(null)
 
@@ -269,14 +268,18 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
           position: 'relative',
           overflow: 'hidden',
           fontFamily: 'var(--font-editor, inherit)',
-          background: isSidebar ? 'var(--bg-sidebar)' : 'var(--bg-shell, var(--bg-app))',
+          background: isSidebar ? 'var(--bg-sidebar)' : 'var(--bg-editor, var(--bg-app))',
           color: 'var(--text-main)'
         }}
       >
         {/* Sleek AI Session Header — sits across top so History toggle is always unobstructed */}
-        <div className="lumina-session-header">
+        <div
+          className="lumina-session-header"
+          onPointerDown={onHeaderPointerDown}
+          style={onHeaderPointerDown ? { cursor: 'grab' } : undefined}
+        >
           <div className="session-header-left">
-            <ToolTip text={showSessions ? 'Hide History' : 'Chat History'} position="bottom">
+            <ToolTip text={showSessions ? 'Hide Sidebar' : 'Toggle Sidebar'} position="bottom">
               <button
                 type="button"
                 className={`session-header-btn ${showSessions ? 'active' : ''}`}
@@ -285,9 +288,9 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
                   if (document.body.classList.contains('is-global-resizing')) return
                   setShowSessions((prev) => !prev)
                 }}
-                aria-label="Toggle Chat History"
+                aria-label="Toggle Sidebar"
               >
-                <History size={13} />
+                <PanelLeft size={14} />
               </button>
             </ToolTip>
           </div>
@@ -357,26 +360,13 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
                   <span>Clear Messages</span>
                 </button>
               )}
-              {!isInTab && !isSidebar && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="activity-bar-help-item"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setIsActionsOpen(false)
-                    openLuminaTab()
-                  }}
-                >
-                  <Pin size={13} />
-                  <span>Open as Tab</span>
-                </button>
-              )}
             </Popover>
 
             {isWorkbenchOpen && (
               <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
             )}
+
+            {headerEndAction}
           </div>
         </div>
 
