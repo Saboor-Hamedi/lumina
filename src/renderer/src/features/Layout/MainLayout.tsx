@@ -12,7 +12,7 @@
  * - `TerminalDockSection`: Collapsible/resizable bottom terminal panel view
  */
 
-import React, { useState, useCallback, useMemo, useRef } from 'react'
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import Sidebar from '../Navigation/Sidebar'
 import ActivityBar from '../Navigation/ActivityBar'
 import RightActivityBar from '../Navigation/RightActivityBar'
@@ -89,6 +89,25 @@ export const MainLayout: React.FC = () => {
   const { toast, showToast, clearToast } = useToast()
   const { workspaceDrop, workspaceDropProps } = useWorkspaceDrop()
   useTypingSound()
+
+  // Trigger native Rust workspace indexing on startup & workspace switches
+  const hasTriggeredInitialIndexRef = useRef(false)
+  useEffect(() => {
+    if (isLoading || hasTriggeredInitialIndexRef.current) return
+    hasTriggeredInitialIndexRef.current = true
+    const timer = setTimeout(() => {
+      void (window as any).api?.indexWorkspace?.(null)
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [isLoading])
+
+  useEffect(() => {
+    const handleWorkspaceSwitched = () => {
+      void (window as any).api?.indexWorkspace?.(null, { force: true })
+    }
+    window.addEventListener('workspace-switched', handleWorkspaceSwitched)
+    return () => window.removeEventListener('workspace-switched', handleWorkspaceSwitched)
+  }, [])
 
   const [settingsInitialTab, setSettingsInitialTab] = useState('workspace')
   const [activeTab, setActiveTab] = useState('files')

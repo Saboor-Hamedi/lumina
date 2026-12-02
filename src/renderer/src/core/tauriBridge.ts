@@ -298,6 +298,8 @@ export function initTauriBridge(): void {
     })
   }
 
+  let lastIndexedWorkspaceKey: string | null = null
+
   const runWorkspaceIndexing = async (
     workspacePath?: string | null,
     options: { force?: boolean; onProgress?: ((p: number) => void) | null } = {}
@@ -307,8 +309,14 @@ export function initTauriBridge(): void {
     const scan = await invoke<any>('scan_workspace', { vaultPath: validPath })
     const notes: any[] = Array.isArray(scan?.notes) ? scan.notes : []
     const total = notes.length || Number(scan?.total_scanned) || 0
+    const workspaceKey = validPath || String(scan?.workspace_path || scan?.path || '__active__')
 
-    if (!options.force && lastIndexStats.lastIndexedAt > 0 && total === lastIndexStats.indexedFiles) {
+    if (
+      !options.force &&
+      lastIndexStats.lastIndexedAt > 0 &&
+      lastIndexedWorkspaceKey === workspaceKey &&
+      total === lastIndexStats.indexedFiles
+    ) {
       emitIndexProgress({ stage: 'up-to-date', indexed: total, total, progress: 100 })
       options.onProgress?.(100)
       return { success: true, indexed: true, totalFiles: total }
@@ -318,11 +326,24 @@ export function initTauriBridge(): void {
     emitIndexProgress({ stage: 'indexing', indexed: mid, total, progress: 50 })
     options.onProgress?.(50)
 
-    const totalChunks = notes.reduce((acc, n) => {
-      const len = typeof n?.content === 'string' ? n.content.length : 0
-      return acc + Math.max(1, Math.ceil(len / 1000))
-    }, 0)
+    // Brief yield so the indexing toast paints smooth progress before completing
+    await new Promise((resolve) => setTimeout(resolve, 140))
 
+    // Warm the built-in `/brain` documentation index alongside workspace notes
+    let brainChunkCount = 0
+    try {
+      const { getBrainIndexChunks } = await import('../features/AI/services/brainKnowledge')
+      const brainChunks = getBrainIndexChunks(Boolean(options.force))
+      brainChunkCount = brainChunks.length
+    } catch {}
+
+    const totalChunks =
+      notes.reduce((acc, n) => {
+        const len = typeof n?.content === 'string' ? n.content.length : 0
+        return acc + Math.max(1, Math.ceil(len / 1000))
+      }, 0) + brainChunkCount
+
+    lastIndexedWorkspaceKey = workspaceKey
     lastIndexStats = {
       totalChunks,
       indexedFiles: total,
@@ -1020,9 +1041,71 @@ export function initTauriBridge(): void {
     buildGraphData: (notes: any[]) => invoke('build_graph_data', { notes }),
     getSearchStats: async () => ({ totalDocuments: 0 }),
     findSimilar: async () => [],
-    searchBrain: async () => [],
-    getBrainStats: async () => ({ totalDocuments: 0 }),
-    reindexBrain: async () => true,
+    // Brain Indexer — backed by cached `/brain` heading chunks + native Rust Rayon `search_notes`
+    searchBrain: async (query: string, opts?: { limit?: number }) => {
+      const clean = (query || '').trim()
+      if (!clean) return []
+      try {
+        const { getBrainIndexChunks } = await import('../features/AI/services/brainKnowledge')
+        const chunks = getBrainIndexChunks()
+        if (chunks.length === 0) return []
+        const items = chunks.map((c) => ({
+          id: c.id,
+          title: c.breadcrumb || c.title || c.name,
+          relative_path: c.path,
+          tags: c.folder ? [c.folder, c.name] : [c.name],
+          content: c.content
+        }))
+        const hits = await invoke<any[]>('search_notes', {
+          items,
+          query: clean,
+          limit: opts?.limit ?? 5
+        })
+        if (!Array.isArray(hits) || hits.length === 0) return []
+        const byId = new Map(chunks.map((c) => [c.id, c]))
+        return hits
+          .map((h: any) => {
+            const c = byId.get(h.id)
+            if (!c) return null
+            return {
+              id: c.id,
+              relPath: c.path,
+              filePath: c.path,
+              docTitle: c.name,
+              heading: c.heading || c.name,
+              breadcrumb: c.breadcrumb || c.name,
+              text: c.content,
+              score: h.score ?? 1,
+              finalScore: h.score ?? 1
+            }
+          })
+          .filter(Boolean)
+      } catch {
+        return []
+      }
+    },
+    getBrainStats: async () => {
+      try {
+        const { getBrainDocuments, getBrainIndexChunks } = await import(
+          '../features/AI/services/brainKnowledge'
+        )
+        return {
+          totalDocuments: getBrainDocuments().length,
+          totalChunks: getBrainIndexChunks().length
+        }
+      } catch {
+        return { totalDocuments: 0, totalChunks: 0 }
+      }
+    },
+    reindexBrain: async () => {
+      try {
+        const { getBrainIndexChunks } = await import('../features/AI/services/brainKnowledge')
+        getBrainIndexChunks(true)
+        return true
+      } catch {
+        return false
+      }
+    },
     logError: async () => {},
 
     // Terminal Engine (ConPTY via Tauri)

@@ -3,7 +3,8 @@ import {
   DEFAULT_RECORDER_OPTIONS,
   type RecordedClip,
   type RecorderOptions,
-  type RecorderStatus
+  type RecorderStatus,
+  type RecordingDraftMeta
 } from './recorderTypes'
 
 export const TOGGLE_RECORDER_EVENT = 'toggle-lumina-recorder'
@@ -15,6 +16,7 @@ interface RecorderStoreState {
   isMicMuted: boolean
   options: RecorderOptions
   lastClip: RecordedClip | null
+  recoverableDrafts: RecordingDraftMeta[]
   error: string | null
 
   setOpen: (open: boolean) => void
@@ -24,6 +26,8 @@ interface RecorderStoreState {
   setMicMuted: (muted: boolean) => void
   patchOptions: (patch: Partial<RecorderOptions>) => void
   setLastClip: (clip: RecordedClip | null) => void
+  setRecoverableDrafts: (drafts: RecordingDraftMeta[]) => void
+  removeRecoverableDraft: (sessionId: string) => void
   setError: (error: string | null) => void
 }
 
@@ -34,6 +38,7 @@ export const useRecorderStore = create<RecorderStoreState>((set, get) => ({
   isMicMuted: false,
   options: { ...DEFAULT_RECORDER_OPTIONS },
   lastClip: null,
+  recoverableDrafts: [],
   error: null,
 
   setOpen: (open) => set({ isOpen: open }),
@@ -47,7 +52,7 @@ export const useRecorderStore = create<RecorderStoreState>((set, get) => ({
     })),
   setLastClip: (clip) => {
     const prev = get().lastClip
-    if (prev && prev.url !== clip?.url) {
+    if (prev && prev.url && prev.url !== clip?.url) {
       try {
         URL.revokeObjectURL(prev.url)
       } catch {
@@ -56,5 +61,10 @@ export const useRecorderStore = create<RecorderStoreState>((set, get) => ({
     }
     set({ lastClip: clip })
   },
+  setRecoverableDrafts: (recoverableDrafts) => set({ recoverableDrafts }),
+  removeRecoverableDraft: (sessionId) =>
+    set((state) => ({
+      recoverableDrafts: state.recoverableDrafts.filter((d) => d.sessionId !== sessionId)
+    })),
   setError: (error) => set({ error })
 }))

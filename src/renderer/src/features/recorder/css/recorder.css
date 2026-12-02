@@ -321,33 +321,115 @@
   background: var(--bg-hover);
 }
 
-/* Countdown Overlay */
+/* Countdown Overlay — fully transparent, zero backdrop blur */
 .lumina-recorder-countdown {
   position: fixed;
   inset: 0;
   z-index: 9600;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  gap: 12px;
+  background: transparent;
   pointer-events: auto;
+  cursor: pointer;
 }
 
 .lumina-recorder-countdown-num {
   width: 96px;
   height: 96px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-panel) 94%, transparent);
+  background: color-mix(in srgb, var(--bg-panel) 72%, transparent);
   border: 2px solid var(--text-accent);
   color: var(--text-main);
   font-size: 44px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+.lumina-recorder-countdown-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--bg-panel) 78%, transparent);
+  border: 1px solid var(--border-dim);
+  border-radius: 999px;
+  padding: 4px 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+.lumina-recorder-recovery-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-accent) 36%, transparent);
+}
+
+.lumina-recorder-recovery-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-accent);
+}
+
+.lumina-recorder-recovery-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lumina-recorder-recovery-info strong {
+  font-size: 11.5px;
+  color: var(--text-main);
+}
+
+.lumina-recorder-recovery-info span {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lumina-recorder-recovery-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.lumina-recorder-disk-placeholder {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-app) 68%, transparent);
+  border: 1px solid var(--border-dim);
+  color: var(--text-accent);
+}
+
+.lumina-recorder-disk-placeholder strong {
+  display: block;
+  font-size: 12px;
+  color: var(--text-main);
+  margin-bottom: 3px;
+}
+
+.lumina-recorder-disk-placeholder p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
 }
 
 .lumina-recorder-confirm-card {

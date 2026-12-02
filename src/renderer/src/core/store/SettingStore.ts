@@ -115,6 +115,11 @@ export interface Settings {
   graphShowTexts: boolean
   graphNodeColor: string
   graphSidebarOpen: boolean
+  graph3DMode?: boolean
+  graphLayoutMode?: 'force' | 'cluster' | 'radial' | 'timeline'
+  graphColorMode?: 'default' | 'cluster' | 'folder' | 'recency' | 'centrality'
+  graphShowClusters?: boolean
+  graphEnablePulses?: boolean
 
   // AI Settings
   deepSeekKey: string | null
@@ -311,6 +316,11 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     graphShowTexts: true,
     graphNodeColor: '#40bafa',
     graphSidebarOpen: true,
+    graph3DMode: false,
+    graphLayoutMode: 'force',
+    graphColorMode: 'default',
+    graphShowClusters: false,
+    graphEnablePulses: true,
 
     // AI Settings - loaded from app_config via settings IPC
     deepSeekKey: null,
@@ -910,6 +920,11 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       graphShowTexts: true,
       graphNodeColor: '#0284c7',
       graphSidebarOpen: true,
+      graph3DMode: false,
+      graphLayoutMode: 'force',
+      graphColorMode: 'default',
+      graphShowClusters: false,
+      graphEnablePulses: true,
       windowOpacity: 1.0,
       modernUi: true,
 

@@ -6,6 +6,7 @@ import {
   buildRecordingFilename,
   formatBytes,
   formatDuration,
+  patchWebmBlobDuration,
   useRecorderStore
 } from '../../../../../src/renderer/src/features/recorder'
 import {
@@ -24,6 +25,7 @@ describe('LuminaRecorder feature', () => {
       isMicMuted: false,
       options: { ...DEFAULT_RECORDER_OPTIONS },
       lastClip: null,
+      recoverableDrafts: [],
       error: null
     })
     useSettingsStore.setState((state) => ({
@@ -155,5 +157,65 @@ describe('LuminaRecorder feature', () => {
     // Escape #3: with no overlays left, exits Zen Mode cleanly
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(useSettingsStore.getState().settings.zenMode.enabled).toBe(false)
+  })
+
+  it('patches missing EBML Duration into a Chromium-style WebM Blob while preserving trailing Cluster bytes', async () => {
+    const rawBytes = new Uint8Array([
+      // EBML header (ID 0x1A45DFA3, size 4)
+      0x1a, 0x45, 0xdf, 0xa3, 0x84, 0x42, 0x86, 0x81, 0x01,
+      // Segment (ID 0x18538067, unknown size)
+      0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+      // Info (ID 0x1549A966, size 7) -> TimecodeScale = 1_000_000
+      0x15, 0x49, 0xa9, 0x66, 0x87, 0x2a, 0xd7, 0xb1, 0x83, 0x0f, 0x42, 0x40,
+      // Trailing Cluster stub
+      0x1f, 0x43, 0xb6, 0x75, 0x82, 0xaa, 0xbb
+    ])
+
+    const rawBlob = new Blob([rawBytes], { type: 'video/webm;codecs=vp9,opus' })
+    const patched = await patchWebmBlobDuration(rawBlob, 600_000)
+    const out = await new Promise<Uint8Array>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsArrayBuffer(patched)
+    })
+
+    // 11-byte Duration element inserted (ID 0x4489, VINT size 0x88, 8-byte float64 BE)
+    expect(out.length).toBe(rawBytes.length + 11)
+    // Verify Duration element ID 0x44 0x89 0x88 is present and decodes to 600_000 ms
+    const durIdx = out.findIndex((b, i) => b === 0x44 && out[i + 1] === 0x89 && out[i + 2] === 0x88)
+    expect(durIdx).toBeGreaterThan(0)
+    const dv = new DataView(out.buffer, out.byteOffset + durIdx + 3, 8)
+    expect(dv.getFloat64(0, false)).toBe(600_000)
+    // Trailing Cluster bytes preserved
+    expect(Array.from(out.slice(-7))).toEqual([0x1f, 0x43, 0xb6, 0x75, 0x82, 0xaa, 0xbb])
+  })
+
+  it('surfaces crash-recovered recording drafts and allows discarding them cleanly', async () => {
+    useRecorderStore.setState({
+      isOpen: true,
+      recoverableDrafts: [
+        {
+          sessionId: 'crash-session-1',
+          filePath: 'C:/draft-crash-session-1.webm',
+          filename: 'lumina-recording-2026-12-02_17-00-00.webm',
+          mimeType: 'video/webm;codecs=vp9,opus',
+          durationMs: 615_000,
+          sizeBytes: 48 * 1024 * 1024,
+          startedAtMs: 1_700_000_000_000,
+          updatedAtMs: 1_700_000_615_000,
+          finalized: false
+        }
+      ]
+    })
+
+    render(<LuminaRecorder />)
+    expect(screen.getByTestId('lumina-recorder-recovery')).toBeInTheDocument()
+    expect(screen.getByText('Unsaved recording recovered')).toBeInTheDocument()
+    expect(screen.getByText('10:15 · 48.0 MB')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /discard recovered draft/i }))
+    await Promise.resolve()
+    expect(useRecorderStore.getState().recoverableDrafts).toHaveLength(0)
   })
 })

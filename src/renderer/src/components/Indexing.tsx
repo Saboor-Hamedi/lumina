@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react'
-import { CheckCircle2 } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import { PulseLoader } from './PulseLoader'
 import { useSettingsStore } from '../core/store/SettingStore'
-import '../assets/indexingStatus.css'
+import '../core/notification/css/notification.css'
 
 export interface IndexProgressStats {
   type?: string
@@ -35,7 +35,6 @@ const Indexing: React.FC = () => {
       }
 
       // Only show when actual work begins (files found to process)
-      // Stages 'starting', 'scanned', 'checking' are pre-scans where we don't know yet if any files changed
       if (newStats?.stage && ['starting', 'scanned', 'checking'].includes(newStats.stage)) {
         return
       }
@@ -55,7 +54,6 @@ const Indexing: React.FC = () => {
     if (!stats || !isVisible) return
 
     const isComplete = (stats.progress ?? 0) >= 100 || stats.stage === 'completed'
-
     if (!isComplete) return
 
     const timer = setTimeout(() => {
@@ -69,86 +67,85 @@ const Indexing: React.FC = () => {
   if (!notificationsEnabled || !notifyOnWorkspaceEvents || !isVisible || !stats) return null
 
   const isComplete = (stats.progress ?? 0) >= 100 || stats.stage === 'completed'
-
   const safeProgress = Math.min(100, Math.max(0, stats.progress || 0))
+
+  const handleClose = () => {
+    setIsVisible(false)
+    setStats(null)
+  }
 
   return (
     <div
-      className={`indexing-toast toast-pos-${notificationPosition} ${isComplete ? 'complete' : ''}`}
-      style={{
-        paddingBottom: !isComplete ? '10px' : '8px',
-        zIndex: 999999,
-        width: '280px'
-      }}
+      className={`toast-notification toast-${isComplete ? 'success' : 'info'} toast-pos-${notificationPosition} indexing-toast ${isComplete ? 'complete' : ''}`}
+      style={{ '--toast-duration': '2500ms' } as React.CSSProperties}
+      role="status"
+      aria-live="polite"
     >
-      <div className="indexing-toast-content" style={{ alignItems: 'center' }}>
-        <div
-          className="indexing-icon-wrapper"
-          style={isComplete ? { background: 'rgba(34, 197, 94, 0.14)', color: '#22c55e' } : {}}
-        >
-          {isComplete ? (
-            <CheckCircle2 size={15} />
-          ) : (
-            <PulseLoader size="xs" inline delayMs={0} message="" />
-          )}
-        </div>
-
-        <div
-          className="indexing-toast-message"
-          style={{ display: 'flex', flexDirection: 'column' }}
-        >
-          <div>{isComplete ? 'Indexing complete' : 'Indexing…'}</div>
-          <div
-            style={{
-              fontSize: '10.5px',
-              color: 'var(--text-faint)',
-              fontWeight: 400,
-              marginTop: '2px',
-              lineHeight: 1.2,
-              fontVariantNumeric: 'tabular-nums'
-            }}
-          >
-            {isComplete
-              ? `Indexed ${stats.indexed || stats.total || 0} files.`
-              : `Processed ${stats.indexed || 0} of ${stats.total || 0} files`}
-          </div>
-        </div>
-
-        {!isComplete && (
-          <span
-            style={{
-              fontSize: '11.5px',
-              fontWeight: 600,
-              color: 'var(--text-faint)',
-              marginLeft: '8px',
-              fontVariantNumeric: 'tabular-nums'
-            }}
-          >
-            {Math.round(safeProgress)}%
-          </span>
+      <span className="toast-status-icon" aria-hidden="true">
+        {isComplete ? (
+          <Check size={13} strokeWidth={2.75} />
+        ) : (
+          <PulseLoader size="xs" inline delayMs={0} message="" tone="current" />
         )}
-      </div>
+      </span>
 
-      {!isComplete && (
-        <div
+      <span className="toast-message" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+        <span>{isComplete ? 'Indexing complete' : 'Indexing…'}</span>
+        <span
           style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: '3px',
-            backgroundColor: 'var(--bg-active)'
+            fontSize: '11px',
+            color: 'var(--text-faint)',
+            fontWeight: 400,
+            fontVariantNumeric: 'tabular-nums'
           }}
         >
-          <div
-            style={{
-              height: '100%',
-              backgroundColor: 'var(--text-accent)',
-              width: `${safeProgress}%`,
-              transition: 'width 0.3s ease-out'
-            }}
-          />
-        </div>
+          {isComplete
+            ? `Indexed ${stats.indexed || stats.total || 0} files.`
+            : `Processed ${stats.indexed || 0} of ${stats.total || 0} files`}
+        </span>
+      </span>
+
+      {!isComplete && (
+        <span
+          style={{
+            fontSize: '11px',
+            fontWeight: 600,
+            color: 'var(--text-faint)',
+            fontVariantNumeric: 'tabular-nums',
+            flexShrink: 0
+          }}
+        >
+          {Math.round(safeProgress)}%
+        </span>
+      )}
+
+      <span className="toast-divider" aria-hidden="true" />
+      <button
+        type="button"
+        className="toast-close-btn"
+        onClick={handleClose}
+        aria-label="Close notification"
+      >
+        <X size={12} />
+      </button>
+
+      {isComplete ? (
+        <span className="toast-progress-bar" aria-hidden="true" />
+      ) : (
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            left: 0,
+            bottom: 0,
+            height: '2px',
+            width: `${safeProgress}%`,
+            background: 'var(--text-accent)',
+            opacity: 0.7,
+            transition: 'width 200ms ease-out',
+            pointerEvents: 'none'
+          }}
+        />
       )}
     </div>
   )

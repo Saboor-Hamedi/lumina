@@ -46,6 +46,13 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(({ graphData, ...restProps }
       const { settings } = state
       const prev = prevState.settings
 
+      if (settings.graphAnimate !== prev.graphAnimate && internalRef.current?.controls) {
+        const controls = internalRef.current.controls()
+        if (controls) {
+          controls.autoRotate = settings.graphAnimate !== false
+        }
+      }
+
       if (
         settings.graphNodeSize !== prev.graphNodeSize ||
         settings.graphCenterForce !== prev.graphCenterForce ||

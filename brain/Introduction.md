@@ -20,9 +20,10 @@ Open PDFs directly in tabs beside your notes. Lumina indexes pages locally in th
 ### Spatial Canvas
 Create `.canvas` files for flowcharts, architecture diagrams, mind maps, and freehand sketches. Drag notes, PDFs, or images straight from the sidebar onto the board, connect shapes with smart arrows, and export to PNG or SVG.
 
-### Lumina AI & Voice Dictation
-- **Workspace Assistant**: Open Lumina AI (`Ctrl + Shift + \`) to ask questions about your notes and PDFs using `@mentions`, summarize long documents, or generate editable `.canvas` diagrams.
-- **Voice Dictation**: Press `Shift + Alt + V` to speak notes or prompts, press `Enter` to transcribe, or `Esc` to cancel.
+### Lumina AI, Email Composer & Live Voice
+- **Detached Side Dock**: Lumina AI lives in an always-available, draggable side frame (`Ctrl + Shift + \`) on the right or left edge—even in Zen Mode. Ask questions about your notes and PDFs using `@mentions`, summarize long documents, or generate editable `.canvas` diagrams.
+- **AI Email Drafting & Gmail Send**: Ask Lumina to write an email to any contact. Lumina looks up saved addresses in Memory, renders a clean inline card, and opens an editable borderless compose modal so you can review and send formatted HTML emails through your signed-in Google account.
+- **Voice Dictation & Live Voice**: Press `Shift + Alt + V` to dictate notes or prompts, or `Shift + Alt + L` for hands-free Real-Time Live Voice inline inside Lumina Chat (with Quiet-Listen and silent note-capture modes across all AI models).
 
 ### Focus, Shortcuts & Themes
 - **Zen Mode** (`Ctrl + .`): Hides sidebars, tabs, title bar, and status bar in one step. Press `Ctrl + .` again to restore your layout.

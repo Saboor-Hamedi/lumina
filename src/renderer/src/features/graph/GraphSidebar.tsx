@@ -19,6 +19,7 @@ import './css/GraphSidebar.css'
 import '../../assets/toggle-theme.css'
 import Toggle from '../../components/toggle'
 import PerformancePanel from './PerformancePanel'
+import type { GraphColorMode, GraphLayoutMode } from './utils/graphAnalytics'
 
 export interface GraphSidebarProps {
   isOpen?: boolean
@@ -33,6 +34,16 @@ export interface GraphSidebarProps {
   onExportPNG?: () => void
   onExportSVG?: () => void
   onResetLayout?: () => void
+  layoutMode?: GraphLayoutMode
+  onChangeLayoutMode?: (mode: GraphLayoutMode) => void
+  colorMode?: GraphColorMode
+  onChangeColorMode?: (mode: GraphColorMode) => void
+  showClusters?: boolean
+  onToggleClusters?: (show: boolean) => void
+  enablePulses?: boolean
+  onTogglePulses?: (enable: boolean) => void
+  isTimeTravelOpen?: boolean
+  onToggleTimeTravel?: (open: boolean) => void
 }
 
 const GraphSidebar: React.FC<GraphSidebarProps> = ({
@@ -47,7 +58,17 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   onToggle3D,
   onExportPNG,
   onExportSVG,
-  onResetLayout
+  onResetLayout,
+  layoutMode = 'force',
+  onChangeLayoutMode,
+  colorMode = 'default',
+  onChangeColorMode,
+  showClusters = false,
+  onToggleClusters,
+  enablePulses = true,
+  onTogglePulses,
+  isTimeTravelOpen = false,
+  onToggleTimeTravel
 }) => {
   const toggleHandler = onToggleExpand || onClose
   const { settings, updateSetting } = useSettingsStore()
@@ -278,8 +299,91 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 }}
               />
             </div>
+            {onToggleClusters && !is3DMode && (
+              <div className="nexus-toggle-row">
+                <span>Cluster Islands</span>
+                <Toggle
+                  checked={showClusters}
+                  onChange={(e: any) => onToggleClusters(e.target.checked)}
+                />
+              </div>
+            )}
+            {onTogglePulses && (
+              <div className="nexus-toggle-row">
+                <span>Energy Pulses</span>
+                <Toggle
+                  checked={enablePulses}
+                  onChange={(e: any) => onTogglePulses(e.target.checked)}
+                />
+              </div>
+            )}
+            {onToggleTimeTravel && !is3DMode && (
+              <div className="nexus-toggle-row">
+                <span>Timelapse</span>
+                <Toggle
+                  checked={isTimeTravelOpen}
+                  onChange={(e: any) => onToggleTimeTravel(e.target.checked)}
+                />
+              </div>
+            )}
           </div>
         </div>
+
+        {/* Layout & Color Modes Card */}
+        {(onChangeLayoutMode || onChangeColorMode) && (
+          <div className="nexus-card-section">
+            <div className="nexus-section-title">View &amp; Intelligence</div>
+            {onChangeLayoutMode && !is3DMode && (
+              <div className="nexus-mode-group">
+                <span className="nexus-mode-label">Layout</span>
+                <div className="nexus-chip-grid">
+                  {(
+                    [
+                      ['force', 'Galaxy'],
+                      ['cluster', 'Islands'],
+                      ['radial', 'Radial'],
+                      ['timeline', 'Timeline']
+                    ] as Array<[GraphLayoutMode, string]>
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`nexus-mode-chip ${layoutMode === id ? 'active' : ''}`}
+                      onClick={() => onChangeLayoutMode(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {onChangeColorMode && (
+              <div className="nexus-mode-group">
+                <span className="nexus-mode-label">Color By</span>
+                <div className="nexus-chip-grid">
+                  {(
+                    [
+                      ['default', 'Default'],
+                      ['cluster', 'Cluster'],
+                      ['folder', 'Folder'],
+                      ['recency', 'Recency'],
+                      ['centrality', 'Hubs']
+                    ] as Array<[GraphColorMode, string]>
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`nexus-mode-chip ${colorMode === id ? 'active' : ''}`}
+                      onClick={() => onChangeColorMode(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Display & Physics Forces Card */}
         <div className="nexus-card-section">

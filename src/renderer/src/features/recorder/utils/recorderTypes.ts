@@ -1,4 +1,10 @@
-export type RecorderStatus = 'idle' | 'countdown' | 'recording' | 'paused' | 'saving'
+export type RecorderStatus =
+  | 'idle'
+  | 'selecting'
+  | 'countdown'
+  | 'recording'
+  | 'paused'
+  | 'saving'
 
 export type RecorderQuality = '1080p' | '1440p' | 'source'
 
@@ -11,13 +17,31 @@ export interface RecorderOptions {
   countdownSeconds: number
 }
 
-export interface RecordedClip {
-  blob: Blob
-  url: string
+export interface RecordingDraftMeta {
+  sessionId: string
+  filePath: string
   filename: string
   mimeType: string
   durationMs: number
   sizeBytes: number
+  startedAtMs: number
+  updatedAtMs: number
+  finalized: boolean
+}
+
+export interface RecordedClip {
+  /** In-memory Blob for preview & non-Tauri save; null for very large disk-backed clips */
+  blob: Blob | null
+  /** Object URL for `<video>` preview; null when clip exceeds preview RAM cap */
+  url: string | null
+  filename: string
+  mimeType: string
+  durationMs: number
+  sizeBytes: number
+  /** Present when chunks were streamed live to a crash-safe Rust disk draft */
+  draftSessionId?: string
+  /** True when restored from a previous crashed or closed session */
+  recovered?: boolean
 }
 
 export const DEFAULT_RECORDER_OPTIONS: RecorderOptions = {

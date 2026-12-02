@@ -1,5 +1,25 @@
-When dragging from left to right, the Lumina header slips under the title bar instead of staying above everything, so it needs a higher z-index layer and a dedicated drag-bounds rule that prevents it from tucking underneath the title bar. In the live chat with Lumina, the transcript frequently cuts off half of the text and the panel opens on the far right, so it should open in a more compact size with a cleaner, more readable transcript layout. Pressing Space to stop currently requires focus inside the live modal, whereas it should work globally whenever Lumina is speaking—and hitting Space when closed can open it while ensuring all required models stay active so book summaries and other tasks do not stall during conversations or interviews.
+You already have a strong foundation (local-first Markdown, `.canvas`, PDFs, Knowledge Graph, detached AI dock, Live Voice + Quiet-Listen, Google OAuth/Drive/Gmail, and Studio Recorder). The highest-leverage next additions are ones that **compound what you already built**:
 
-There is also a new conversational mode for Lumina: when two people are talking and a user says things like "Hey Lumina, keep quiet, we are speaking, we are two people," "Keep quiet Lumina," "Stop, do not interrupt us, we are talking," or "Just listen," Lumina should stay silent, politely listen without speaking, and wait until explicitly told to continue or asked what it heard, such as "okay continue Lumina," "You can continue Lumina," or "What have you heard Lumina? Tell me Lumina." If asked to listen and write what is said into a note—such as "Hey Lumina, listen to us, open a note, write whatever we say"—Lumina should silently capture the conversation into a note without speaking, cleaning up conversational typos and mistakes across any language rather than unexpectedly switching to Chinese when spoken to in English.
+### 1. Close the Loop on Gmail & Google Workspace
+- **Email Attachments from Notes**: Attach any `@Note` (auto-exported as a themed PDF) or local file right inside the borderless `draftEmail` modal.
+- **Inbox Triage & Smart Replies**: Ask Lumina *"summarize my unread emails"* or *"draft a reply to Alex"* — it reads the thread and opens the same inline editable email card pre-wired as a proper reply.
+- **Calendar Event Card (`draftEvent`)**: Same human-in-the-loop card pattern as `draftEmail` — *"schedule a 30-min sync with Sarah tomorrow at 2pm"* → preview/edit → click **Create Event**, or pull today's schedule into your Daily Note.
 
-For implementation, the stop/silence-listening behavior should be isolated in its own dedicated file, while memory deletion on the JSON memory file should avoid rendering a separate badge per deleted item—such as 100 badges for 100 items—by collapsing or batching notifications cleanly instead of stacking one badge per deletion. Finally, real-time chat should run Lumina actions in the background and return results directly inside the chat without creating unwanted files—such as showing YouTube videos or web search results right in the chat and opening Lumina if it is closed.
+### 2. One-Click Meeting Mode *(Combines Quiet-Listen + Notes + Email)*
+- Turn your new Quiet-Listen & silent note-capture into a dedicated **Meeting Mode**: Lumina listens quietly in the background, organizes the conversation into **Summary**, **Decisions**, and **Action Items** (`- [ ]`), and at the end offers a one-click **Draft Follow-Up Email** to participants.
+
+### 3. Inline Diff Review for AI Note Edits
+- When Lumina updates a note via `updateFile`, render subtle green/red inline hunks inside CodeMirror with **Accept / Reject** per section (and **Accept All / Undo**). Builds huge trust for heavy editing workflows without leaving the note.
+
+### 4. Native Web Clipper & Rich Link Cards *(Using Rust Backend)*
+- Because you have Tauri/Rust, you can fetch any URL with zero CORS issues: turn pasted URLs into clean **bookmark cards** or clip full articles into local Markdown notes with frontmatter (`source`, `clippedAt`, `tags`).
+
+### 5. Live Vault Queries (` ```query ` Dashboards)
+- Let users drop a small query block into a note (e.g., *all unchecked tasks in `/Projects`* or *notes tagged `#research`*) that renders as a live, interactive table pulled from frontmatter and tasks.
+
+### 6. Proactive "Related Notes" in the Right Inspector
+- Reuse your local search/embedding index to quietly surface **related notes** and **unlinked mentions** for whatever paragraph you're currently writing—no prompt required.
+
+---
+
+Which of these feels closest to how you want Lumina to feel next — **productivity/communication** (Email + Calendar + Meeting Mode), **AI editing power** (Inline Diffs + Live Queries), or **research/capture** (Web Clipper + Related Notes)?
