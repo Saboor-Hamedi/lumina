@@ -12,6 +12,7 @@ import { LuminaAuditBadge } from './LuminaAuditBadge'
 import { LuminaHealthBadge } from './LuminaHealthBadge'
 import { LuminaIndexBadge } from './LuminaIndexBadge'
 import { LuminaSiteBadge } from './LuminaSiteBadge'
+import { LuminaEmailBadge } from './LuminaEmailBadge'
 import { LuminaLocalFileBadge } from '../../localAccess'
 import {
   processMarkdownContent,
@@ -213,6 +214,15 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
             return (
               <LuminaSiteBadge
                 key={`site-${idx}`}
+                content={block.content}
+                isStreaming={isStreaming}
+              />
+            )
+          }
+          if (block.type === 'email') {
+            return (
+              <LuminaEmailBadge
+                key={`email-${idx}`}
                 content={block.content}
                 isStreaming={isStreaming}
               />

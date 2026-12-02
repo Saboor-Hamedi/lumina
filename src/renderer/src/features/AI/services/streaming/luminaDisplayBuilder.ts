@@ -88,6 +88,8 @@ export const getToolStatusDescription = (toolName: string, args: Record<string, 
       return `🌐 *Searching the web for "${args.query || '...'}"...*`
     case 'createDemoWebsite':
       return `🌐 *Building interactive Web Canvas '${args.title || 'website'}'...*`
+    case 'draftEmail':
+      return `✉️ *Drafting email${args.recipientName || args.to ? ` to ${args.recipientName || args.to}` : ''}...*`
     case 'writeSiteFile':
       return `🌐 *Writing ${args.path || 'website file'}...*`
     case 'readSiteFiles':
@@ -316,6 +318,11 @@ export const buildRealtimeDisplay = ({
         const siteText = (seg.content || '').trim()
         if (siteText) {
           blocks.push(`<lumina-site>\n${siteText}\n</lumina-site>`)
+        }
+      } else if (seg.type === 'email') {
+        const emailText = (seg.content || '').trim()
+        if (emailText) {
+          blocks.push(`<lumina-email>\n${emailText}\n</lumina-email>`)
         }
       } else if (seg.type === 'think') {
         const cleanThink = stripDSML(seg.content).trim()

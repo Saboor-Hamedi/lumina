@@ -1,0 +1,336 @@
+/**
+ * Lumina Inline Email Draft Card & Borderless Editorial Compose Modal (`emailBadge.css`)
+ */
+
+.lumina-email-card {
+  margin: 8px 0 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-main, #ffffff) 4.5%, var(--bg-surface, var(--bg-app)));
+  border: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+  font-family: var(--font-editor, 'Inter', sans-serif);
+}
+
+.lumina-email-card:hover {
+  background: color-mix(in srgb, var(--text-main, #ffffff) 7%, var(--bg-surface, var(--bg-app)));
+}
+
+.lumina-email-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 6px;
+  user-select: none;
+  min-width: 0;
+}
+
+.lumina-email-header-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+.lumina-email-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-accent, #38bdf8);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.lumina-email-header-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 0%;
+}
+
+.lumina-email-subject {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main, #f1f5f9);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.lumina-email-to-line {
+  font-size: 10.5px;
+  color: var(--text-muted, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-email-preview {
+  padding: 2px 12px 11px 32px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted, #94a3b8);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lumina-email-send-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 999px;
+  background: var(--text-accent, #38bdf8);
+  color: #0b0f19;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 120ms ease, transform 120ms ease, opacity 120ms ease;
+}
+
+.lumina-email-send-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.lumina-email-send-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.lumina-email-send-btn:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.lumina-email-send-btn.is-sent {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+.lumina-email-spin {
+  animation: luminaEmailSpin 1s linear infinite;
+}
+
+@keyframes luminaEmailSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lumina-email-error {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px 10px 32px;
+  font-size: 10.5px;
+  color: #f87171;
+}
+
+/* ── Borderless Editorial Compose Modal (invisible seamless inputs & textarea) ── */
+.lumina-email-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.52);
+  animation: luminaEmailFadeIn 130ms ease-out;
+}
+
+@keyframes luminaEmailFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.lumina-email-modal {
+  width: 600px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  border: none !important;
+  outline: none !important;
+  border-radius: 14px;
+  background: var(--bg-surface, var(--bg-card, #16181d));
+  box-shadow:
+    0 24px 72px rgba(0, 0, 0, 0.55),
+    0 6px 20px rgba(0, 0, 0, 0.3);
+  color: var(--text-main, #f1f5f9);
+  font-family: var(--font-editor, 'Inter', sans-serif);
+  overflow: hidden;
+  animation: luminaEmailPop 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes luminaEmailPop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.lumina-email-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 18px 8px;
+  flex-shrink: 0;
+}
+
+.lumina-email-modal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #94a3b8);
+}
+
+.lumina-email-modal-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lumina-email-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted, #94a3b8);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.lumina-email-close-btn:hover {
+  background: color-mix(in srgb, var(--text-main, #ffffff) 8%, transparent);
+  color: var(--text-main, #ffffff);
+}
+
+.lumina-email-modal-body {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 20px 20px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lumina-email-meta-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-main, #ffffff) 6%, transparent);
+}
+
+.lumina-email-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.lumina-email-field-label {
+  width: 48px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-faint, var(--text-muted, #64748b));
+  user-select: none;
+}
+
+.lumina-email-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: var(--text-main, #f1f5f9);
+  font-size: 12.5px;
+  font-family: inherit;
+  padding: 2px 0;
+}
+
+.lumina-email-input.is-subject {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.lumina-email-input::placeholder,
+.lumina-email-textarea::placeholder {
+  color: var(--text-faint, #64748b);
+  opacity: 0.7;
+}
+
+/* Completely invisible, borderless writing surface with smooth invisible scroll */
+.lumina-email-textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 240px;
+  max-height: 55vh;
+  padding: 0;
+  margin: 0;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  resize: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  color: var(--text-main, #f1f5f9);
+  font-size: 13.5px;
+  line-height: 1.7;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.lumina-email-textarea::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.lumina-email-modal-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 20px 14px;
+  font-size: 11.5px;
+  color: #f87171;
+}

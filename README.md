@@ -31,7 +31,7 @@
   <a href="#support-lumina"><b>Donate</b></a>
 </p>
 
-https://github.com/user-attachments/assets/401b0c3b-976c-4578-bc70-2fd9216b0747
+https://github.com/user-attachments/assets/50015363-b006-4625-9a17-5aaf11207f27
 
 > [!NOTE]
 > Lumina is actively developed and open source under MIT. If you hit a bug or want to help build a feature, please [open an issue](https://github.com/Saboor-Hamedi/lumina/issues) or read [CONTRIBUTING.md](CONTRIBUTING.md) to submit a pull request.

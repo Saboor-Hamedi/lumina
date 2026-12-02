@@ -109,6 +109,21 @@ export const runFallbackProviderStream = async ({
           const tag = `<lumina-site>\n${payload}\n</lumina-site>`
           if (existingIdx >= 0) specialBadges[existingIdx] = tag
           else specialBadges.push(tag)
+        } else if (toolName === 'draftEmail') {
+          const payload = JSON.stringify(
+            result?.success === false
+              ? { error: result?.error || 'Failed to draft email', isBuilding: false }
+              : {
+                  to: result?.to || '',
+                  recipientName: result?.recipientName || '',
+                  cc: result?.cc || '',
+                  subject: result?.subject || '(No Subject)',
+                  body: result?.body || '',
+                  resolvedFromMemory: Boolean(result?.resolvedFromMemory),
+                  isBuilding: false
+                }
+          )
+          specialBadges.push(`<lumina-email>\n${payload}\n</lumina-email>`)
         } else if (['saveMemory', 'updateMemory', 'forgetMemory', 'forgeMemory'].includes(toolName)) {
           if (result?.summary) {
             specialBadges.push(`<lumina-memory>\n${result.summary}\n</lumina-memory>`)

@@ -27,6 +27,7 @@ import {
   readSiteFilesTool,
   patchSiteFileTool
 } from './createDemoWebsite'
+import { draftEmailTool } from './draftEmail'
 import { getLocalAccessTools } from '../../localAccess'
 import { saveMemoryTool, updateMemoryTool, forgetMemoryTool } from '../../../core/ai/memory'
 
@@ -43,7 +44,8 @@ export {
   createDemoWebsiteTool,
   writeSiteFileTool,
   readSiteFilesTool,
-  patchSiteFileTool
+  patchSiteFileTool,
+  draftEmailTool
 }
 
 export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = false): Record<string, any> => {
@@ -54,6 +56,7 @@ export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = fal
     readSiteFiles: readSiteFilesTool,
     patchSiteFile: patchSiteFileTool,
     createDemoWebsite: createDemoWebsiteTool,
+    draftEmail: draftEmailTool,
     ...getLocalAccessTools(),
     readFile: getReadFileTool(blockReadFile),
     checkFile: checkFileTool,
@@ -99,6 +102,7 @@ export const getMemoryTools = (): Record<string, any> => {
     readSiteFiles: readSiteFilesTool,
     patchSiteFile: patchSiteFileTool,
     createDemoWebsite: createDemoWebsiteTool,
+    draftEmail: draftEmailTool,
     ...getLocalAccessTools(),
     saveMemory: saveMemoryTool,
     updateMemory: updateMemoryTool,

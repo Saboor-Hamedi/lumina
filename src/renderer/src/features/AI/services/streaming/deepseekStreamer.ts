@@ -379,6 +379,7 @@ export const runDeepSeekStream = async ({
         chunk.toolName === 'createDemoWebsite' ||
         chunk.toolName === 'writeSiteFile' ||
         chunk.toolName === 'patchSiteFile'
+      const isEmailTool = chunk.toolName === 'draftEmail'
 
       let targetSeg = timeline.slice().reverse().find(
         (s) =>
@@ -393,7 +394,9 @@ export const runDeepSeekStream = async ({
                   ? s.type === 'index'
                   : isSiteTool
                     ? s.type === 'site'
-                    : s.type === 'activity')
+                    : isEmailTool
+                      ? s.type === 'email'
+                      : s.type === 'activity')
       )
       if (!targetSeg) {
         targetSeg = isMemoryTool
@@ -406,7 +409,9 @@ export const runDeepSeekStream = async ({
                 ? { type: 'index', toolName: chunk.toolName, content: JSON.stringify({ isQuerying: true, filters: args }), isExecuting: true }
                 : isSiteTool
                   ? { type: 'site', toolName: chunk.toolName, content: JSON.stringify({ isBuilding: true, title: args.title || 'Interactive Web Canvas', bytes: streamingArgsRaw.length }), isExecuting: true }
-                  : { type: 'activity', toolName: chunk.toolName, summary: '', activeStatus: activeToolStatus, isExecuting: true }
+                  : isEmailTool
+                    ? { type: 'email', toolName: chunk.toolName, content: JSON.stringify({ isBuilding: true, to: args.to || '', recipientName: args.recipientName || '', subject: args.subject || 'Drafting email…', body: args.body || '' }), isExecuting: true }
+                    : { type: 'activity', toolName: chunk.toolName, summary: '', activeStatus: activeToolStatus, isExecuting: true }
         timeline.push(targetSeg)
       } else if (targetSeg.type === 'activity') {
         targetSeg.activeStatus = activeToolStatus
@@ -432,6 +437,7 @@ export const runDeepSeekStream = async ({
         chunk.toolName === 'createDemoWebsite' ||
         chunk.toolName === 'writeSiteFile' ||
         chunk.toolName === 'patchSiteFile'
+      const isEmailTool = chunk.toolName === 'draftEmail'
 
       let targetSeg = timeline.slice().reverse().find(
         (s) =>
@@ -446,7 +452,9 @@ export const runDeepSeekStream = async ({
                   ? s.type === 'index'
                   : isSiteTool
                     ? s.type === 'site'
-                    : s.type === 'activity')
+                    : isEmailTool
+                      ? s.type === 'email'
+                      : s.type === 'activity')
       )
       if (!targetSeg) {
         targetSeg = isMemoryTool
@@ -459,7 +467,9 @@ export const runDeepSeekStream = async ({
                 ? { type: 'index', toolName: chunk.toolName, content: '', isExecuting: false }
                 : isSiteTool
                   ? { type: 'site', toolName: chunk.toolName, content: '', isExecuting: false }
-                  : { type: 'activity', toolName: chunk.toolName, summary: '', activeStatus: '', isExecuting: false }
+                  : isEmailTool
+                    ? { type: 'email', toolName: chunk.toolName, content: '', isExecuting: false }
+                    : { type: 'activity', toolName: chunk.toolName, summary: '', activeStatus: '', isExecuting: false }
         timeline.push(targetSeg)
       }
 
@@ -532,6 +542,21 @@ export const runDeepSeekStream = async ({
         }
         syncSiteSegmentContent(siteSeg)
         siteSeg.isExecuting = siteSeg.siteState.isBuilding
+      } else if (isEmailTool) {
+        if (res && res.success === false) {
+          targetSeg.content = JSON.stringify({ error: res.error || 'Failed to draft email', isBuilding: false })
+        } else {
+          targetSeg.content = JSON.stringify({
+            to: res?.to || '',
+            recipientName: res?.recipientName || '',
+            cc: res?.cc || '',
+            subject: res?.subject || '(No Subject)',
+            body: res?.body || '',
+            resolvedFromMemory: Boolean(res?.resolvedFromMemory),
+            isBuilding: false
+          })
+        }
+        targetSeg.isExecuting = false
       } else {
         if (res && res.success === false) {
           console.warn(`[StreamRunner] Tool ${chunk.toolName} failed:`, res.error)
