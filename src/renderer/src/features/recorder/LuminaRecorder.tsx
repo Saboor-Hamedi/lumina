@@ -10,6 +10,7 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
+  Smartphone,
   Square,
   Trash2,
   Video,
@@ -24,6 +25,7 @@ import {
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useEscapeKeyHandler } from '../../core/shortcuts/useKeyboardShortcuts'
 import { KeystrokeOverlay } from './KeystrokeOverlay'
+import { ShortsStudioModal, type ShortsStudioSource } from './ShortsStudioModal'
 import {
   LuminaRecorderEngine,
   discardRecordingDraft,
@@ -96,14 +98,43 @@ export const LuminaRecorder: React.FC = () => {
   const setError = useRecorderStore((s) => s.setError)
 
   const engineRef = useRef<LuminaRecorderEngine | null>(null)
+  const videoFileInputRef = useRef<HTMLInputElement | null>(null)
+  const shortsOwnsUrlRef = useRef<boolean>(false)
   const [countdownVal, setCountdownVal] = useState<number>(0)
   const [audioLevel, setAudioLevel] = useState<number>(0)
   const [processingPercent, setProcessingPercent] = useState<number>(0)
   const [saveProgress, setSaveProgress] = useState<SaveProgressInfo | null>(null)
   const [clipSaved, setClipSaved] = useState<boolean>(false)
   const [recoveringId, setRecoveringId] = useState<string | null>(null)
+  const [shortsSource, setShortsSource] = useState<ShortsStudioSource | null>(null)
   const rawBackdrop = useSettingsStore((s) => s.settings?.appBackdrop)
   const backdropConfig = normalizeBackdropSettings(rawBackdrop)
+
+  const closeShortsStudio = useCallback(() => {
+    setShortsSource((prev) => {
+      if (prev && shortsOwnsUrlRef.current) {
+        try {
+          URL.revokeObjectURL(prev.url)
+        } catch {
+          // Ignore revoke errors
+        }
+      }
+      shortsOwnsUrlRef.current = false
+      return null
+    })
+  }, [])
+
+  const handleImportVideoForShort = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    shortsOwnsUrlRef.current = true
+    setShortsSource({
+      url,
+      filename: file.name
+    })
+  }
 
   const setStudioBackdropOverride = useCallback((mode: StudioBackdropOverride) => {
     window.dispatchEvent(new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { mode } }))
@@ -648,6 +679,26 @@ export const LuminaRecorder: React.FC = () => {
                         : 'Save Video…'}
                   </span>
                 </button>
+                {lastClip.url && (
+                  <button
+                    type="button"
+                    className="lumina-recorder-secondary-btn"
+                    onClick={() => {
+                      shortsOwnsUrlRef.current = false
+                      setShortsSource({
+                        url: lastClip.url!,
+                        filename: lastClip.filename,
+                        durationMs: lastClip.durationMs,
+                        draftSessionId: lastClip.draftSessionId
+                      })
+                    }}
+                    disabled={Boolean(saveProgress)}
+                    title="Convert to 9:16 Vertical Short for TikTok / YouTube Shorts"
+                  >
+                    <Smartphone size={13} />
+                    <span>9:16 Short</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="lumina-recorder-secondary-btn"
@@ -667,14 +718,26 @@ export const LuminaRecorder: React.FC = () => {
                   <span>Lumina Recorder</span>
                   <span className="lumina-recorder-badge">Studio</span>
                 </div>
-                <button
-                  type="button"
-                  className="lumina-recorder-icon-btn"
-                  onClick={() => setOpen(false)}
-                  aria-label="Close recorder"
-                >
-                  <X size={15} />
-                </button>
+                <div className="lumina-shorts-header-actions">
+                  <button
+                    type="button"
+                    className="lumina-recorder-icon-btn"
+                    onClick={() => videoFileInputRef.current?.click()}
+                    disabled={status === 'selecting'}
+                    title="Open saved video in 9:16 Shorts Studio"
+                    aria-label="Open saved video in Shorts Studio"
+                  >
+                    <Smartphone size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="lumina-recorder-icon-btn"
+                    onClick={() => setOpen(false)}
+                    aria-label="Close recorder"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
               </div>
 
               {error && <div className="lumina-recorder-error">{error}</div>}
@@ -790,9 +853,33 @@ export const LuminaRecorder: React.FC = () => {
                 <Video size={15} />
                 <span>{status === 'selecting' ? 'Choose Window to Record…' : 'Start Recording'}</span>
               </button>
+
+              <input
+                ref={videoFileInputRef}
+                type="file"
+                accept="video/*"
+                onChange={handleImportVideoForShort}
+                style={{ display: 'none' }}
+                aria-hidden="true"
+              />
             </div>
           )}
         </div>
+      )}
+
+      {shortsSource && (
+        <ShortsStudioModal
+          source={shortsSource}
+          onClose={closeShortsStudio}
+          onExported={(path, engine) => {
+            dispatchToast(
+              `Exported 9:16 Short (${engine === 'ffmpeg' ? 'FFmpeg MP4' : '1080×1920'}) to ${path}`,
+              'success',
+              5000
+            )
+            closeShortsStudio()
+          }}
+        />
       )}
     </>
   )

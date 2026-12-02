@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
@@ -715,6 +716,181 @@ pub async fn read_recording_draft_preview(
     })
     .await
     .map_err(|e| format!("Read draft preview task failed: {e}"))?
+}
+
+// ============================================================================
+// Shorts Studio — Optional Native FFmpeg 9:16 MP4 Fast-Path
+// ============================================================================
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShortExportRequest {
+    pub draft_session_id: Option<String>,
+    pub source_path: Option<String>,
+    pub target_path: String,
+    /// "studio-frame" | "focus-crop"
+    pub mode: String,
+    pub start_sec: f64,
+    pub end_sec: f64,
+    pub zoom: f64,
+    /// 0.0 (left) .. 1.0 (right)
+    pub focus_x: f64,
+    /// 0.0 (top) .. 1.0 (bottom)
+    pub focus_y: f64,
+    /// Hex color like "#121024" for studio-frame background
+    pub bg_hex: String,
+}
+
+fn new_silent_command(bin: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(bin);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
+#[tauri::command]
+pub async fn check_ffmpeg_available() -> bool {
+    tauri::async_runtime::spawn_blocking(|| {
+        new_silent_command("ffmpeg")
+            .arg("-version")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    })
+    .await
+    .unwrap_or(false)
+}
+
+fn sanitize_hex_color(raw: &str) -> String {
+    let hex: String = raw
+        .trim()
+        .trim_start_matches('#')
+        .chars()
+        .filter(|c| c.is_ascii_hexdigit())
+        .take(6)
+        .collect();
+    if hex.len() == 6 {
+        format!("0x{hex}")
+    } else {
+        "0x11101f".to_string()
+    }
+}
+
+#[tauri::command]
+pub async fn export_short_with_ffmpeg(
+    app: tauri::AppHandle,
+    request: ShortExportRequest,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let input_path = if let Some(ref sid) = request.draft_session_id {
+            let clean_id = sanitize_session_id(sid)?;
+            let dir = recordings_dir(&app)?;
+            let meta = read_meta(&draft_meta_path(&dir, &clean_id))?;
+            PathBuf::from(meta.file_path)
+        } else if let Some(ref p) = request.source_path {
+            PathBuf::from(p)
+        } else {
+            return Err("No source video path or draft session provided.".to_string());
+        };
+
+        if !input_path.exists() {
+            return Err("Source video file does not exist on disk.".to_string());
+        }
+
+        let target_path = PathBuf::from(&request.target_path);
+        if let Some(parent) = target_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)
+                    .map_err(|e| format!("Failed to create target directory: {e}"))?;
+            }
+        }
+
+        let start = request.start_sec.max(0.0);
+        let duration = (request.end_sec - start).max(0.5);
+        let zoom = request.zoom.clamp(1.0, 2.5);
+        let fx = request.focus_x.clamp(0.0, 1.0);
+        let fy = request.focus_y.clamp(0.0, 1.0);
+        let bg = sanitize_hex_color(&request.bg_hex);
+
+        // Build clean 1080x1920 9:16 video filter graph
+        let vf = if request.mode == "focus-crop" {
+            // Scale so height >= 1920 * zoom and width >= 1080 * zoom, then crop exact 1080x1920 at (fx, fy)
+            let target_w = (1080.0 * zoom).round() as u32;
+            let target_h = (1920.0 * zoom).round() as u32;
+            format!(
+                "scale={target_w}:{target_h}:force_original_aspect_ratio=increase,\
+                 crop=1080:1920:(iw-1080)*{fx:.4}:(ih-1920)*{fy:.4},setsar=1"
+            )
+        } else {
+            // Studio Frame: support interactive zoom & pan inside the Studio card
+            if zoom > 1.01 {
+                format!(
+                    "crop=iw/{zoom:.4}:ih/{zoom:.4}:(iw-iw/{zoom:.4})*{fx:.4}:(ih-ih/{zoom:.4})*{fy:.4},\
+                     scale=980:1360:force_original_aspect_ratio=decrease,\
+                     pad=1080:1920:(ow-iw)/2:(oh-ih)/2-40:color={bg},setsar=1"
+                )
+            } else {
+                format!(
+                    "scale=980:1360:force_original_aspect_ratio=decrease,\
+                     pad=1080:1920:(ow-iw)/2:(oh-ih)/2-40:color={bg},setsar=1"
+                )
+            }
+        };
+
+        let output = new_silent_command("ffmpeg")
+            .args([
+                "-y",
+                "-ss",
+                &format!("{start:.3}"),
+                "-i",
+                &input_path.to_string_lossy(),
+                "-t",
+                &format!("{duration:.3}"),
+                "-vf",
+                &vf,
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "20",
+                "-pix_fmt",
+                "yuv420p",
+                "-r",
+                "30",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "160k",
+                "-movflags",
+                "+faststart",
+                &target_path.to_string_lossy(),
+            ])
+            .output()
+            .map_err(|e| format!("Failed to launch ffmpeg: {e}"))?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let tail: String = stderr
+                .lines()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join(" | ");
+            return Err(format!("FFmpeg export failed: {tail}"));
+        }
+
+        Ok(target_path.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| format!("FFmpeg export task failed: {e}"))?
 }
 
 // ============================================================================

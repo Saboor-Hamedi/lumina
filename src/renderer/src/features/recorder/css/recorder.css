@@ -4,10 +4,11 @@
 
 .lumina-recorder-dock {
   position: fixed;
-  bottom: 28px;
+  bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 9500;
+  max-height: calc(100vh - 56px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -19,14 +20,14 @@
 .lumina-recorder-live-bar,
 .lumina-recorder-preview {
   pointer-events: auto;
-  background: color-mix(in srgb, var(--bg-panel) 94%, transparent);
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--bg-panel) 96%, transparent);
   border: 1px solid var(--border-dim);
   border-radius: 14px;
   box-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.38),
-    0 4px 14px rgba(0, 0, 0, 0.22);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+    0 14px 36px rgba(0, 0, 0, 0.34),
+    0 2px 10px rgba(0, 0, 0, 0.2);
   color: var(--text-main);
   animation: recorderSlideUp 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -83,6 +84,11 @@
 .lumina-recorder-icon-btn:hover {
   background: var(--bg-hover);
   color: var(--text-main);
+}
+
+.lumina-recorder-icon-btn.is-accent {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
 }
 
 .lumina-recorder-options {
@@ -543,5 +549,479 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ============================================================================
+ * Lumina Shorts Studio Modal (Titlebar-Safe, Zero Blur, Smart Minimal Chrome)
+ * ============================================================================ */
+
+.lumina-shorts-backdrop {
+  position: fixed;
+  top: 36px; /* Docks strictly below the 36px TitleBar so window controls & shadow never collide */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.24);
+  padding: 12px 16px;
+}
+
+.lumina-shorts-modal {
+  width: 560px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 56px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-dim);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  color: var(--text-main);
+  overflow: hidden;
+  animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-shorts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-dim);
+  flex-shrink: 0;
+}
+
+.lumina-shorts-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lumina-shorts-body {
+  display: grid;
+  grid-template-columns: 204px 1fr;
+  gap: 16px;
+  padding: 14px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.lumina-shorts-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.lumina-shorts-phone-frame {
+  position: relative;
+  width: 196px;
+  max-height: calc(100vh - 130px);
+  aspect-ratio: 9 / 16;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-dim);
+  background: #08090e;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+.lumina-shorts-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lumina-shorts-canvas.is-pannable {
+  cursor: grab;
+}
+
+.lumina-shorts-canvas.is-pannable:active {
+  cursor: grabbing;
+}
+
+.lumina-shorts-play-fab {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 14, 20, 0.72);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.lumina-shorts-play-fab:hover {
+  transform: scale(1.06);
+  background: rgba(12, 14, 20, 0.9);
+}
+
+.lumina-shorts-zoom-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 14, 20, 0.72);
+  color: #ffffff;
+}
+
+.lumina-shorts-zoom-btn {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.lumina-shorts-zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.lumina-shorts-zoom-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lumina-shorts-zoom-val {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: center;
+}
+
+.lumina-shorts-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lumina-shorts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lumina-shorts-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lumina-shorts-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lumina-shorts-micro-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+.lumina-shorts-preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-app) 70%, transparent);
+  border: 1px solid var(--border-dim);
+}
+
+.lumina-shorts-preset-pill {
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.lumina-shorts-preset-pill:hover {
+  color: var(--text-main);
+}
+
+.lumina-shorts-preset-pill.is-active {
+  background: var(--text-accent);
+  color: #ffffff;
+}
+
+.lumina-shorts-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lumina-shorts-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+
+.lumina-shorts-swatch:hover {
+  transform: scale(1.1);
+}
+
+.lumina-shorts-swatch.is-active {
+  border-color: var(--text-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 28%, transparent);
+}
+
+.lumina-shorts-title-slot {
+  display: flex;
+  align-items: center;
+}
+
+.lumina-shorts-add-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px dashed var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.lumina-shorts-add-title-btn:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--text-accent) 50%, transparent);
+  background: color-mix(in srgb, var(--bg-hover) 65%, transparent);
+}
+
+.lumina-shorts-title-field {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 9px;
+  height: 29px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--text-accent) 55%, var(--border-dim));
+  background: color-mix(in srgb, var(--bg-app) 55%, transparent);
+}
+
+.lumina-shorts-title-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12px;
+  outline: none;
+}
+
+.lumina-shorts-title-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.lumina-shorts-title-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.lumina-shorts-trim-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lumina-shorts-snap-btn {
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.lumina-shorts-snap-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.lumina-shorts-dur-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.lumina-shorts-dur-pill.is-ok {
+  background: color-mix(in srgb, #10b981 16%, transparent);
+  color: #34d399;
+}
+
+.lumina-shorts-dur-pill.is-warn {
+  background: color-mix(in srgb, #f59e0b 16%, transparent);
+  color: #fbbf24;
+}
+
+.lumina-shorts-trim-track {
+  position: relative;
+  height: 24px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-app) 78%, transparent);
+  border: 1px solid var(--border-dim);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.lumina-shorts-trim-range {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text-accent) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-accent) 65%, transparent);
+  pointer-events: none;
+}
+
+.lumina-shorts-trim-playhead {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 2px;
+  background: #ffffff;
+  border-radius: 1px;
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.lumina-shorts-trim-handle {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--text-accent);
+  transform: translate(-50%, -50%);
+  cursor: ew-resize;
+  padding: 0;
+}
+
+.lumina-shorts-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-dim);
+}
+
+.lumina-shorts-export-btn {
+  width: 100%;
+  height: 35px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--text-accent) 70%, #ffffff 18%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--text-accent) 92%, #ffffff 8%),
+    var(--text-accent)
+  );
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 14px color-mix(in srgb, var(--text-accent) 26%, transparent);
+  transition: filter 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+
+.lumina-shorts-export-btn:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 6px 18px color-mix(in srgb, var(--text-accent) 34%, transparent);
+}
+
+.lumina-shorts-export-btn:active {
+  transform: scale(0.99);
+}
+
+.lumina-shorts-export-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.lumina-shorts-export-spec {
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.86;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 560px) {
+  .lumina-shorts-body {
+    grid-template-columns: 1fr;
+  }
+  .lumina-shorts-phone-frame {
+    width: 150px;
+  }
+}
+
+@media (max-height: 500px) {
+  .lumina-shorts-phone-frame {
+    width: auto;
+    height: calc(100vh - 132px);
   }
 }

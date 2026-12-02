@@ -194,6 +194,8 @@ pub fn run() {
             save_recording_draft_to_path,
             discard_recording_draft,
             read_recording_draft_preview,
+            check_ffmpeg_available,
+            export_short_with_ffmpeg,
             save_workspace_image,
             read_asset_bytes,
             get_setting,

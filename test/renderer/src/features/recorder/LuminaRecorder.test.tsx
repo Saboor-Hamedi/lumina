@@ -3,7 +3,11 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import {
   DEFAULT_RECORDER_OPTIONS,
   LuminaRecorder,
+  SHORTS_HEIGHT,
+  SHORTS_WIDTH,
+  ShortsStudioModal,
   buildRecordingFilename,
+  computeShortFrameLayout,
   formatBytes,
   formatDuration,
   patchWebmBlobDuration,
@@ -217,5 +221,98 @@ describe('LuminaRecorder feature', () => {
     fireEvent.click(screen.getByRole('button', { name: /discard recovered draft/i }))
     await Promise.resolve()
     expect(useRecorderStore.getState().recoverableDrafts).toHaveLength(0)
+  })
+
+  it('computes accurate 9:16 layouts for Studio Frame and Focus Crop with clamping', () => {
+    const studio = computeShortFrameLayout(1920, 1080, SHORTS_WIDTH, SHORTS_HEIGHT, {
+      mode: 'studio-frame',
+      zoom: 1,
+      focusX: 0.5,
+      focusY: 0.5
+    })
+    expect(studio.sx).toBe(0)
+    expect(studio.sw).toBe(1920)
+    expect(studio.sh).toBe(1080)
+    expect(studio.dw).toBeLessThan(SHORTS_WIDTH)
+    expect(studio.cornerRadius).toBeGreaterThan(0)
+    // Aspect ratio preserved (16:9) at 1.0x
+    expect(studio.dw / studio.dh).toBeCloseTo(16 / 9, 3)
+
+    // Zooming in Studio mode expands card height smoothly with zero aspect distortion
+    const studioZoomed = computeShortFrameLayout(1920, 1080, SHORTS_WIDTH, SHORTS_HEIGHT, {
+      mode: 'studio-frame',
+      zoom: 1.6,
+      focusX: 0.7,
+      focusY: 0.4
+    })
+    expect(studioZoomed.dh).toBeGreaterThan(studio.dh)
+    expect(studioZoomed.sw / studioZoomed.sh).toBeCloseTo(studioZoomed.dw / studioZoomed.dh, 3)
+    expect(studioZoomed.sx + studioZoomed.sw).toBeLessThanOrEqual(1920)
+
+    const cropCenter = computeShortFrameLayout(1920, 1080, SHORTS_WIDTH, SHORTS_HEIGHT, {
+      mode: 'focus-crop',
+      zoom: 1.5,
+      focusX: 0.5,
+      focusY: 0.5
+    })
+    expect(cropCenter.dx).toBe(0)
+    expect(cropCenter.dy).toBe(0)
+    expect(cropCenter.dw).toBe(SHORTS_WIDTH)
+    expect(cropCenter.dh).toBe(SHORTS_HEIGHT)
+    expect(cropCenter.sw / cropCenter.sh).toBeCloseTo(9 / 16, 3)
+    expect(cropCenter.sx).toBeGreaterThan(0)
+    expect(cropCenter.sx + cropCenter.sw).toBeLessThanOrEqual(1920)
+
+    // Extreme focusX=1 clamps cleanly to right edge without overflowing source width
+    const cropRight = computeShortFrameLayout(1920, 1080, SHORTS_WIDTH, SHORTS_HEIGHT, {
+      mode: 'focus-crop',
+      zoom: 1.0,
+      focusX: 1.0,
+      focusY: 0.0
+    })
+    expect(cropRight.sx + cropRight.sw).toBeCloseTo(1920, 3)
+    expect(cropRight.sy).toBe(0)
+  })
+
+  it('renders ShortsStudioModal with smart presets, safe-zone toggle, hook title, and 60s badge', () => {
+    const onClose = () => {}
+    render(
+      <ShortsStudioModal
+        source={{
+          url: 'blob:test-video',
+          filename: 'demo.webm',
+          durationMs: 45_000
+        }}
+        onClose={onClose}
+      />
+    )
+
+    expect(screen.getByTestId('lumina-shorts-studio')).toBeInTheDocument()
+    expect(screen.getByTestId('shorts-duration-pill')).toHaveTextContent('00:45 · Ready')
+
+    // Interactive zoom works directly in Studio mode
+    expect(screen.getByText('1.0×')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(screen.getByText('1.1×')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }))
+    expect(screen.getByText('1.0×')).toBeInTheDocument()
+
+    // Switch from Studio preset to Center Focus Crop
+    const centerBtn = screen.getByRole('button', { name: 'Center' })
+    fireEvent.click(centerBtn)
+    expect(centerBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/drag to pan/i)).toBeInTheDocument()
+
+    // Toggle Safe Zones icon button on & off
+    const safeZoneBtn = screen.getByRole('button', { name: /toggle tiktok and shorts safe zones/i })
+    expect(safeZoneBtn).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(safeZoneBtn)
+    expect(safeZoneBtn).toHaveAttribute('aria-pressed', 'true')
+
+    // Lightweight "+ Add title" expands into optional title input
+    fireEvent.click(screen.getByRole('button', { name: /add title/i }))
+    const titleInput = screen.getByLabelText('Short title') as HTMLInputElement
+    fireEvent.change(titleInput, { target: { value: 'Ship faster with Lumina' } })
+    expect(titleInput.value).toBe('Ship faster with Lumina')
   })
 })
