@@ -137,6 +137,7 @@ export interface Settings {
   openaiKey: string | null
   anthropicKey: string | null
   geminiKey?: string | null
+  openrouterKey?: string | null
   ollamaUrl: string
   ollamaModel: string | null
 
@@ -342,6 +343,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     openaiKey: null,
     anthropicKey: null,
     geminiKey: null,
+    openrouterKey: null,
     ollamaUrl: 'http://localhost:11434/api/chat',
     ollamaModel: null,
 
@@ -967,6 +969,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       openaiKey: current.openaiKey,
       anthropicKey: current.anthropicKey,
       geminiKey: current.geminiKey,
+      openrouterKey: current.openrouterKey,
       ollamaUrl: current.ollamaUrl,
       ollamaModel: current.ollamaModel,
       activeProvider: current.activeProvider,

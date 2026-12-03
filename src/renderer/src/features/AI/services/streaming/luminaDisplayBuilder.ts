@@ -324,6 +324,11 @@ export const buildRealtimeDisplay = ({
         if (emailText) {
           blocks.push(`<lumina-email>\n${emailText}\n</lumina-email>`)
         }
+      } else if (seg.type === 'plan') {
+        const planText = (seg.content || '').trim()
+        if (planText) {
+          blocks.push(`<lumina-plan>\n${planText}\n</lumina-plan>`)
+        }
       } else if (seg.type === 'think') {
         const cleanThink = stripDSML(seg.content).trim()
         if (cleanThink) {

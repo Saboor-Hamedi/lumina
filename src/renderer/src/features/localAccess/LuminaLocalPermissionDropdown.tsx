@@ -36,7 +36,7 @@ export const LuminaLocalPermissionDropdown: React.FC = React.memo(() => {
   const menuRef = useRef<HTMLDivElement | null>(null)
 
   const activeOpt =
-    LOCAL_PERMISSION_OPTIONS.find((o) => o.value === localPermissions) || LOCAL_PERMISSION_OPTIONS[1]
+    LOCAL_PERMISSION_OPTIONS.find((o) => o.value === localPermissions) || LOCAL_PERMISSION_OPTIONS[0]
 
   const updatePosition = useCallback(() => {
     const el = triggerRef.current
@@ -75,7 +75,7 @@ export const LuminaLocalPermissionDropdown: React.FC = React.memo(() => {
 
   return (
     <>
-      <ToolTip text={`Local Permissions: ${activeOpt.label}`} position="top">
+      <ToolTip text={`Permissions: ${activeOpt.label}`} position="top">
         <button
           ref={triggerRef}
           type="button"
@@ -100,11 +100,11 @@ export const LuminaLocalPermissionDropdown: React.FC = React.memo(() => {
             ref={menuRef}
             className="lumina-perm-menu"
             role="listbox"
-            aria-label="Local Permissions"
+            aria-label="Permissions"
             style={{ bottom: `${menuPos.bottom}px`, left: `${menuPos.left}px` }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="lumina-perm-menu-header">Local Permissions</div>
+            <div className="lumina-perm-menu-header">Permissions</div>
             {LOCAL_PERMISSION_OPTIONS.map((opt) => {
               const isSelected = opt.value === localPermissions
               return (
@@ -148,7 +148,11 @@ export const LuminaLocalPermissionDropdown: React.FC = React.memo(() => {
             )}
             <div className="lumina-perm-readonly-note">
               <Lock size={10} />
-              <span>Read-only guard: never edits, deletes, or encrypts local drives.</span>
+              <span>
+                {localPermissions === 'turbo'
+                  ? 'Turbo active: searches and writes run without prompts.'
+                  : 'Applies to both local search and workspace writes.'}
+              </span>
             </div>
           </div>,
           document.body

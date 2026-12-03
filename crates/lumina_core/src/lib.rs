@@ -3,6 +3,7 @@
 pub mod graph;
 pub mod mcp_http;
 pub mod metadata_store;
+pub mod openrouter_oauth;
 pub mod pdf;
 pub mod scanner;
 pub mod search;
@@ -14,6 +15,10 @@ pub mod zip_util;
 
 pub use graph::{build_graph_data_impl, GraphData, GraphLink, GraphNode, NoteInput};
 pub use mcp_http::{mcp_http_post_json, McpHttpResponse};
+pub use openrouter_oauth::{
+    build_openrouter_auth_url, exchange_openrouter_code, generate_pkce_pair, generate_state_token,
+    parse_callback_request_line,
+};
 pub use metadata_store::{workspace_metadata_db_path, NoteMetadataEntry, NoteMetadataStore};
 pub use scanner::{scan_vault_impl, ScanResult, ScannedNote};
 pub use search::{search_notes_impl, SearchHit, SearchIndexItem};

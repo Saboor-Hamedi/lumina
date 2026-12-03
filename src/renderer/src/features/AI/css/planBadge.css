@@ -1,0 +1,287 @@
+/**
+ * Lumina Plan Card — matches Lumina's standard minimal badge design (`folderTree.css`).
+ */
+
+.lumina-plan-card {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 6px 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  background: var(--bg-card, rgba(255, 255, 255, 0.02));
+  font-family: var(--font-editor, 'Inter', sans-serif);
+  overflow: hidden;
+  box-shadow: none;
+}
+
+[data-theme='light'] .lumina-plan-card,
+[data-theme='porcelain'] .lumina-plan-card {
+  background: var(--bg-card, #eae6dd);
+  border-color: var(--border-card, #e0dcd4);
+}
+
+.lumina-plan-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  cursor: pointer;
+  user-select: none;
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
+  transition: background-color 0.12s ease;
+}
+
+.lumina-plan-header:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme='light'] .lumina-plan-header,
+[data-theme='porcelain'] .lumina-plan-header {
+  background: var(--bg-panel, #f2efe8);
+  border-bottom-color: var(--border-subtle, #d8d4cc);
+}
+
+[data-theme='light'] .lumina-plan-header:hover,
+[data-theme='porcelain'] .lumina-plan-header:hover {
+  background: #ebe7df;
+}
+
+.lumina-plan-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lumina-plan-header-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--text-accent, #3b82f6);
+  opacity: 0.85;
+}
+
+.lumina-plan-card.is-complete .lumina-plan-header-icon {
+  color: #22c55e;
+  opacity: 1;
+}
+
+.lumina-plan-card.is-paused .lumina-plan-header-icon {
+  color: var(--text-muted);
+}
+
+.lumina-plan-title {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-theme='light'] .lumina-plan-title,
+[data-theme='porcelain'] .lumina-plan-title {
+  font-weight: 600;
+}
+
+.lumina-plan-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.lumina-plan-counter {
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+.lumina-plan-card.is-complete .lumina-plan-counter {
+  color: #22c55e;
+  opacity: 1;
+}
+
+.lumina-plan-chevron {
+  display: inline-flex;
+  color: var(--text-faint);
+}
+
+.lumina-plan-progress-track {
+  width: 100%;
+  height: 1.5px;
+  background: transparent;
+  overflow: hidden;
+}
+
+.lumina-plan-progress-fill {
+  height: 100%;
+  background: var(--text-accent, #3b82f6);
+  opacity: 0.65;
+  transition: width 0.25s ease;
+}
+
+.lumina-plan-card.is-complete .lumina-plan-progress-fill {
+  background: #22c55e;
+  opacity: 0.8;
+}
+
+.lumina-plan-body {
+  padding: 6px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lumina-plan-tree-wrap {
+  margin: 0;
+}
+
+.lumina-plan-tree-wrap .lumina-folder-tree-card {
+  margin: 0;
+}
+
+.lumina-plan-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lumina-plan-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 3px 4px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.lumina-plan-step.is-in_progress {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.035));
+}
+
+.lumina-plan-step.is-failed {
+  background: rgba(239, 68, 68, 0.06);
+}
+
+.lumina-plan-step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+
+.lumina-plan-step.is-done .lumina-plan-step-icon {
+  color: #22c55e;
+}
+
+.lumina-plan-step.is-in_progress .lumina-plan-step-icon {
+  color: var(--text-accent, #3b82f6);
+}
+
+.lumina-plan-step.is-failed .lumina-plan-step-icon {
+  color: #ef4444;
+}
+
+.lumina-plan-step-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lumina-plan-step.is-done .lumina-plan-step-title {
+  color: var(--text-muted);
+}
+
+.lumina-plan-step-detail {
+  font-size: 10.5px;
+  color: var(--text-faint);
+  overflow-wrap: break-word;
+}
+
+.lumina-plan-step.is-failed .lumina-plan-step-detail {
+  color: #ef4444;
+}
+
+.lumina-plan-note {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 2px 4px 0;
+}
+
+.lumina-plan-resume-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 4px 2px;
+  margin-top: 2px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+}
+
+[data-theme='light'] .lumina-plan-resume-bar,
+[data-theme='porcelain'] .lumina-plan-resume-bar {
+  border-top-color: var(--border-subtle, #d8d4cc);
+}
+
+.lumina-plan-resume-text {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lumina-plan-continue-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  background: var(--bg-panel, rgba(255, 255, 255, 0.05));
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.lumina-plan-continue-btn:hover:not(:disabled) {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.09));
+  border-color: var(--border-dim, rgba(255, 255, 255, 0.2));
+}
+
+.lumina-plan-continue-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@keyframes luminaPlanSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.lumina-plan-spin {
+  animation: luminaPlanSpin 0.9s linear infinite;
+}

@@ -3,39 +3,43 @@
  */
 
 .lumina-audit-card {
-  margin: 8px 0 12px;
+  margin: 6px 0 8px;
   border-radius: 6px;
-  background: var(--bg-card, rgba(255, 255, 255, 0.03));
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--bg-card, rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
   overflow: hidden;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+  box-shadow: none;
   width: 100%;
-  max-width: none;
-  animation: fadeInAuditCard 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  animation: fadeInAuditCard 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-theme='light'] .lumina-audit-card,
 [data-theme='porcelain'] .lumina-audit-card {
   background: var(--bg-card, #eae6dd) !important;
   border-color: var(--border-card, #e0dcd4) !important;
-  box-shadow: 0 1px 3px rgba(44, 42, 38, 0.08) !important;
+  box-shadow: none !important;
 }
 
-/* Minimal, sleek 28px header matching folderTree */
+/* Minimal, sleek header matching Lumina's standard badge UI */
 .lumina-audit-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 28px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 5px 10px;
+  box-sizing: border-box;
   cursor: pointer;
   user-select: none;
   gap: 8px;
-  background: var(--bg-panel, rgba(255, 255, 255, 0.02));
-  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
+  background: transparent;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
   font-family: var(--font-editor, 'Inter', sans-serif);
   font-size: 11px;
+  line-height: 1.3;
   color: var(--text-faint);
   transition: background 0.12s ease;
 }

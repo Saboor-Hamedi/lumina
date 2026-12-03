@@ -53,7 +53,9 @@
   font-size: 11px !important;
   font-weight: 500;
   line-height: 1;
-  max-width: min(160px, 100%);
+  max-width: min(220px, 100%);
+  min-width: 0;
+  flex-shrink: 0;
   color: var(--text-muted) !important;
   background: color-mix(in srgb, var(--text-main) 5%, transparent) !important;
   border: none !important;

@@ -65,7 +65,12 @@ export const runFallbackProviderStream = async ({
     max_tokens: modeCfg.max_tokens,
     signal: controller.signal,
     tools: sdkTools,
+    onHeartbeat,
+    onThinkingStatusUpdate,
     onToolActivity: (toolName: string, args: Record<string, any>, result: any) => {
+      try {
+        onHeartbeat?.()
+      } catch (_) {}
       if (result) {
         onToolActivity?.(toolName, args, result)
         if (toolName === 'diagnoseSystem' || toolName === 'luminaDiagnoseSystem') {
@@ -109,6 +114,14 @@ export const runFallbackProviderStream = async ({
           const tag = `<lumina-site>\n${payload}\n</lumina-site>`
           if (existingIdx >= 0) specialBadges[existingIdx] = tag
           else specialBadges.push(tag)
+        } else if (toolName === 'updatePlan') {
+          if (result?.success !== false && result?.result) {
+            const payload = JSON.stringify(result.result)
+            const tag = `<lumina-plan>\n${payload}\n</lumina-plan>`
+            const existingIdx = specialBadges.findIndex((b) => b.startsWith('<lumina-plan>'))
+            if (existingIdx >= 0) specialBadges[existingIdx] = tag
+            else specialBadges.unshift(tag)
+          }
         } else if (toolName === 'draftEmail') {
           const payload = JSON.stringify(
             result?.success === false

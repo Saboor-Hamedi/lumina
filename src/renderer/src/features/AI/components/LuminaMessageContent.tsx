@@ -14,6 +14,7 @@ import { LuminaHealthBadge } from './LuminaHealthBadge'
 import { LuminaIndexBadge } from './LuminaIndexBadge'
 import { LuminaSiteBadge } from './LuminaSiteBadge'
 import { LuminaEmailBadge } from './LuminaEmailBadge'
+import { LuminaPlanBadge } from './LuminaPlanBadge'
 import { LuminaLocalFileBadge } from '../../localAccess'
 import {
   processMarkdownContent,
@@ -286,6 +287,15 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
           }
           if (block.type === 'file') {
             return <LuminaLocalFileBadge key={`file-${idx}`} content={block.content} />
+          }
+          if (block.type === 'plan') {
+            return (
+              <LuminaPlanBadge
+                key={`plan-${idx}`}
+                content={block.content}
+                isStreaming={isStreaming}
+              />
+            )
           }
           return (
             <MarkdownBlock

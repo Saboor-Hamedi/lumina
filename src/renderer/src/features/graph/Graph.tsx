@@ -112,6 +112,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
   }, [snippets])
   const selectedSnippet = useWorkspaceStore((s) => s.selectedNote)
   const embeddingsCache = useAIStore((s) => s.embeddingsCache)
+  const isAIWriting = useAIStore((s) => s.isChatLoading)
 
   const handleRecenter = (e?: React.MouseEvent) => {
     if (e) e.stopPropagation()
@@ -425,15 +426,49 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
 
   const [rawGraphData, setRawGraphData] = useState<{ nodes: any[]; links: any[] }>({ nodes: [], links: [] })
   const [isBuildingGraph, setIsBuildingGraph] = useState(true)
+  const hasBuiltGraphRef = useRef(false)
+  const wasAIWritingRef = useRef(false)
 
   useEffect(() => {
-    setIsBuildingGraph(true)
+    // Skip rebuilding completely while the Graph tab/modal is hidden so AI writes never burn CPU off-screen
+    if (isOpen === false) return
 
-    const timer = setTimeout(() => {
+    const justFinishedAIWrite = wasAIWritingRef.current && !isAIWriting
+    wasAIWritingRef.current = isAIWriting
+
+    // Only show initial loading spinner before the first graph build completes
+    if (!hasBuiltGraphRef.current) {
+      setIsBuildingGraph(true)
+    }
+
+    // Adaptive coalescing:
+    // - Initial mount: build immediately (20ms)
+    // - While AI is actively writing/moving many files: coalesce to 1800ms so dragging/zooming stays 60fps
+    // - Right after AI finishes writing: flush cleanly after 150ms
+    // - Normal user edits: calm 350ms debounce
+    const delayMs = !hasBuiltGraphRef.current
+      ? (embedded ? 0 : 20)
+      : isAIWriting
+        ? 1800
+        : justFinishedAIWrite
+          ? 150
+          : 350
+
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let cancelled = false
+
+    const runBuild = () => {
+      if (cancelled) return
+      // Never stutter the canvas mid-drag or mid-pan; retry gently once pointer interaction settles
+      if (hasBuiltGraphRef.current && ((window as any)._luminaIsDragging || (window as any)._luminaIsPanning)) {
+        timer = setTimeout(runBuild, 300)
+        return
+      }
+
       const rawData = buildGraphData(graphSnippets)
       const semantic = buildSemanticLinks(rawData.nodes, rawData.links, graphSnippets, embeddingsCache)
-      let nodes = rawData.nodes
-      let links = [...rawData.links, ...semantic]
+      const nodes = rawData.nodes
+      const links = [...rawData.links, ...semantic]
 
       const now = Date.now()
       const maxAge = 30 * 24 * 60 * 60 * 1000
@@ -447,6 +482,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
       })
 
       const savedPositions = loadNodePositions()
+      const snippetById = new Map(graphSnippets.map((sn) => [sn.id, sn]))
 
       setRawGraphData((prev) => {
         const prevNodes = new Map(prev.nodes.map((n) => [n.id, n]))
@@ -460,7 +496,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
 
         const nextNodes = nodes.map((n) => {
           if (n.snippetId) {
-            const s = snippets.find((sn) => sn.id === n.snippetId)
+            const s = snippetById.get(n.snippetId)
             if (s && s.tags) {
               const rawTags = Array.isArray(s.tags)
                 ? s.tags
@@ -550,11 +586,17 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
         return { nodes: nextNodes, links: nextLinks }
       })
 
+      hasBuiltGraphRef.current = true
       setIsBuildingGraph(false)
-    }, embedded ? 0 : 20)
+    }
 
-    return () => clearTimeout(timer)
-  }, [snippets, selectedSnippet, embeddingsCache, embedded])
+    timer = setTimeout(runBuild, delayMs)
+
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+    }
+  }, [graphSnippets, embeddingsCache, embedded, isOpen, isAIWriting])
 
   const timelineBounds = useMemo(() => computeTimelineBounds(rawGraphData.nodes), [rawGraphData.nodes])
 

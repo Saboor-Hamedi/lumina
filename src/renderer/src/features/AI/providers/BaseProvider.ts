@@ -53,7 +53,10 @@ export class BaseProvider {
    * Helper to parse SSE streams (Server-Sent Events) with buffer handling
    * so line splits across network packets are handled safely.
    */
-  async *parseSSE(response: Response): AsyncGenerator<any, void, unknown> {
+  async *parseSSE(
+    response: Response,
+    onActivity?: () => void
+  ): AsyncGenerator<any, void, unknown> {
     if (!response.body) throw new Error('Response body null')
 
     const reader = response.body.getReader()
@@ -64,6 +67,11 @@ export class BaseProvider {
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
+        if (onActivity) {
+          try {
+            onActivity()
+          } catch (_) {}
+        }
 
         buffer += decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')

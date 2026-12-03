@@ -8,11 +8,14 @@
   background: var(--bg-card, rgba(255, 255, 255, 0.02));
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
   overflow: hidden;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
   box-shadow: none;
   width: 100%;
-  max-width: none;
-  animation: fadeInFolderTreeCard 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  container-type: inline-size;
+  animation: fadeInFolderTreeCard 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 [data-theme='light'] .lumina-folder-tree-card,
@@ -22,13 +25,14 @@
   box-shadow: none !important;
 }
 
-/* Minimal, sleek header matching code blocks */
+/* Minimal, sleek header matching Lumina's standard badge UI */
 .lumina-folder-tree-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 28px;
-  padding: 0 10px;
+  min-height: 28px;
+  padding: 5px 10px;
+  box-sizing: border-box;
   cursor: pointer;
   user-select: none;
   gap: 8px;
@@ -36,8 +40,13 @@
   border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
   font-family: var(--font-editor, 'Inter', sans-serif);
   font-size: 11px;
+  line-height: 1.3;
   color: var(--text-faint);
   transition: background 0.12s ease;
+}
+
+.lumina-folder-tree-card.is-collapsed .lumina-folder-tree-header {
+  border-bottom: none;
 }
 
 .lumina-folder-tree-header:hover {
@@ -62,6 +71,7 @@
   gap: 6px;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .lumina-folder-tree-icon {
@@ -75,6 +85,8 @@
   font-weight: 500;
   letter-spacing: 0.01em;
   color: var(--text-main, #e2e8f0);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 [data-theme='light'] .lumina-folder-tree-main-title,
@@ -84,10 +96,27 @@
 }
 
 .lumina-folder-tree-stats {
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--text-muted, #94a3b8);
   font-weight: 400;
-  opacity: 0.75;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+@container (max-width: 310px) {
+  .lumina-folder-tree-title-group {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .lumina-folder-tree-stats {
+    flex-basis: 100%;
+    padding-left: 18px;
+    font-size: 10px;
+  }
 }
 
 [data-theme='light'] .lumina-folder-tree-stats,
@@ -222,6 +251,9 @@
 .lumina-folder-tree-folder-icon,
 .lumina-folder-tree-file-icon,
 .lumina-folder-tree-file-icon-wrap {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
   transition:
     transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
     filter 0.16s cubic-bezier(0.22, 1, 0.36, 1),

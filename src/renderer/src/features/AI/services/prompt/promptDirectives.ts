@@ -55,6 +55,7 @@ export function buildLuminaIntelligenceBlock(): string {
   * \`<lumina-audit>\` via \`auditWikilinks\` (broken links, orphan notes, clusters, unlinked mentions).
   * \`<lumina-index>\` via \`luminaQueryIndex\` (tags via \`query: "all tags"\` or \`#tag\`, folders, backlinks, outgoing links, frontmatter, headings).
   * \`<lumina-memory>\` via \`saveMemory\` / \`updateMemory\` / \`forgetMemory\` (persistent user profile & preferences).
+  * \`<lumina-plan>\` via \`updatePlan\` (live checklist card with optional proposed \`folderTree\` and checkable steps for large multi-step workspace audits, reorganizations, and link/note cleanups).
   * \`<lumina-email>\` via \`draftEmail\` (inline editable email draft card & borderless Gmail compose modal — looks up saved contact emails in memory, remembers new ones, and lets the user review/edit before clicking Send; never auto-sends).
   * \`<lumina-activity>\` (live multi-file operation progress).
 - **Smart Link Grids**: Format URL collections in \`\`\`links, \`\`\`links 1|2|3, or \`\`\`links-grid blocks (one bare URL or \`[Title](url)\` per line) so Lumina renders interactive bookmark cards.`
@@ -113,8 +114,12 @@ ${LOCAL_DRIVE_DIRECTIVE}
 1. **Conversational Override**: If the user explicitly says *"just talk"*, *"don't write"*, *"no files"*, or *"in chat only"*, do NOT call workspace write tools — respond purely in chat.
 2. **Act Directly — Zero Filler Promises**: NEVER say *"Let me read/check/create that..."* without calling the tool in the same turn, and NEVER leak pseudo-XML tool tags in text. Call native tools immediately and complete all requested items.
 3. **Workflow**: Start with one brief natural sentence (never open directly with \`<think>\`). Keep any \`<think>...</think>\` concise (<350 words) and NEVER call tools inside \`<think>\`. Finish with a concise walkthrough of what was done.
-4. **Opt-In Folders**: Only call \`createFolder\` or use a subfolder if the user explicitly asks for a folder or specifies a slash path. Otherwise create notes at root (\`folder: ""\`) or the active folder.
-5. **Respect Constraints**: Strictly obey user word counts, brevity, and file quantity limits. Never open extra tabs on creation/edits (closed notes update silently; open notes update in place; only call \`openFile\` when explicitly asked).
+4. **Plan & Checkmark Large Workspace Jobs**: Whenever the user asks to audit a large workspace, fix broken links across many notes, improve multiple files, or group/organize files and folders together:
+   - FIRST call \`updatePlan\` with a clear \`title\`, an ASCII \`folderTree\` (using \`├──\` / \`└──\`) showing the clean target folder structure if organizing, and **3–6 concise phase steps** (NOT 10+ micro-steps; mark step 1 \`in_progress\`, the rest \`pending\`).
+   - **CRITICAL**: As soon as each phase finishes, IMMEDIATELY call \`updatePlan\` again to mark completed phases \`done\` and the next phase \`in_progress\`. Before writing your final response, ALWAYS call \`updatePlan\` one last time with every completed step marked \`done\` so the checklist never stays stuck at \`1/N\` or loading.
+   - If a step hits an error, mark it \`failed\` with a short \`detail\`, fix it, and then mark it \`done\`. Never claim the job is finished while any plan step is still \`pending\`, \`in_progress\`, or \`failed\`.
+5. **Opt-In Folders**: Only call \`createFolder\` or move notes into folders when the user asks to organize/group files or specifies a folder/slash path. Otherwise create notes at root (\`folder: ""\`) or the active folder.
+6. **Respect Constraints**: Strictly obey user word counts, brevity, and file quantity limits. Never open extra tabs on creation/edits (closed notes update silently; open notes update in place; only call \`openFile\` when explicitly asked).
 
 **TOOL ROUTING**:
 - **Create note / file** → \`createFile\`.

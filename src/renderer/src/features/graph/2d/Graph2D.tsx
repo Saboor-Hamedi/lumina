@@ -88,7 +88,6 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
     },
     ref
   ) => {
-    const snippets = useWorkspaceStore((s) => s.notes) || []
     const selectedSnippet = useWorkspaceStore((s) => s.selectedNote)
 
     // Cached per-frame settings & theme RGB to avoid 60,000/sec getComputedStyle & store reads
@@ -291,7 +290,8 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             return
           }
           if (node.snippetId) {
-            const s = snippets.find((sn) => sn.id === node.snippetId)
+            const currentNotes = useWorkspaceStore.getState().notes || []
+            const s = currentNotes.find((sn) => sn.id === node.snippetId)
             if (s && onNavigate) onNavigate(s)
           }
         }}

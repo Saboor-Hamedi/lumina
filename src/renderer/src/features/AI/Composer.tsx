@@ -208,6 +208,8 @@ export const Composer: React.FC<ComposerProps> = ({
         return 'Claude'
       case 'gemini':
         return 'Gemini'
+      case 'openrouter':
+        return 'OpenRouter'
       case 'ollama':
         return 'Ollama'
       default:

@@ -679,7 +679,8 @@ export const useAIStore = create<AIStore>((set, get) => {
       message: string,
       contextSnippets: any[] = [],
       mode: string = 'Standard',
-      attachedMentions: MentionItem[] = []
+      attachedMentions: MentionItem[] = [],
+      sendOptions?: { displayMessage?: string }
     ) => {
       if (
         (!message || typeof message !== 'string' || !message.trim()) &&
@@ -788,10 +789,11 @@ export const useAIStore = create<AIStore>((set, get) => {
         resolvedEarlyProvider.providerType === 'ollama' ||
         Boolean(resolvedEarlyProvider.apiKey || visibleKey)
 
+      const visibleUserText = sendOptions?.displayMessage?.trim() || cleanMessage
       const userMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: 'user',
-        content: cleanMessage,
+        content: visibleUserText,
         timestamp: Date.now(),
         attachedMentions
       }
@@ -1197,13 +1199,15 @@ export const useAIStore = create<AIStore>((set, get) => {
       }
 
       const controller = createLuminaStreamController()
+      let timeoutReason: string | null = null
       const heartbeat = new RollingInactivityHeartbeat({
-        inactivityMs: 60000,
+        inactivityMs: 120000,
         ceilingMs: 600000,
         onTimeout: (reason) => {
+          timeoutReason = reason
           console.warn(`[AIStore] ${reason}`)
           try {
-            controller.abort()
+            controller.abort(reason)
           } catch (_) {}
         }
       })
@@ -1348,6 +1352,15 @@ export const useAIStore = create<AIStore>((set, get) => {
             }
           })
 
+        // If a silent continuation prompt was supplied alongside a short display label (e.g. "Continue"),
+        // send the full continuation instructions to the model while keeping the user bubble clean.
+        if (sendOptions?.displayMessage && finalMessages.length > 0) {
+          const lastIdx = finalMessages.length - 1
+          if (finalMessages[lastIdx].role === 'user') {
+            finalMessages[lastIdx] = { role: 'user', content: cleanMessage }
+          }
+        }
+
         const hasPreloadedFiles = mentionedSnippets.length > 0 || requestedFiles.length > 0
         const writeIntentKeywords =
           /\b(write|add|append|insert|put|include|create new|type|place|set|clear|empty|erase|wipe|delete all|remove all)\b/i
@@ -1491,14 +1504,19 @@ export const useAIStore = create<AIStore>((set, get) => {
           model: activeModel || undefined
         })
       } catch (error: any) {
-        if (error.name === 'AbortError') {
+        const isUserAbort =
+          !timeoutReason &&
+          (error?.name === 'AbortError' ||
+            (controller.signal.aborted && !timeoutReason))
+        if (isUserAbort) {
           console.log('[AIStore] Chat generation aborted by user.')
         } else {
           console.error('[AIStore] Chat Error:', error)
         }
 
-        const isAbort = error.name === 'AbortError'
-        let errorMsg = error?.message || 'An unexpected error occurred.'
+        let errorMsg = timeoutReason
+          ? 'The AI model timed out without responding. Please try again or switch to a faster model.'
+          : error?.message || 'An unexpected error occurred.'
         if (/failed to fetch|fetch failed|econnrefused/i.test(errorMsg)) {
           const activeProv = settingsObj?.activeProvider || 'deepseek'
           if (activeProv === 'ollama') {
@@ -1520,7 +1538,7 @@ export const useAIStore = create<AIStore>((set, get) => {
             chatMessages: msgs,
             isChatLoading: false,
             activeThinkingStatus: '',
-            chatError: isAbort ? null : errorMsg,
+            chatError: isUserAbort ? null : errorMsg,
             chatController: null
           }
         })

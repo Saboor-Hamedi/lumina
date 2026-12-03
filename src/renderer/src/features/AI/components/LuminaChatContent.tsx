@@ -6,7 +6,7 @@ import { Composer } from '../Composer'
 import { ChatMessageRow } from './LuminaChatMessageRow'
 import { LuminaSession } from './LuminaSession'
 import { ChatFooterStatus } from './LuminaChatFooterStatus'
-import { ChatEmptyState, ChatEmptyHero, ChatEmptySuggestions, ChatWelcomeShortcuts } from './LuminaChatEmptyState'
+import { ChatEmptyState, ChatEmptyHero, ChatWelcomeShortcuts } from './LuminaChatEmptyState'
 import { LuminaAnalyticsDropdown } from './LuminaAnalyticsDropdown'
 import { LuminaApprovalCard } from '../safety'
 import { useChatScroll } from '../hooks/useChatScroll'
@@ -215,6 +215,18 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
         handleSendMessage(lastUser.content)
       }
     }, [chatMessages, handleSendMessage])
+
+    const handleContinue = useCallback(() => {
+      if (isChatLoading) return
+      const store = useAIStore.getState() as any
+      store?.sendChatMessage?.(
+        'Generation stopped before finishing. Continue from where you left off, fix any remaining issues, update the plan steps to done, and finish the task.',
+        [],
+        'Standard',
+        [],
+        { displayMessage: 'Continue' }
+      )
+    }, [isChatLoading])
 
     const visibleMessages = useMemo(() => {
       return chatMessages.filter((msg, index) => {
@@ -432,13 +444,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             >
               {visibleMessages.length === 0 ? (
                 isSidebar ? (
-                  <ChatEmptyState
-                    selectedNote={selectedNote}
-                    onSendSuggestion={(snip) =>
-                      sendChatMessage(`Explain the code in "${snip.title}"`, [snip])
-                    }
-                    onSendPrompt={(p) => sendChatMessage(p)}
-                  />
+                  <ChatEmptyState />
                 ) : (
                   <div className="chat-welcome-top-spacer">
                     <ChatEmptyHero />
@@ -453,6 +459,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
                     activeThinkingStatus={activeThinkingStatus}
                     chatError={chatError}
                     onRetry={handleRetry}
+                    onContinue={handleContinue}
                   />
                 </div>
               )}
@@ -496,16 +503,8 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             {!isSidebar && (
               <div
                 className={`chat-welcome-bottom-slot ${isCenteredWelcome ? 'is-open' : 'is-collapsed'}`}
-                aria-hidden={!isCenteredWelcome}
-              >
-                <ChatEmptySuggestions
-                  selectedNote={selectedNote}
-                  onSendSuggestion={(snip) =>
-                    sendChatMessage(`Explain the code in "${snip.title}"`, [snip])
-                  }
-                  onSendPrompt={(p) => sendChatMessage(p)}
-                />
-              </div>
+                aria-hidden="true"
+              />
             )}
           </div>
         </div>

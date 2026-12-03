@@ -6,7 +6,7 @@
 export interface AIModelDefinition {
   id: string
   name: string
-  provider: 'deepseek' | 'openai' | 'anthropic' | 'gemini'
+  provider: 'deepseek' | 'openai' | 'anthropic' | 'gemini' | 'openrouter'
   isDefault?: boolean
 }
 
@@ -34,7 +34,14 @@ export const AI_MODEL_CATALOG: AIModelDefinition[] = [
 
   { provider: 'gemini', id: 'gemini-3-flash-preview', name: 'Gemini 3 Flash', isDefault: true },
   { provider: 'gemini', id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite' },
-  { provider: 'gemini', id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro (Paid)' }
+  { provider: 'gemini', id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro (Paid)' },
+
+  { provider: 'openrouter', id: 'openrouter/free', name: 'OpenRouter Auto (Free)', isDefault: true },
+  { provider: 'openrouter', id: 'anthropic/claude-sonnet-4.5', name: 'Claude Sonnet 4.5 (OpenRouter)' },
+  { provider: 'openrouter', id: 'anthropic/claude-haiku-4.5', name: 'Claude Haiku 4.5 (OpenRouter)' },
+  { provider: 'openrouter', id: 'openai/gpt-4.1', name: 'GPT-4.1 (OpenRouter)' },
+  { provider: 'openrouter', id: 'google/gemini-2.5-flash', name: 'Gemini 2.5 Flash (OpenRouter)' },
+  { provider: 'openrouter', id: 'deepseek/deepseek-chat-v3-0324:free', name: 'DeepSeek V3 (Free)' }
 ]
 
 export function getProviderModels(provider: string): AIModelDefinition[] {

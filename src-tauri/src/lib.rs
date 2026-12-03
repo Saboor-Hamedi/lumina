@@ -276,7 +276,9 @@ pub fn run() {
             mcp_list_host_apps,
             mcp_install_host_app,
             mcp_uninstall_host_app,
-            mcp_open_host_app_dir
+            mcp_open_host_app_dir,
+            openrouter_oauth_login,
+            openrouter_oauth_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

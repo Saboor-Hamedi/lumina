@@ -28,6 +28,11 @@ import {
   patchSiteFileTool
 } from './createDemoWebsite'
 import { draftEmailTool } from './draftEmail'
+import { updatePlanTool } from './updatePlan'
+import {
+  confirmWorkspaceChange,
+  type WorkspaceChangeAction
+} from './confirmWorkspaceChange'
 import { getLocalAccessTools } from '../../localAccess'
 import { getMcpTools } from '../../MCP'
 import { saveMemoryTool, updateMemoryTool, forgetMemoryTool } from '../../../core/ai/memory'
@@ -46,17 +51,64 @@ export {
   writeSiteFileTool,
   readSiteFilesTool,
   patchSiteFileTool,
-  draftEmailTool
+  draftEmailTool,
+  updatePlanTool
+}
+
+function formatWriteTarget(args: Record<string, any> = {}): string {
+  const folder = typeof args.folder === 'string' ? args.folder.trim() : ''
+  const title =
+    args.title ||
+    args.name ||
+    args.filePath ||
+    args.path ||
+    args.newName ||
+    args.oldTitle ||
+    args.oldName ||
+    args.slug ||
+    'workspace item'
+  return folder && typeof title === 'string' && !title.includes('/')
+    ? `${folder}/${title}`
+    : String(title)
+}
+
+/**
+ * Wraps a workspace write tool with Lumina's unified 4-tier permission policy
+ * (`default` | `review` | `auto` | `turbo`). Zero-overhead pass-through unless
+ * the active mode requires confirmation (e.g. `review`).
+ */
+function withWritePermission(tool: any, action: WorkspaceChangeAction): any {
+  if (!tool || typeof tool.execute !== 'function') return tool
+  return {
+    ...tool,
+    execute: async (args: Record<string, any>, ...rest: any[]) => {
+      const target = formatWriteTarget(args)
+      const confirmed = await confirmWorkspaceChange(
+        action,
+        target,
+        `Requesting permission to ${action} "${target}" in your workspace.`
+      )
+      if (!confirmed) {
+        return {
+          success: false,
+          cancelled: true,
+          error: `User declined permission to ${action} "${target}".`
+        }
+      }
+      return tool.execute(args, ...rest)
+    }
+  }
 }
 
 export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = false): Record<string, any> => {
   const tools: Record<string, any> = {
-    createFile: createFileTool,
-    createCanvasDiagram: createCanvasDiagramTool,
-    writeSiteFile: writeSiteFileTool,
+    updatePlan: updatePlanTool,
+    createFile: withWritePermission(createFileTool, 'create'),
+    createCanvasDiagram: withWritePermission(createCanvasDiagramTool, 'create'),
+    writeSiteFile: withWritePermission(writeSiteFileTool, 'create'),
     readSiteFiles: readSiteFilesTool,
-    patchSiteFile: patchSiteFileTool,
-    createDemoWebsite: createDemoWebsiteTool,
+    patchSiteFile: withWritePermission(patchSiteFileTool, 'update'),
+    createDemoWebsite: withWritePermission(createDemoWebsiteTool, 'create'),
     draftEmail: draftEmailTool,
     ...getLocalAccessTools(),
     ...getMcpTools(),
@@ -78,15 +130,15 @@ export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = fal
     forgetMemory: forgetMemoryTool,
     forgeMemory: forgetMemoryTool,
     clearFile: clearFileTool,
-    updateFile: updateFileTool,
-    appendToFile: appendToFileTool,
-    renameFile: renameFileTool,
+    updateFile: withWritePermission(updateFileTool, 'update'),
+    appendToFile: withWritePermission(appendToFileTool, 'append'),
+    renameFile: withWritePermission(renameFileTool, 'rename'),
     deleteFile: deleteFileTool,
-    createFolder: createFolderTool,
-    renameFolder: renameFolderTool,
+    createFolder: withWritePermission(createFolderTool, 'create'),
+    renameFolder: withWritePermission(renameFolderTool, 'rename'),
     deleteFolder: deleteFolderTool,
-    moveFolder: moveFolderTool,
-    moveFile: moveFileTool,
+    moveFolder: withWritePermission(moveFolderTool, 'move'),
+    moveFile: withWritePermission(moveFileTool, 'move'),
     undoChanges: undoChangesTool
   }
 
@@ -100,10 +152,10 @@ export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = fal
 export const getMemoryTools = (): Record<string, any> => {
   return {
     webSearch: webSearchTool,
-    writeSiteFile: writeSiteFileTool,
+    writeSiteFile: withWritePermission(writeSiteFileTool, 'create'),
     readSiteFiles: readSiteFilesTool,
-    patchSiteFile: patchSiteFileTool,
-    createDemoWebsite: createDemoWebsiteTool,
+    patchSiteFile: withWritePermission(patchSiteFileTool, 'update'),
+    createDemoWebsite: withWritePermission(createDemoWebsiteTool, 'create'),
     draftEmail: draftEmailTool,
     ...getLocalAccessTools(),
     ...getMcpTools(),

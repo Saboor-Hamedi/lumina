@@ -1,6 +1,6 @@
 import * as aiSdk from 'ai'
 import type { AIToolExecutionResult } from '../types/ai.types'
-import { confirmWorkspaceChange } from './confirmWorkspaceChange'
+import { confirmWorkspaceChange, getActivePermissionMode } from './confirmWorkspaceChange'
 import { recordAIFileSnapshot } from '../safety'
 
 interface SingleEditHunk {
@@ -756,7 +756,7 @@ export const updateFileTool = aiSdk.tool({
     for (const [word, count] of oldWordCounts) {
       removedWords += Math.max(0, count - (newWordCounts.get(word) || 0))
     }
-    if (removedWords > 0) {
+    if (removedWords > 0 && getActivePermissionMode() !== 'review') {
       const confirmed = await confirmWorkspaceChange(
         'replace',
         [target.folderId, target.title].filter(Boolean).join('/'),

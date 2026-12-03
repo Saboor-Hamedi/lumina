@@ -5,7 +5,7 @@
  */
 
 export interface MessageBlock {
-  type: 'think' | 'activity' | 'memory' | 'audit' | 'health' | 'index' | 'site' | 'email' | 'file' | 'markdown'
+  type: 'think' | 'activity' | 'memory' | 'audit' | 'health' | 'index' | 'site' | 'email' | 'file' | 'plan' | 'markdown'
   content: string
 }
 
@@ -336,7 +336,7 @@ export const parseMessageBlocks = (content?: string): MessageBlock[] => {
       .replace(/<[｜|]{1,2}[\s\S]*?[｜|]{1,2}>/g, '')
       .replace(/<[^>]*(?:DSML|tool_calls?)[^>]*>/gi, '')
       .replace(
-        /<\/?(?:tool_calls?|invoke|parameter|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-email|lumina-activity|lumina-memory|luminaQueryIndex|queryIndex|luminaDiagnoseSystem|diagnoseSystem|auditWikilinks)[^>]*>/gi,
+        /<\/?(?:tool_calls?|invoke|parameter|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-email|lumina-plan|lumina-activity|lumina-memory|luminaQueryIndex|queryIndex|luminaDiagnoseSystem|diagnoseSystem|auditWikilinks)[^>]*>/gi,
         ''
       )
       .replace(
@@ -355,13 +355,13 @@ export const parseMessageBlocks = (content?: string): MessageBlock[] => {
 
   const blocks: MessageBlock[] = []
   const tagRegex =
-    /(?:<think[^>]*>([\s\S]*?)(?:<\/think[^>]*>|$))|(?:<lumina-activity[^>]*>([\s\S]*?)(?:<\/lumina-activity[^>]*>|$))|(?:<lumina-memory[^>]*>([\s\S]*?)(?:<\/lumina-memory[^>]*>|$))|(?:<lumina-audit[^>]*>([\s\S]*?)(?:<\/lumina-audit[^>]*>|$))|(?:<lumina-health[^>]*>([\s\S]*?)(?:<\/lumina-health[^>]*>|$))|(?:<lumina-index[^>]*>([\s\S]*?)(?:<\/lumina-index[^>]*>|$))|(?:<<<LUMINA_INDEX_QUERY:([\s\S]*?)>>>)|(?:<lumina-site[^>]*>([\s\S]*?)(?:<\/lumina-site[^>]*>|$))|(?:<lumina-file[^>]*>([\s\S]*?)(?:<\/lumina-file[^>]*>|$))|(?:<lumina-email[^>]*>([\s\S]*?)(?:<\/lumina-email[^>]*>|$))/gi
+    /(?:<think[^>]*>([\s\S]*?)(?:<\/think[^>]*>|$))|(?:<lumina-activity[^>]*>([\s\S]*?)(?:<\/lumina-activity[^>]*>|$))|(?:<lumina-memory[^>]*>([\s\S]*?)(?:<\/lumina-memory[^>]*>|$))|(?:<lumina-audit[^>]*>([\s\S]*?)(?:<\/lumina-audit[^>]*>|$))|(?:<lumina-health[^>]*>([\s\S]*?)(?:<\/lumina-health[^>]*>|$))|(?:<lumina-index[^>]*>([\s\S]*?)(?:<\/lumina-index[^>]*>|$))|(?:<<<LUMINA_INDEX_QUERY:([\s\S]*?)>>>)|(?:<lumina-site[^>]*>([\s\S]*?)(?:<\/lumina-site[^>]*>|$))|(?:<lumina-file[^>]*>([\s\S]*?)(?:<\/lumina-file[^>]*>|$))|(?:<lumina-email[^>]*>([\s\S]*?)(?:<\/lumina-email[^>]*>|$))|(?:<lumina-plan[^>]*>([\s\S]*?)(?:<\/lumina-plan[^>]*>|$))/gi
   let lastIndex = 0
   let match: RegExpExecArray | null
 
   while ((match = tagRegex.exec(content)) !== null) {
     const textBefore = content.slice(lastIndex, match.index)
-    const cleanBefore = stripDSML(textBefore).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-email|lumina-file)[^>]*>/gi, '').trim()
+    const cleanBefore = stripDSML(textBefore).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-email|lumina-file|lumina-plan)[^>]*>/gi, '').trim()
     if (cleanBefore) {
       blocks.push({ type: 'markdown', content: cleanBefore })
     }
@@ -414,13 +414,18 @@ export const parseMessageBlocks = (content?: string): MessageBlock[] => {
       if (emailText) {
         blocks.push({ type: 'email', content: emailText })
       }
+    } else if (match[11] !== undefined) {
+      const planText = (match[11] || '').trim()
+      if (planText) {
+        blocks.push({ type: 'plan', content: planText })
+      }
     }
 
     lastIndex = tagRegex.lastIndex
   }
 
   const trailingText = content.slice(lastIndex)
-  const cleanTrailing = stripDSML(trailingText).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-email|lumina-file)[^>]*>/gi, '').trim()
+  const cleanTrailing = stripDSML(trailingText).replace(/<\/?(?:think|lumina-activity|lumina-memory|lumina-audit|lumina-health|lumina-index|lumina-site|lumina-email|lumina-file|lumina-plan)[^>]*>/gi, '').trim()
   if (cleanTrailing) {
     blocks.push({ type: 'markdown', content: cleanTrailing })
   }

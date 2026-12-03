@@ -13,6 +13,7 @@ export interface LuminaFolderTreeProps {
   content?: string
   rawCode?: string
   title?: string
+  defaultExpanded?: boolean
 }
 
 export interface FolderTreeLineNode {
@@ -42,8 +43,8 @@ export const isAsciiTree = (text?: string): boolean => {
  * Renders theme-aware branch lines, entity-aware icons (folders, notes, PDFs, images, diagrams, code), item counts, and quick copy.
  */
 export const LuminaFolderTree: React.FC<LuminaFolderTreeProps> = React.memo(
-  ({ content = '', rawCode = '', title = 'Folder Structure' }) => {
-    const [isExpanded, setIsExpanded] = useState<boolean>(true)
+  ({ content = '', rawCode = '', title = 'Folder Structure', defaultExpanded = true }) => {
+    const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded)
     const [copied, setCopied] = useState<boolean>(false)
 
     const fullText = (content || rawCode || '').replace(/\n$/, '')

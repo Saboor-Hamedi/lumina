@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react'
 import ForceGraph2D from 'react-force-graph-2d'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { useSettingsStore } from '../../../core/store/SettingStore'
+import { useAIStore } from '../../AI/tools/lumina'
 import { buildGraphData } from '../../../core/utils/graphBuilder'
 import { forceManyBody, forceCollide, forceX, forceY } from 'd3-force'
 import '../css/Graph.css'
@@ -18,6 +19,7 @@ export interface InlineGraphProps {
 const InlineGraph: React.FC<InlineGraphProps> = React.memo(({ focusNodeId, onNavigate }) => {
   const snippets = useWorkspaceStore((s) => s.notes) || []
   const graphTheme = useSettingsStore((s) => s.settings.graphTheme || 'default')
+  const isAIWriting = useAIStore((s) => s.isChatLoading)
 
   const graphRef = useRef<any>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
@@ -154,10 +156,10 @@ const InlineGraph: React.FC<InlineGraphProps> = React.memo(({ focusNodeId, onNav
 
         return { nodes: nextNodes, links: nextLinks }
       })
-    }, 150)
+    }, isAIWriting ? 1500 : 300)
 
     return () => clearTimeout(timer)
-  }, [snippets, focusNodeId])
+  }, [snippets, focusNodeId, isAIWriting])
 
   useEffect(() => {
     if (!graphRef.current) return

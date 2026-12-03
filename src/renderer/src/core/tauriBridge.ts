@@ -1240,7 +1240,14 @@ export function initTauriBridge(): void {
     mcpUninstallHostApp: (appId: string) =>
       invoke<any>('mcp_uninstall_host_app', { appId }),
     mcpOpenHostAppDir: (appId: string) =>
-      invoke<boolean>('mcp_open_host_app_dir', { appId })
+      invoke<boolean>('mcp_open_host_app_dir', { appId }),
+
+    // OpenRouter OAuth 2.0 PKCE
+    openRouterOAuthLogin: () =>
+      invoke<{ ok: boolean; key?: string | null; cancelled: boolean; error?: string | null }>(
+        'openrouter_oauth_login'
+      ),
+    openRouterOAuthCancel: () => invoke<boolean>('openrouter_oauth_cancel')
   }
 
   ;(window as any).api = tauriApi

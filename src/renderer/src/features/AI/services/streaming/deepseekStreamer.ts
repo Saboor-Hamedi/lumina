@@ -21,6 +21,12 @@
 
 import type { AIModeConfig } from '../../types/ai.types'
 import { resolveDeepSeekMaxTokens } from '../../types/tokenConfig'
+import {
+  normalizePlanState,
+  getPlanProgress,
+  buildPlanContinuationPrompt,
+  type LuminaPlanState
+} from '../../tools/updatePlan'
 import type { LuminaStreamAbortController } from './luminaAndStreamHeartbeat'
 import {
   buildRealtimeDisplay,
@@ -129,6 +135,7 @@ export const runDeepSeekStream = async ({
   let isParsingModelThink = false
   let skippedThinking = false
   let hasAnswerText = false
+  let latestPlan: LuminaPlanState | null = null
 
   const streamCtrl = controller as LuminaStreamAbortController
   if (streamCtrl) {
@@ -429,6 +436,36 @@ export const runDeepSeekStream = async ({
       onThinkingStatusUpdate(cleanToolStatus)
     } else if (chunk.type === 'tool-result') {
       const res = chunk.output || chunk.result
+      if (chunk.toolName === 'updatePlan') {
+        // Remove any temporary activity spinner created on tool-input-start for updatePlan
+        const tempIdx = timeline.findIndex(
+          (s) => s.type === 'activity' && s.toolName === 'updatePlan' && s.isExecuting
+        )
+        if (tempIdx >= 0) timeline.splice(tempIdx, 1)
+
+        if (res?.success !== false && res?.result) {
+          const normalized = normalizePlanState(res.result)
+          if (normalized) {
+            latestPlan = normalized
+            const serialized = JSON.stringify(normalized)
+            const existingPlan = timeline.find((s) => s.type === 'plan')
+            if (existingPlan) {
+              existingPlan.content = serialized
+              existingPlan.isExecuting = false
+            } else {
+              timeline.unshift({
+                type: 'plan',
+                toolName: 'updatePlan',
+                content: serialized,
+                isExecuting: false
+              })
+            }
+          }
+        }
+        updateDisplay(true)
+        onThinkingStatusUpdate('Following plan...')
+        continue
+      }
       const isMemoryTool = ['saveMemory', 'updateMemory', 'forgetMemory', 'forgeMemory'].includes(chunk.toolName)
       const isAuditTool = chunk.toolName === 'auditWikilinks'
       const isHealthTool = ['diagnoseSystem', 'luminaDiagnoseSystem'].includes(chunk.toolName)
@@ -665,6 +702,16 @@ export const runDeepSeekStream = async ({
     } else if (chunk.type === 'error') {
       console.error('Stream error:', chunk.error)
       updateDisplay(true)
+      if (!controller.signal.aborted && !skippedThinking) {
+        const rawErr = chunk.error
+        const msg =
+          (typeof rawErr === 'string' && rawErr) ||
+          rawErr?.message ||
+          rawErr?.data?.error?.message ||
+          rawErr?.cause?.message ||
+          'DeepSeek stream interrupted unexpectedly. Please try again.'
+        throw rawErr instanceof Error ? rawErr : new Error(msg)
+      }
     }
     }
   }
@@ -709,6 +756,50 @@ export const runDeepSeekStream = async ({
     await consumeStream(activeResult)
   }
 
+  // Self-aware plan check: if DeepSeek finished a turn while plan steps remain unfinished,
+  // automatically continue (up to 2 rounds) so large workspace tasks complete seamlessly.
+  let autoContinueCount = 0
+  while (
+    !controller.signal.aborted &&
+    !skippedThinking &&
+    latestPlan &&
+    !getPlanProgress(latestPlan).isComplete &&
+    autoContinueCount < 2
+  ) {
+    autoContinueCount += 1
+    onThinkingStatusUpdate('Continuing unfinished plan...')
+    activeResult = sdk.streamText({
+      model: createDs({ apiKey })(dsModelId),
+      system: systemPrompt,
+      messages: [
+        ...finalMessages,
+        { role: 'user', content: buildPlanContinuationPrompt(latestPlan) }
+      ],
+      temperature: modeCfg.temperature,
+      maxTokens: dsMaxTokens,
+      providerOptions: {
+        deepseek: {
+          thinking: { type: 'disabled' }
+        }
+      },
+      abortSignal: controller.signal,
+      tools: Object.fromEntries(
+        Object.entries(sdkTools).filter(([, v]) => v !== undefined)
+      ),
+      toolChoice: 'auto',
+      stopWhen: sdk.stepCountIs ? sdk.stepCountIs(30) : ({ steps }: any) => steps.length >= 30,
+      maxSteps: 30,
+      experimental_transform:
+        !luminaLiveVoice.state.isActive && sdk.smoothStream
+          ? sdk.smoothStream({
+              chunking: 'word',
+              delayInMs: 15
+            })
+          : undefined
+    })
+    await consumeStream(activeResult)
+  }
+
   controller.signal.removeEventListener('abort', onOuterAbort)
   const result = activeResult
 
@@ -745,6 +836,14 @@ export const runDeepSeekStream = async ({
           timeline.push({ type: 'activity', summary: sum, activeStatus: '', isExecuting: false })
         }
       })
+    }
+    if (Array.isArray(steps) && steps.length >= 30 && !hasAnswerText && !controller.signal.aborted) {
+      timeline.push({
+        type: 'text',
+        content:
+          'I reached the 30-step tool limit for this turn while working through your workspace. Reply **"continue"** to pick up where I left off.'
+      })
+      flushDisplay()
     }
 
     const rawFinalText = await result.text
