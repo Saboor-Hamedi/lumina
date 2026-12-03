@@ -1,7 +1,20 @@
 import React from 'react'
-import { Crosshair, Play, Pause, Route, X, Clock } from 'lucide-react'
+import {
+  Crosshair,
+  Play,
+  Pause,
+  Route,
+  X,
+  SkipBack,
+  SkipForward,
+  RotateCcw,
+  Navigation
+} from 'lucide-react'
 import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 import type { ShortestPathResult, TimelineBounds } from './utils/graphAnalytics'
+
+export type TimelapseSpeed = 0.25 | 0.5 | 1 | 2
+export const TIMELAPSE_SPEEDS: readonly TimelapseSpeed[] = [0.25, 0.5, 1, 2]
 
 export interface GraphBottomHudProps {
   focusRootId: string | null
@@ -20,6 +33,14 @@ export interface GraphBottomHudProps {
   timelineBounds: TimelineBounds
   visibleNodeCount: number
   totalNodeCount: number
+  timelapseSpeed: TimelapseSpeed
+  onCycleTimelapseSpeed: () => void
+  timelapseAutoFollow: boolean
+  onToggleTimelapseAutoFollow: () => void
+  onStepTimelapse: (delta: -1 | 1) => void
+  onRestartTimelapse: () => void
+  latestBornNodeLabel: string | null
+  onFocusLatestBornNode?: () => void
   onCloseTimeTravel: () => void
 }
 
@@ -53,6 +74,14 @@ const GraphBottomHud: React.FC<GraphBottomHudProps> = React.memo(
     timelineBounds,
     visibleNodeCount,
     totalNodeCount,
+    timelapseSpeed,
+    onCycleTimelapseSpeed,
+    timelapseAutoFollow,
+    onToggleTimelapseAutoFollow,
+    onStepTimelapse,
+    onRestartTimelapse,
+    latestBornNodeLabel,
+    onFocusLatestBornNode,
     onCloseTimeTravel
   }) => {
     const hasAnything = Boolean(focusRootId || pathStartId || isTimeTravelOpen)
@@ -135,39 +164,121 @@ const GraphBottomHud: React.FC<GraphBottomHudProps> = React.memo(
           </div>
         )}
 
-        {/* Timelapse Animation Scrubber */}
+        {/* Cinema-Grade Timelapse Deck */}
         {isTimeTravelOpen && (
-          <div className="graph-hud-pill is-timeline">
-            <button
-              type="button"
-              className="graph-hud-play-btn"
-              onClick={onToggleTimePlay}
-              aria-label={isTimePlaying ? 'Pause Timelapse' : 'Play Timelapse'}
-            >
-              {isTimePlaying ? <Pause size={12} /> : <Play size={12} />}
-            </button>
-            <Clock size={12} className="graph-hud-icon muted" />
-            <div className="graph-hud-slider-wrap">
-              <LuminaSlider
-                min={0}
-                max={1}
-                step={0.002}
-                value={timelineProgress}
-                onChange={(e) => onChangeTimelineProgress(parseFloat(e.target.value))}
-              />
+          <div className="graph-timelapse-deck" data-testid="graph-timelapse-deck">
+            <div className="graph-timelapse-top">
+              <div className="graph-timelapse-feed">
+                <span
+                  className={`graph-timelapse-dot${isTimePlaying ? ' is-live' : ''}`}
+                  aria-hidden="true"
+                />
+                {latestBornNodeLabel ? (
+                  <button
+                    type="button"
+                    className="graph-timelapse-born-btn"
+                    onClick={onFocusLatestBornNode}
+                    title="Center camera on this note"
+                  >
+                    {latestBornNodeLabel}
+                  </button>
+                ) : (
+                  <span className="graph-timelapse-idle-label">Ready to replay graph history</span>
+                )}
+              </div>
+              <div className="graph-timelapse-stats">
+                <span className="graph-hud-date">{formatDate(currentCutoffTs)}</span>
+                <span className="graph-hud-meta graph-hud-count">
+                  {visibleNodeCount}/{totalNodeCount}
+                </span>
+              </div>
             </div>
-            <span className="graph-hud-date">{formatDate(currentCutoffTs)}</span>
-            <span className="graph-hud-meta graph-hud-count">
-              {visibleNodeCount}/{totalNodeCount}
-            </span>
-            <button
-              type="button"
-              className="graph-hud-close"
-              onClick={onCloseTimeTravel}
-              aria-label="Close Timelapse"
-            >
-              <X size={12} />
-            </button>
+
+            <div className="graph-timelapse-controls">
+              <button
+                type="button"
+                className="graph-hud-play-btn"
+                onClick={() => onStepTimelapse(-1)}
+                title="Previous note (←)"
+                aria-label="Step backward"
+              >
+                <SkipBack size={12} />
+              </button>
+
+              <button
+                type="button"
+                className="graph-timelapse-primary-play"
+                onClick={onToggleTimePlay}
+                title={isTimePlaying ? 'Pause (Space)' : 'Play (Space)'}
+                aria-label={isTimePlaying ? 'Pause Timelapse' : 'Play Timelapse'}
+              >
+                {isTimePlaying ? <Pause size={12} /> : <Play size={12} />}
+              </button>
+
+              <button
+                type="button"
+                className="graph-hud-play-btn"
+                onClick={() => onStepTimelapse(1)}
+                title="Next note (→)"
+                aria-label="Step forward"
+              >
+                <SkipForward size={12} />
+              </button>
+
+              <div className="graph-hud-slider-wrap">
+                <LuminaSlider
+                  min={0}
+                  max={1}
+                  step={0.001}
+                  value={timelineProgress}
+                  onChange={(e) => onChangeTimelineProgress(parseFloat(e.target.value))}
+                />
+              </div>
+
+              <button
+                type="button"
+                className="graph-timelapse-speed-btn"
+                onClick={onCycleTimelapseSpeed}
+                title="Playback speed"
+                aria-label="Change timelapse speed"
+              >
+                {timelapseSpeed}×
+              </button>
+
+              <button
+                type="button"
+                className={`graph-hud-play-btn${timelapseAutoFollow ? ' is-active' : ''}`}
+                onClick={onToggleTimelapseAutoFollow}
+                title={
+                  timelapseAutoFollow
+                    ? 'Auto-follow camera ON'
+                    : 'Auto-follow camera OFF'
+                }
+                aria-pressed={timelapseAutoFollow}
+                aria-label="Toggle auto-follow camera"
+              >
+                <Navigation size={12} />
+              </button>
+
+              <button
+                type="button"
+                className="graph-hud-play-btn"
+                onClick={onRestartTimelapse}
+                title="Restart Timelapse"
+                aria-label="Restart Timelapse"
+              >
+                <RotateCcw size={11} />
+              </button>
+
+              <button
+                type="button"
+                className="graph-hud-close"
+                onClick={onCloseTimeTravel}
+                aria-label="Close Timelapse"
+              >
+                <X size={12} />
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -176,5 +287,4 @@ const GraphBottomHud: React.FC<GraphBottomHudProps> = React.memo(
 )
 
 GraphBottomHud.displayName = 'GraphBottomHud'
-
 export default GraphBottomHud

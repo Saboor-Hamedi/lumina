@@ -1,8 +1,10 @@
 mod commands;
 mod export;
+pub mod mcp;
 
 pub use commands::*;
 pub use export::*;
+pub use mcp::*;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -120,6 +122,8 @@ pub fn run() {
                             let _ = core.add_PermissionRequested(&perm_handler, &mut perm_token);
 
                             if let Ok(settings) = core.Settings() {
+                                // Disable WebView2's native browser right-click menu (Reload/Inspect/Print)
+                                let _ = settings.SetAreDefaultContextMenusEnabled(false);
                                 // Disable WebView2's built-in browser accelerators (Ctrl+P Print,
                                 // Ctrl+R/F5 Reload, Ctrl+F Find, Alt+Left/Right navigation, etc.)
                                 // so app shortcuts and Alt modifier combos reach the DOM on the
@@ -196,6 +200,7 @@ pub fn run() {
             read_recording_draft_preview,
             check_ffmpeg_available,
             export_short_with_ffmpeg,
+            export_enhanced_recording,
             save_workspace_image,
             read_asset_bytes,
             get_setting,
@@ -260,7 +265,18 @@ pub fn run() {
             handle_live_voice_space,
             pause_live_voice_hotkey,
             resume_live_voice_hotkey,
-            sync_live_voice_hotkey
+            sync_live_voice_hotkey,
+            mcp_get_config,
+            mcp_save_config,
+            mcp_list_servers,
+            mcp_connect_server,
+            mcp_disconnect_server,
+            mcp_call_tool,
+            mcp_get_server_snippet,
+            mcp_list_host_apps,
+            mcp_install_host_app,
+            mcp_uninstall_host_app,
+            mcp_open_host_app_dir
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

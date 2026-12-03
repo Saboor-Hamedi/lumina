@@ -32,7 +32,6 @@ import {
   TextSelect
 } from 'lucide-react'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
-import { useCurrentUser } from '../../core/hooks/useCurrentUser'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import Version from '../../components/Version'
 import SettingDropdown from '../Navigation/components/SettingDropdown'
@@ -176,11 +175,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   const openReleaseNotesTab = useWorkspaceStore((s) => s.openReleaseNotesTab)
   const [cursorPos, setCursorPos] = useState<CursorPosition>({ line: 1, col: 1, selectedChars: 0 })
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false)
-  const [imgError, setImgError] = useState<boolean>(false)
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   const settingsBtnRef = useRef<HTMLButtonElement | null>(null)
-  const { user, isLoggedIn } = useCurrentUser()
-  const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform)
+  const isMac =
+    typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
   const statusBarItems = useSettingsStore((s) => s.settings.statusBarItems) as
     | Record<string, boolean>
     | null
@@ -291,14 +289,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       case 'account':
         return (
           <>
-            <ToolTip
-              text={
-                isLoggedIn && user
-                  ? user.name || user.email || 'Settings & Account'
-                  : 'Settings & Account (Ctrl + ,)'
-              }
-              position="top"
-            >
+            <ToolTip text={isMac ? 'Settings (⌘,)' : 'Settings (Ctrl + ,)'} position="top">
               <button
                 ref={settingsBtnRef}
                 type="button"
@@ -306,23 +297,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                 onClick={toggleDropdown}
                 data-testid="status-bar-settings-btn"
               >
-                {isLoggedIn && user?.picture && !imgError ? (
-                  <img
-                    src={user.picture}
-                    alt=""
-                    onError={() => setImgError(true)}
-                    style={{
-                      width: '13px',
-                      height: '13px',
-                      borderRadius: '50%',
-                      objectFit: 'cover',
-                      flexShrink: 0
-                    }}
-                  />
-                ) : (
-                  <Settings size={12} />
-                )}
-                <span>{isLoggedIn && user?.name ? user.name.split(' ')[0] : 'Settings'}</span>
+                <Settings size={12} />
+                <span>Settings</span>
               </button>
             </ToolTip>
 

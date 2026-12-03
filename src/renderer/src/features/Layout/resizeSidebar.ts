@@ -28,6 +28,16 @@ export const MAX_LEFT_WIDTH = 600
 export const MIN_RIGHT_WIDTH = 130
 export const DEFAULT_RIGHT_WIDTH = 220
 export const MAX_RIGHT_WIDTH = 750
+const MIN_EDITOR_WIDTH = 260
+
+function computeDynamicMaxWidth(side: SidebarSide, shellWidth: number): number {
+  const safeShell = shellWidth > 0 ? shellWidth : typeof window !== 'undefined' ? window.innerWidth : 1280
+  const floorCap = side === 'left' ? MAX_LEFT_WIDTH : MAX_RIGHT_WIDTH
+  // Allow dragging cleanly past 50% (up to 65%) on wide/Retina displays while keeping editor usable
+  const ratioCap = Math.floor(safeShell * (side === 'left' ? 0.55 : 0.65))
+  const editorSafeCap = Math.max(MIN_LEFT_WIDTH, Math.floor(safeShell - MIN_EDITOR_WIDTH))
+  return Math.min(editorSafeCap, Math.max(floorCap, ratioCap))
+}
 
 export type SidebarSide = 'left' | 'right'
 
@@ -186,16 +196,18 @@ export function useSidebarResize({
         const deltaX = latestClientX - startClientX
 
         if (activeSide === 'left') {
+          const maxLeft = computeDynamicMaxWidth('left', shellRectRef.current.width)
           const rawWidth = startWidth + deltaX
           widthRef.current.left = rawWidth
-          const outerWidth = rawWidth < 70 ? 0 : Math.max(0, Math.min(MAX_LEFT_WIDTH, rawWidth))
-          const contentWidth = Math.max(MIN_LEFT_WIDTH, Math.min(MAX_LEFT_WIDTH, rawWidth))
+          const outerWidth = rawWidth < 70 ? 0 : Math.max(0, Math.min(maxLeft, rawWidth))
+          const contentWidth = Math.max(MIN_LEFT_WIDTH, Math.min(maxLeft, rawWidth))
           applySidebarCssVars(shell, 'left', outerWidth, contentWidth)
         } else if (activeSide === 'right') {
+          const maxRight = computeDynamicMaxWidth('right', shellRectRef.current.width)
           const rawWidth = startWidth - deltaX
           widthRef.current.right = rawWidth
-          const outerWidth = rawWidth < 70 ? 0 : Math.max(0, Math.min(MAX_RIGHT_WIDTH, rawWidth))
-          const contentWidth = Math.max(MIN_RIGHT_WIDTH, Math.min(MAX_RIGHT_WIDTH, rawWidth))
+          const outerWidth = rawWidth < 70 ? 0 : Math.max(0, Math.min(maxRight, rawWidth))
+          const contentWidth = Math.max(MIN_RIGHT_WIDTH, Math.min(maxRight, rawWidth))
           applySidebarCssVars(shell, 'right', outerWidth, contentWidth)
         }
       }
@@ -240,7 +252,8 @@ export function useSidebarResize({
               applySidebarCssVars(shell, 'left', restoreWidth, restoreWidth)
             }, 340)
           } else {
-            const finalWidth = Math.max(MIN_LEFT_WIDTH, Math.min(MAX_LEFT_WIDTH, Math.round(raw)))
+            const maxLeft = computeDynamicMaxWidth('left', shellRectRef.current.width)
+            const finalWidth = Math.max(MIN_LEFT_WIDTH, Math.min(maxLeft, Math.round(raw)))
             setLeftWidth(finalWidth)
             applySidebarCssVars(shell, 'left', finalWidth, finalWidth)
             setTimeout(() => {
@@ -269,7 +282,8 @@ export function useSidebarResize({
               applySidebarCssVars(shell, 'right', restoreWidth, restoreWidth)
             }, 340)
           } else {
-            const finalWidth = Math.max(MIN_RIGHT_WIDTH, Math.min(MAX_RIGHT_WIDTH, Math.round(raw)))
+            const maxRight = computeDynamicMaxWidth('right', shellRectRef.current.width)
+            const finalWidth = Math.max(MIN_RIGHT_WIDTH, Math.min(maxRight, Math.round(raw)))
             setRightWidth(finalWidth)
             applySidebarCssVars(shell, 'right', finalWidth, finalWidth)
             setTimeout(() => {

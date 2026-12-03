@@ -475,6 +475,7 @@ export const AccentColor: React.FC<AccentColorProps> = ({
       >
         <Profile
           accentColor={localColor || defaultColor}
+          showVersion={false}
           onActionComplete={onClose}
           style={{ border: 'none', background: 'transparent', height: '32px' }}
         />

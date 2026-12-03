@@ -5,8 +5,10 @@ import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { usePerformanceStore } from '../usePerformanceStore'
 import {
   drawClusterHulls,
+  drawLayoutGuides,
   getCanvasThemePalette,
   type LabelRect,
+  type TimelineGuideBounds,
   type ViewportBounds
 } from '../graphs'
 import {
@@ -53,6 +55,7 @@ export interface Graph2DInnerProps {
   frameContextRef?: React.MutableRefObject<Graph2DFrameContext>
   timelapseRef?: React.MutableRefObject<TimelapseRefState>
   isTimelapsePlaying?: boolean
+  timelineBounds?: TimelineGuideBounds | null
 }
 
 const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
@@ -72,6 +75,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
       onWorkerDragStart,
       onWorkerDrag,
       onWorkerDragEnd,
+      layoutMode = 'force',
       showClusters = false,
       clusters,
       enablePulses = true,
@@ -79,7 +83,8 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
       focusNodeSet,
       frameContextRef,
       timelapseRef,
-      isTimelapsePlaying = false
+      isTimelapsePlaying = false,
+      timelineBounds = null
     },
     ref
   ) => {
@@ -239,6 +244,18 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           const isGhost = link.source.group === 'ghost' || link.target.group === 'ghost'
           return isGhost ? 0.1 : 0.22
         }}
+        linkDirectionalArrowLength={(link: any) => {
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return 4.5
+          }
+          if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
+            return 3.2
+          }
+          return 0
+        }}
+        linkDirectionalArrowRelPos={0.85}
         linkDirectionalParticles={(link: any) => {
           if (!enablePulses || (window as any)._luminaIsDragging) return 0
           const srcId = getLinkEndpointId(link.source)
@@ -321,16 +338,34 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             }
           }
 
-          // Render translucent Semantic Cluster Territories behind edges & nodes
-          if (showClusters && clusters && clusters.size > 0 && !(window as any)._luminaIsPanning) {
-            if (now - cachedHullsRef.current.ts > 160 || cachedHullsRef.current.hulls.length === 0) {
+          const palette = getCanvasThemePalette()
+
+          // Render lightweight geometric layout guides (Radial rings / Timeline axis)
+          drawLayoutGuides(
+            ctx,
+            layoutMode,
+            graphData.nodes.length,
+            globalScale,
+            palette.isLight,
+            cachedRgbRef.current,
+            timelineBounds
+          )
+
+          // Render translucent Semantic Cluster Territories behind edges & nodes.
+          // Always draw cached hulls (even during pan/zoom) so backgrounds never disappear or flicker.
+          if (showClusters && clusters && clusters.size > 0) {
+            if (
+              !(window as any)._luminaIsPanning &&
+              (now - cachedHullsRef.current.ts > 160 || cachedHullsRef.current.hulls.length === 0)
+            ) {
               cachedHullsRef.current = {
                 ts: now,
                 hulls: computeClusterHulls(graphData.nodes, clusters, 26)
               }
             }
-            const palette = getCanvasThemePalette()
-            drawClusterHulls(ctx, cachedHullsRef.current.hulls, globalScale, palette.isLight)
+            if (cachedHullsRef.current.hulls.length > 0) {
+              drawClusterHulls(ctx, cachedHullsRef.current.hulls, globalScale, palette.isLight)
+            }
           }
         }}
         onRenderFramePost={() => {
@@ -523,14 +558,24 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
     }
   }, [props.graphData])
 
-  // Switch layout mode smoothly without re-creating the worker
+  // Switch layout mode smoothly without re-creating the worker & auto-fit camera cleanly
+  const prevLayoutModeRef = useRef<GraphLayoutMode | undefined>(props.layoutMode)
   useEffect(() => {
     if (workerRef.current && props.layoutMode) {
       workerRef.current.postMessage({
         type: 'SET_LAYOUT',
         payload: { layoutMode: props.layoutMode }
       })
+      if (prevLayoutModeRef.current !== props.layoutMode) {
+        prevLayoutModeRef.current = props.layoutMode
+        const fitTimer = setTimeout(() => {
+          fgRef.current?.zoomToFit?.(420, 72)
+        }, 380)
+        return () => clearTimeout(fitTimer)
+      }
     }
+    prevLayoutModeRef.current = props.layoutMode
+    return undefined
   }, [props.layoutMode])
 
   useEffect(() => {

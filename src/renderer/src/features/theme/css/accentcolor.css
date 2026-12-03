@@ -175,14 +175,21 @@
   display: flex;
   align-items: center;
   height: 100%;
+  flex: 0 0 auto;
   flex-shrink: 0;
+  margin: 0;
+  padding: 0;
   -webkit-app-region: no-drag;
 }
 
 .accent-titlebar-btn {
-  width: 32px;
+  width: 26px;
+  min-width: 26px;
   height: 100%;
+  flex: 0 0 26px;
   flex-shrink: 0;
+  padding: 0;
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;

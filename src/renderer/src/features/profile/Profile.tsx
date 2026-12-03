@@ -27,6 +27,8 @@ export interface ProfileProps {
   accentColor?: string
   /** Whether to display the logout button when logged in */
   showLogout?: boolean
+  /** Whether to display the application version badge */
+  showVersion?: boolean
   /** Custom fallback display label when user is logged out */
   fallbackName?: string
   /** Custom fallback icon element when user has no avatar */
@@ -43,6 +45,7 @@ export const Profile: React.FC<ProfileProps> = memo(({
   onActionComplete,
   accentColor,
   showLogout = true,
+  showVersion = true,
   fallbackName,
   fallbackIcon,
   className = '',
@@ -190,9 +193,11 @@ export const Profile: React.FC<ProfileProps> = memo(({
             flexShrink: 0
           }}
         >
-          <div style={{ opacity: 0.5 }}>
-            <Version />
-          </div>
+          {showVersion && (
+            <div style={{ opacity: 0.5 }}>
+              <Version />
+            </div>
+          )}
 
           {isLoggedIn && showLogout && (
             <ToolTip text="Sign out of Google" position="top">

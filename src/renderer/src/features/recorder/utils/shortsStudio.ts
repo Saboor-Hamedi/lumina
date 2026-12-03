@@ -387,10 +387,107 @@ export async function checkFfmpegAvailable(): Promise<boolean> {
   }
 }
 
+export interface AudioEnhancementSettings {
+  removeNoise: boolean
+  voiceClarity: boolean
+  /** 0..250% linear volume multiplier */
+  volumePct: number
+  isMuted: boolean
+}
+
+export const DEFAULT_AUDIO_ENHANCEMENT: AudioEnhancementSettings = {
+  removeNoise: false,
+  voiceClarity: false,
+  volumePct: 100,
+  isMuted: false
+}
+
+export interface AudioDspChainNodes {
+  ctx: AudioContext
+  highpass: BiquadFilterNode
+  lowpass: BiquadFilterNode
+  presence: BiquadFilterNode
+  compressor: DynamicsCompressorNode
+  gain: GainNode
+}
+
+export function applyAudioDspSettings(
+  nodes: AudioDspChainNodes,
+  settings: AudioEnhancementSettings
+): void {
+  const now = nodes.ctx.currentTime
+  nodes.highpass.frequency.setTargetAtTime(settings.removeNoise ? 95 : 10, now, 0.02)
+  nodes.lowpass.frequency.setTargetAtTime(settings.removeNoise ? 7800 : 20_000, now, 0.02)
+  nodes.presence.gain.setTargetAtTime(settings.voiceClarity ? 3.5 : 0, now, 0.02)
+  nodes.compressor.threshold.setTargetAtTime(
+    settings.voiceClarity ? -20 : settings.removeNoise ? -28 : -2,
+    now,
+    0.02
+  )
+  nodes.compressor.ratio.setTargetAtTime(
+    settings.voiceClarity ? 3.5 : settings.removeNoise ? 2.2 : 1,
+    now,
+    0.02
+  )
+  const targetGain = settings.isMuted ? 0 : Math.max(0, Math.min(2.5, settings.volumePct / 100))
+  nodes.gain.gain.setTargetAtTime(targetGain, now, 0.015)
+}
+
+export function createAudioDspChain(
+  video: HTMLVideoElement,
+  settings: AudioEnhancementSettings,
+  destination?: AudioNode
+): AudioDspChainNodes | null {
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!AudioCtx) return null
+  try {
+    const ctx = new AudioCtx()
+    const source = ctx.createMediaElementSource(video)
+
+    const highpass = ctx.createBiquadFilter()
+    highpass.type = 'highpass'
+    highpass.frequency.value = settings.removeNoise ? 95 : 10
+
+    const lowpass = ctx.createBiquadFilter()
+    lowpass.type = 'lowpass'
+    lowpass.frequency.value = settings.removeNoise ? 7800 : 20_000
+
+    const presence = ctx.createBiquadFilter()
+    presence.type = 'peaking'
+    presence.frequency.value = 3200
+    presence.Q.value = 1.2
+    presence.gain.value = settings.voiceClarity ? 3.5 : 0
+
+    const compressor = ctx.createDynamicsCompressor()
+    compressor.threshold.value = settings.voiceClarity ? -20 : settings.removeNoise ? -28 : -2
+    compressor.ratio.value = settings.voiceClarity ? 3.5 : settings.removeNoise ? 2.2 : 1
+    compressor.attack.value = 0.008
+    compressor.release.value = 0.12
+
+    const gain = ctx.createGain()
+    gain.gain.value = settings.isMuted ? 0 : Math.max(0, Math.min(2.5, settings.volumePct / 100))
+
+    source
+      .connect(highpass)
+      .connect(lowpass)
+      .connect(presence)
+      .connect(compressor)
+      .connect(gain)
+      .connect(destination ?? ctx.destination)
+
+    return { ctx, highpass, lowpass, presence, compressor, gain }
+  } catch {
+    return null
+  }
+}
+
 export interface ShortExportParams {
   sourceUrl: string
   draftSessionId?: string
   config: ShortStudioConfig
+  audioEnhancement?: AudioEnhancementSettings
   useFfmpegFastPath: boolean
   onProgress?: (percent: number, stage: string) => void
   signal?: AbortSignal
@@ -413,7 +510,18 @@ function buildShortFilename(ext: 'mp4' | 'webm'): string {
  * 2. Universal Canvas 1080x1920 + AudioContext renderer (full gradient, rounded card, hook title).
  */
 export async function exportShortVideo(params: ShortExportParams): Promise<ShortExportResult> {
-  const { sourceUrl, draftSessionId, config, useFfmpegFastPath, onProgress, signal } = params
+  const {
+    sourceUrl,
+    draftSessionId,
+    config,
+    audioEnhancement = DEFAULT_AUDIO_ENHANCEMENT,
+    useFfmpegFastPath,
+    onProgress,
+    signal
+  } = params
+  const effectiveVolumeGain = audioEnhancement.isMuted
+    ? 0
+    : Math.max(0, Math.min(2.5, audioEnhancement.volumePct / 100))
 
   // Fast Path: Rust FFmpeg MP4 export for disk-backed recordings without custom Canvas hook text
   if (
@@ -442,7 +550,10 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
         zoom: config.zoom,
         focusX: config.focusX,
         focusY: config.focusY,
-        bgHex: backdrop.solidHex
+        bgHex: backdrop.solidHex,
+        removeNoise: audioEnhancement.removeNoise,
+        voiceClarity: audioEnhancement.voiceClarity,
+        volumeGain: effectiveVolumeGain
       }
     })
     onProgress?.(100, 'Export complete')
@@ -509,8 +620,45 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     if (AudioCtx) {
       audioCtx = new AudioCtx()
       const srcNode = audioCtx.createMediaElementSource(video)
+      const highpass = audioCtx.createBiquadFilter()
+      highpass.type = 'highpass'
+      highpass.frequency.value = audioEnhancement.removeNoise ? 95 : 10
+
+      const lowpass = audioCtx.createBiquadFilter()
+      lowpass.type = 'lowpass'
+      lowpass.frequency.value = audioEnhancement.removeNoise ? 7800 : 20_000
+
+      const presence = audioCtx.createBiquadFilter()
+      presence.type = 'peaking'
+      presence.frequency.value = 3200
+      presence.Q.value = 1.2
+      presence.gain.value = audioEnhancement.voiceClarity ? 3.5 : 0
+
+      const compressor = audioCtx.createDynamicsCompressor()
+      compressor.threshold.value = audioEnhancement.voiceClarity
+        ? -20
+        : audioEnhancement.removeNoise
+          ? -28
+          : -2
+      compressor.ratio.value = audioEnhancement.voiceClarity
+        ? 3.5
+        : audioEnhancement.removeNoise
+          ? 2.2
+          : 1
+      compressor.attack.value = 0.008
+      compressor.release.value = 0.12
+
+      const gain = audioCtx.createGain()
+      gain.gain.value = effectiveVolumeGain
+
       const dest = audioCtx.createMediaStreamDestination()
-      srcNode.connect(dest)
+      srcNode
+        .connect(highpass)
+        .connect(lowpass)
+        .connect(presence)
+        .connect(compressor)
+        .connect(gain)
+        .connect(dest)
       const audioTrack = dest.stream.getAudioTracks()[0]
       if (audioTrack) tracks.push(audioTrack)
     }

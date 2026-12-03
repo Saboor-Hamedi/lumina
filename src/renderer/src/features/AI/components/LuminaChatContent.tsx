@@ -98,10 +98,14 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
         .slice(0, 120)
         .map((t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
+      // Never match '@' inside email addresses (e.g. user@gmail.com) via negative lookbehind
       if (titles.length > 0) {
-        return new RegExp(`(@\\[[^\\]]+\\]|@(?:${titles.join('|')}|[a-zA-Z0-9_\\-./]+))`, 'gi')
+        return new RegExp(
+          `((?<![a-zA-Z0-9._%+-])@\\[[^\\]]+\\]|(?<![a-zA-Z0-9._%+-])@(?:${titles.join('|')}|[a-zA-Z0-9_\\-./]+))`,
+          'gi'
+        )
       }
-      return /(@\[[^\]]+\]|@[a-zA-Z0-9_\-./]+)/g
+      return /((?<![a-zA-Z0-9._%+-])@\[[^\]]+\]|(?<![a-zA-Z0-9._%+-])@[a-zA-Z0-9_\-./]+)/g
     }, [notes, folders, brainDocs])
 
     const [showSessions, setShowSessions] = useState<boolean>(false)

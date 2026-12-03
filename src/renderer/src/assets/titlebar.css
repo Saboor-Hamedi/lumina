@@ -85,29 +85,50 @@
 }
 
 .title-center {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  position: static;
+  transform: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(200px, 28vw, 300px);
-  max-width: calc(100% - 340px);
+  flex: 1 1 auto;
   min-width: 0;
-  padding: 0;
+  padding: 0 8px;
   overflow: hidden;
   pointer-events: none;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 860px) {
+  .title-left {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .title-bar.is-mac .title-left {
+    padding-left: 68px;
+  }
+
+  .titlebar-sidebar-toggle-btn {
+    width: 32px !important;
+  }
+
   .title-center {
-    position: static;
-    transform: none;
-    flex: 1;
-    width: auto;
-    max-width: none;
     padding: 0 6px;
+  }
+
+  .unified-search-bar {
+    padding: 0 7px;
+    gap: 5px;
+  }
+
+  .control-btn {
+    width: 32px;
+  }
+}
+
+@media (max-width: 680px) {
+  .search-shortcuts-wrap {
+    display: none;
   }
 }
 
@@ -122,6 +143,7 @@
   border-radius: 7px;
   height: 24px;
   width: 100%;
+  max-width: 280px;
   min-width: 0;
   padding: 0 9px;
   cursor: pointer;
@@ -240,7 +262,7 @@
 }
 
 .control-btn {
-  width: 38px;
+  width: 32px;
   height: 100%;
   flex-shrink: 0;
   display: flex;
@@ -337,20 +359,30 @@
   100% { transform: scale(1); opacity: 1; }
 }
 
+.title-bar.is-mac .title-right {
+  padding-right: 2px;
+}
+
 /* TitleBar Profile & Accent Trigger Button */
 .accent-titlebar-container {
   position: relative;
   display: flex;
   align-items: center;
   height: 100%;
+  flex: 0 0 auto;
   flex-shrink: 0;
+  margin-left: 0;
+  margin-right: 0;
   -webkit-app-region: no-drag;
 }
 
 .accent-titlebar-btn {
-  width: 32px;
+  width: 26px;
+  min-width: 26px;
   height: 100%;
+  flex: 0 0 26px;
   flex-shrink: 0;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -367,7 +399,10 @@
 
 .accent-titlebar-avatar-wrap {
   width: 22px;
+  min-width: 22px;
   height: 22px;
+  min-height: 22px;
+  flex: 0 0 22px;
   flex-shrink: 0;
   border-radius: 50%;
   border: 1.5px solid var(--accent-color);
@@ -404,10 +439,5 @@
 }
 
 .titlebar-controls-divider {
-  width: 1px;
-  height: 14px;
-  margin: 0 4px;
-  background: var(--border-color);
-  flex-shrink: 0;
-  -webkit-app-region: no-drag;
+  display: none;
 }

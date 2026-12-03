@@ -728,4 +728,143 @@
   margin-left: 0;
 }
 
+/* Cinema-Grade Two-Row Timelapse Deck */
+.graph-timelapse-deck {
+  pointer-events: auto;
+  width: 460px;
+  max-width: calc(100vw - 48px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-panel, #141418) 92%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  color: var(--text-main);
+}
+
+.graph-timelapse-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 18px;
+}
+
+.graph-timelapse-feed {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1;
+}
+
+.graph-timelapse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.graph-timelapse-dot.is-live {
+  background: var(--text-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--text-accent) 75%, transparent);
+}
+
+.graph-timelapse-born-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+
+.graph-timelapse-born-btn:hover {
+  color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.graph-timelapse-idle-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-timelapse-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.graph-timelapse-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.graph-timelapse-primary-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: none;
+  background: var(--text-accent);
+  color: #ffffff;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.graph-timelapse-primary-play:hover {
+  filter: brightness(1.1);
+}
+
+.graph-timelapse-primary-play:active {
+  transform: scale(0.95);
+}
+
+.graph-timelapse-speed-btn {
+  height: 22px;
+  min-width: 36px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  background: color-mix(in srgb, var(--text-main) 5%, transparent);
+  color: var(--text-main);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.graph-timelapse-speed-btn:hover {
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--text-accent) 42%, transparent);
+}
+
+.graph-hud-play-btn.is-active {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+}
+
 

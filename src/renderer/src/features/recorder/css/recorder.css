@@ -4,16 +4,37 @@
 
 .lumina-recorder-dock {
   position: fixed;
-  bottom: 20px;
+  bottom: 18px;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 0, 0);
   z-index: 9500;
   max-height: calc(100vh - 56px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
+  will-change: transform;
+}
+
+.lumina-recorder-dock.is-dragging {
+  user-select: none;
+}
+
+.lumina-recorder-draggable {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.lumina-recorder-dock.is-dragging .lumina-recorder-draggable {
+  cursor: grabbing;
+}
+
+.lumina-recorder-grip {
+  color: var(--text-muted);
+  opacity: 0.65;
+  flex-shrink: 0;
 }
 
 .lumina-recorder-panel,
@@ -24,21 +45,21 @@
   overflow-y: auto;
   background: color-mix(in srgb, var(--bg-panel) 96%, transparent);
   border: 1px solid var(--border-dim);
-  border-radius: 14px;
+  border-radius: 13px;
   box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.34),
-    0 2px 10px rgba(0, 0, 0, 0.2);
+    0 12px 32px rgba(0, 0, 0, 0.34),
+    0 2px 8px rgba(0, 0, 0, 0.2);
   color: var(--text-main);
-  animation: recorderSlideUp 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lumina-recorder-panel {
-  width: 344px;
-  max-width: calc(100vw - 32px);
-  padding: 14px;
+  width: 288px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
 }
 
 .lumina-recorder-header {
@@ -94,19 +115,19 @@
 .lumina-recorder-options {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 6px;
 }
 
 .lumina-recorder-chip {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 10px;
-  border-radius: 9px;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
   border: 1px solid var(--border-dim);
   background: color-mix(in srgb, var(--bg-app) 55%, transparent);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
@@ -162,13 +183,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 36px;
-  border-radius: 10px;
+  gap: 7px;
+  height: 32px;
+  border-radius: 9px;
   border: none;
   background: #ef4444;
   color: #ffffff;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
   transition: filter 120ms ease, transform 120ms ease;
@@ -566,7 +587,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.24);
+  background: transparent;
   padding: 12px 16px;
 }
 
@@ -576,10 +597,12 @@
   max-height: calc(100vh - 56px);
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--bg-panel);
-  border: 1px solid var(--border-dim);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  border: 1px solid color-mix(in srgb, var(--border-dim) 88%, var(--text-main) 7%);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.12);
   color: var(--text-main);
   overflow: hidden;
   animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -952,6 +975,58 @@
   padding: 0;
 }
 
+.lumina-shorts-audio-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-app) 58%, var(--bg-panel));
+  border: 1px solid var(--border-dim);
+}
+
+.lumina-shorts-audio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.lumina-shorts-audio-pill:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--text-accent) 45%, transparent);
+}
+
+.lumina-shorts-audio-pill.is-active {
+  border-color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-shorts-audio-vol {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lumina-shorts-audio-vol input[type='range'] {
+  width: 62px;
+  accent-color: var(--text-accent);
+  cursor: pointer;
+}
+
 .lumina-shorts-footer {
   margin-top: auto;
   padding-top: 8px;
@@ -1024,4 +1099,173 @@
     width: auto;
     height: calc(100vh - 132px);
   }
+}
+
+/* ============================================================================
+ * Custom Recording Review Modal (In-Modal Player + Audio Enhancement Strip)
+ * ============================================================================ */
+
+.lumina-review-modal {
+  width: 640px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 56px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--bg-panel);
+  border: 1px solid color-mix(in srgb, var(--border-dim) 88%, var(--text-main) 7%);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+  color: var(--text-main);
+  overflow: hidden;
+  animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.lumina-review-player {
+  display: flex;
+  flex-direction: column;
+  margin: -14px -14px 0 -14px;
+  border-radius: 0;
+  overflow: hidden;
+  border: none;
+  border-bottom: 1px solid var(--border-dim);
+  background: #07080d;
+}
+
+.lumina-review-video {
+  width: 100%;
+  height: auto;
+  max-height: min(420px, calc(100vh - 220px));
+  min-height: 150px;
+  object-fit: contain;
+  background: #07080d;
+  cursor: pointer;
+  display: block;
+}
+
+.lumina-review-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: color-mix(in srgb, var(--bg-panel) 94%, #000000);
+  border-top: 1px solid var(--border-dim);
+}
+
+.lumina-review-time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  min-width: 34px;
+}
+
+.lumina-review-scrubber {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  accent-color: var(--text-accent);
+  cursor: pointer;
+}
+
+.lumina-review-speed-btn {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.lumina-review-speed-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.lumina-review-audio-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-app) 62%, transparent);
+  border: 1px solid var(--border-dim);
+}
+
+.lumina-review-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.lumina-review-pill:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--text-accent) 50%, transparent);
+}
+
+.lumina-review-pill.is-active {
+  border-color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-review-volume {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lumina-review-volume input[type='range'] {
+  width: 86px;
+  accent-color: var(--text-accent);
+  cursor: pointer;
+}
+
+.lumina-review-vol-pct {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  min-width: 34px;
+  text-align: right;
+}
+
+.lumina-review-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-dim);
+}
+
+.lumina-review-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }

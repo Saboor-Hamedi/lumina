@@ -1222,7 +1222,25 @@ export function initTauriBridge(): void {
     getUnreadEmailCount,
     listEmailLabels,
     pickEmailAttachments,
-    showEmailNotification
+    showEmailNotification,
+
+    // Model Context Protocol (MCP Client & Server)
+    mcpGetConfig: () => invoke<any>('mcp_get_config'),
+    mcpSaveConfig: (config: any) => invoke<any>('mcp_save_config', { config }),
+    mcpListServers: () => invoke<any[]>('mcp_list_servers'),
+    mcpConnectServer: (serverId: string) => invoke<any>('mcp_connect_server', { serverId }),
+    mcpDisconnectServer: (serverId: string) => invoke<boolean>('mcp_disconnect_server', { serverId }),
+    mcpCallTool: (serverId: string, toolName: string, args: Record<string, any>) =>
+      invoke<any>('mcp_call_tool', { serverId, toolName, arguments: args }),
+    mcpGetServerSnippet: (readOnly?: boolean) =>
+      invoke<any>('mcp_get_server_snippet', { readOnly: readOnly ?? null }),
+    mcpListHostApps: () => invoke<any[]>('mcp_list_host_apps'),
+    mcpInstallHostApp: (appId: string, readOnly?: boolean) =>
+      invoke<any>('mcp_install_host_app', { appId, readOnly: readOnly ?? null }),
+    mcpUninstallHostApp: (appId: string) =>
+      invoke<any>('mcp_uninstall_host_app', { appId }),
+    mcpOpenHostAppDir: (appId: string) =>
+      invoke<boolean>('mcp_open_host_app_dir', { appId })
   }
 
   ;(window as any).api = tauriApi

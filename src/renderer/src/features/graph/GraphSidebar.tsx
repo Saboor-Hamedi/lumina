@@ -44,6 +44,8 @@ export interface GraphSidebarProps {
   onTogglePulses?: (enable: boolean) => void
   isTimeTravelOpen?: boolean
   onToggleTimeTravel?: (open: boolean) => void
+  spotlightFilter?: 'all' | 'hubs' | 'orphans'
+  onChangeSpotlightFilter?: (filter: 'all' | 'hubs' | 'orphans') => void
 }
 
 const GraphSidebar: React.FC<GraphSidebarProps> = ({
@@ -68,7 +70,9 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   enablePulses = true,
   onTogglePulses,
   isTimeTravelOpen = false,
-  onToggleTimeTravel
+  onToggleTimeTravel,
+  spotlightFilter = 'all',
+  onChangeSpotlightFilter
 }) => {
   const toggleHandler = onToggleExpand || onClose
   const { settings, updateSetting } = useSettingsStore()
@@ -333,7 +337,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         {(onChangeLayoutMode || onChangeColorMode) && (
           <div className="nexus-card-section">
             <div className="nexus-section-title">View &amp; Intelligence</div>
-            {onChangeLayoutMode && !is3DMode && (
+            {onChangeLayoutMode && (
               <div className="nexus-mode-group">
                 <span className="nexus-mode-label">Layout</span>
                 <div className="nexus-chip-grid">
@@ -350,6 +354,29 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                       type="button"
                       className={`nexus-mode-chip ${layoutMode === id ? 'active' : ''}`}
                       onClick={() => onChangeLayoutMode(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {onChangeSpotlightFilter && (
+              <div className="nexus-mode-group">
+                <span className="nexus-mode-label">Spotlight</span>
+                <div className="nexus-chip-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {(
+                    [
+                      ['all', 'All'],
+                      ['hubs', 'Hubs'],
+                      ['orphans', 'Orphans']
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`nexus-mode-chip ${spotlightFilter === id ? 'active' : ''}`}
+                      onClick={() => onChangeSpotlightFilter(id)}
                     >
                       {label}
                     </button>

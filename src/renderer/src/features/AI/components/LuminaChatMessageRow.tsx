@@ -7,6 +7,7 @@ import {
 } from './LuminaUserMessageActions'
 import { ThinkingIndicator } from './LuminaThinkingIndicator'
 import { LuminaEntityMention, getEntityIconForTarget } from './LuminaEntityMention'
+import { resolveWorkspaceEntity } from '../services/entityResolver'
 import { useAIStore } from '../tools/lumina'
 import type { ChatMessage } from '../types/ai.types'
 import '../css/chatMentions.css'
@@ -150,8 +151,16 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
                       >
                         {parts.map((part, pIdx) => {
                           if (part.startsWith('@') && part.length > 1) {
+                            // Never turn an email domain (e.g. user@gmail.com) into a mention chip
+                            const prevPart = pIdx > 0 ? parts[pIdx - 1] : ''
+                            if (/[a-zA-Z0-9._%+-]$/.test(prevPart)) {
+                              return part
+                            }
+
                             let rawTarget = part.slice(1)
-                            if (rawTarget.startsWith('[') && rawTarget.endsWith(']')) {
+                            const isExplicitBracketed =
+                              rawTarget.startsWith('[') && rawTarget.endsWith(']')
+                            if (isExplicitBracketed) {
                               rawTarget = rawTarget.slice(1, -1)
                             }
                             const punctMatch = rawTarget.match(/[.,!?:;)]+$/)
@@ -159,6 +168,20 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
                             const cleanTarget = trailingPunc
                               ? rawTarget.slice(0, -trailingPunc.length).trim()
                               : rawTarget.trim()
+
+                            if (!cleanTarget) return part
+
+                            // For unbracketed @tokens, only render a file/folder chip if it actually
+                            // resolves to a workspace entity (keeps @gmail.com, @handles, etc. plain)
+                            if (!isExplicitBracketed) {
+                              const resolved = resolveWorkspaceEntity(cleanTarget, undefined, {
+                                strictMatch: true
+                              })
+                              if (!resolved.exists || resolved.type === 'external') {
+                                return part
+                              }
+                            }
+
                             const displayName = cleanTarget.split(/[/\\]/).pop() || cleanTarget
 
                             return (
@@ -166,7 +189,7 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
                                 <LuminaEntityMention
                                   target={cleanTarget}
                                   label={displayName}
-                                  prefixAt={true}
+                                  prefixAt={false}
                                 />
                                 {trailingPunc}
                               </React.Fragment>

@@ -50,6 +50,14 @@ window.addEventListener(
   { passive: false }
 )
 
+// Suppress default Tauri/WebView browser context menu (Reload / Inspect / Back) across
+// Windows, macOS, and Linux while preserving all custom Lumina right-click menus.
+document.addEventListener('contextmenu', (e: MouseEvent) => {
+  if (!e.defaultPrevented) {
+    e.preventDefault()
+  }
+})
+
 window.addEventListener('keydown', (e: KeyboardEvent) => {
   if ((e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'i') || e.key === 'F12') {
     window.api?.openDevTools?.()

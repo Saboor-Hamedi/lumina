@@ -17,22 +17,25 @@
   background: var(--bg-surface, var(--bg-app));
   overflow: hidden;
   box-sizing: border-box;
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Without Backdrop, match the Editor island surface & elevation identically */
+/* Without Backdrop, preserve the exact Modern UI island gap, radius, and surface elevation */
+.lumina-backdrop-stage:not(.is-active) {
+  background: var(--bg-shell, var(--bg-app));
+}
+
 .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock {
   border: 1px solid var(--border-color, var(--border-dim));
-  border-top: none;
-  border-bottom: none;
+  border-radius: 8px;
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.08),
     inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
 }
 
 .lumina-isolated-dock.is-open {
-  min-width: 300px;
-  max-width: 640px;
+  min-width: 240px;
+  max-width: 50vw;
 }
 
 .lumina-isolated-dock.is-collapsed {
@@ -92,25 +95,25 @@
   border-radius: 0 !important;
 }
 
-/* Backdrop active: tight transparent wallpaper gap between the two frames */
+/* Backdrop active: clean transparent wallpaper gap between the two frames */
 .lumina-backdrop-stage.is-active .lumina-dock-resizer.open,
 .lumina-backdrop-stage.is-active .lumina-dock-resizer.closed {
-  width: 4px !important;
-  flex: 0 0 4px !important;
+  width: 6px !important;
+  flex: 0 0 6px !important;
   background: transparent !important;
 }
 
-/* Backdrop inactive: tight gap when open, 1px divider when collapsed */
-.lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open {
-  width: 4px !important;
-  flex: 0 0 4px !important;
+/* Backdrop inactive: preserve the exact same 6px Modern UI gap between Lumina and Editor */
+.lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open,
+.lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.closed {
+  width: 6px !important;
+  flex: 0 0 6px !important;
   background: var(--bg-shell, var(--bg-app)) !important;
 }
 
-.lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.closed {
-  width: 1px !important;
-  flex: 0 0 1px !important;
-  background: var(--border-dim, rgba(255, 255, 255, 0.08)) !important;
+.lumina-dock-resizer.closed {
+  pointer-events: auto !important;
+  cursor: ew-resize !important;
 }
 
 .lumina-dock-resizer.is-resizing::after {

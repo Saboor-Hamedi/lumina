@@ -739,6 +739,17 @@ pub struct ShortExportRequest {
     pub focus_y: f64,
     /// Hex color like "#121024" for studio-frame background
     pub bg_hex: String,
+    #[serde(default)]
+    pub remove_noise: bool,
+    #[serde(default)]
+    pub voice_clarity: bool,
+    /// Linear gain multiplier (e.g. 1.0 = 100%, 2.0 = 200%)
+    #[serde(default = "default_volume_gain")]
+    pub volume_gain: f64,
+}
+
+fn default_volume_gain() -> f64 {
+    1.0
 }
 
 fn new_silent_command(bin: &str) -> Command {
@@ -841,35 +852,56 @@ pub async fn export_short_with_ffmpeg(
             }
         };
 
-        let output = new_silent_command("ffmpeg")
-            .args([
-                "-y",
-                "-ss",
-                &format!("{start:.3}"),
-                "-i",
-                &input_path.to_string_lossy(),
-                "-t",
-                &format!("{duration:.3}"),
-                "-vf",
-                &vf,
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "20",
-                "-pix_fmt",
-                "yuv420p",
-                "-r",
-                "30",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "160k",
-                "-movflags",
-                "+faststart",
-                &target_path.to_string_lossy(),
-            ])
+        let mut audio_filters: Vec<String> = Vec::new();
+        if request.remove_noise {
+            audio_filters.push("highpass=f=95".to_string());
+            audio_filters.push("afftdn=nf=-25".to_string());
+        }
+        if request.voice_clarity {
+            audio_filters.push("equalizer=f=3200:t=q:w=1.2:g=3.5".to_string());
+            audio_filters.push("acompressor=threshold=-18dB:ratio=3:attack=8:release=120".to_string());
+        }
+        let gain = request.volume_gain.clamp(0.0, 2.5);
+        if (gain - 1.0).abs() > 0.01 {
+            audio_filters.push(format!("volume={gain:.3}"));
+        }
+
+        let mut cmd = new_silent_command("ffmpeg");
+        cmd.args([
+            "-y",
+            "-ss",
+            &format!("{start:.3}"),
+            "-i",
+            &input_path.to_string_lossy(),
+            "-t",
+            &format!("{duration:.3}"),
+            "-vf",
+            &vf,
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "20",
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            "30",
+        ]);
+        if !audio_filters.is_empty() {
+            cmd.args(["-af", &audio_filters.join(",")]);
+        }
+        cmd.args([
+            "-c:a",
+            "aac",
+            "-b:a",
+            "160k",
+            "-movflags",
+            "+faststart",
+        ]);
+        cmd.arg(&target_path);
+
+        let output = cmd
             .output()
             .map_err(|e| format!("Failed to launch ffmpeg: {e}"))?;
 
@@ -891,6 +923,102 @@ pub async fn export_short_with_ffmpeg(
     })
     .await
     .map_err(|e| format!("FFmpeg export task failed: {e}"))?
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnhancedAudioExportRequest {
+    pub draft_session_id: String,
+    pub target_path: String,
+    pub remove_noise: bool,
+    pub voice_clarity: bool,
+    /// Linear gain multiplier (e.g. 1.0 = 100%, 2.0 = 200%)
+    pub volume_gain: f64,
+}
+
+#[tauri::command]
+pub async fn export_enhanced_recording(
+    app: tauri::AppHandle,
+    request: EnhancedAudioExportRequest,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let clean_id = sanitize_session_id(&request.draft_session_id)?;
+        let dir = recordings_dir(&app)?;
+        let meta = read_meta(&draft_meta_path(&dir, &clean_id))?;
+        let input_path = PathBuf::from(&meta.file_path);
+
+        if !input_path.exists() {
+            return Err("Recording draft file does not exist on disk.".to_string());
+        }
+
+        let target_path = PathBuf::from(&request.target_path);
+        if let Some(parent) = target_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                fs::create_dir_all(parent)
+                    .map_err(|e| format!("Failed to create target directory: {e}"))?;
+            }
+        }
+
+        let mut filters: Vec<String> = Vec::new();
+        if request.remove_noise {
+            filters.push("highpass=f=95".to_string());
+            filters.push("afftdn=nf=-25".to_string());
+        }
+        if request.voice_clarity {
+            filters.push("equalizer=f=3200:t=q:w=1.2:g=3.5".to_string());
+            filters.push("acompressor=threshold=-18dB:ratio=3:attack=8:release=120".to_string());
+        }
+        let gain = request.volume_gain.clamp(0.0, 2.5);
+        if (gain - 1.0).abs() > 0.01 {
+            filters.push(format!("volume={gain:.3}"));
+        }
+
+        let is_mp4 = target_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("mp4"))
+            .unwrap_or(false);
+
+        let mut cmd = new_silent_command("ffmpeg");
+        cmd.args(["-y", "-i", &input_path.to_string_lossy()]);
+        // Lossless video stream copy when container matches; re-encode audio only with DSP chain
+        if is_mp4 && extension_for_mime(&meta.mime_type) != "mp4" {
+            cmd.args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]);
+        } else {
+            cmd.args(["-c:v", "copy"]);
+        }
+        if !filters.is_empty() {
+            cmd.args(["-af", &filters.join(",")]);
+        }
+        if is_mp4 {
+            cmd.args(["-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart"]);
+        } else {
+            cmd.args(["-c:a", "libopus", "-b:a", "128k"]);
+        }
+        cmd.arg(&target_path);
+
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Failed to launch ffmpeg for audio enhancement: {e}"))?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let tail: String = stderr
+                .lines()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<Vec<_>>()
+                .join(" | ");
+            return Err(format!("Audio enhancement export failed: {tail}"));
+        }
+
+        Ok(target_path.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| format!("Audio enhancement task failed: {e}"))?
 }
 
 // ============================================================================

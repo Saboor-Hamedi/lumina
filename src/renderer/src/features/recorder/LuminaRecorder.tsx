@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  Download,
-  HardDrive,
+  GripHorizontal,
   Image as ImageIcon,
   Keyboard,
   Mic,
   MicOff,
   Pause,
   Play,
-  RotateCcw,
   ShieldCheck,
   Smartphone,
   Square,
@@ -25,14 +23,17 @@ import {
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useEscapeKeyHandler } from '../../core/shortcuts/useKeyboardShortcuts'
 import { KeystrokeOverlay } from './KeystrokeOverlay'
+import { RecordingReviewModal } from './RecordingReviewModal'
 import { ShortsStudioModal, type ShortsStudioSource } from './ShortsStudioModal'
+import {
+  DEFAULT_AUDIO_ENHANCEMENT,
+  type AudioEnhancementSettings
+} from './utils/shortsStudio'
 import {
   LuminaRecorderEngine,
   discardRecordingDraft,
   listRecoverableDrafts,
-  loadDraftAsClip,
-  saveRecordedClipWithPicker,
-  type SaveProgressInfo
+  loadDraftAsClip
 } from './utils/recorderEngine'
 import { TOGGLE_RECORDER_EVENT, useRecorderStore } from './utils/recorderStore'
 import {
@@ -48,6 +49,8 @@ const QUALITY_OPTIONS: readonly { value: RecorderQuality; label: string }[] = [
   { value: '1440p', label: '1440p' },
   { value: 'source', label: 'Native' }
 ]
+
+const TITLEBAR_SAFE_TOP = 44
 
 function dispatchToast(
   message: string,
@@ -98,13 +101,26 @@ export const LuminaRecorder: React.FC = () => {
   const setError = useRecorderStore((s) => s.setError)
 
   const engineRef = useRef<LuminaRecorderEngine | null>(null)
+  const dockRef = useRef<HTMLDivElement | null>(null)
   const videoFileInputRef = useRef<HTMLInputElement | null>(null)
   const shortsOwnsUrlRef = useRef<boolean>(false)
+  const dragStateRef = useRef<{
+    startX: number
+    startY: number
+    origX: number
+    origY: number
+    halfW: number
+    height: number
+  } | null>(null)
+
+  const [dockOffset, setDockOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const [isDraggingDock, setIsDraggingDock] = useState<boolean>(false)
   const [countdownVal, setCountdownVal] = useState<number>(0)
   const [audioLevel, setAudioLevel] = useState<number>(0)
   const [processingPercent, setProcessingPercent] = useState<number>(0)
-  const [saveProgress, setSaveProgress] = useState<SaveProgressInfo | null>(null)
   const [clipSaved, setClipSaved] = useState<boolean>(false)
+  const [audioEnhancement, setAudioEnhancement] =
+    useState<AudioEnhancementSettings>(DEFAULT_AUDIO_ENHANCEMENT)
   const [recoveringId, setRecoveringId] = useState<string | null>(null)
   const [shortsSource, setShortsSource] = useState<ShortsStudioSource | null>(null)
   const rawBackdrop = useSettingsStore((s) => s.settings?.appBackdrop)
@@ -130,10 +146,61 @@ export const LuminaRecorder: React.FC = () => {
     if (!file) return
     const url = URL.createObjectURL(file)
     shortsOwnsUrlRef.current = true
+    setAudioEnhancement(DEFAULT_AUDIO_ENHANCEMENT)
     setShortsSource({
       url,
       filename: file.name
     })
+  }
+
+  // Smooth, viewport-clamped dragging for the floating recorder dock & live bar
+  const handleDockPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    // Ignore clicks on interactive buttons inside the header/bar
+    if ((e.target as HTMLElement).closest('button, input')) return
+    const dockEl = dockRef.current
+    if (!dockEl) return
+    e.preventDefault()
+    const rect = dockEl.getBoundingClientRect()
+    dragStateRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: dockOffset.x,
+      origY: dockOffset.y,
+      halfW: rect.width / 2,
+      height: rect.height
+    }
+    setIsDraggingDock(true)
+
+    const onMove = (ev: PointerEvent) => {
+      const drag = dragStateRef.current
+      if (!drag) return
+      const vw = window.innerWidth
+      const vh = window.innerHeight
+      const rawX = drag.origX + (ev.clientX - drag.startX)
+      const rawY = drag.origY + (ev.clientY - drag.startY)
+
+      // Base dock is centered horizontally (left: 50%) and 18px above bottom
+      const maxOffsetX = Math.max(0, vw / 2 - drag.halfW - 8)
+      const minOffsetY = -(vh - drag.height - 18 - TITLEBAR_SAFE_TOP)
+      const maxOffsetY = 10
+
+      setDockOffset({
+        x: Math.max(-maxOffsetX, Math.min(maxOffsetX, rawX)),
+        y: Math.max(Math.min(minOffsetY, 0), Math.min(maxOffsetY, rawY))
+      })
+    }
+
+    const onUp = () => {
+      dragStateRef.current = null
+      setIsDraggingDock(false)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+
+    window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
   }
 
   const setStudioBackdropOverride = useCallback((mode: StudioBackdropOverride) => {
@@ -259,6 +326,7 @@ export const LuminaRecorder: React.FC = () => {
     if (status === 'selecting' || status === 'countdown') return
     setError(null)
     setClipSaved(false)
+    setAudioEnhancement(DEFAULT_AUDIO_ENHANCEMENT)
     if (lastClip?.draftSessionId) {
       void discardRecordingDraft(lastClip.draftSessionId)
       removeRecoverableDraft(lastClip.draftSessionId)
@@ -391,27 +459,24 @@ export const LuminaRecorder: React.FC = () => {
       }
       setLastClip(null)
       setClipSaved(false)
+      setAudioEnhancement(DEFAULT_AUDIO_ENHANCEMENT)
       if (closePanel) setOpen(false)
     },
     [clipSaved, lastClip?.draftSessionId, removeRecoverableDraft, setLastClip, setOpen]
   )
 
-  // LIFO Escape handling: cancels countdown or closes recorder modal without exiting Zen Mode
+  // LIFO Escape handling: cancels countdown or closes recorder dock without exiting Zen Mode
   useEscapeKeyHandler(() => {
     if (status === 'countdown') {
       cancelPreparedCapture()
       return true
     }
-    if (isOpen && !isLive && status !== 'selecting' && status !== 'saving') {
-      if (lastClip) {
-        dismissCurrentClip(true)
-      } else {
-        setOpen(false)
-      }
+    if (isOpen && !isLive && !lastClip && status !== 'selecting' && status !== 'saving') {
+      setOpen(false)
       return true
     }
     return false
-  }, status === 'countdown' || (isOpen && !isLive && status !== 'selecting' && status !== 'saving'))
+  }, status === 'countdown' || (isOpen && !isLive && !lastClip && status !== 'selecting' && status !== 'saving'))
 
   const handleTogglePause = () => {
     const engine = engineRef.current
@@ -429,31 +494,6 @@ export const LuminaRecorder: React.FC = () => {
     const nextMuted = !isMicMuted
     setMicMuted(nextMuted)
     engineRef.current?.setMicMuted(nextMuted)
-  }
-
-  const handleSaveClip = async () => {
-    if (!lastClip || saveProgress) return
-    setError(null)
-    setSaveProgress({ percent: 0, writtenBytes: 0, totalBytes: lastClip.sizeBytes })
-    try {
-      const result = await saveRecordedClipWithPicker(lastClip, (info) => {
-        setSaveProgress(info)
-      })
-      if (result.status === 'saved') {
-        setClipSaved(true)
-        if (lastClip.draftSessionId) {
-          void discardRecordingDraft(lastClip.draftSessionId)
-          removeRecoverableDraft(lastClip.draftSessionId)
-        }
-        dispatchToast(`Saved recording to ${result.path}`, 'success', 4500)
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to save recording.'
-      setError(msg)
-      dispatchToast(msg, 'error', 5000)
-    } finally {
-      setSaveProgress(null)
-    }
   }
 
   const handleRecoverDraft = async (draft: RecordingDraftMeta) => {
@@ -476,20 +516,10 @@ export const LuminaRecorder: React.FC = () => {
     removeRecoverableDraft(sessionId)
   }
 
-  // Fallback seekbar guard if a browser codec still reports Infinity duration
-  const handlePreviewMetadata = (e: React.SyntheticEvent<HTMLVideoElement>) => {
-    const video = e.currentTarget
-    if (video.duration === Infinity || Number.isNaN(video.duration)) {
-      const restore = () => {
-        video.removeEventListener('timeupdate', restore)
-        video.currentTime = 0
-      }
-      video.addEventListener('timeupdate', restore)
-      video.currentTime = 1e101
-    }
-  }
-
-  const showDock = (isOpen || isLive || status === 'saving') && status !== 'countdown'
+  const showDock =
+    (isOpen || isLive || status === 'saving') &&
+    status !== 'countdown' &&
+    !(lastClip && !isLive && status !== 'saving')
 
   return (
     <>
@@ -509,7 +539,14 @@ export const LuminaRecorder: React.FC = () => {
       )}
 
       {showDock && (
-        <div className="lumina-recorder-dock" data-testid="lumina-recorder">
+        <div
+          ref={dockRef}
+          className={`lumina-recorder-dock${isDraggingDock ? ' is-dragging' : ''}`}
+          style={{
+            transform: `translate3d(calc(-50% + ${dockOffset.x}px), ${dockOffset.y}px, 0)`
+          }}
+          data-testid="lumina-recorder"
+        >
           {status === 'saving' ? (
             <div
               className="lumina-recorder-panel"
@@ -519,8 +556,8 @@ export const LuminaRecorder: React.FC = () => {
             >
               <div className="lumina-recorder-header">
                 <div className="lumina-recorder-title">
-                  <Video size={15} />
-                  <span>Finalizing Recording…</span>
+                  <Video size={14} />
+                  <span>Finalizing…</span>
                 </div>
                 <span className="lumina-recorder-progress-pct">{processingPercent}%</span>
               </div>
@@ -530,12 +567,17 @@ export const LuminaRecorder: React.FC = () => {
                   style={{ width: `${Math.max(8, processingPercent)}%` }}
                 />
               </div>
-              <p className="lumina-recorder-confirm-text">
-                Flushing disk stream and indexing video duration for smooth seeking.
-              </p>
             </div>
           ) : isLive ? (
-            <div className="lumina-recorder-live-bar" role="region" aria-label="Recording controls">
+            <div
+              className="lumina-recorder-live-bar lumina-recorder-draggable"
+              role="region"
+              aria-label="Recording controls"
+              onPointerDown={handleDockPointerDown}
+              onDoubleClick={() => setDockOffset({ x: 0, y: 0 })}
+              title="Drag to move · Double-click to center"
+            >
+              <GripHorizontal size={13} className="lumina-recorder-grip" aria-hidden="true" />
               <span
                 className={`lumina-recorder-dot${status === 'paused' ? ' is-paused' : ''}`}
                 aria-hidden="true"
@@ -566,7 +608,7 @@ export const LuminaRecorder: React.FC = () => {
                   title={isMicMuted ? 'Unmute microphone' : 'Mute microphone'}
                   aria-label={isMicMuted ? 'Unmute microphone' : 'Mute microphone'}
                 >
-                  {isMicMuted ? <MicOff size={15} /> : <Mic size={15} />}
+                  {isMicMuted ? <MicOff size={14} /> : <Mic size={14} />}
                 </button>
               )}
 
@@ -577,7 +619,7 @@ export const LuminaRecorder: React.FC = () => {
                 title={status === 'paused' ? 'Resume recording' : 'Pause recording'}
                 aria-label={status === 'paused' ? 'Resume recording' : 'Pause recording'}
               >
-                {status === 'paused' ? <Play size={15} /> : <Pause size={15} />}
+                {status === 'paused' ? <Play size={14} /> : <Pause size={14} />}
               </button>
 
               <button
@@ -586,137 +628,22 @@ export const LuminaRecorder: React.FC = () => {
                 onClick={() => void stopRecording()}
                 aria-label="Stop recording"
               >
-                <Square size={12} fill="currentColor" />
+                <Square size={11} fill="currentColor" />
                 <span>Stop</span>
               </button>
             </div>
-          ) : lastClip ? (
-            <div className="lumina-recorder-preview" role="region" aria-label="Recording preview">
-              <div className="lumina-recorder-header">
-                <div className="lumina-recorder-title">
-                  <Video size={15} />
-                  <span>{lastClip.recovered ? 'Recovered Recording' : 'Recording Complete'}</span>
-                  {lastClip.draftSessionId && (
-                    <span className="lumina-recorder-badge" title="Streamed live to disk">
-                      Crash-safe
-                    </span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="lumina-recorder-icon-btn"
-                  onClick={() => dismissCurrentClip(true)}
-                  aria-label="Close recorder"
-                >
-                  <X size={15} />
-                </button>
-              </div>
-
-              {lastClip.url ? (
-                <video
-                  className="lumina-recorder-video"
-                  src={lastClip.url}
-                  controls
-                  preload="metadata"
-                  onLoadedMetadata={handlePreviewMetadata}
-                />
-              ) : (
-                <div className="lumina-recorder-disk-placeholder">
-                  <HardDrive size={20} />
-                  <div>
-                    <strong>Saved to Disk Draft</strong>
-                    <p>
-                      Large recording ({formatBytes(lastClip.sizeBytes)}) is stored safely on disk
-                      to keep memory low. Click Save Video to export instantly.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="lumina-recorder-preview-meta">
-                <span>{lastClip.filename}</span>
-                <span>
-                  {formatDuration(lastClip.durationMs)} · {formatBytes(lastClip.sizeBytes)}
-                </span>
-              </div>
-
-              {error && <div className="lumina-recorder-error">{error}</div>}
-
-              {saveProgress && (
-                <div
-                  className="lumina-recorder-save-progress"
-                  data-testid="lumina-recorder-save-progress"
-                >
-                  <div className="lumina-recorder-preview-meta">
-                    <span>Saving video…</span>
-                    <span>
-                      {saveProgress.percent}% · {formatBytes(saveProgress.writtenBytes)} /{' '}
-                      {formatBytes(saveProgress.totalBytes)}
-                    </span>
-                  </div>
-                  <div className="lumina-recorder-progress-track">
-                    <div
-                      className="lumina-recorder-progress-fill"
-                      style={{ width: `${Math.max(4, saveProgress.percent)}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="lumina-recorder-preview-actions">
-                <button
-                  type="button"
-                  className="lumina-recorder-save-btn"
-                  onClick={() => void handleSaveClip()}
-                  disabled={Boolean(saveProgress)}
-                >
-                  <Download size={14} />
-                  <span>
-                    {saveProgress
-                      ? `Saving ${saveProgress.percent}%…`
-                      : clipSaved
-                        ? 'Save Another Copy…'
-                        : 'Save Video…'}
-                  </span>
-                </button>
-                {lastClip.url && (
-                  <button
-                    type="button"
-                    className="lumina-recorder-secondary-btn"
-                    onClick={() => {
-                      shortsOwnsUrlRef.current = false
-                      setShortsSource({
-                        url: lastClip.url!,
-                        filename: lastClip.filename,
-                        durationMs: lastClip.durationMs,
-                        draftSessionId: lastClip.draftSessionId
-                      })
-                    }}
-                    disabled={Boolean(saveProgress)}
-                    title="Convert to 9:16 Vertical Short for TikTok / YouTube Shorts"
-                  >
-                    <Smartphone size={13} />
-                    <span>9:16 Short</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="lumina-recorder-secondary-btn"
-                  onClick={() => dismissCurrentClip(false)}
-                  disabled={Boolean(saveProgress)}
-                >
-                  <RotateCcw size={13} />
-                  <span>New</span>
-                </button>
-              </div>
-            </div>
           ) : (
             <div className="lumina-recorder-panel" role="region" aria-label="Lumina Studio Recorder">
-              <div className="lumina-recorder-header">
+              <div
+                className="lumina-recorder-header lumina-recorder-draggable"
+                onPointerDown={handleDockPointerDown}
+                onDoubleClick={() => setDockOffset({ x: 0, y: 0 })}
+                title="Drag to move · Double-click to center"
+              >
                 <div className="lumina-recorder-title">
-                  <Video size={15} />
+                  <GripHorizontal size={13} className="lumina-recorder-grip" aria-hidden="true" />
+                  <Video size={14} />
                   <span>Lumina Recorder</span>
-                  <span className="lumina-recorder-badge">Studio</span>
                 </div>
                 <div className="lumina-shorts-header-actions">
                   <button
@@ -727,7 +654,7 @@ export const LuminaRecorder: React.FC = () => {
                     title="Open saved video in 9:16 Shorts Studio"
                     aria-label="Open saved video in Shorts Studio"
                   >
-                    <Smartphone size={14} />
+                    <Smartphone size={13} />
                   </button>
                   <button
                     type="button"
@@ -735,7 +662,7 @@ export const LuminaRecorder: React.FC = () => {
                     onClick={() => setOpen(false)}
                     aria-label="Close recorder"
                   >
-                    <X size={15} />
+                    <X size={14} />
                   </button>
                 </div>
               </div>
@@ -748,7 +675,7 @@ export const LuminaRecorder: React.FC = () => {
                   data-testid="lumina-recorder-recovery"
                 >
                   <div className="lumina-recorder-recovery-info">
-                    <ShieldCheck size={15} />
+                    <ShieldCheck size={14} />
                     <div>
                       <strong>Unsaved recording recovered</strong>
                       <span>
@@ -761,7 +688,7 @@ export const LuminaRecorder: React.FC = () => {
                     <button
                       type="button"
                       className="lumina-recorder-save-btn"
-                      style={{ height: '28px', fontSize: '11.5px' }}
+                      style={{ height: '26px', fontSize: '11px', padding: '0 8px' }}
                       onClick={() => void handleRecoverDraft(recoverableDrafts[0])}
                       disabled={Boolean(recoveringId)}
                     >
@@ -774,7 +701,7 @@ export const LuminaRecorder: React.FC = () => {
                       title="Discard recovered draft"
                       aria-label="Discard recovered draft"
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={13} />
                     </button>
                   </div>
                 </div>
@@ -787,7 +714,7 @@ export const LuminaRecorder: React.FC = () => {
                   onClick={() => patchOptions({ includeMic: !options.includeMic })}
                   aria-pressed={options.includeMic}
                 >
-                  {options.includeMic ? <Mic size={14} /> : <MicOff size={14} />}
+                  {options.includeMic ? <Mic size={13} /> : <MicOff size={13} />}
                   <span>Voice Mic</span>
                 </button>
 
@@ -799,7 +726,7 @@ export const LuminaRecorder: React.FC = () => {
                   }
                   aria-pressed={options.includeSystemAudio}
                 >
-                  <Volume2 size={14} />
+                  <Volume2 size={13} />
                   <span>App Audio</span>
                 </button>
 
@@ -809,8 +736,8 @@ export const LuminaRecorder: React.FC = () => {
                   onClick={() => patchOptions({ studioBackdrop: !options.studioBackdrop })}
                   aria-pressed={options.studioBackdrop}
                 >
-                  <ImageIcon size={14} />
-                  <span>Backdrop Frame</span>
+                  <ImageIcon size={13} />
+                  <span>Backdrop</span>
                 </button>
 
                 <button
@@ -819,13 +746,13 @@ export const LuminaRecorder: React.FC = () => {
                   onClick={() => patchOptions({ showKeystrokes: !options.showKeystrokes })}
                   aria-pressed={options.showKeystrokes}
                 >
-                  <Keyboard size={14} />
+                  <Keyboard size={13} />
                   <span>Keystrokes</span>
                 </button>
               </div>
 
               <div className="lumina-recorder-quality-row">
-                <span>Video Quality</span>
+                <span>Quality</span>
                 <div
                   className="lumina-recorder-quality-pills"
                   role="group"
@@ -850,8 +777,8 @@ export const LuminaRecorder: React.FC = () => {
                 onClick={() => void handleStartClick()}
                 disabled={status === 'selecting'}
               >
-                <Video size={15} />
-                <span>{status === 'selecting' ? 'Choose Window to Record…' : 'Start Recording'}</span>
+                <Video size={14} />
+                <span>{status === 'selecting' ? 'Choose Window…' : 'Start Recording'}</span>
               </button>
 
               <input
@@ -867,9 +794,41 @@ export const LuminaRecorder: React.FC = () => {
         </div>
       )}
 
+      {/* Custom Recording Review Modal (stays inside modal, never forces fullscreen) */}
+      {lastClip && !isLive && status !== 'saving' && !shortsSource && (
+        <RecordingReviewModal
+          clip={lastClip}
+          clipSaved={clipSaved}
+          audioEnhancement={audioEnhancement}
+          onChangeAudioEnhancement={setAudioEnhancement}
+          onSaved={(path) => {
+            setClipSaved(true)
+            if (lastClip.draftSessionId) {
+              void discardRecordingDraft(lastClip.draftSessionId)
+              removeRecoverableDraft(lastClip.draftSessionId)
+            }
+            dispatchToast(`Saved recording to ${path}`, 'success', 4500)
+          }}
+          onOpenShorts={() => {
+            if (!lastClip.url) return
+            shortsOwnsUrlRef.current = false
+            setShortsSource({
+              url: lastClip.url,
+              filename: lastClip.filename,
+              durationMs: lastClip.durationMs,
+              draftSessionId: lastClip.draftSessionId
+            })
+          }}
+          onNewRecording={() => dismissCurrentClip(false)}
+          onClose={() => dismissCurrentClip(true)}
+        />
+      )}
+
       {shortsSource && (
         <ShortsStudioModal
           source={shortsSource}
+          audioEnhancement={audioEnhancement}
+          onChangeAudioEnhancement={setAudioEnhancement}
           onClose={closeShortsStudio}
           onExported={(path, engine) => {
             dispatchToast(

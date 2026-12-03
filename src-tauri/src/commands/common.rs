@@ -33,7 +33,7 @@ pub(super) fn now_epoch_ms() -> u64 {
         .unwrap_or(0)
 }
 
-pub(super) fn write_string_atomic(path: &Path, content: &str) -> std::io::Result<()> {
+pub(crate) fn write_string_atomic(path: &Path, content: &str) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
@@ -47,7 +47,7 @@ pub(super) fn write_string_atomic(path: &Path, content: &str) -> std::io::Result
     fs::write(path, content)
 }
 
-pub(super) async fn run_blocking<T, F>(f: F) -> Result<T, String>
+pub(crate) async fn run_blocking<T, F>(f: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce() -> Result<T, String> + Send + 'static,
@@ -130,7 +130,7 @@ pub fn start_workspace_watcher(app: AppHandle) {
 // Paths & Config Helpers
 // ──────────────────────────────────────────────────────────────────────────────
 
-pub(super) fn get_app_data_dir() -> PathBuf {
+pub(crate) fn get_app_data_dir() -> PathBuf {
     if let Ok(appdata) = std::env::var("APPDATA") {
         let p = PathBuf::from(appdata).join("lumina");
         let _ = fs::create_dir_all(&p);

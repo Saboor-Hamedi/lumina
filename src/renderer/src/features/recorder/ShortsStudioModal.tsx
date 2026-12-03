@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AudioLines,
   Download,
   Eye,
   EyeOff,
@@ -10,16 +11,24 @@ import {
   RotateCcw,
   Scissors,
   Smartphone,
+  Volume2,
+  VolumeX,
+  Wind,
   X
 } from 'lucide-react'
 import { useEscapeKeyHandler } from '../../core/shortcuts/useKeyboardShortcuts'
 import { formatDuration } from './utils/recorderTypes'
 import {
+  DEFAULT_AUDIO_ENHANCEMENT,
   DEFAULT_SHORT_CONFIG,
   SHORTS_BACKDROPS,
+  applyAudioDspSettings,
   checkFfmpegAvailable,
+  createAudioDspChain,
   exportShortVideo,
   renderShortFrame,
+  type AudioDspChainNodes,
+  type AudioEnhancementSettings,
   type ShortStudioConfig
 } from './utils/shortsStudio'
 
@@ -32,6 +41,8 @@ export interface ShortsStudioSource {
 
 export interface ShortsStudioModalProps {
   source: ShortsStudioSource
+  audioEnhancement?: AudioEnhancementSettings
+  onChangeAudioEnhancement?: (next: AudioEnhancementSettings) => void
   onClose: () => void
   onExported?: (path: string, engine: 'ffmpeg' | 'canvas') => void
 }
@@ -61,6 +72,8 @@ function activePresetFor(config: ShortStudioConfig): SmartPresetId {
 
 export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   source,
+  audioEnhancement,
+  onChangeAudioEnhancement,
   onClose,
   onExported
 }) => {
@@ -77,12 +90,27 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
     startSec: 0,
     endSec: Math.min(60, Math.max(1, initialDurSec))
   }))
+  const [localAudio, setLocalAudio] = useState<AudioEnhancementSettings>(DEFAULT_AUDIO_ENHANCEMENT)
+  const audio = audioEnhancement ?? localAudio
+
+  const patchAudio = useCallback(
+    (patch: Partial<AudioEnhancementSettings>) => {
+      const next: AudioEnhancementSettings = { ...audio, ...patch }
+      if (onChangeAudioEnhancement) {
+        onChangeAudioEnhancement(next)
+      } else {
+        setLocalAudio(next)
+      }
+    },
+    [audio, onChangeAudioEnhancement]
+  )
 
   const [exporting, setExporting] = useState<{ percent: number; stage: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showTitleInput, setShowTitleInput] = useState<boolean>(false)
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const audioNodesRef = useRef<AudioDspChainNodes | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
   const configRef = useRef<ShortStudioConfig>(config)
@@ -91,6 +119,19 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   const abortRef = useRef<AbortController | null>(null)
 
   configRef.current = config
+
+  const ensureAudioChain = useCallback(() => {
+    if (audioNodesRef.current || !videoRef.current) return audioNodesRef.current
+    const nodes = createAudioDspChain(videoRef.current, audio)
+    audioNodesRef.current = nodes
+    return nodes
+  }, [audio])
+
+  useEffect(() => {
+    const nodes = audioNodesRef.current
+    if (!nodes) return
+    applyAudioDspSettings(nodes, audio)
+  }, [audio])
 
   useEffect(() => {
     let cancelled = false
@@ -138,6 +179,10 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   useEffect(() => {
     return () => {
       abortRef.current?.abort()
+      if (audioNodesRef.current) {
+        audioNodesRef.current.ctx.close().catch(() => {})
+        audioNodesRef.current = null
+      }
     }
   }, [])
 
@@ -168,6 +213,10 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   const handleTogglePlay = () => {
     const video = videoRef.current
     if (!video) return
+    const nodes = ensureAudioChain()
+    if (nodes && nodes.ctx.state === 'suspended') {
+      void nodes.ctx.resume()
+    }
     if (isPlaying) {
       video.pause()
       setIsPlaying(false)
@@ -313,6 +362,7 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
         sourceUrl: source.url,
         draftSessionId: source.draftSessionId,
         config,
+        audioEnhancement: audio,
         useFfmpegFastPath: ffmpegReady,
         signal: controller.signal,
         onProgress: (percent, stage) => {
@@ -618,6 +668,73 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
                     trimDragRef.current = 'end'
                   }}
                 />
+              </div>
+            </div>
+
+            {/* Compact Studio Audio Polish Strip (synced with Review modal) */}
+            <div className="lumina-shorts-audio-bar">
+              <button
+                type="button"
+                className={`lumina-shorts-audio-pill${audio.removeNoise ? ' is-active' : ''}`}
+                onClick={() => {
+                  ensureAudioChain()
+                  patchAudio({ removeNoise: !audio.removeNoise })
+                }}
+                aria-pressed={audio.removeNoise}
+                title="Remove background hum and hiss"
+              >
+                <Wind size={12} />
+                <span>Noise</span>
+              </button>
+
+              <button
+                type="button"
+                className={`lumina-shorts-audio-pill${audio.voiceClarity ? ' is-active' : ''}`}
+                onClick={() => {
+                  ensureAudioChain()
+                  patchAudio({ voiceClarity: !audio.voiceClarity })
+                }}
+                aria-pressed={audio.voiceClarity}
+                title="Boost vocal clarity"
+              >
+                <AudioLines size={12} />
+                <span>Clarity</span>
+              </button>
+
+              <div className="lumina-shorts-audio-vol">
+                <button
+                  type="button"
+                  className="lumina-recorder-icon-btn"
+                  style={{ width: 22, height: 22 }}
+                  onClick={() => {
+                    ensureAudioChain()
+                    patchAudio({ isMuted: !audio.isMuted })
+                  }}
+                  aria-label={audio.isMuted ? 'Unmute audio' : 'Mute audio'}
+                >
+                  {audio.isMuted || audio.volumePct === 0 ? (
+                    <VolumeX size={13} />
+                  ) : (
+                    <Volume2 size={13} />
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={250}
+                  step={5}
+                  value={audio.isMuted ? 0 : audio.volumePct}
+                  onChange={(e) => {
+                    ensureAudioChain()
+                    const next = parseInt(e.target.value, 10)
+                    patchAudio({ isMuted: next === 0, volumePct: next })
+                  }}
+                  aria-label="Short volume boost"
+                  title="Volume boost (0%–250%)"
+                />
+                <span className="lumina-review-vol-pct">
+                  {audio.isMuted ? '0%' : `${audio.volumePct}%`}
+                </span>
               </div>
             </div>
 

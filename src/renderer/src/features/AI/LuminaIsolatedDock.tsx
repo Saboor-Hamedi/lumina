@@ -3,8 +3,9 @@ import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from '
 import {
   useLuminaDockStore,
   LUMINA_DOCK_MIN_WIDTH,
-  LUMINA_DOCK_MAX_WIDTH,
   LUMINA_DOCK_DEFAULT_WIDTH,
+  LUMINA_DOCK_CLOSE_THRESHOLD,
+  resolveMaxLuminaDockWidth,
   type LuminaDockSide
 } from './store/luminaDockStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
@@ -24,25 +25,30 @@ const COLLAPSED_RAIL_WIDTH = 38
 
 export const LuminaIsolatedDock: React.FC = () => {
   const isOpen = useLuminaDockStore((s) => s.isOpen)
+  const storeWidth = useLuminaDockStore((s) => s.width)
   const open = useLuminaDockStore((s) => s.open)
   const close = useLuminaDockStore((s) => s.close)
   const setSide = useLuminaDockStore((s) => s.setSide)
   const setWidth = useLuminaDockStore((s) => s.setWidth)
+  const syncWidthFromSettings = useLuminaDockStore((s) => s.syncWidthFromSettings)
 
   const side: LuminaDockSide = useSettingsStore((s) =>
     s.settings.luminaDockSide === 'left' ? 'left' : 'right'
   )
-  const savedWidth = useSettingsStore((s) => {
-    const w = s.settings.luminaDockWidth
-    return typeof w === 'number' && Number.isFinite(w)
-      ? Math.max(LUMINA_DOCK_MIN_WIDTH, Math.min(LUMINA_DOCK_MAX_WIDTH, w))
-      : LUMINA_DOCK_DEFAULT_WIDTH
-  })
+  const persistedSettingWidth = useSettingsStore((s) => s.settings.luminaDockWidth)
 
-  // Live width during resize drag so settings.json is written once on release
+  // Hydrate initial width once settings load from disk (ignored while actively resizing)
+  useEffect(() => {
+    if (typeof persistedSettingWidth === 'number') {
+      syncWidthFromSettings(persistedSettingWidth)
+    }
+  }, [persistedSettingWidth, syncWidthFromSettings])
+
+  // Live width during mouse drag; keyboard resize updates `storeWidth` synchronously with zero bounce
   const [liveWidth, setLiveWidth] = useState<number | null>(null)
-  const expandedWidth = liveWidth ?? savedWidth
-  const currentWidth = isOpen ? expandedWidth : COLLAPSED_RAIL_WIDTH
+  const expandedWidth = liveWidth ?? storeWidth
+  const currentWidth =
+    liveWidth !== null ? liveWidth : isOpen ? expandedWidth : COLLAPSED_RAIL_WIDTH
 
   // Smooth drag-and-drop between Left and Right edges with a real layout placeholder
   const [isDragging, setIsDragging] = useState(false)
@@ -143,14 +149,14 @@ export const LuminaIsolatedDock: React.FC = () => {
     }
   }, [isDragging, side, setSide])
 
-  // Resizing inner edge when expanded
+  // Resizing inner edge: supports drag-to-resize, drag-to-close, AND drag-to-open from collapsed rail
   const handleResizePointerDown = useCallback(
     (e: React.PointerEvent) => {
-      if (e.button !== 0 || !isOpen) return
+      if (e.button !== 0) return
       e.preventDefault()
       e.stopPropagation()
       resizeStartXRef.current = e.clientX
-      resizeStartWidthRef.current = expandedWidth
+      resizeStartWidthRef.current = isOpen ? expandedWidth : COLLAPSED_RAIL_WIDTH
       setIsResizing(true)
     },
     [isOpen, expandedWidth]
@@ -158,22 +164,47 @@ export const LuminaIsolatedDock: React.FC = () => {
 
   useEffect(() => {
     if (!isResizing) return
-    let latestWidth = resizeStartWidthRef.current
+    const startedOpen = isOpen
+    let latestRawWidth = resizeStartWidthRef.current
 
     const onMove = (e: PointerEvent) => {
       const dx = e.clientX - resizeStartXRef.current
-      const nextWidth =
+      const maxW = resolveMaxLuminaDockWidth()
+      const rawNext =
         side === 'right' ? resizeStartWidthRef.current - dx : resizeStartWidthRef.current + dx
-      latestWidth = Math.round(
-        Math.max(LUMINA_DOCK_MIN_WIDTH, Math.min(LUMINA_DOCK_MAX_WIDTH, nextWidth))
+      latestRawWidth = rawNext
+
+      // Allow visual curtain collapse all the way down to the rail width while dragging
+      const visualWidth = Math.round(
+        Math.max(COLLAPSED_RAIL_WIDTH, Math.min(maxW, rawNext))
       )
-      setLiveWidth(latestWidth)
+      setLiveWidth(visualWidth)
     }
 
     const onUp = () => {
       setIsResizing(false)
       setLiveWidth(null)
-      setWidth(latestWidth)
+      const maxW = resolveMaxLuminaDockWidth()
+
+      if (startedOpen) {
+        if (latestRawWidth < LUMINA_DOCK_CLOSE_THRESHOLD) {
+          close()
+        } else {
+          const finalW = Math.round(
+            Math.max(LUMINA_DOCK_MIN_WIDTH, Math.min(maxW, latestRawWidth))
+          )
+          setWidth(finalW)
+        }
+      } else {
+        // Dragged outward from collapsed rail -> open smoothly
+        if (latestRawWidth >= 110) {
+          const finalW = Math.round(
+            Math.max(LUMINA_DOCK_MIN_WIDTH, Math.min(maxW, latestRawWidth))
+          )
+          setWidth(finalW)
+          open()
+        }
+      }
     }
 
     document.body.style.cursor = 'ew-resize'
@@ -188,7 +219,7 @@ export const LuminaIsolatedDock: React.FC = () => {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [isResizing, side, setWidth])
+  }, [isResizing, isOpen, side, setWidth, close, open])
 
   // Listen for live voice background search results from standalone Live Voice window
   useEffect(() => {

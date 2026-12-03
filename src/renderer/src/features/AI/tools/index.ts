@@ -29,6 +29,7 @@ import {
 } from './createDemoWebsite'
 import { draftEmailTool } from './draftEmail'
 import { getLocalAccessTools } from '../../localAccess'
+import { getMcpTools } from '../../MCP'
 import { saveMemoryTool, updateMemoryTool, forgetMemoryTool } from '../../../core/ai/memory'
 
 export {
@@ -58,6 +59,7 @@ export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = fal
     createDemoWebsite: createDemoWebsiteTool,
     draftEmail: draftEmailTool,
     ...getLocalAccessTools(),
+    ...getMcpTools(),
     readFile: getReadFileTool(blockReadFile),
     checkFile: checkFileTool,
     grepWorkspace: grepWorkspaceTool,
@@ -104,6 +106,7 @@ export const getMemoryTools = (): Record<string, any> => {
     createDemoWebsite: createDemoWebsiteTool,
     draftEmail: draftEmailTool,
     ...getLocalAccessTools(),
+    ...getMcpTools(),
     saveMemory: saveMemoryTool,
     updateMemory: updateMemoryTool,
     forgetMemory: forgetMemoryTool,

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react'
-import { Folder, Palette, Film, Keyboard, Sparkles, Brain, SlidersHorizontal, RefreshCw, Sliders, Bell, Search, X } from 'lucide-react'
+import { Folder, Palette, Film, Keyboard, Sparkles, Brain, Plug, SlidersHorizontal, RefreshCw, Sliders, Bell, Search, X } from 'lucide-react'
 import type { SettingTabsProps, SettingsTabId } from './types'
 
 export interface TabItem {
@@ -20,6 +20,7 @@ export const SETTINGS_TABS: TabItem[] = [
   { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, keywords: ['keybinding', 'hotkey', 'keyboard', 'ctrl', 'cmd', 'alt', 'switch workspace'], dividerAfter: true },
   { id: 'assistant', label: 'AI Assistant', icon: Sparkles, keywords: ['deepseek', 'openai', 'anthropic', 'claude', 'ollama', 'api key', 'model', 'voice', 'quick send', 'provider'] },
   { id: 'memory', label: 'AI Memory', icon: Brain, keywords: ['profile', 'facts', 'preferences', 'identity', 'remember'] },
+  { id: 'mcp', label: 'Apps', icon: Plug, keywords: ['apps', 'service', 'mcp', 'model context protocol', 'tools', 'server', 'client', 'claude desktop', 'cursor', 'antigravity', 'windsurf', 'stdio', 'http'] },
   { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal, keywords: ['graph', 'startup', 'devtools', 'developer', 'reset', 'spotlight', 'global shortcut'] },
   { id: 'notifications', label: 'Notifications', icon: Bell, keywords: ['toast', 'alert', 'save', 'auto-save', 'autosave', 'position', 'duration', 'top', 'bottom'] },
   { id: 'meta', label: 'Meta', icon: Sliders, keywords: ['metadata', 'cover', 'inline', 'header', 'properties'] },

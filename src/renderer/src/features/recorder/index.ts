@@ -1,5 +1,6 @@
 export { LuminaRecorder } from './LuminaRecorder'
 export { KeystrokeOverlay, type KeystrokeOverlayProps } from './KeystrokeOverlay'
+export { RecordingReviewModal, type RecordingReviewModalProps } from './RecordingReviewModal'
 export { ShortsStudioModal, type ShortsStudioModalProps, type ShortsStudioSource } from './ShortsStudioModal'
 export { TOGGLE_RECORDER_EVENT, useRecorderStore } from './utils/recorderStore'
 export {

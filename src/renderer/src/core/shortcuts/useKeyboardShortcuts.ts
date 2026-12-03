@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { KeyboardShortcutHandlers, ShortcutMap } from './types'
 import { DEFAULT_SHORTCUTS, buildShortcutGroups, SHORTCUT_DISPLAY_GROUPS } from './defaultShortcuts'
 import { useSettingsStore } from '../store/SettingStore'
+import { useLuminaDockStore } from '../../features/AI/store/luminaDockStore'
 
 export { buildShortcutGroups, SHORTCUT_DISPLAY_GROUPS }
 
@@ -285,21 +286,18 @@ export function matchesShortcut(e: KeyboardEvent, shortcutStr: string): boolean 
 
   for (const part of parts) {
     const p = part.toLowerCase()
-    if (p === 'ctrl' || p === 'control' || p === 'cntl' || p === 'ctl') reqCtrl = true
-    else if (p === 'shift') reqShift = true
+    if (p === 'ctrl' || p === 'control' || p === 'cntl' || p === 'ctl' || p === 'cmd' || p === 'command') {
+      reqCtrl = true
+    } else if (p === 'shift') reqShift = true
     else if (p === 'alt' || p === 'option') reqAlt = true
-    else if (p === 'win' || p === 'cmd' || p === 'meta' || p === 'command' || p === 'super') reqMeta = true
+    else if (p === 'win' || p === 'meta' || p === 'super') reqMeta = true
     else reqKey = part
   }
 
-  // Platform-aware modifier mapping.
-  // On macOS the primary command key is Command (meta), which our shortcut
-  // strings call "Ctrl"; the physical Control key is represented as "Win".
-  // On Windows/Linux "Ctrl" is physical Control and "Win" is the meta key.
-  // Keeping Ctrl and Meta distinct means a meta combo such as "Win + Shift + ."
-  // can never be mistaken for the Ctrl shortcut "Ctrl + Shift + ." (and back),
-  // which previously made one action shadow the other.
-  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent)
+  // Platform-aware modifier mapping:
+  // On macOS, primary modifier ("Ctrl" / "Cmd") maps to Command (metaKey) and "Win" maps to Control (ctrlKey).
+  // On Windows & Linux, primary modifier maps to Control (ctrlKey) and "Win"/"Super" maps to Meta (metaKey).
+  const isMac = isMacPlatform()
   const wantsCtrlKey = isMac ? reqMeta : reqCtrl
   const wantsMetaKey = isMac ? reqCtrl : reqMeta
 
@@ -457,9 +455,6 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
   // Dynamic Keydown shortcuts listener
   useEffect(() => {
     const handleOtherKeys = (e: KeyboardEvent): void => {
-      // Prevent keyboard auto-repeat from triggering actions repeatedly
-      if (e.repeat) return
-
       // Never trigger any shortcut if user is currently recording a new shortcut
       if (
         (window as any).__isRecordingShortcut ||
@@ -471,6 +466,24 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
 
       const userShortcuts = useSettingsStore.getState().settings.shortcuts || {}
       const getKey = (id: string): string => getActiveShortcutKey(id, userShortcuts)
+
+      // Smooth hold-to-resize / open / close Lumina Panel (default: Shift + Alt + Left / Right; Shift + Option on macOS)
+      const isResizeLeft = matchesShortcut(e, getKey('resizeLuminaLeft'))
+      const isResizeRight = !isResizeLeft && matchesShortcut(e, getKey('resizeLuminaRight'))
+      if (isResizeLeft || isResizeRight) {
+        const handled = useLuminaDockStore
+          .getState()
+          .nudgeWidth(isResizeLeft ? 'left' : 'right')
+        if (handled) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+          return
+        }
+      }
+
+      // Prevent keyboard auto-repeat from triggering other actions repeatedly
+      if (e.repeat) return
 
       // When focus is inside the terminal, pass through all typing and keys to the shell,
       // only intercepting the toggleTerminal shortcut (Ctrl + J) so the user can close the dock.
@@ -543,10 +556,11 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
-      // Quick Search (Palette)
+      // Quick Search (Palette — Ctrl+P on Windows/Linux, Cmd+P on macOS)
       if (matchesShortcut(e, getKey('quickSearch')) && shortcutsRef.current.onTogglePalette) {
         e.preventDefault()
         e.stopPropagation()
+        e.stopImmediatePropagation()
         shortcutsRef.current.onTogglePalette()
         return
       }
@@ -569,11 +583,19 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
-      // Command Mode Palette (Ctrl+Shift+P)
-      const commandModeKey = userShortcuts['commandPalette'] || userShortcuts['commandMode'] || 'Ctrl + Shift + P'
-      if (matchesShortcut(e, commandModeKey)) {
+      // Command Mode Palette (Ctrl+Shift+P on Windows/Linux, Cmd+Shift+P on macOS)
+      // Only intercept on the shortcut owner that actually provides a command-palette handler,
+      // and stopImmediatePropagation so CommandPalette's input onKeyDown never double-toggles.
+      const commandModeKey =
+        userShortcuts['commandPalette'] || userShortcuts['commandMode'] || 'Ctrl + Shift + P'
+      const hasCommandPaletteHandler = Boolean(
+        shortcutsRef.current.onTogglePaletteCommandMode ||
+          shortcutsRef.current.onToggleCommandPalette
+      )
+      if (hasCommandPaletteHandler && matchesShortcut(e, commandModeKey)) {
         e.preventDefault()
         e.stopPropagation()
+        e.stopImmediatePropagation()
         if (shortcutsRef.current.onTogglePaletteCommandMode) {
           shortcutsRef.current.onTogglePaletteCommandMode()
         } else if (shortcutsRef.current.onToggleCommandPalette) {

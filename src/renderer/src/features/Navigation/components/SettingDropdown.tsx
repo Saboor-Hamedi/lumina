@@ -339,6 +339,7 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
     >
       {/* ── Unified Profile header ── */}
       <Profile
+        showVersion={false}
         onActionComplete={onClose}
         style={{ border: 'none', background: 'transparent', height: '32px' }}
       />
@@ -424,16 +425,19 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
               Backup format
             </span>
             <div
+              role="tablist"
+              aria-label="Backup format"
               style={{
                 display: 'inline-flex',
-                backgroundColor: 'var(--bg-primary, rgba(0, 0, 0, 0.25))',
-                padding: '2px',
-                borderRadius: '5px',
-                gap: '2px'
+                alignItems: 'center',
+                gap: '4px',
+                borderBottom: '1px solid var(--border-dim)'
               }}
             >
               <button
                 type="button"
+                role="tab"
+                aria-selected={backupMode === 'zip'}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleSetBackupMode('zip')
@@ -443,15 +447,19 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px',
-                  padding: '2px 7px',
+                  padding: '4px 8px 5px',
+                  marginBottom: '-1px',
                   fontSize: '11px',
-                  fontWeight: backupMode === 'zip' ? 500 : 400,
-                  borderRadius: '4px',
+                  fontWeight: backupMode === 'zip' ? 600 : 500,
                   border: 'none',
+                  borderBottom:
+                    backupMode === 'zip'
+                      ? '2px solid var(--text-accent)'
+                      : '2px solid transparent',
                   cursor: 'pointer',
-                  backgroundColor: backupMode === 'zip' ? 'var(--bg-panel-hover, rgba(255,255,255,0.1))' : 'transparent',
-                  color: backupMode === 'zip' ? 'var(--text-main, #f8fafc)' : 'var(--text-faint, #64748b)',
-                  transition: 'all 0.15s ease'
+                  backgroundColor: 'transparent',
+                  color: backupMode === 'zip' ? 'var(--text-main)' : 'var(--text-muted)',
+                  transition: 'color 0.15s ease, border-color 0.15s ease'
                 }}
               >
                 <FileArchive size={11} />
@@ -459,6 +467,8 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={backupMode === 'folder'}
                 onClick={(e) => {
                   e.stopPropagation()
                   handleSetBackupMode('folder')
@@ -468,15 +478,19 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '4px',
-                  padding: '2px 7px',
+                  padding: '4px 8px 5px',
+                  marginBottom: '-1px',
                   fontSize: '11px',
-                  fontWeight: backupMode === 'folder' ? 500 : 400,
-                  borderRadius: '4px',
+                  fontWeight: backupMode === 'folder' ? 600 : 500,
                   border: 'none',
+                  borderBottom:
+                    backupMode === 'folder'
+                      ? '2px solid var(--text-accent)'
+                      : '2px solid transparent',
                   cursor: 'pointer',
-                  backgroundColor: backupMode === 'folder' ? 'var(--bg-panel-hover, rgba(255,255,255,0.1))' : 'transparent',
-                  color: backupMode === 'folder' ? 'var(--text-main, #f8fafc)' : 'var(--text-faint, #64748b)',
-                  transition: 'all 0.15s ease'
+                  backgroundColor: 'transparent',
+                  color: backupMode === 'folder' ? 'var(--text-main)' : 'var(--text-muted)',
+                  transition: 'color 0.15s ease, border-color 0.15s ease'
                 }}
               >
                 <Folder size={11} />

@@ -269,6 +269,8 @@ const SILENT_SETTING_KEYS = new Set([
   'aiModalMaximized',
   'sidebar',
   'rightSidebar',
+  'luminaDockWidth',
+  'luminaDockSide',
   'expandedFolders',
   'sidebarCollapsedSections',
   'aiAvailableModelsByProvider',
@@ -398,7 +400,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
 
     // Component Visibility & Zen Mode Defaults
     titleBarVisible: true,
-    statusBarVisible: false,
+    statusBarVisible: true,
     activityBarVisible: true,
     rightActivityBarVisible: true,
     tabsVisible: true,
@@ -942,7 +944,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       sidebar: { width: 220, isLeftOpen: true },
       rightSidebar: { width: 220, isRightOpen: false },
       titleBarVisible: true,
-      statusBarVisible: false,
+      statusBarVisible: true,
       activityBarVisible: true,
       rightActivityBarVisible: true,
       tabsVisible: true,

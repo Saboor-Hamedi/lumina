@@ -9,7 +9,10 @@ import { usePerformanceStore } from './usePerformanceStore'
 import { buildGraphData, buildSemanticLinks } from '../../core/utils/graphBuilder'
 import GraphSidebar from './GraphSidebar'
 import GraphHoverCard from './GraphHoverCard'
-import GraphBottomHud from './GraphBottomHud'
+import GraphBottomHud, {
+  TIMELAPSE_SPEEDS,
+  type TimelapseSpeed
+} from './GraphBottomHud'
 import PulseLoader from '../../components/PulseLoader'
 import '../canvas/css/canvas-toolbar.css'
 import '../canvas/css/canvas-studio.css'
@@ -159,11 +162,19 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
   // Ephemeral session-only exploration states
   const [focusRootId, setFocusRootId] = useState<string | null>(null)
   const [focusHops, setFocusHops] = useState<1 | 2>(1)
+  const [spotlightFilter, setSpotlightFilter] = useState<'all' | 'hubs' | 'orphans'>('all')
   const [pathStartId, setPathStartId] = useState<string | null>(null)
   const [pathEndId, setPathEndId] = useState<string | null>(null)
   const [isTimeTravelOpen, setIsTimeTravelOpen] = useState<boolean>(false)
   const [isTimePlaying, setIsTimePlaying] = useState<boolean>(false)
   const [timelineProgress, setTimelineProgress] = useState<number>(1)
+  const [timelapseSpeed, setTimelapseSpeed] = useState<TimelapseSpeed>(0.5)
+  const [timelapseAutoFollow, setTimelapseAutoFollow] = useState<boolean>(false)
+  const timelapseSpeedRef = useRef<TimelapseSpeed>(timelapseSpeed)
+  timelapseSpeedRef.current = timelapseSpeed
+  const lastFollowedNodeIdRef = useRef<string | null>(null)
+  const stepTimelapseRef = useRef<(delta: -1 | 1) => void>(() => {})
+  const recenterRef = useRef<() => void>(() => {})
 
   const frameContextRef = useRef<Graph2DFrameContext>({
     viewportBounds: null,
@@ -198,8 +209,9 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
     let isDisposed = false
     let lastTs = performance.now()
     let lastUiSync = 0
-    // Smooth, cinematic pacing (18s) so nodes & links bloom comfortably
-    const DURATION_MS = 18000
+    // Adaptive cinematic pacing: calm 34s–78s at 1x, scaled by selected speed (default 0.5x = ultra-smooth)
+    const nodeTotal = Math.max(1, rawGraphData.nodes.length)
+    const BASE_DURATION_MS = Math.max(34_000, Math.min(78_000, nodeTotal * 700))
 
     const stopPlayback = () => {
       if (isDisposed) return
@@ -227,7 +239,8 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
       const dt = Math.min(100, Math.max(0, now - lastTs))
       lastTs = now
 
-      const next = Math.min(1, timelapseRef.current.progress + dt / DURATION_MS)
+      const effectiveDuration = BASE_DURATION_MS / Math.max(0.1, timelapseSpeedRef.current)
+      const next = Math.min(1, timelapseRef.current.progress + dt / effectiveDuration)
       timelapseRef.current.progress = next
 
       // Throttle React slider state updates (~30fps) while canvas renders at full 60fps
@@ -293,13 +306,45 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
       ) {
         return
       }
-      if (e.key === 'Escape' && (focusRootId || pathStartId)) {
+      if (e.key === 'Escape' && (focusRootId || pathStartId || spotlightFilter !== 'all')) {
         e.preventDefault()
         e.stopPropagation()
         setFocusRootId(null)
+        setSpotlightFilter('all')
         setPathStartId(null)
         setPathEndId(null)
         return
+      }
+      // Timelapse & Camera keyboard shortcuts inside active Graph view
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (isTimeTravelOpen && (e.key === ' ' || e.code === 'Space')) {
+          e.preventDefault()
+          e.stopPropagation()
+          if (timelineProgress >= 0.999) {
+            timelapseRef.current.progress = 0
+            setTimelineProgress(0)
+          }
+          setIsTimePlaying((p) => !p)
+          return
+        }
+        if (isTimeTravelOpen && e.key === 'ArrowLeft') {
+          e.preventDefault()
+          e.stopPropagation()
+          stepTimelapseRef.current(-1)
+          return
+        }
+        if (isTimeTravelOpen && e.key === 'ArrowRight') {
+          e.preventDefault()
+          e.stopPropagation()
+          stepTimelapseRef.current(1)
+          return
+        }
+        if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault()
+          e.stopPropagation()
+          recenterRef.current()
+          return
+        }
       }
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return
       if (e.key === '=' || e.key === '+' || e.code === 'Equal' || e.code === 'NumpadAdd') {
@@ -323,7 +368,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
     return () => {
       window.removeEventListener('keydown', onKeyDown, { capture: true })
     }
-  }, [isOpen, handleZoomBy, focusRootId, pathStartId])
+  }, [isOpen, handleZoomBy, focusRootId, pathStartId, spotlightFilter, isTimeTravelOpen, timelineProgress])
   const containerRef = useRef<HTMLDivElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const [isEngineReady, setIsEngineReady] = useState(false)
@@ -578,13 +623,92 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
           : 0.5
     }
 
-    return { adjacency, pageRank, clusters }
+    return { adjacency, pageRank, clusters, chronoNodes: chronoSorted }
   }, [graphData, timelineBounds])
 
   const focusNodeSet = useMemo(() => {
-    if (!focusRootId) return null
-    return computeNHopNeighborhood(focusRootId, graphAnalytics.adjacency, focusHops)
-  }, [focusRootId, focusHops, graphAnalytics.adjacency])
+    if (focusRootId) {
+      return computeNHopNeighborhood(focusRootId, graphAnalytics.adjacency, focusHops)
+    }
+    if (spotlightFilter === 'hubs') {
+      const hubs = new Set<string>()
+      for (const n of graphData.nodes) {
+        const deg = graphAnalytics.adjacency.get(n.id)?.size ?? 0
+        if ((n.pageRank ?? 0) >= 0.45 || deg >= 3) {
+          hubs.add(n.id)
+        }
+      }
+      return hubs.size > 0 ? hubs : null
+    }
+    if (spotlightFilter === 'orphans') {
+      const orphans = new Set<string>()
+      for (const n of graphData.nodes) {
+        const deg = graphAnalytics.adjacency.get(n.id)?.size ?? 0
+        if (deg === 0) orphans.add(n.id)
+      }
+      return orphans.size > 0 ? orphans : null
+    }
+    return null
+  }, [focusRootId, focusHops, spotlightFilter, graphAnalytics.adjacency, graphData.nodes])
+
+  // Latest newly born node during Timelapse (for live story ticker & auto-follow camera)
+  const latestBornNode = useMemo(() => {
+    if (!isTimeTravelOpen || graphAnalytics.chronoNodes.length === 0) return null
+    let latest: any = null
+    for (const n of graphAnalytics.chronoNodes) {
+      const order = typeof n.timelapseOrder === 'number' ? n.timelapseOrder : 0
+      if (order <= timelineProgress) {
+        latest = n
+      } else {
+        break
+      }
+    }
+    return latest
+  }, [isTimeTravelOpen, graphAnalytics.chronoNodes, timelineProgress])
+
+  // Optional Auto-Follow Camera: smoothly pan 2D camera toward each newly born node
+  useEffect(() => {
+    if (!isTimeTravelOpen || !timelapseAutoFollow || is3DMode || !latestBornNode) return
+    if (lastFollowedNodeIdRef.current === latestBornNode.id) return
+    lastFollowedNodeIdRef.current = latestBornNode.id
+    if (
+      typeof latestBornNode.x === 'number' &&
+      typeof latestBornNode.y === 'number' &&
+      graphRef.current?.centerAt
+    ) {
+      graphRef.current.centerAt(latestBornNode.x, latestBornNode.y, 480)
+    }
+  }, [isTimeTravelOpen, timelapseAutoFollow, is3DMode, latestBornNode])
+
+  const handleStepTimelapse = useCallback(
+    (delta: -1 | 1) => {
+      const list = graphAnalytics.chronoNodes
+      if (list.length === 0) return
+      setIsTimePlaying(false)
+      let currentIdx = -1
+      for (let i = 0; i < list.length; i++) {
+        const order = typeof list[i].timelapseOrder === 'number' ? list[i].timelapseOrder : 0
+        if (order <= timelineProgress + 0.0005) currentIdx = i
+      }
+      const nextIdx = Math.max(0, Math.min(list.length - 1, currentIdx + delta))
+      const targetOrder =
+        typeof list[nextIdx].timelapseOrder === 'number' ? list[nextIdx].timelapseOrder : 0
+      const nextVal = Math.min(1, targetOrder + 0.001)
+      timelapseRef.current.progress = nextVal
+      setTimelineProgress(nextVal)
+      graphRef.current?.refreshCanvas?.()
+      if (
+        !is3DMode &&
+        typeof list[nextIdx].x === 'number' &&
+        typeof list[nextIdx].y === 'number' &&
+        graphRef.current?.centerAt
+      ) {
+        graphRef.current.centerAt(list[nextIdx].x, list[nextIdx].y, 360)
+      }
+    },
+    [graphAnalytics.chronoNodes, timelineProgress, is3DMode]
+  )
+  stepTimelapseRef.current = handleStepTimelapse
 
   const shortestPath = useMemo(() => {
     if (!pathStartId || !pathEndId) return null
@@ -893,6 +1017,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
             width={dimensions.width}
             height={dimensions.height}
             graphData={graphData}
+            layoutMode={layoutMode}
             nodeColor={nodeColorFn}
             nodeRelSize={4}
             nodeThreeObject={(node: any) => {
@@ -938,7 +1063,19 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
             }}
             linkWidth={0.5}
             onNodeHover={(node: any) => setHoverNode(node)}
-            onNodeClick={(node: any, event?: MouseEvent) => handleGraphNodeClick(node, event)}
+            onNodeClick={(node: any, event?: MouseEvent) => {
+              if (!event?.altKey && !event?.shiftKey && graphRef.current?.cameraPosition && node) {
+                const dist = 210
+                const hypot = Math.hypot(node.x || 0, node.y || 0, node.z || 0) || 1
+                const ratio = 1 + dist / hypot
+                graphRef.current.cameraPosition(
+                  { x: (node.x || 0) * ratio, y: (node.y || 0) * ratio, z: (node.z || 0) * ratio },
+                  { x: node.x || 0, y: node.y || 0, z: node.z || 0 },
+                  500
+                )
+              }
+              handleGraphNodeClick(node, event)
+            }}
             onNodeDrag={() => {
               if (!(window as any)._luminaIsDragging) {
                 ;(window as any)._luminaIsDragging = true
@@ -1022,6 +1159,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
             frameContextRef={frameContextRef}
             timelapseRef={timelapseRef}
             isTimelapsePlaying={isTimeTravelOpen && isTimePlaying}
+            timelineBounds={timelineBounds}
           />
         )}
 
@@ -1073,6 +1211,32 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
               : graphData.nodes.length
           }
           totalNodeCount={graphData.nodes.length}
+          timelapseSpeed={timelapseSpeed}
+          onCycleTimelapseSpeed={() => {
+            const idx = TIMELAPSE_SPEEDS.indexOf(timelapseSpeed)
+            setTimelapseSpeed(TIMELAPSE_SPEEDS[(idx + 1) % TIMELAPSE_SPEEDS.length])
+          }}
+          timelapseAutoFollow={timelapseAutoFollow}
+          onToggleTimelapseAutoFollow={() => setTimelapseAutoFollow((v) => !v)}
+          onStepTimelapse={handleStepTimelapse}
+          onRestartTimelapse={() => {
+            lastFollowedNodeIdRef.current = null
+            timelapseRef.current.progress = 0
+            setTimelineProgress(0)
+            setIsTimePlaying(true)
+          }}
+          latestBornNodeLabel={latestBornNode ? String(latestBornNode.name || latestBornNode.id) : null}
+          onFocusLatestBornNode={() => {
+            if (
+              !is3DMode &&
+              latestBornNode &&
+              typeof latestBornNode.x === 'number' &&
+              typeof latestBornNode.y === 'number' &&
+              graphRef.current?.centerAt
+            ) {
+              graphRef.current.centerAt(latestBornNode.x, latestBornNode.y, 400)
+            }
+          }}
           onCloseTimeTravel={() => {
             setIsTimePlaying(false)
             timelapseRef.current.active = false
@@ -1090,7 +1254,10 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         nodeCount={rawGraphData.nodes.length}
-        onRecenter={handleRecenter}
+        onRecenter={(() => {
+          recenterRef.current = handleRecenter
+          return handleRecenter
+        })()}
         is3DMode={is3DMode}
         onToggle3D={handleToggle3D}
         onExportPNG={handleExportPNG}
@@ -1108,6 +1275,11 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
         enablePulses={enablePulses}
         onTogglePulses={setEnablePulses}
         isTimeTravelOpen={isTimeTravelOpen}
+        spotlightFilter={spotlightFilter}
+        onChangeSpotlightFilter={(filter) => {
+          setFocusRootId(null)
+          setSpotlightFilter(filter)
+        }}
         onToggleTimeTravel={(open) => {
           setIsTimeTravelOpen(open)
           if (open) {

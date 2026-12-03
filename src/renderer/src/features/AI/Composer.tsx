@@ -9,6 +9,7 @@ import { useComposerVoice } from './hooks/useComposerVoice'
 import { useComposerAutocomplete } from './hooks/useComposerAutocomplete'
 import { getEntityIconForTarget } from './components/LuminaEntityMention'
 import { LuminaLocalPermissionBanner, LuminaLocalPermissionDropdown } from '../localAccess'
+import { McpApprovalBanner, useMcpStore } from '../MCP'
 import { getAIMode } from './modes'
 import './css/composer.css'
 
@@ -47,6 +48,12 @@ export const Composer: React.FC<ComposerProps> = ({
   const setMode = (newMode: string) => updateSetting('activeAIMode', newMode)
 
   const textareaRef = useComposerTextarea({ input, isSidebar, isLoading })
+  useEffect(() => {
+    const mcp = useMcpStore.getState()
+    if (!mcp.hydrated) {
+      void mcp.hydrate()
+    }
+  }, [])
   useComposerVoice({
     input,
     setInput,
@@ -352,6 +359,7 @@ export const Composer: React.FC<ComposerProps> = ({
       )}
 
       <LuminaLocalPermissionBanner />
+      <McpApprovalBanner />
 
       <div
         ref={composerCardRef}
