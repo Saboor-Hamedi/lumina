@@ -37,6 +37,7 @@ export const useChatScroll = (
   }, [checkIfAtBottom])
 
   // Attach immediate gesture listeners (wheel, touch) for instantaneous reaction
+  const hasMessages = (chatMessages?.length || 0) > 0
   useEffect(() => {
     const el = listRef.current
     if (!el) return
@@ -66,7 +67,7 @@ export const useChatScroll = (
       el.removeEventListener('wheel', handleWheel)
       el.removeEventListener('touchstart', handleTouchStart)
     }
-  }, [checkIfAtBottom])
+  }, [checkIfAtBottom, hasMessages])
 
   // If a new user message is added, always snap to bottom and re-enable autoscroll
   useEffect(() => {

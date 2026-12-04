@@ -34,7 +34,6 @@ import {
   type WorkspaceChangeAction
 } from './confirmWorkspaceChange'
 import { getLocalAccessTools } from '../../localAccess'
-import { getMcpTools } from '../../MCP'
 import { saveMemoryTool, updateMemoryTool, forgetMemoryTool } from '../../../core/ai/memory'
 
 export {
@@ -111,7 +110,6 @@ export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = fal
     createDemoWebsite: withWritePermission(createDemoWebsiteTool, 'create'),
     draftEmail: draftEmailTool,
     ...getLocalAccessTools(),
-    ...getMcpTools(),
     readFile: getReadFileTool(blockReadFile),
     checkFile: checkFileTool,
     grepWorkspace: grepWorkspaceTool,
@@ -158,7 +156,6 @@ export const getMemoryTools = (): Record<string, any> => {
     createDemoWebsite: withWritePermission(createDemoWebsiteTool, 'create'),
     draftEmail: draftEmailTool,
     ...getLocalAccessTools(),
-    ...getMcpTools(),
     saveMemory: saveMemoryTool,
     updateMemory: updateMemoryTool,
     forgetMemory: forgetMemoryTool,

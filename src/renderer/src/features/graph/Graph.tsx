@@ -388,41 +388,73 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
     updateSetting('graph3DMode', next)
   }, [updateSetting])
 
+  const dimensionsRef = useRef(dimensions)
+  dimensionsRef.current = dimensions
+
   useEffect(() => {
     if (isOpen === false) return
-    const updateDimensions = () => {
-      const targetEl = bodyRef.current || containerRef.current
-      if (targetEl) {
-        const rect = targetEl.getBoundingClientRect()
-        if (rect.width > 0 && rect.height > 0) {
-          setDimensions((prev) =>
-            prev.width === Math.round(rect.width) && prev.height === Math.round(rect.height)
-              ? prev
-              : { width: Math.round(rect.width), height: Math.round(rect.height) }
-          )
-          return
-        }
+
+    let rafId = 0
+
+    const compensateCamera = (oldW: number, oldH: number, newW: number, newH: number) => {
+      if (is3DMode || !graphRef.current) return
+      const fg = graphRef.current
+      if (typeof fg.centerAt !== 'function' || typeof fg.zoom !== 'function') return
+      const k = fg.zoom()
+      if (!Number.isFinite(k) || k <= 0) return
+      const currentCenter = fg.centerAt()
+      if (!currentCenter || !Number.isFinite(currentCenter.x) || !Number.isFinite(currentCenter.y)) return
+      const dx = (newW - oldW) / (2 * k)
+      const dy = (newH - oldH) / (2 * k)
+      if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+        requestAnimationFrame(() => {
+          try {
+            graphRef.current?.centerAt?.(currentCenter.x + dx, currentCenter.y + dy, 0)
+          } catch (_) {}
+        })
       }
-      setDimensions({
-        width: typeof window !== 'undefined' ? window.innerWidth : 800,
-        height: typeof window !== 'undefined' ? window.innerHeight : 600
+    }
+
+    const syncDimensions = () => {
+      const targetEl = bodyRef.current || containerRef.current
+      if (!targetEl) return
+      const rect = targetEl.getBoundingClientRect()
+      const nextW = Math.ceil(rect.width)
+      const nextH = Math.ceil(rect.height)
+      if (nextW <= 0 || nextH <= 0) return
+
+      const prev = dimensionsRef.current
+      if (nextW !== prev.width || nextH !== prev.height) {
+        dimensionsRef.current = { width: nextW, height: nextH }
+        setDimensions({ width: nextW, height: nextH })
+        compensateCamera(prev.width, prev.height, nextW, nextH)
+      }
+    }
+
+    const scheduleSync = () => {
+      if (rafId) return
+      rafId = requestAnimationFrame(() => {
+        rafId = 0
+        syncDimensions()
       })
     }
-    updateDimensions()
-    const rafId = requestAnimationFrame(updateDimensions)
-    const resizeObserver = new ResizeObserver(updateDimensions)
+
+    // Measure exact container size immediately on mount / tab activation
+    syncDimensions()
+
+    const resizeObserver = new ResizeObserver(scheduleSync)
     if (bodyRef.current) {
       resizeObserver.observe(bodyRef.current)
     } else if (containerRef.current) {
       resizeObserver.observe(containerRef.current)
     }
-    window.addEventListener('resize', updateDimensions)
+    window.addEventListener('resize', scheduleSync, { passive: true })
     return () => {
-      cancelAnimationFrame(rafId)
+      if (rafId) cancelAnimationFrame(rafId)
       resizeObserver.disconnect()
-      window.removeEventListener('resize', updateDimensions)
+      window.removeEventListener('resize', scheduleSync)
     }
-  }, [isOpen, isSidebarOpen])
+  }, [isOpen, is3DMode])
 
   const [rawGraphData, setRawGraphData] = useState<{ nodes: any[]; links: any[] }>({ nodes: [], links: [] })
   const [isBuildingGraph, setIsBuildingGraph] = useState(true)
@@ -1052,6 +1084,15 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
           </div>
         )}
 
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            overflow: 'hidden'
+          }}
+        >
         {is3DMode ? (
           <Graph3D
             key={`3d-graph-${graphData.nodes.length > 0 ? 'ready' : 'empty'}`}
@@ -1180,6 +1221,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
           <Graph2D
             key={`2d-graph-${graphData.nodes.length > 0 ? 'ready' : 'empty'}`}
             ref={graphRef}
+            isOpen={isOpen}
             dimensions={dimensions}
             graphData={graphData}
             paintNode={paintNode}
@@ -1204,6 +1246,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onClose, onNavi
             timelineBounds={timelineBounds}
           />
         )}
+        </div>
 
         <GraphHoverCard
           node={settledHoverNode}

@@ -91,10 +91,43 @@
   padding: 8px 10px 24px;
 }
 
+.chat-messages.is-virtualized {
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
 .chat-messages > div[data-virtuoso-scroller] {
   -webkit-overflow-scrolling: touch;
-  contain: layout style paint;
+  contain: layout style;
   overflow-anchor: auto;
+  overflow-x: hidden !important;
+  overscroll-behavior-y: contain;
+  padding: 12px 16px;
+  box-sizing: border-box;
+}
+
+.is-sidebar-docked .chat-messages > div[data-virtuoso-scroller] {
+  padding: 8px 10px 24px;
+}
+
+.lumina-isolated-dock .chat-messages > div[data-virtuoso-scroller] {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.chat-virtuoso-footer-wrap {
+  margin: 0 auto;
+  width: calc(100% - 10px);
+  max-width: 750px;
+  padding: 0 5px 28px;
+  box-sizing: border-box;
+}
+
+.is-sidebar-docked .chat-virtuoso-footer-wrap,
+.lumina-isolated-dock .chat-virtuoso-footer-wrap {
+  max-width: 100%;
+  width: 100%;
+  padding: 0 0 16px;
 }
 
 .chat-msg-list {

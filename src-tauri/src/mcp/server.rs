@@ -3,9 +3,9 @@
 //! Launch via:
 //!   `lumina --mcp [--vault <path>] [--read-only]`
 //!
-//! Exposes the user's Lumina vault (notes, fast Rust fuzzy search, tags,
-//! Knowledge Graph, and optional note creation/updates) to any MCP-compatible
-//! client such as Claude Desktop, Cursor, or Antigravity.
+//! Exposes the user's Lumina workspace (notes, fast Rust fuzzy search, tags,
+//! Knowledge Graph, and optional note creation/updates) to Claude, Antigravity,
+//! and Codex.
 
 use crate::commands::common::{resolve_workspace_path, write_string_atomic};
 use crate::mcp::types::{McpHostAppStatus, MCP_PROTOCOL_VERSION};
@@ -68,7 +68,7 @@ fn read_bounded_note(path: &Path) -> Result<String, String> {
 
 #[derive(Debug, Clone)]
 pub struct McpServerOptions {
-    pub vault_path: PathBuf,
+    pub vault_override: Option<PathBuf>,
     pub read_only: bool,
 }
 
@@ -96,11 +96,22 @@ impl McpServerOptions {
             i += 1;
         }
 
-        let vault_path = vault_override.unwrap_or_else(resolve_workspace_path);
         Self {
-            vault_path,
+            vault_override,
             read_only,
         }
+    }
+
+    /// Resolve the active Lumina workspace path.
+    /// Honors an explicit `--vault` / `--workspace` override when it exists on disk,
+    /// otherwise resolves the current active workspace dynamically from `app_config.json`.
+    pub fn effective_vault_path(&self) -> PathBuf {
+        if let Some(ref p) = self.vault_override {
+            if p.is_dir() {
+                return p.clone();
+            }
+        }
+        resolve_workspace_path()
     }
 }
 
@@ -166,7 +177,7 @@ fn handle_request(
                 .and_then(|v| v.as_str())
                 .unwrap_or(MCP_PROTOCOL_VERSION);
             let negotiated_ver = match requested_ver {
-                "2024-11-05" | "2025-03-26" | "2025-06-18" => requested_ver,
+                "2024-11-05" | "2025-03-26" | "2025-06-18" | "2025-11-25" => requested_ver,
                 _ => MCP_PROTOCOL_VERSION,
             };
             let instructions = if options.read_only {
@@ -195,6 +206,8 @@ fn handle_request(
         "resources/templates/list" => Ok(json!({ "resourceTemplates": [] })),
         "resources/read" => handle_resources_read(options, params),
         "prompts/list" => Ok(json!({ "prompts": [] })),
+        "roots/list" => Ok(json!({ "roots": [] })),
+        "logging/setLevel" => Ok(json!({})),
         _ => Err((-32601, format!("Method not found: {method}"))),
     }
 }
@@ -334,7 +347,8 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
         .ok_or_else(|| (-32602, "Missing tool name".to_string()))?;
     let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
 
-    let vault_str = options.vault_path.to_string_lossy().to_string();
+    let vault_path = options.effective_vault_path();
+    let vault_str = vault_path.to_string_lossy().to_string();
 
     let result = match name {
         "lumina_vault_overview" => {
@@ -390,20 +404,28 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
 
+            let workspace_name = vault_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or("Lumina");
+
             let path_line = if include_path {
-                format!("- Directory: {}\n", options.vault_path.display())
+                format!("- Directory: {}\n", vault_path.display())
             } else {
                 String::new()
             };
 
             tool_ok(format!(
                 "Lumina Workspace Overview\n\
+                 - Workspace: {}\n\
                  {}\
                  - Mode: {}\n\
                  - Notes: {} | Folders: {} | Graph Links: {}\n\
                  - Folders: {}\n\
                  - Top Tags: {}\n\n\
                  Recently Updated Notes:\n{}",
+                workspace_name,
                 path_line,
                 if options.read_only { "Read-Only" } else { "Read & Write" },
                 snippets.len(),
@@ -531,7 +553,7 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
             }
 
             // Try direct safe markdown path first, then fall back to vault title/relative_path lookup.
-            if let Ok(resolved) = validate_vault_note_path(&options.vault_path, query_path) {
+            if let Ok(resolved) = validate_vault_note_path(&vault_path, query_path) {
                 if resolved.is_file() {
                     return match read_bounded_note(&resolved) {
                         Ok(content) => Ok(tool_ok(format!(
@@ -706,7 +728,7 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
             } else {
                 format!("{rel}.md")
             };
-            let target = match validate_vault_note_path(&options.vault_path, &final_rel) {
+            let target = match validate_vault_note_path(&vault_path, &final_rel) {
                 Ok(p) => p,
                 Err(e) => return Ok(tool_err(format!("Invalid path: {e}"))),
             };
@@ -749,7 +771,7 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
             if content.len() > MAX_NOTE_BYTES {
                 return Ok(tool_err("Note content exceeds maximum allowed size (5 MiB)."));
             }
-            let target = match validate_vault_note_path(&options.vault_path, rel) {
+            let target = match validate_vault_note_path(&vault_path, rel) {
                 Ok(p) => p,
                 Err(e) => return Ok(tool_err(format!("Invalid path: {e}"))),
             };
@@ -784,9 +806,56 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
     Ok(result)
 }
 
+fn collect_markdown_resource_paths(root: &Path, limit: usize) -> Vec<(String, String)> {
+    let mut results = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+
+    while let Some(dir) = stack.pop() {
+        if results.len() >= limit {
+            break;
+        }
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut children: Vec<_> = entries.filter_map(|e| e.ok()).collect();
+        children.sort_by_key(|e| e.file_name());
+
+        for entry in children {
+            if results.len() >= limit {
+                break;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') || name == "node_modules" {
+                continue;
+            }
+            let path = entry.path();
+            let Ok(ft) = entry.file_type() else {
+                continue;
+            };
+            if ft.is_dir() {
+                stack.push(path);
+            } else if ft.is_file() {
+                let lower = name.to_ascii_lowercase();
+                if lower.ends_with(".md") || lower.ends_with(".markdown") {
+                    if let Ok(rel) = path.strip_prefix(root) {
+                        let rel_str = rel.to_string_lossy().replace('\\', "/");
+                        let title = path
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or(&name)
+                            .to_string();
+                        results.push((rel_str, title));
+                    }
+                }
+            }
+        }
+    }
+
+    results
+}
+
 fn handle_resources_list(options: &McpServerOptions) -> Value {
-    let vault_str = options.vault_path.to_string_lossy().to_string();
-    let scan = scan_vault(vault_str, None);
+    let vault_path = options.effective_vault_path();
     let mut resources = vec![json!({
         "uri": "lumina://vault/summary",
         "name": "Workspace Summary",
@@ -794,10 +863,10 @@ fn handle_resources_list(options: &McpServerOptions) -> Value {
         "mimeType": "text/plain"
     })];
 
-    for n in scan.notes.iter().filter(|n| n.note_type == "snippet").take(100) {
+    for (rel_path, title) in collect_markdown_resource_paths(&vault_path, 100) {
         resources.push(json!({
-            "uri": format!("lumina://note/{}", n.relative_path.replace('\\', "/")),
-            "name": n.title,
+            "uri": format!("lumina://note/{rel_path}"),
+            "name": title,
             "mimeType": "text/markdown"
         }));
     }
@@ -811,11 +880,19 @@ fn handle_resources_read(options: &McpServerOptions, params: &Value) -> Result<V
         .and_then(|v| v.as_str())
         .ok_or_else(|| (-32602, "Missing resource uri".to_string()))?;
 
+    let vault_path = options.effective_vault_path();
+
     if uri == "lumina://vault/summary" {
-        let vault_str = options.vault_path.to_string_lossy().to_string();
+        let vault_str = vault_path.to_string_lossy().to_string();
         let scan = scan_vault(vault_str, None);
+        let workspace_name = vault_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("Lumina");
         let text = format!(
-            "Lumina Workspace\nNotes: {}\nFolders: {}",
+            "Lumina Workspace: {}\nNotes: {}\nFolders: {}",
+            workspace_name,
             scan.notes.len(),
             scan.folders.len()
         );
@@ -825,7 +902,7 @@ fn handle_resources_read(options: &McpServerOptions, params: &Value) -> Result<V
     }
 
     if let Some(rel) = uri.strip_prefix("lumina://note/") {
-        let target = validate_vault_note_path(&options.vault_path, rel)
+        let target = validate_vault_note_path(&vault_path, rel)
             .map_err(|e| (-32602, format!("Invalid resource path: {e}")))?;
         let text = read_bounded_note(&target).map_err(|e| (-32603, e))?;
         return Ok(json!({
@@ -926,13 +1003,13 @@ fn claude_classic_config_path(home: &Path) -> PathBuf {
         .join("claude_desktop_config.json")
 }
 
+fn claude_code_config_path(home: &Path) -> PathBuf {
+    home.join(".claude.json")
+}
+
 fn host_app_config_path(app_id: &str) -> Option<(&'static str, PathBuf)> {
     let home = user_home_dir();
     match app_id {
-        "antigravity" => Some((
-            "Antigravity",
-            home.join(".gemini").join("config").join("mcp_config.json"),
-        )),
         "claude" => {
             #[cfg(target_os = "windows")]
             let p = find_claude_data_config_path(&home)
@@ -946,41 +1023,186 @@ fn host_app_config_path(app_id: &str) -> Option<(&'static str, PathBuf)> {
                 .join("claude_desktop_config.json");
             #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
             let p = home.join(".config").join("Claude").join("claude_desktop_config.json");
-            Some(("Claude Desktop", p))
+            Some(("Claude", p))
         }
-        "cursor" => Some(("Cursor", home.join(".cursor").join("mcp.json"))),
-        "windsurf" => Some((
-            "Windsurf",
-            home.join(".codeium")
-                .join("windsurf")
-                .join("mcp_config.json"),
+        "antigravity" => Some((
+            "Antigravity",
+            home.join(".gemini").join("config").join("mcp_config.json"),
         )),
+        "codex" => Some(("Codex", home.join(".codex").join("config.toml"))),
         _ => None,
     }
 }
 
+fn claude_secondary_config_paths(primary: &Path) -> Vec<PathBuf> {
+    let home = user_home_dir();
+    let mut paths = Vec::new();
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(msix) = find_claude_msix_config_path(&home) {
+            if msix != primary {
+                paths.push(msix);
+            }
+        }
+        let classic = claude_classic_config_path(&home);
+        if classic != primary && !paths.contains(&classic) {
+            paths.push(classic);
+        }
+    }
+    // Also keep Claude Code / Claude Desktop Code tab (`~/.claude.json`) in sync.
+    let claude_code = claude_code_config_path(&home);
+    if claude_code != primary && !paths.contains(&claude_code) {
+        paths.push(claude_code);
+    }
+    paths
+}
+
+fn is_lumina_configured_in_json_file(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .and_then(|v| v.get("mcpServers")?.get("lumina").cloned())
+        .is_some()
+}
+
+fn is_toml_section_header(line: &str) -> Option<&str> {
+    let trimmed = line.trim();
+    if !trimmed.starts_with('[') || trimmed.starts_with("[[") {
+        return None;
+    }
+    let without_comment = trimmed.split('#').next().unwrap_or("").trim();
+    if without_comment.starts_with('[') && without_comment.ends_with(']') && without_comment.len() >= 2 {
+        Some(without_comment[1..without_comment.len() - 1].trim())
+    } else {
+        None
+    }
+}
+
+fn is_lumina_toml_section(header: &str) -> bool {
+    header == "mcp_servers.lumina"
+        || header == "mcp_servers.\"lumina\""
+        || header == "mcp_servers.'lumina'"
+        || header.starts_with("mcp_servers.lumina.")
+        || header.starts_with("mcp_servers.\"lumina\".")
+        || header.starts_with("mcp_servers.'lumina'.")
+}
+
+fn is_lumina_configured_in_toml(raw: &str) -> bool {
+    raw.lines()
+        .filter_map(is_toml_section_header)
+        .any(|h| h == "mcp_servers.lumina" || h == "mcp_servers.\"lumina\"" || h == "mcp_servers.'lumina'")
+}
+
+fn strip_lumina_toml_section(raw: &str) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    let mut skipping = false;
+
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            if let Some(header) = is_toml_section_header(line) {
+                skipping = is_lumina_toml_section(header);
+                if skipping {
+                    continue;
+                }
+            } else {
+                // Array-of-tables header `[[...]]` ends any previous table.
+                skipping = false;
+            }
+        }
+        if !skipping {
+            kept.push(line);
+        }
+    }
+
+    while kept.last().map(|l| l.trim().is_empty()).unwrap_or(false) {
+        kept.pop();
+    }
+
+    if kept.is_empty() {
+        String::new()
+    } else {
+        format!("{}\n", kept.join("\n"))
+    }
+}
+
+fn upsert_lumina_in_toml_config(path: &Path, exe: &str, args: &[String]) -> Result<(), String> {
+    let existing = if path.is_file() {
+        fs::read_to_string(path).unwrap_or_default()
+    } else {
+        String::new()
+    };
+
+    let base = strip_lumina_toml_section(&existing);
+    let quoted_exe = serde_json::to_string(exe).map_err(|e| e.to_string())?;
+    let quoted_args: Result<Vec<String>, _> = args.iter().map(serde_json::to_string).collect();
+    let quoted_args = quoted_args.map_err(|e| e.to_string())?;
+
+    let block = format!(
+        "[mcp_servers.lumina]\ncommand = {quoted_exe}\nargs = [{}]\n",
+        quoted_args.join(", ")
+    );
+
+    let next = if base.is_empty() {
+        block
+    } else {
+        format!("{base}\n{block}")
+    };
+
+    write_string_atomic(path, &next)
+        .map_err(|e| format!("Failed to write {}: {e}", path.display()))
+}
+
+fn remove_lumina_from_toml_config(path: &Path) -> Result<(), String> {
+    if !path.is_file() {
+        return Ok(());
+    }
+    let existing = fs::read_to_string(path).unwrap_or_default();
+    if !is_lumina_configured_in_toml(&existing) {
+        return Ok(());
+    }
+    let next = strip_lumina_toml_section(&existing);
+    write_string_atomic(path, &next)
+        .map_err(|e| format!("Failed to update {}: {e}", path.display()))
+}
+
 pub fn list_host_apps() -> Vec<McpHostAppStatus> {
-    ["antigravity", "claude", "cursor", "windsurf"]
+    ["claude", "antigravity", "codex"]
         .iter()
         .filter_map(|&id| {
             let (name, path) = host_app_config_path(id)?;
             let parent_exists = path.parent().map(|p| p.exists()).unwrap_or(false);
             let file_exists = path.is_file();
-            let connected = if file_exists {
-                fs::read_to_string(&path)
-                    .ok()
-                    .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-                    .and_then(|v| v.get("mcpServers")?.get("lumina").cloned())
-                    .is_some()
-            } else {
-                false
+
+            let (detected, connected) = match id {
+                "codex" => {
+                    let connected = file_exists
+                        && fs::read_to_string(&path)
+                            .map(|raw| is_lumina_configured_in_toml(&raw))
+                            .unwrap_or(false);
+                    (parent_exists || file_exists, connected)
+                }
+                "claude" => {
+                    let claude_code = claude_code_config_path(&user_home_dir());
+                    let detected = parent_exists || file_exists || claude_code.is_file();
+                    let connected = is_lumina_configured_in_json_file(&path)
+                        || is_lumina_configured_in_json_file(&claude_code);
+                    (detected, connected)
+                }
+                _ => (
+                    parent_exists || file_exists,
+                    is_lumina_configured_in_json_file(&path),
+                ),
             };
 
             Some(McpHostAppStatus {
                 id: id.to_string(),
                 name: name.to_string(),
                 config_path: path.to_string_lossy().to_string(),
-                detected: parent_exists || file_exists,
+                detected,
                 connected,
             })
         })
@@ -1026,22 +1248,6 @@ fn upsert_lumina_in_host_config(path: &Path, exe: &str, args: &[String]) -> Resu
         .map_err(|e| format!("Failed to write {}: {e}", path.display()))
 }
 
-#[cfg(target_os = "windows")]
-fn claude_secondary_config_paths(primary: &Path) -> Vec<PathBuf> {
-    let home = user_home_dir();
-    let mut paths = Vec::new();
-    if let Some(msix) = find_claude_msix_config_path(&home) {
-        if msix != primary {
-            paths.push(msix);
-        }
-    }
-    let classic = claude_classic_config_path(&home);
-    if classic != primary && !paths.contains(&classic) {
-        paths.push(classic);
-    }
-    paths
-}
-
 pub fn install_host_app(app_id: &str, vault_path: &Path, read_only: bool) -> Result<McpHostAppStatus, String> {
     let (name, path) =
         host_app_config_path(app_id).ok_or_else(|| format!("Unsupported host app: {app_id}"))?;
@@ -1057,14 +1263,23 @@ pub fn install_host_app(app_id: &str, vault_path: &Path, read_only: bool) -> Res
         args.push("--read-only".to_string());
     }
 
-    upsert_lumina_in_host_config(&path, &exe, &args)?;
+    if app_id == "codex" {
+        upsert_lumina_in_toml_config(&path, &exe, &args)?;
+    } else {
+        upsert_lumina_in_host_config(&path, &exe, &args)?;
+    }
 
-    // On Windows, keep any secondary Claude Desktop config paths (MSIX / classic) in sync
-    // by merging into each file individually so other MCP servers are preserved.
-    #[cfg(target_os = "windows")]
+    // Keep all Claude config locations (Claude Desktop MSIX/classic + Claude Code `~/.claude.json`)
+    // synchronized so both Chat and Code modes recognize the active Lumina workspace.
     if app_id == "claude" {
+        let claude_code_path = claude_code_config_path(&user_home_dir());
         for secondary in claude_secondary_config_paths(&path) {
-            if secondary.parent().map(|p| p.exists()).unwrap_or(false) {
+            let should_sync = if secondary == claude_code_path {
+                secondary.is_file()
+            } else {
+                secondary.parent().map(|p| p.exists()).unwrap_or(false)
+            };
+            if should_sync {
                 let _ = upsert_lumina_in_host_config(&secondary, &exe, &args);
             }
         }
@@ -1104,10 +1319,13 @@ pub fn uninstall_host_app(app_id: &str) -> Result<McpHostAppStatus, String> {
     let (name, path) =
         host_app_config_path(app_id).ok_or_else(|| format!("Unsupported host app: {app_id}"))?;
 
-    remove_lumina_from_host_config(&path)?;
+    if app_id == "codex" {
+        remove_lumina_from_toml_config(&path)?;
+    } else {
+        remove_lumina_from_host_config(&path)?;
+    }
 
-    // On Windows, also clean up any secondary Claude Desktop config paths.
-    #[cfg(target_os = "windows")]
+    // Clean up all secondary Claude config paths (MSIX, classic, `~/.claude.json`).
     if app_id == "claude" {
         for secondary in claude_secondary_config_paths(&path) {
             let _ = remove_lumina_from_host_config(&secondary);
@@ -1121,6 +1339,18 @@ pub fn uninstall_host_app(app_id: &str) -> Result<McpHostAppStatus, String> {
         detected: path.parent().map(|p| p.exists()).unwrap_or(false),
         connected: false,
     })
+}
+
+/// Whenever the user switches workspaces in Lumina, update `--vault` in any
+/// already-connected host app (Claude, Antigravity, Codex) so they stay in sync.
+pub fn sync_connected_host_apps_workspace(vault_path: &Path) {
+    let cfg = crate::mcp::load_config_sync();
+    let ro = cfg.local_server.read_only;
+    for app in list_host_apps() {
+        if app.connected {
+            let _ = install_host_app(&app.id, vault_path, ro);
+        }
+    }
 }
 
 /// Open the config file's directory in the OS file manager for a known host app.
@@ -1221,7 +1451,7 @@ mod tests {
     fn test_read_only_and_update_mode_validation() {
         let vault = make_temp_vault("tools");
         let ro_opts = McpServerOptions {
-            vault_path: vault.clone(),
+            vault_override: Some(vault.clone()),
             read_only: true,
         };
 
@@ -1233,7 +1463,7 @@ mod tests {
         assert_eq!(create_ro["isError"], json!(true));
 
         let rw_opts = McpServerOptions {
-            vault_path: vault.clone(),
+            vault_override: Some(vault.clone()),
             read_only: false,
         };
         let created = handle_tool_call(
@@ -1260,6 +1490,139 @@ mod tests {
             fs::read_to_string(vault.join("Test.md")).unwrap(),
             "line1\nline2"
         );
+
+        let _ = fs::remove_dir_all(&vault);
+    }
+
+    #[test]
+    fn test_supported_host_apps_only_claude_antigravity_codex() {
+        assert!(host_app_config_path("claude").is_some());
+        assert!(host_app_config_path("antigravity").is_some());
+        assert!(host_app_config_path("codex").is_some());
+
+        assert!(host_app_config_path("cursor").is_none());
+        assert!(host_app_config_path("windsurf").is_none());
+        assert!(host_app_config_path("github").is_none());
+
+        let ids: Vec<String> = list_host_apps().into_iter().map(|a| a.id).collect();
+        assert_eq!(ids, vec!["claude", "antigravity", "codex"]);
+    }
+
+    #[test]
+    fn test_codex_toml_upsert_and_remove_preserves_existing_sections() {
+        let dir = make_temp_vault("codex-toml");
+        let cfg = dir.join("config.toml");
+        let initial = "\
+model = \"gpt-5\"
+
+[mcp_servers.node_repl]
+command = 'C:\\bin\\node_repl.exe'
+args = []
+
+[features]
+daemon_auto_start = false
+";
+        fs::write(&cfg, initial).unwrap();
+
+        let args = vec![
+            "--mcp".to_string(),
+            "--vault".to_string(),
+            "C:\\Users\\Test\\Documents\\lumina".to_string(),
+            "--read-only".to_string(),
+        ];
+        upsert_lumina_in_toml_config(&cfg, "C:\\Program Files\\Lumina\\lumina.exe", &args).unwrap();
+
+        let after_add = fs::read_to_string(&cfg).unwrap();
+        assert!(is_lumina_configured_in_toml(&after_add));
+        assert!(after_add.contains("[mcp_servers.node_repl]"));
+        assert!(after_add.contains("[features]"));
+        assert!(after_add.contains("daemon_auto_start = false"));
+        assert!(after_add.contains("[mcp_servers.lumina]"));
+        assert!(after_add.contains("C:\\\\Program Files\\\\Lumina\\\\lumina.exe"));
+        assert!(after_add.contains("C:\\\\Users\\\\Test\\\\Documents\\\\lumina"));
+
+        // Updating again must replace cleanly without duplicating [mcp_servers.lumina]
+        let rw_args = vec!["--mcp".to_string(), "--vault".to_string(), "D:\\Notes".to_string()];
+        upsert_lumina_in_toml_config(&cfg, "lumina.exe", &rw_args).unwrap();
+        let after_update = fs::read_to_string(&cfg).unwrap();
+        assert_eq!(after_update.matches("[mcp_servers.lumina]").count(), 1);
+        assert!(!after_update.contains("--read-only"));
+        assert!(after_update.contains("D:\\\\Notes"));
+
+        // Removing must drop only [mcp_servers.lumina] and keep other sections intact
+        remove_lumina_from_toml_config(&cfg).unwrap();
+        let after_remove = fs::read_to_string(&cfg).unwrap();
+        assert!(!is_lumina_configured_in_toml(&after_remove));
+        assert!(after_remove.contains("[mcp_servers.node_repl]"));
+        assert!(after_remove.contains("[features]"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_claude_json_upsert_and_remove_preserves_other_servers() {
+        let dir = make_temp_vault("claude-json");
+        let cfg = dir.join("claude.json");
+        fs::write(
+            &cfg,
+            r#"{"mcpServers":{"other":{"command":"echo","args":["hi"]}},"theme":"dark"}"#,
+        )
+        .unwrap();
+
+        let args = vec!["--mcp".to_string(), "--vault".to_string(), "C:\\Vault".to_string()];
+        upsert_lumina_in_host_config(&cfg, "lumina.exe", &args).unwrap();
+        assert!(is_lumina_configured_in_json_file(&cfg));
+
+        let parsed: Value = serde_json::from_str(&fs::read_to_string(&cfg).unwrap()).unwrap();
+        assert_eq!(parsed["theme"], json!("dark"));
+        assert_eq!(parsed["mcpServers"]["other"]["command"], json!("echo"));
+        assert_eq!(parsed["mcpServers"]["lumina"]["command"], json!("lumina.exe"));
+
+        remove_lumina_from_host_config(&cfg).unwrap();
+        assert!(!is_lumina_configured_in_json_file(&cfg));
+        let parsed_after: Value = serde_json::from_str(&fs::read_to_string(&cfg).unwrap()).unwrap();
+        assert_eq!(parsed_after["mcpServers"]["other"]["command"], json!("echo"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_initialize_fast_resources_and_workspace_overview() {
+        let vault = make_temp_vault("workspace");
+        fs::write(vault.join("Welcome.md"), "# Welcome\nHello #lumina").unwrap();
+
+        let opts = McpServerOptions {
+            vault_override: Some(vault.clone()),
+            read_only: true,
+        };
+
+        let init = handle_request(
+            &opts,
+            "initialize",
+            &json!({ "protocolVersion": "2025-11-25" }),
+        )
+        .unwrap();
+        assert_eq!(init["protocolVersion"], json!("2025-11-25"));
+        assert_eq!(init["serverInfo"]["name"], json!("lumina-workspace"));
+
+        let res_list = handle_request(&opts, "resources/list", &json!({})).unwrap();
+        let resources = res_list["resources"].as_array().unwrap();
+        assert!(resources.iter().any(|r| r["uri"] == "lumina://vault/summary"));
+        assert!(resources.iter().any(|r| r["uri"] == "lumina://note/Welcome.md"));
+
+        let overview = handle_tool_call(
+            &opts,
+            &json!({ "name": "lumina_vault_overview", "arguments": {} }),
+        )
+        .unwrap();
+        assert_eq!(overview["isError"], json!(false));
+        let text = overview["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("- Workspace:"));
+        assert!(text.contains("Notes: 1"));
+
+        // Graceful handling of optional client methods
+        assert!(handle_request(&opts, "roots/list", &json!({})).is_ok());
+        assert!(handle_request(&opts, "logging/setLevel", &json!({ "level": "info" })).is_ok());
 
         let _ = fs::remove_dir_all(&vault);
     }

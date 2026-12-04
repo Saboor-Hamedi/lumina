@@ -52,12 +52,12 @@
   gap: 0 !important;
 }
 
-/* Header Tabs: Docked top with 1px bottom border — exact 33px alignment with TabBar & Sidebar */
+/* Header Tabs: Docked top with 1px bottom border — exact 28px alignment with TitleBar, TabBar & Sidebar */
 .shell-sidebar-right .panel-header-tabs,
 [data-modern-ui='true'] .shell-sidebar-right .panel-header-tabs {
-  height: 33px !important;
-  min-height: 33px !important;
-  max-height: 33px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
   border-radius: 0 !important;
   border: none !important;
   border-bottom: 1px solid var(--border-dim) !important;

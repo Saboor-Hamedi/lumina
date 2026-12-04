@@ -3,12 +3,12 @@
  * Crisp buffer tabs, hairline vertical dividers, accent indicators
  * ============================================================ */
 
-/* Tab Bar Outer Wrapper: Flush Obsidian-style tab strip (no top/left gap) */
+/* Tab Bar Outer Wrapper: Flush Obsidian-style tab strip aligned to 28px */
 .tabbar-outer-wrapper,
 [data-modern-ui='true'] .tabbar-outer-wrapper {
-  height: 33px !important;
-  min-height: 33px !important;
-  max-height: 33px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
   box-sizing: border-box;
   padding: 0 !important;
   border-radius: 0 !important;

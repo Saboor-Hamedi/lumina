@@ -112,7 +112,7 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
             {isLeftSidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
           </button>
         </ToolTip>
-        <div className="app-logo-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '4px', position: 'relative', flexShrink: 0 }}>
+        <div className="app-logo-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '4px', position: 'relative', minWidth: 0, flexShrink: 1 }}>
           <WorkspaceSwitcher isHidden={isHidden} />
           <UpdateButton />
         </div>

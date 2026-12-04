@@ -6,7 +6,7 @@ export type LuminaDockSide = 'left' | 'right'
 export const LUMINA_DOCK_MIN_WIDTH = 240
 export const LUMINA_DOCK_MAX_WIDTH = 640
 export const LUMINA_DOCK_DEFAULT_WIDTH = 360
-export const LUMINA_DOCK_CLOSE_THRESHOLD = 140
+export const LUMINA_DOCK_CLOSE_THRESHOLD = 120
 const LUMINA_DOCK_RESIZE_STEP = 20
 const PERSIST_DEBOUNCE_MS = 350
 
@@ -41,12 +41,16 @@ interface LuminaDockState {
   isOpen: boolean
   /** Synchronous live width — prevents async settings.json round-trips from bouncing back */
   width: number
+  /** True while holding Alt+Shift+Arrow so CSS width transition yields to 60fps RAF glide */
+  isKeyboardResizing: boolean
   open: () => void
   close: () => void
   toggle: () => void
   setSide: (side: LuminaDockSide) => void
   toggleSide: () => void
   setWidth: (width: number, immediatePersist?: boolean) => void
+  setKeyboardResizing: (active: boolean) => void
+  settleKeyboardResize: () => void
   syncWidthFromSettings: (width: number) => void
   nudgeWidth: (direction: 'left' | 'right', stepPx?: number) => boolean
 }
@@ -54,10 +58,26 @@ interface LuminaDockState {
 export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
   isOpen: true,
   width: readInitialWidth(),
+  isKeyboardResizing: false,
 
   open: () => set({ isOpen: true }),
   close: () => set({ isOpen: false }),
   toggle: () => set((s) => ({ isOpen: !s.isOpen })),
+  setKeyboardResizing: (active) => {
+    if (get().isKeyboardResizing !== active) {
+      set({ isKeyboardResizing: active })
+    }
+  },
+
+  settleKeyboardResize: () => {
+    const { isOpen, width } = get()
+    if (get().isKeyboardResizing) {
+      set({ isKeyboardResizing: false })
+    }
+    if (isOpen && width <= LUMINA_DOCK_CLOSE_THRESHOLD) {
+      set({ isOpen: false, width: LUMINA_DOCK_MIN_WIDTH })
+    }
+  },
 
   setSide: (side) => {
     useSettingsStore.getState().updateSetting('luminaDockSide', side)
@@ -100,35 +120,41 @@ export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
 
     const currentlyOpen = get().isOpen
     const maxW = resolveMaxLuminaDockWidth()
-    const current = clampDockWidth(get().width)
+    const current = Math.round(Math.max(LUMINA_DOCK_CLOSE_THRESHOLD, Math.min(maxW, get().width)))
 
     // Closed -> open smoothly when pressing the outward arrow for this side
     if (!currentlyOpen) {
       if (!isOpeningDir) return false
-      set({ isOpen: true, width: LUMINA_DOCK_MIN_WIDTH })
-      schedulePersistWidth(LUMINA_DOCK_MIN_WIDTH)
+      const targetWidth = clampDockWidth(get().width || LUMINA_DOCK_DEFAULT_WIDTH)
+      set({ isOpen: true, width: targetWidth })
+      schedulePersistWidth(targetWidth)
       return true
     }
 
-    // Open + outward arrow -> widen smoothly (no async bounce-back)
+    // Open + outward arrow -> widen smoothly
     if (isOpeningDir) {
       const next = Math.min(maxW, Math.round(current + stepPx))
       if (next !== current) {
         set({ width: next })
-        schedulePersistWidth(next)
+        if (next >= LUMINA_DOCK_MIN_WIDTH) {
+          schedulePersistWidth(next)
+        }
       }
       return true
     }
 
-    // Open + inward arrow -> narrow smoothly; close cleanly as soon as step crosses min width
+    // Open + inward arrow -> glide smoothly all the way down to close threshold (~120px),
+    // matching mouse drag-to-close before collapsing cleanly to the rail
     const nextRaw = Math.round(current - stepPx)
-    if (nextRaw < LUMINA_DOCK_MIN_WIDTH) {
-      set({ isOpen: false })
+    if (nextRaw <= LUMINA_DOCK_CLOSE_THRESHOLD) {
+      set({ isOpen: false, width: LUMINA_DOCK_MIN_WIDTH })
       return true
     }
 
     set({ width: nextRaw })
-    schedulePersistWidth(nextRaw)
+    if (nextRaw >= LUMINA_DOCK_MIN_WIDTH) {
+      schedulePersistWidth(nextRaw)
+    }
     return true
   }
 }))

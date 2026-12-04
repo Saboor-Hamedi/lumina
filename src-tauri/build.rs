@@ -55,5 +55,20 @@ fn main() {
         println!("cargo:rustc-env=LUMINA_GOOGLE_CLIENT_SECRET={}", secret);
     }
 
-    tauri_build::build()
+    tauri_build::build();
+
+    // Link the Tauri-generated Windows resource manifest into test binaries too,
+    // so `cargo test -p app --lib` resolves `comctl32.dll` v6 symbols on Windows (GNU & MSVC).
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        if let Ok(out_dir) = std::env::var("OUT_DIR") {
+            let out_path = PathBuf::from(out_dir);
+            for candidate in ["libresource.a", "resource.lib"] {
+                let res_path = out_path.join(candidate);
+                if res_path.is_file() {
+                    println!("cargo:rustc-link-arg={}", res_path.display());
+                    break;
+                }
+            }
+        }
+    }
 }

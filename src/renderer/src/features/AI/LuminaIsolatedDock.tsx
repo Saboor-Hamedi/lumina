@@ -22,15 +22,24 @@ const LuminaChatContent = React.lazy(() =>
 )
 
 const COLLAPSED_RAIL_WIDTH = 38
+const NARROW_VIEWPORT_COLLAPSE_PX = 820
 
 export const LuminaIsolatedDock: React.FC = () => {
   const isOpen = useLuminaDockStore((s) => s.isOpen)
   const storeWidth = useLuminaDockStore((s) => s.width)
+  const isKeyboardResizing = useLuminaDockStore((s) => s.isKeyboardResizing)
   const open = useLuminaDockStore((s) => s.open)
   const close = useLuminaDockStore((s) => s.close)
   const setSide = useLuminaDockStore((s) => s.setSide)
   const setWidth = useLuminaDockStore((s) => s.setWidth)
   const syncWidthFromSettings = useLuminaDockStore((s) => s.syncWidthFromSettings)
+
+  // Mount LuminaChatContent once on first open and keep it alive while collapsed
+  // so opening/closing glides at 60fps with zero React unmount/remount jank.
+  const [hasEverOpened, setHasEverOpened] = useState(isOpen)
+  useEffect(() => {
+    if (isOpen && !hasEverOpened) setHasEverOpened(true)
+  }, [isOpen, hasEverOpened])
 
   const side: LuminaDockSide = useSettingsStore((s) =>
     s.settings.luminaDockSide === 'left' ? 'left' : 'right'
@@ -43,6 +52,42 @@ export const LuminaIsolatedDock: React.FC = () => {
       syncWidthFromSettings(persistedSettingWidth)
     }
   }, [persistedSettingWidth, syncWidthFromSettings])
+
+  // Auto-collapse dock on narrow windows so TitleBar controls & RightActivityBar never get crowded out,
+  // and restore automatically if the user widens the window back without manually toggling.
+  const autoCollapsedByViewportRef = useRef(false)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    let rafId = 0
+    const syncDockToViewport = () => {
+      const vw = window.innerWidth
+      const dockState = useLuminaDockStore.getState()
+      if (vw > 0 && vw < NARROW_VIEWPORT_COLLAPSE_PX) {
+        if (dockState.isOpen) {
+          autoCollapsedByViewportRef.current = true
+          dockState.close()
+        }
+      } else if (vw >= NARROW_VIEWPORT_COLLAPSE_PX && autoCollapsedByViewportRef.current) {
+        autoCollapsedByViewportRef.current = false
+        if (!dockState.isOpen) {
+          dockState.open()
+        }
+      }
+    }
+    const handleViewportResize = () => {
+      if (rafId) return
+      rafId = requestAnimationFrame(() => {
+        rafId = 0
+        syncDockToViewport()
+      })
+    }
+    syncDockToViewport()
+    window.addEventListener('resize', handleViewportResize, { passive: true })
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      window.removeEventListener('resize', handleViewportResize)
+    }
+  }, [])
 
   // Live width during mouse drag; keyboard resize updates `storeWidth` synchronously with zero bounce
   const [liveWidth, setLiveWidth] = useState<number | null>(null)
@@ -320,7 +365,7 @@ export const LuminaIsolatedDock: React.FC = () => {
 
       <aside
         ref={dockRef}
-        className={`lumina-isolated-dock side-${side}${isOpen ? ' is-open' : ' is-collapsed'}${isActivelyFloating ? ' is-floating-drag' : ''}${isResizing ? ' is-resizing' : ''}`}
+        className={`lumina-isolated-dock side-${side}${isOpen ? ' is-open' : ' is-collapsed'}${isActivelyFloating ? ' is-floating-drag' : ''}${isResizing || isKeyboardResizing ? ' is-resizing' : ''}`}
         style={
           isActivelyFloating && dragFloatRect
             ? {
@@ -339,29 +384,34 @@ export const LuminaIsolatedDock: React.FC = () => {
         data-open={String(isOpen)}
         aria-label="Lumina AI Panel"
       >
-        {!isOpen ? (
-          <div
-            className="lumina-isolated-rail"
-            onPointerDown={handleDragPointerDown}
-            title={`Click to open Lumina (${shortcutLabel}) • Drag to move left/right`}
+        <div
+          className={`lumina-isolated-rail${isOpen ? ' is-hidden' : ''}`}
+          onPointerDown={handleDragPointerDown}
+          title={`Click to open Lumina (${shortcutLabel}) • Drag to move left/right`}
+          aria-hidden={isOpen}
+        >
+          <ToolTip
+            text={`Open Lumina (${shortcutLabel})`}
+            position={side === 'right' ? 'left' : 'right'}
           >
-            <ToolTip
-              text={`Open Lumina (${shortcutLabel})`}
-              position={side === 'right' ? 'left' : 'right'}
+            <button
+              type="button"
+              className="lumina-isolated-rail-btn"
+              onClick={handleOpenDock}
+              tabIndex={isOpen ? -1 : 0}
+              aria-label="Open Lumina AI"
+              data-testid="lumina-dock-open-btn"
             >
-              <button
-                type="button"
-                className="lumina-isolated-rail-btn"
-                onClick={handleOpenDock}
-                aria-label="Open Lumina AI"
-                data-testid="lumina-dock-open-btn"
-              >
-                {side === 'right' ? <PanelRightOpen size={15} /> : <PanelLeftOpen size={15} />}
-              </button>
-            </ToolTip>
-          </div>
-        ) : (
-          <div className="lumina-isolated-dock-body">
+              {side === 'right' ? <PanelRightOpen size={15} /> : <PanelLeftOpen size={15} />}
+            </button>
+          </ToolTip>
+        </div>
+
+        {hasEverOpened && (
+          <div
+            className={`lumina-isolated-dock-body${isOpen ? '' : ' is-hidden'}`}
+            aria-hidden={!isOpen}
+          >
             <GlobalErrorHandler source="Lumina AI">
               <React.Suspense
                 fallback={

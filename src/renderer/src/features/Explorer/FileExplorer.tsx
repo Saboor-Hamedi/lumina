@@ -330,10 +330,13 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   // Internal Drag and Drop (reordering notes & dropping files into folders)
   const {
     sensors,
+    autoScrollConfig,
     activeListDragItem,
     currentOverId,
+    dragOverFolderId,
     handleListDragStart,
     handleListDragOver,
+    handleListDragCancel,
     handleListDragEnd
   } = useExplorerDnd({
     allSnippets,
@@ -749,9 +752,11 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             <div className="start-section" onClick={handleBackgroundClick}>
               <DndContext
                 sensors={sensors}
+                autoScroll={autoScrollConfig}
                 collisionDetection={explorerCollisionDetection}
                 onDragStart={handleListDragStart}
                 onDragOver={handleListDragOver}
+                onDragCancel={handleListDragCancel}
                 onDragEnd={handleListDragEnd}
               >
                 <React.Profiler id="ExplorerVirtuosoList" onRender={handleExplorerProfiler}>
@@ -763,7 +768,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                     activeListDragItem={activeListDragItem}
                     isOverRootExplicit={Boolean(!hoveredFolderId && currentOverId === 'root-drop-zone')}
                     isDraggingExternal={isDraggingExternal}
-                    hoveredFolderId={hoveredFolderId}
+                    hoveredFolderId={dragOverFolderId || hoveredFolderId}
                     selectedNoteIds={selectedNoteIds}
                     selectedNoteIdsRef={selectedNoteIdsRef}
                     setSelectedNoteIds={setSelectedNoteIds}

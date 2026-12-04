@@ -4,10 +4,11 @@
 
 .title-bar {
   position: relative;
-  height: 36px;
-  min-height: 36px;
-  max-height: 36px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   display: block;
   padding: 0;
@@ -20,24 +21,27 @@
   cursor: default !important;
   flex-shrink: 0;
   z-index: 9999;
-  contain: layout style;
+  container-type: inline-size;
+  container-name: titlebar;
   transition:
     height 200ms cubic-bezier(0.22, 1, 0.36, 1),
     min-height 200ms cubic-bezier(0.22, 1, 0.36, 1),
     max-height 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Rigid 36px inner bar — no permanent GPU layer so window maximize/restore snaps on frame 1 */
+/* Rigid 28px inner bar — matches StatusBar height with zero permanent GPU layer */
 .title-bar-inner {
   position: relative;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
   padding-left: 0;
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -51,7 +55,7 @@
 }
 
 .title-bar.zen-hidden .title-bar-inner {
-  transform: translate3d(0, -36px, 0) !important;
+  transform: translate3d(0, -28px, 0) !important;
 }
 
 [data-window-maximized='true'] .title-bar {
@@ -62,8 +66,8 @@
 .title-left {
   display: flex;
   align-items: center;
-  flex: 0 0 auto;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
   height: 100%;
   cursor: default !important;
 }
@@ -90,46 +94,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
   padding: 0 8px;
   overflow: hidden;
   pointer-events: none;
-}
-
-@media (max-width: 860px) {
-  .title-left {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .title-bar.is-mac .title-left {
-    padding-left: 68px;
-  }
-
-  .titlebar-sidebar-toggle-btn {
-    width: 32px !important;
-  }
-
-  .title-center {
-    padding: 0 6px;
-  }
-
-  .unified-search-bar {
-    padding: 0 7px;
-    gap: 5px;
-  }
-
-  .control-btn {
-    width: 32px;
-  }
-}
-
-@media (max-width: 680px) {
-  .search-shortcuts-wrap {
-    display: none;
-  }
 }
 
 .unified-search-bar {
@@ -137,15 +106,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   background: color-mix(in srgb, var(--bg-surface) 55%, var(--bg-shell));
   border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
-  border-radius: 7px;
-  height: 24px;
+  border-radius: 6px;
+  height: 20px;
   width: 100%;
   max-width: 280px;
   min-width: 0;
-  padding: 0 9px;
+  padding: 0 8px;
   cursor: pointer;
   transition:
     background var(--dur-fast, 100ms) var(--ease-snappy),
@@ -247,6 +216,7 @@
   align-items: center;
   flex: 0 0 auto;
   flex-shrink: 0;
+  margin-left: auto;
   height: 100%;
   cursor: default !important;
   -webkit-app-region: no-drag;
@@ -398,11 +368,11 @@
 }
 
 .accent-titlebar-avatar-wrap {
-  width: 22px;
-  min-width: 22px;
-  height: 22px;
-  min-height: 22px;
-  flex: 0 0 22px;
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
   flex-shrink: 0;
   border-radius: 50%;
   border: 1.5px solid var(--accent-color);
@@ -440,4 +410,85 @@
 
 .titlebar-controls-divider {
   display: none;
+}
+
+/* ==========================================================================
+   Container-Responsive TitleBar Rules (Placed Last so Cascade Always Wins)
+   ========================================================================== */
+
+@container titlebar (max-width: 640px) {
+  .title-bar.is-mac .title-left {
+    padding-left: 68px;
+  }
+
+  .title-bar .titlebar-sidebar-toggle-btn {
+    width: 32px !important;
+  }
+
+  .title-bar .title-center {
+    padding: 0 4px;
+  }
+
+  .title-bar .unified-search-bar {
+    padding: 0 7px;
+    gap: 5px;
+  }
+
+  .title-bar .search-shortcuts-wrap {
+    display: none;
+  }
+
+  .title-bar .ws-switcher-trigger {
+    max-width: 120px;
+  }
+
+  .title-bar .control-btn {
+    width: 30px;
+  }
+}
+
+@container titlebar (max-width: 480px) {
+  .title-bar .ws-switcher-label {
+    display: none;
+  }
+
+  .title-bar .ws-switcher-trigger {
+    max-width: 42px;
+    padding: 0 5px;
+    gap: 3px;
+  }
+
+  .title-bar .search-placeholder {
+    display: none;
+  }
+
+  .title-bar .unified-search-bar {
+    width: 28px;
+    max-width: 28px;
+    justify-content: center;
+    padding: 0;
+    gap: 0;
+  }
+
+  .title-bar .search-icon {
+    margin-right: 0;
+  }
+
+  .title-bar .titlebar-sidebar-toggle-btn {
+    width: 30px !important;
+  }
+
+  .title-bar .control-btn {
+    width: 28px;
+  }
+}
+
+@container titlebar (max-width: 320px) {
+  .title-bar .title-center {
+    display: none;
+  }
+
+  .title-bar .title-left .app-logo-wrapper {
+    gap: 2px !important;
+  }
 }

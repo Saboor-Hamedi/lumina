@@ -13,11 +13,14 @@
   align-self: stretch;
   height: 100%;
   min-height: 0;
+  min-width: 38px;
+  max-width: min(50vw, max(38px, calc(100vw - 380px)));
   margin: 0;
   background: var(--bg-surface, var(--bg-app));
   overflow: hidden;
   box-sizing: border-box;
-  transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: width;
 }
 
 /* Without Backdrop, preserve the exact Modern UI island gap, radius, and surface elevation */
@@ -33,15 +36,22 @@
     inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
 }
 
-.lumina-isolated-dock.is-open {
-  min-width: 240px;
-  max-width: 50vw;
+/* When maximized without Backdrop, keep outer edges flush with the window so dark corners never peek through */
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock {
+  border-radius: 0;
+  border-top: none;
+  border-bottom: none;
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right {
+  border-right: none;
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
+  border-left: none;
 }
 
 .lumina-isolated-dock.is-collapsed {
-  width: 38px;
-  min-width: 38px;
-  max-width: 38px;
   background: var(--bg-surface, var(--bg-app));
 }
 
@@ -169,13 +179,13 @@
 
 .lumina-isolated-dock .chat-msg-list {
   max-width: 100% !important;
+  width: 100% !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
 }
 
 .lumina-isolated-dock .chat-msg-list p {
-  text-align: justify;
-  text-justify: inter-word;
+  text-align: left;
 }
 
 /* Real flex layout placeholder that jumps directly to left or right while dragging */
@@ -213,17 +223,31 @@
   }
 }
 
-/* Collapsed Activity-Bar Rail */
+/* Collapsed Activity-Bar Rail (crossfades smoothly with the dock body) */
 .lumina-isolated-rail {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
   height: 100%;
-  padding-top: 10px;
+  padding-top: 2px;
   box-sizing: border-box;
   cursor: grab;
   user-select: none;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 160ms ease,
+    visibility 160ms ease;
+}
+
+.lumina-isolated-rail.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .lumina-isolated-rail:active {
@@ -252,12 +276,71 @@
 }
 
 .lumina-isolated-dock-body {
-  flex: 1 1 0%;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
+  min-width: 240px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  position: relative;
+  container-type: inline-size;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 180ms ease,
+    visibility 180ms ease;
+}
+
+.lumina-isolated-dock-body.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Compact, readable layout for narrow Lumina dock widths (240px–340px) */
+@container (max-width: 340px) {
+  .lumina-isolated-dock-body .chat-messages {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+
+  .lumina-isolated-dock-body .chat-bubble {
+    font-size: 13px;
+    line-height: 1.58;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .lumina-isolated-dock-body .chat-bubble.assistant {
+    padding: 4px 2px;
+  }
+
+  .lumina-isolated-dock-body .chat-table-wrapper th,
+  .lumina-isolated-dock-body .chat-table-wrapper td {
+    padding: 6px 8px;
+    font-size: 11.5px;
+  }
+
+  .lumina-isolated-dock-body .chat-table-wrapper td {
+    max-width: 200px;
+  }
+
+  .lumina-isolated-dock-body .lumina-folder-tree-header,
+  .lumina-isolated-dock-body .lumina-plan-header,
+  .lumina-isolated-dock-body .lumina-audit-header,
+  .lumina-isolated-dock-body .lumina-health-header,
+  .lumina-isolated-dock-body .lumina-index-header {
+    padding: 4px 8px;
+    gap: 6px;
+  }
+
+  .lumina-isolated-dock-body .lumina-folder-tree-body {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  .lumina-isolated-dock-body .lumina-plan-body {
+    padding: 5px 8px 7px;
+  }
 }
 
 .lumina-isolated-dock-loader {

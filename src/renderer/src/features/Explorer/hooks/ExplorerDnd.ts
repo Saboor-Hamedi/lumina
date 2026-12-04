@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import {
   useSensor,
   useSensors,
@@ -65,6 +65,7 @@ interface DragItemData {
   snippet?: Snippet
   draggedSnippetIds?: string[]
   draggedSnippetIdSet?: Set<string>
+  draggedFolderIds?: string[]
   count?: number
   depth?: number
 }
@@ -85,11 +86,14 @@ interface UseExplorerDndParams {
 
 interface ExplorerDndResult {
   sensors: SensorDescriptor<SensorOptions>[]
+  autoScrollConfig: { canScroll: (element: Element) => boolean }
   activeListDragItem: DragItemData | null
   setActiveListDragItem: React.Dispatch<React.SetStateAction<DragItemData | null>>
   currentOverId: string | null
+  dragOverFolderId: string | null
   handleListDragStart: (event: DragStartEvent) => void
   handleListDragOver: (event: DragOverEvent) => void
+  handleListDragCancel: () => void
   handleListDragEnd: (event: DragEndEvent) => Promise<void>
 }
 
@@ -108,7 +112,37 @@ export function useExplorerDnd({
 }: UseExplorerDndParams): ExplorerDndResult {
   const [activeListDragItem, setActiveListDragItem] = useState<DragItemData | null>(null)
   const [currentOverId, setCurrentOverId] = useState<string | null>(null)
+  const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
+  const dragOverFolderIdRef = useRef<string | null>(null)
+  const autoSelectedOnDragRef = useRef(false)
   const pointerPosRef = useRef({ x: 0, y: 0 })
+
+  // O(1) snippetId -> folderId map so onDragOver never does linear scans
+  const snippetFolderMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (let i = 0; i < allSnippets.length; i++) {
+      const s = allSnippets[i]
+      if (s.folderId) map.set(s.id, s.folderId)
+    }
+    return map
+  }, [allSnippets])
+
+  // Only auto-scroll scrollable containers inside the File Explorer while the pointer is inside them.
+  // Prevents the Explorer list from scrolling when dragging a file/folder over the Editor or TabBar.
+  const autoScrollConfig = useMemo(
+    () => ({
+      canScroll(element: Element) {
+        if (!element.closest('.start-section, .explorer-embedded-container, .unified-sidebar')) {
+          return false
+        }
+        const { x, y } = pointerPosRef.current
+        if (x === 0 && y === 0) return false
+        const rect = element.getBoundingClientRect()
+        return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom
+      }
+    }),
+    []
+  )
 
   useEffect(() => {
     if (!activeListDragItem) {
@@ -138,14 +172,15 @@ export function useExplorerDnd({
         const r = canvasEls[i].getBoundingClientRect()
         if (r.width > 0 && r.height > 0) cachedCanvasRects.push(r)
       }
-      const paneEls = document.querySelectorAll<HTMLElement>('[data-workspace-pane]')
-      for (let i = 0; i < paneEls.length; i++) {
-        const targetPane = paneEls[i].getAttribute('data-workspace-pane')
-        if (!targetPane) continue
-        const r = paneEls[i].getBoundingClientRect()
-        if (r.width > 0 && r.height > 0) {
-          cachedPaneRects.push({ targetPane, rect: r })
-        }
+    }
+
+    const paneEls = document.querySelectorAll<HTMLElement>('[data-workspace-pane]')
+    for (let i = 0; i < paneEls.length; i++) {
+      const targetPane = paneEls[i].getAttribute('data-workspace-pane')
+      if (!targetPane) continue
+      const r = paneEls[i].getBoundingClientRect()
+      if (r.width > 0 && r.height > 0) {
+        cachedPaneRects.push({ targetPane, rect: r })
       }
     }
 
@@ -153,13 +188,13 @@ export function useExplorerDnd({
       pointerPosRef.current.x = e.clientX
       pointerPosRef.current.y = e.clientY
 
-      if (activeListDragItem.type === 'file') {
-        if (rafId !== null) return
-        rafId = requestAnimationFrame(() => {
-          rafId = null
-          const x = pointerPosRef.current.x
-          const y = pointerPosRef.current.y
+      if (rafId !== null) return
+      rafId = requestAnimationFrame(() => {
+        rafId = null
+        const x = pointerPosRef.current.x
+        const y = pointerPosRef.current.y
 
+        if (activeListDragItem.type === 'file') {
           // Priority 1: Lumina AI Composer (@mention drop target) — suppress pane drop overlay
           let hoveredComposerEl: HTMLElement | null = null
           for (let i = 0; i < cachedComposerRects.length; i++) {
@@ -189,20 +224,25 @@ export function useExplorerDnd({
               return
             }
           }
+        }
 
-          let nextTarget: TabDropTarget | null = null
-          for (let i = 0; i < cachedPaneRects.length; i++) {
-            const { targetPane, rect: r } = cachedPaneRects[i]
-            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
-              const zone = resolveDropZoneInRect(r, x, y, true)
-              nextTarget = { targetPane, zone: zone === 'tabbar' ? 'center' : zone }
-              break
-            }
+        let nextTarget: TabDropTarget | null = null
+        for (let i = 0; i < cachedPaneRects.length; i++) {
+          const { targetPane, rect: r } = cachedPaneRects[i]
+          if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+            const zone = resolveDropZoneInRect(r, x, y, true)
+            nextTarget = { targetPane, zone }
+            break
           }
+        }
 
-          useTabDragStore.getState().setDropTarget(nextTarget)
-        })
-      }
+        if (nextTarget && dragOverFolderIdRef.current !== null) {
+          dragOverFolderIdRef.current = null
+          setDragOverFolderId(null)
+        }
+
+        useTabDragStore.getState().setDropTarget(nextTarget)
+      })
     }
 
     window.addEventListener('pointermove', onPointerMove, { passive: true })
@@ -223,12 +263,12 @@ export function useExplorerDnd({
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
-        distance: 5
+        distance: 3
       }
     }),
     useSensor(TouchSensor, {
       activationConstraint: {
-        delay: 250,
+        delay: 200,
         tolerance: 5
       }
     })
@@ -237,20 +277,36 @@ export function useExplorerDnd({
   const handleListDragStart = useCallback(
     (event: DragStartEvent) => {
       const { active } = event
+      const actEv = (event as any).activatorEvent
+      if (actEv && typeof actEv.clientX === 'number' && typeof actEv.clientY === 'number') {
+        pointerPosRef.current.x = actEv.clientX
+        pointerPosRef.current.y = actEv.clientY
+      }
+      autoSelectedOnDragRef.current = false
       if (String(active.id).startsWith('drag-folder-')) {
         const folderId = String(active.id).replace('drag-folder-', '')
         const isFolderSelected = selectedFolderIds?.has(folderId)
         if (!isFolderSelected) {
+          autoSelectedOnDragRef.current = true
           // Dragging an unselected folder: follow Windows behavior (select this folder, clear others)
           setSelectedFolderIds?.(new Set([folderId]))
           setSelectedNoteIds?.(new Set())
           setSidebarFocus?.('folder')
         }
-        const folderCount = isFolderSelected && selectedFolderIds && selectedFolderIds.size > 1 ? selectedFolderIds.size : 1
+        const draggedFolderIds =
+          isFolderSelected && selectedFolderIds && selectedFolderIds.size > 0
+            ? Array.from(selectedFolderIds)
+            : [folderId]
+        const draggedSnippetIds =
+          isFolderSelected && selectedNoteIds.size > 0 ? Array.from(selectedNoteIds) : []
+        const folderCount = draggedFolderIds.length + draggedSnippetIds.length
         setActiveListDragItem({
           type: 'folder',
           id: active.id,
           item: (active.data?.current as any)?.item,
+          draggedFolderIds,
+          draggedSnippetIds,
+          draggedSnippetIdSet: new Set(draggedSnippetIds),
           count: folderCount
         })
       } else {
@@ -261,10 +317,15 @@ export function useExplorerDnd({
           const isFileSelected = selectedNoteIds.has(fileId)
 
           let draggedSnippetIds: string[]
+          let draggedFolderIds: string[] = []
           if (isFileSelected) {
-            // Dragging an already-selected item: drag entire group if multiple selected
+            // Dragging an already-selected item: drag entire group (including any bulk-selected folders)
             draggedSnippetIds = selectedNoteIds.size > 1 ? Array.from(selectedNoteIds) : [fileId]
+            if (selectedFolderIds && selectedFolderIds.size > 0) {
+              draggedFolderIds = Array.from(selectedFolderIds)
+            }
           } else {
+            autoSelectedOnDragRef.current = true
             // Dragging an unselected item: deselect previous items and select only this item
             setSelectedNoteIds?.(new Set([fileId]))
             setSelectedFolderIds?.(new Set())
@@ -278,7 +339,8 @@ export function useExplorerDnd({
             snippet: activeSnippet,
             draggedSnippetIds,
             draggedSnippetIdSet: new Set(draggedSnippetIds),
-            count: draggedSnippetIds.length,
+            draggedFolderIds,
+            count: draggedSnippetIds.length + draggedFolderIds.length,
             depth: 0
           })
         }
@@ -287,17 +349,65 @@ export function useExplorerDnd({
     [allSnippets, selectedNoteIds, selectedFolderIds, setSelectedNoteIds, setSelectedFolderIds, setSidebarFocus]
   )
 
-  const handleListDragOver = useCallback((_event: DragOverEvent) => {
-    // Intentionally a no-op: individual droppables (DroppableFolderItem, SortableListItem,
-    // DroppableVirtuosoWrapper) handle their own isOver highlight via @dnd-kit without
-    // triggering any top-level FileExplorer React re-renders during drag.
-  }, [])
+  const handleListDragOver = useCallback(
+    (event: DragOverEvent) => {
+      const overId = event.over?.id ? String(event.over.id) : null
+      const activeId = event.active?.id ? String(event.active.id) : ''
+      let candidate: string | null = null
+
+      if (overId && overId.startsWith('folder-')) {
+        candidate = overId.slice('folder-'.length)
+      } else if (overId && overId.startsWith('drag-folder-')) {
+        candidate = overId.slice('drag-folder-'.length)
+      } else if (overId && overId !== 'root-drop-zone') {
+        candidate = snippetFolderMap.get(overId) || null
+      }
+
+      let nextFolderId: string | null = null
+      if (candidate) {
+        if (activeId.startsWith('drag-folder-')) {
+          const draggedFolder = activeId.slice('drag-folder-'.length)
+          // Never highlight the dragged folder itself or its own descendants as a drop target
+          if (candidate !== draggedFolder && !candidate.startsWith(`${draggedFolder}/`)) {
+            nextFolderId = candidate
+          }
+        } else {
+          nextFolderId = candidate
+        }
+      }
+
+      if (dragOverFolderIdRef.current !== nextFolderId) {
+        dragOverFolderIdRef.current = nextFolderId
+        setDragOverFolderId(nextFolderId)
+      }
+    },
+    [snippetFolderMap]
+  )
+
+  const handleListDragCancel = useCallback(() => {
+    setCurrentOverId(null)
+    dragOverFolderIdRef.current = null
+    setDragOverFolderId(null)
+    setActiveListDragItem(null)
+    useTabDragStore.getState().setDropTarget(null)
+    if (autoSelectedOnDragRef.current) {
+      autoSelectedOnDragRef.current = false
+      clearSelection?.()
+    }
+  }, [clearSelection])
 
   const handleListDragEnd = useCallback(
     async (event: DragEndEvent) => {
       setCurrentOverId(null)
+      dragOverFolderIdRef.current = null
+      setDragOverFolderId(null)
       const dragItem = activeListDragItem
       setActiveListDragItem(null)
+      useTabDragStore.getState().setDropTarget(null)
+      if (autoSelectedOnDragRef.current) {
+        autoSelectedOnDragRef.current = false
+        clearSelection?.()
+      }
       const { active, over } = event
 
       const activatorEvent = (event as any).activatorEvent
@@ -407,8 +517,8 @@ export function useExplorerDnd({
         }
       }
 
-      // Check if dropped onto workspace / editor pane (and not a canvas) to open in a standalone tab
-      if (!targetCanvas && dragItem?.type === 'file') {
+      // Check if dropped onto workspace / editor pane or TabBar (and not a canvas) to open all dragged files/folders as tabs
+      if (!targetCanvas && (dragItem?.type === 'file' || dragItem?.type === 'folder')) {
         const workspaceEl = document.querySelector('.shell-center-workspace')
         if (workspaceEl) {
           const r = workspaceEl.getBoundingClientRect()
@@ -416,12 +526,43 @@ export function useExplorerDnd({
             dropX >= r.left && dropX <= r.right && dropY >= r.top && dropY <= r.bottom
           if (isOverWorkspace) {
             useTabDragStore.getState().setDropTarget(null)
-            const idsToOpen = dragItem?.draggedSnippetIds?.length
-              ? dragItem.draggedSnippetIds
-              : [String(active.id)]
-            let snippetsToOpen = (allSnippets || []).filter((s) => idsToOpen.includes(s.id))
+            const explicitIds = new Set<string>(
+              dragItem.draggedSnippetIds?.length
+                ? dragItem.draggedSnippetIds
+                : dragItem.type === 'file'
+                  ? [String(active.id)]
+                  : []
+            )
+            const normFolders = (
+              dragItem.draggedFolderIds?.length
+                ? dragItem.draggedFolderIds
+                : dragItem.type === 'folder'
+                  ? [String(active.id).replace('drag-folder-', '')]
+                  : []
+            ).map((f) => f.replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''))
+
+            const seenIds = new Set<string>()
+            const snippetsToOpen: Snippet[] = []
+            for (const s of allSnippets || []) {
+              if (seenIds.has(s.id)) continue
+              let include = explicitIds.has(s.id)
+              if (!include && normFolders.length > 0 && s.folderId) {
+                const sf = s.folderId.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+                for (let i = 0; i < normFolders.length; i++) {
+                  const nf = normFolders[i]
+                  if (sf === nf || sf.startsWith(`${nf}/`)) {
+                    include = true
+                    break
+                  }
+                }
+              }
+              if (include) {
+                seenIds.add(s.id)
+                snippetsToOpen.push(s)
+              }
+            }
             if (snippetsToOpen.length === 0 && dragItem?.snippet) {
-              snippetsToOpen = [dragItem.snippet]
+              snippetsToOpen.push(dragItem.snippet)
             }
 
             if (snippetsToOpen.length > 0) {
@@ -456,6 +597,7 @@ export function useExplorerDnd({
                   store.setPaneActiveTabId(targetPaneId, s.id)
                 }
               }
+              clearSelection?.()
               return
             }
           }
@@ -640,11 +782,14 @@ export function useExplorerDnd({
 
   return {
     sensors,
+    autoScrollConfig,
     activeListDragItem,
     setActiveListDragItem,
     currentOverId,
+    dragOverFolderId,
     handleListDragStart,
     handleListDragOver,
+    handleListDragCancel,
     handleListDragEnd
   }
 }

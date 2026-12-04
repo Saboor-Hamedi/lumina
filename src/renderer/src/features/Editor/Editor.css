@@ -754,6 +754,8 @@
 .editor-scroller {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
   position: relative;
   z-index: 1;
   isolation: isolate;
@@ -768,7 +770,7 @@
   padding: 0 16px;
   box-sizing: border-box;
   cursor: text;
-  will-change: scroll-position;
+  contain: layout style;
   -webkit-overflow-scrolling: touch;
 }
 

@@ -454,6 +454,65 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
 
   // Dynamic Keydown shortcuts listener
   useEffect(() => {
+    let glideRafId: number | null = null
+    let glideDir: 'left' | 'right' | null = null
+    let glideLastTs = 0
+    let glideDelayTimer: ReturnType<typeof setTimeout> | null = null
+    const GLIDE_PX_PER_SEC = 520
+
+    const stopDockResizeGlide = (): void => {
+      if (glideDelayTimer) {
+        clearTimeout(glideDelayTimer)
+        glideDelayTimer = null
+      }
+      if (glideRafId !== null) {
+        cancelAnimationFrame(glideRafId)
+        glideRafId = null
+      }
+      glideDir = null
+      useLuminaDockStore.getState().settleKeyboardResize()
+    }
+
+    const startDockResizeGlide = (dir: 'left' | 'right'): void => {
+      if (glideDir === dir && (glideRafId !== null || glideDelayTimer !== null)) return
+      stopDockResizeGlide()
+      glideDir = dir
+      // Short 130ms grace before continuous 60fps glide so single taps feel crisp & animated
+      glideDelayTimer = setTimeout(() => {
+        glideDelayTimer = null
+        if (glideDir !== dir) return
+        useLuminaDockStore.getState().setKeyboardResizing(true)
+        glideLastTs = performance.now()
+        const tick = (now: number) => {
+          if (glideDir !== dir) return
+          const dt = Math.min(0.05, Math.max(0.004, (now - glideLastTs) / 1000))
+          glideLastTs = now
+          const step = Math.max(1, Math.round(GLIDE_PX_PER_SEC * dt))
+          const dock = useLuminaDockStore.getState()
+          const beforeOpen = dock.isOpen
+          dock.nudgeWidth(dir, step)
+          if (beforeOpen && !useLuminaDockStore.getState().isOpen) {
+            // Just crossed close threshold -> let the 240ms CSS curtain glide finish smoothly
+            stopDockResizeGlide()
+            return
+          }
+          glideRafId = requestAnimationFrame(tick)
+        }
+        glideRafId = requestAnimationFrame(tick)
+      }, 130)
+    }
+
+    const handleKeyUp = (e: KeyboardEvent): void => {
+      if (
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowRight' ||
+        e.key === 'Alt' ||
+        e.key === 'Shift'
+      ) {
+        stopDockResizeGlide()
+      }
+    }
+
     const handleOtherKeys = (e: KeyboardEvent): void => {
       // Never trigger any shortcut if user is currently recording a new shortcut
       if (
@@ -467,14 +526,32 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
       const userShortcuts = useSettingsStore.getState().settings.shortcuts || {}
       const getKey = (id: string): string => getActiveShortcutKey(id, userShortcuts)
 
-      // Smooth hold-to-resize / open / close Lumina Panel (default: Shift + Alt + Left / Right; Shift + Option on macOS)
+      // Smooth 60fps hold-to-resize / open / close Lumina Panel (default: Shift + Alt + Left / Right; Shift + Option on macOS)
       const isResizeLeft = matchesShortcut(e, getKey('resizeLuminaLeft'))
       const isResizeRight = !isResizeLeft && matchesShortcut(e, getKey('resizeLuminaRight'))
       if (isResizeLeft || isResizeRight) {
-        const handled = useLuminaDockStore
-          .getState()
-          .nudgeWidth(isResizeLeft ? 'left' : 'right')
-        if (handled) {
+        const dir: 'left' | 'right' = isResizeLeft ? 'left' : 'right'
+        const dock = useLuminaDockStore.getState()
+        const wasOpen = dock.isOpen
+
+        if (!e.repeat) {
+          const handled = dock.nudgeWidth(dir)
+          if (handled) {
+            // If we just opened or closed, let the smooth 240ms CSS curtain animation play;
+            // only kick off continuous 60fps RAF glide when already open and resizing smoothly.
+            if (wasOpen && useLuminaDockStore.getState().isOpen) {
+              startDockResizeGlide(dir)
+            }
+            e.preventDefault()
+            e.stopPropagation()
+            e.stopImmediatePropagation()
+            return
+          }
+        } else {
+          // While held down, RAF glide handles continuous 60fps motion; suppress choppy OS repeat steps
+          if (useLuminaDockStore.getState().isOpen) {
+            startDockResizeGlide(dir)
+          }
           e.preventDefault()
           e.stopPropagation()
           e.stopImmediatePropagation()
@@ -903,7 +980,14 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
     }
 
     window.addEventListener('keydown', handleOtherKeys, { capture: true })
-    return () => window.removeEventListener('keydown', handleOtherKeys, { capture: true })
+    window.addEventListener('keyup', handleKeyUp, { capture: true })
+    window.addEventListener('blur', stopDockResizeGlide)
+    return () => {
+      stopDockResizeGlide()
+      window.removeEventListener('keydown', handleOtherKeys, { capture: true })
+      window.removeEventListener('keyup', handleKeyUp, { capture: true })
+      window.removeEventListener('blur', stopDockResizeGlide)
+    }
   }, [])
 }
 

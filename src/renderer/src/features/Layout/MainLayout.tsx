@@ -415,6 +415,8 @@ export const MainLayout: React.FC = () => {
                     display: isTerminalMaximized && isTerminalVisible ? 'none' : 'flex',
                     flexDirection: 'column',
                     minHeight: 0,
+                    minWidth: 0,
+                    width: '100%',
                     position: 'relative',
                     overflow: 'hidden'
                   }}

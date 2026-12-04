@@ -51,12 +51,12 @@
   gap: 0 !important;
 }
 
-/* Sidebar Header Section — exact 33px alignment with TabBar & Inspector header */
+/* Sidebar Header Section — exact 28px alignment with TitleBar, TabBar & Inspector header */
 .shell-sidebar-left .sidebar-header-section,
 [data-modern-ui='true'] .shell-sidebar-left .sidebar-header-section {
-  height: 33px !important;
-  min-height: 33px !important;
-  max-height: 33px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
   border-radius: 0 !important;
   border: none !important;
   border-bottom: 1px solid var(--border-dim) !important;

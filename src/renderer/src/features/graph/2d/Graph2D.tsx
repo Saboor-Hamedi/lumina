@@ -31,6 +31,7 @@ export interface TimelapseRefState {
 }
 
 export interface Graph2DInnerProps {
+  isOpen?: boolean
   dimensions: { width: number; height: number }
   graphData: { nodes: any[]; links: any[] }
   paintNode: (node: any, ctx: CanvasRenderingContext2D, globalScale: number) => void
@@ -535,7 +536,13 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
           props.graphData.nodes[i].x = positions[i * 2]
           props.graphData.nodes[i].y = positions[i * 2 + 1]
         }
-        fgRef.current.d3ReheatSimulation()
+        // Skip heavy canvas reheat while tab is hidden or OS window is actively resizing
+        const isResizing =
+          typeof document !== 'undefined' &&
+          document.documentElement.classList.contains('is-window-resizing')
+        if (props.isOpen !== false && !isResizing) {
+          fgRef.current.d3ReheatSimulation()
+        }
         if (!hasFittedInitialTick && props.graphData.nodes.length > 0) {
           hasFittedInitialTick = true
           props.setIsEngineReady(true)
@@ -594,6 +601,16 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       }
     })
   }, [])
+
+  useEffect(() => {
+    const fg = fgRef.current
+    if (!fg) return
+    if (props.isOpen === false) {
+      fg.pauseAnimation?.()
+    } else {
+      fg.resumeAnimation?.()
+    }
+  }, [props.isOpen])
 
   useEffect(() => {
     const handleReset = () => {

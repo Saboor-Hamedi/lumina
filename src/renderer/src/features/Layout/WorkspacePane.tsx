@@ -5,7 +5,7 @@
  * Renders a pane's TabBar, optional Breadcrumbs, and mounted TabContentPanes.
  */
 
-import React, { useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import TabBar from './TabBar'
 import TabContentPane from './TabContentPane'
 import Breadcrumbs from '../Breadcrumbs/index'
@@ -38,6 +38,11 @@ const GraphTabPane = React.memo<PaneSpecialTabProps>(({ paneId, onNavigate }) =>
       ? state.activeTabId === GRAPH_TAB_ID
       : state.panes[paneId]?.activeTabId === GRAPH_TAB_ID
   )
+  const [hasBeenSelected, setHasBeenSelected] = useState(isSelected)
+  useEffect(() => {
+    if (isSelected && !hasBeenSelected) setHasBeenSelected(true)
+  }, [isSelected, hasBeenSelected])
+  if (!hasBeenSelected) return null
   return (
     <div
       style={{

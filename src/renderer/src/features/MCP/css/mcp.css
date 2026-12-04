@@ -1,274 +1,10 @@
-/* Lumina MCP Settings & Approval Styles — aligned with Lumina's native Settings UI */
-
-.mcp-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--text-muted);
-  background: var(--bg-panel);
-  border: 1px solid var(--border-dim);
-}
-
-.mcp-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  opacity: 0.5;
-  flex-shrink: 0;
-}
-
-.mcp-dot.online {
-  background: #22c55e;
-  opacity: 1;
-}
-
-.mcp-section-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.mcp-section-bar h3 {
-  margin: 0 !important;
-}
-
-.mcp-presets-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.mcp-presets-label {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-right: 2px;
-}
-
-.mcp-preset-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-main);
-  background: var(--bg-panel);
-  border: 1px solid var(--border-dim);
-  cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease;
-}
-
-.mcp-preset-chip:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-sidebar);
-}
-
-/* Add / Edit Form */
-.mcp-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-dim);
-}
-
-.mcp-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-@media (max-width: 600px) {
-  .mcp-form-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.mcp-field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.mcp-field-label {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-main);
-}
-
-.mcp-muted-note {
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.mcp-input {
-  width: 100%;
-  box-sizing: border-box;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: 7px;
-  font-size: 12px;
-  color: var(--text-main);
-  background: var(--bg-shell);
-  border: 1px solid var(--border-dim);
-  outline: none;
-}
-
-.mcp-input:focus,
-.mcp-textarea:focus {
-  border-color: var(--accent-color);
-}
-
-.mcp-transport-group {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.mcp-transport-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 32px;
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-  background: var(--bg-shell);
-  border: 1px solid var(--border-dim);
-  cursor: pointer;
-}
-
-.mcp-transport-btn.active {
-  color: var(--text-main);
-  border-color: var(--accent-color);
-  background: color-mix(in srgb, var(--accent-color) 12%, var(--bg-shell));
-}
-
-.mcp-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  padding: 8px 10px;
-  border-radius: 7px;
-  font-family: var(--font-mono, monospace);
-  font-size: 11.5px;
-  color: var(--text-main);
-  background: var(--bg-shell);
-  border: 1px solid var(--border-dim);
-  outline: none;
-}
-
-.mcp-form-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 6px;
-  border-top: 1px solid var(--border-dim);
-}
-
-.mcp-toggle-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.mcp-toggle-label {
-  font-size: 12px;
-  color: var(--text-main);
-}
-
-.mcp-form-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Server Cards */
-.mcp-empty-row {
-  opacity: 0.85;
-}
-
-.mcp-server-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mcp-server-card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-dim);
-  border-radius: 10px;
-  padding: 11px 13px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mcp-server-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.mcp-server-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-}
-
-.mcp-server-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-shell);
-  border: 1px solid var(--border-dim);
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.mcp-server-icon.connected {
-  color: #22c55e;
-  border-color: rgba(34, 197, 94, 0.35);
-}
+/* Lumina MCP Settings Styles — aligned with Lumina's native Settings UI */
 
 .mcp-server-title-line {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-}
-
-.mcp-endpoint-text {
-  font-family: var(--font-mono, monospace);
-  font-size: 11px !important;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 320px;
 }
 
 .mcp-tag {
@@ -279,18 +15,6 @@
   background: var(--bg-shell);
   border: 1px solid var(--border-dim);
   color: var(--text-muted);
-}
-
-.mcp-tag.ok {
-  color: #22c55e;
-  border-color: rgba(34, 197, 94, 0.35);
-}
-
-.mcp-server-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
 }
 
 .mcp-connect-btn {
@@ -332,27 +56,6 @@
   border-color: var(--border-strong);
 }
 
-.mcp-icon-btn.danger:hover {
-  color: #ef4444;
-  border-color: rgba(239, 68, 68, 0.45);
-}
-
-.mcp-server-error {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  color: #ef4444;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: rgba(239, 68, 68, 0.08);
-}
-
-.mcp-tools-section {
-  border-top: 1px solid var(--border-dim);
-  padding-top: 8px;
-}
-
 .mcp-tools-toggle {
   display: inline-flex;
   align-items: center;
@@ -369,58 +72,7 @@
   color: var(--text-main);
 }
 
-.mcp-tools-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.mcp-tool-item {
-  padding: 7px 9px;
-  border-radius: 7px;
-  background: var(--bg-shell);
-  border: 1px solid var(--border-dim);
-}
-
-.mcp-tool-item-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-main);
-}
-
-.mcp-tool-item-desc {
-  font-size: 10.5px;
-  color: var(--text-muted);
-  margin-top: 3px;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.mcp-access-tag {
-  font-size: 9.5px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-
-.mcp-access-tag.read {
-  color: #22c55e;
-  background: rgba(34, 197, 94, 0.12);
-}
-
-.mcp-access-tag.write {
-  color: #f59e0b;
-  background: rgba(245, 158, 11, 0.14);
-}
-
-/* Service / Host Apps Tab */
+/* AI Apps Rows */
 .mcp-host-row {
   gap: 10px;
 }
@@ -446,28 +98,22 @@
   color: var(--text-main);
 }
 
-.mcp-app-antigravity {
-  color: #4f8cff;
-  background: rgba(79, 140, 255, 0.12);
-  border-color: rgba(79, 140, 255, 0.28);
-}
-
 .mcp-app-claude {
   color: #d97757;
   background: rgba(217, 119, 87, 0.12);
   border-color: rgba(217, 119, 87, 0.28);
 }
 
-.mcp-app-cursor {
-  color: var(--text-main);
-  background: rgba(161, 161, 170, 0.12);
-  border-color: rgba(161, 161, 170, 0.28);
+.mcp-app-antigravity {
+  color: #4f8cff;
+  background: rgba(79, 140, 255, 0.12);
+  border-color: rgba(79, 140, 255, 0.28);
 }
 
-.mcp-app-windsurf {
-  color: #14b8a6;
-  background: rgba(20, 184, 166, 0.12);
-  border-color: rgba(20, 184, 166, 0.28);
+.mcp-app-codex {
+  color: #10a37f;
+  background: rgba(16, 163, 127, 0.12);
+  border-color: rgba(16, 163, 127, 0.28);
 }
 
 .mcp-host-actions {
@@ -525,50 +171,6 @@
   color: var(--text-main);
   overflow-x: auto;
   white-space: pre;
-}
-
-/* Inline Chat Approval Banner */
-.mcp-approval-banner {
-  margin: 8px 12px;
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-dim);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.mcp-approval-banner.destructive {
-  border-color: rgba(239, 68, 68, 0.45);
-}
-
-.mcp-approval-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-main);
-}
-
-.mcp-approval-args {
-  margin: 0;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: var(--bg-shell);
-  border: 1px solid var(--border-dim);
-  font-family: var(--font-mono, monospace);
-  font-size: 11px;
-  color: var(--text-muted);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.mcp-approval-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .mcp-spin {

@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import {
-  FolderTree,
+  Layers,
   Folder,
   RefreshCw,
   Trash2,
@@ -80,12 +80,10 @@ export const ActivityCard: React.FC<ActivityCardProps> = React.memo(({ rawConten
     statsParts.push(`${fileItems.length} ${fileItems.length === 1 ? 'file' : 'files'}`)
   }
 
-  const totalTopLevel = treeNodes.folderGroups.length + treeNodes.rootItems.length
-
   const actionTag: Record<string, string> = {
-    create: 'Created',
-    update: 'Updated',
-    delete: 'Deleted',
+    create: 'New',
+    update: 'Edited',
+    delete: 'Removed',
     rename: 'Renamed',
     move: 'Moved'
   }
@@ -101,7 +99,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = React.memo(({ rawConten
           {hasActive ? (
             <PulseLoader size="xs" inline delayMs={0} message="" className="lumina-folder-tree-icon" />
           ) : (
-            <FolderTree size={12} className="lumina-folder-tree-icon" />
+            <Layers size={12} className="lumina-folder-tree-icon" />
           )}
           <span className="lumina-folder-tree-main-title">
             {hasActive ? headerTitle : completedSummary}
@@ -126,121 +124,113 @@ export const ActivityCard: React.FC<ActivityCardProps> = React.memo(({ rawConten
         <div className="lumina-folder-tree-body seamless-scrollbar">
           {/* Folders and their nested children */}
           {treeNodes.folderGroups.map(({ folder, children }: any, gIdx: number) => {
-            const isLastTopLevel = gIdx === totalTopLevel - 1
-            const folderBranch = isLastTopLevel ? '└── ' : '├── '
-            const childIndentGuide = isLastTopLevel ? '    ' : '│   '
             const cleanFolderTarget = String(folder.target || '').replace(/\/+$/, '')
 
             return (
-              <React.Fragment key={`fg-${gIdx}`}>
+              <div key={`fg-${gIdx}`} className="lumina-folder-tree-group">
                 <div
-                  className="lumina-folder-tree-line is-interactive"
+                  className="lumina-folder-tree-line is-folder-row is-clickable-row"
                   onClick={() => openNoteInEditor(`folder:${cleanFolderTarget}`)}
-                  style={{ cursor: 'pointer' }}
                 >
                   <span className="lumina-folder-tree-line-left">
-                    <span className="lumina-folder-tree-branch">{folderBranch}</span>
-                    <span className="lumina-folder-tree-node-item">
+                    <span className="lumina-folder-tree-node-item is-folder-item">
                       <Folder size={11} className="lumina-folder-tree-folder-icon" />
                       <span className="lumina-folder-tree-label is-folder is-clickable">
-                        {cleanFolderTarget}/
+                        {cleanFolderTarget}
                       </span>
                     </span>
                   </span>
                   <span className="lumina-folder-tree-line-meta">
-                    {folder.action && folder.action !== 'reference' && (
-                      <span className={`lumina-folder-tree-action-badge action-${folder.action}d`}>
-                        {actionTag[folder.action] || 'Folder'}
-                      </span>
+                    {children.length > 0 && (
+                      <span className="lumina-folder-tree-folder-count">{children.length}</span>
                     )}
                     {folder.isActive && isStreaming ? (
                       <span className="thinking-dot-pulse" style={{ width: 5, height: 5 }} />
                     ) : (
-                      <Check size={11} style={{ color: '#4ade80', opacity: 0.85 }} />
+                      <Check size={11} style={{ color: '#4ade80', opacity: 0.75 }} />
                     )}
                   </span>
                 </div>
 
-                {children.map((child: any, cIdx: number) => {
-                  const isLastChild = cIdx === children.length - 1
-                  const childBranch = `${childIndentGuide}${isLastChild ? '└── ' : '├── '}`
-                  const canOpen = !child.isActive && child.action !== 'delete'
+                {children.length > 0 && (
+                  <div className="lumina-folder-tree-children">
+                    {children.map((child: any, cIdx: number) => {
+                      const canOpen = !child.isActive && child.action !== 'delete'
 
-                  return (
-                    <div
-                      key={`c-${gIdx}-${cIdx}`}
-                      className="lumina-folder-tree-line is-interactive"
-                      onClick={() => canOpen && openNoteInEditor(child.target, cleanFolderTarget)}
-                      style={canOpen ? { cursor: 'pointer' } : undefined}
-                    >
-                      <span className="lumina-folder-tree-line-left">
-                        <span className="lumina-folder-tree-branch">{childBranch}</span>
-                        <span className="lumina-folder-tree-node-item">
-                          {child.action === 'rename' ? (
-                            <RefreshCw size={11} className="lumina-folder-tree-file-icon" />
-                          ) : child.action === 'delete' ? (
-                            <Trash2 size={11} style={{ color: '#f87171', flexShrink: 0 }} />
-                          ) : (
-                            <span className="lumina-folder-tree-file-icon-wrap">
-                              {getEntityIconForTarget(`${cleanFolderTarget}/${child.target}`, 11)}
+                      return (
+                        <div
+                          key={`c-${gIdx}-${cIdx}`}
+                          className={`lumina-folder-tree-line is-interactive is-child-row${
+                            canOpen ? ' is-clickable-row' : ''
+                          }`}
+                          onClick={() => canOpen && openNoteInEditor(child.target, cleanFolderTarget)}
+                        >
+                          <span className="lumina-folder-tree-line-left">
+                            <span className="lumina-folder-tree-node-item">
+                              {child.action === 'rename' ? (
+                                <RefreshCw size={11} className="lumina-folder-tree-file-icon" />
+                              ) : child.action === 'delete' ? (
+                                <Trash2 size={11} style={{ color: '#f87171', flexShrink: 0 }} />
+                              ) : (
+                                <span className="lumina-folder-tree-file-icon-wrap">
+                                  {getEntityIconForTarget(`${cleanFolderTarget}/${child.target}`, 11)}
+                                </span>
+                              )}
+                              <span
+                                className={`lumina-folder-tree-label is-file ${canOpen ? 'is-clickable' : ''}`}
+                                title={canOpen ? `Click to open ${child.target} in editor` : undefined}
+                              >
+                                {child.isActive && isStreaming
+                                  ? `Drafting '${child.target}'...`
+                                  : child.target}
+                              </span>
                             </span>
-                          )}
-                          <span
-                            className={`lumina-folder-tree-label is-file ${canOpen ? 'is-clickable' : ''}`}
-                            title={canOpen ? `Click to open ${child.target} in editor` : undefined}
-                          >
-                            {child.isActive && isStreaming
-                              ? `Drafting '${child.target}'...`
-                              : child.target}
                           </span>
-                        </span>
-                      </span>
-                      <span className="lumina-folder-tree-line-meta">
-                        {child.action && actionTag[child.action] && (
-                          <span className={`lumina-folder-tree-action-badge action-${child.action}d`}>
-                            {actionTag[child.action]}
-                          </span>
-                        )}
-                        {(child.added > 0 || child.removed > 0) && (
-                          <span className="lumina-folder-tree-diff">
-                            {child.added > 0 && (
-                              <span className="lumina-folder-tree-diff-added">+{child.added}w</span>
+                          <span className="lumina-folder-tree-line-meta">
+                            {(child.added > 0 || child.removed > 0) && (
+                              <span className="lumina-folder-tree-diff">
+                                {child.added > 0 && (
+                                  <span className="lumina-folder-tree-diff-added">+{child.added}</span>
+                                )}
+                                {child.removed > 0 && (
+                                  <span className="lumina-folder-tree-diff-removed">−{child.removed}</span>
+                                )}
+                              </span>
                             )}
-                            {child.removed > 0 && (
-                              <span className="lumina-folder-tree-diff-removed">−{child.removed}w</span>
+                            {child.action && actionTag[child.action] && (
+                              <span className={`lumina-folder-tree-action-badge action-${child.action}d`}>
+                                {actionTag[child.action]}
+                              </span>
+                            )}
+                            {child.isActive && isStreaming ? (
+                              <span className="thinking-dot-pulse" style={{ width: 5, height: 5 }} />
+                            ) : (
+                              <Check size={11} style={{ color: '#4ade80', opacity: 0.75 }} />
                             )}
                           </span>
-                        )}
-                        {child.isActive && isStreaming ? (
-                          <span className="thinking-dot-pulse" style={{ width: 5, height: 5 }} />
-                        ) : (
-                          <Check size={11} style={{ color: '#4ade80', opacity: 0.85 }} />
-                        )}
-                      </span>
-                    </div>
-                  )
-                })}
-              </React.Fragment>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             )
           })}
 
           {/* Root files */}
           {treeNodes.rootItems.map((item: any, rIdx: number) => {
-            const topIdx = treeNodes.folderGroups.length + rIdx
-            const isLastRoot = topIdx === totalTopLevel - 1
-            const branch = isLastRoot ? '└── ' : '├── '
             const isFolder = item.type === 'folder'
             const canOpen = !isFolder && !item.isActive && item.action !== 'delete'
 
             return (
               <div
                 key={`root-${rIdx}`}
-                className="lumina-folder-tree-line is-interactive"
+                className={`lumina-folder-tree-line is-interactive${
+                  canOpen ? ' is-clickable-row' : ''
+                }`}
                 onClick={() => canOpen && openNoteInEditor(item.target)}
-                style={canOpen ? { cursor: 'pointer' } : undefined}
               >
                 <span className="lumina-folder-tree-line-left">
-                  <span className="lumina-folder-tree-branch">{branch}</span>
                   <span className="lumina-folder-tree-node-item">
                     {item.action === 'rename' ? (
                       <RefreshCw size={11} className="lumina-folder-tree-file-icon" />
@@ -262,31 +252,31 @@ export const ActivityCard: React.FC<ActivityCardProps> = React.memo(({ rawConten
                       {item.isActive && isStreaming
                         ? `Drafting '${item.target}'...`
                         : isFolder
-                          ? `${String(item.target || '').replace(/\/+$/, '')}/`
+                          ? String(item.target || '').replace(/\/+$/, '')
                           : item.target}
                     </span>
                   </span>
                 </span>
                 <span className="lumina-folder-tree-line-meta">
+                  {(item.added > 0 || item.removed > 0) && (
+                    <span className="lumina-folder-tree-diff">
+                      {item.added > 0 && (
+                        <span className="lumina-folder-tree-diff-added">+{item.added}</span>
+                      )}
+                      {item.removed > 0 && (
+                        <span className="lumina-folder-tree-diff-removed">−{item.removed}</span>
+                      )}
+                    </span>
+                  )}
                   {item.action && actionTag[item.action] && (
                     <span className={`lumina-folder-tree-action-badge action-${item.action}d`}>
                       {actionTag[item.action]}
                     </span>
                   )}
-                  {(item.added > 0 || item.removed > 0) && (
-                    <span className="lumina-folder-tree-diff">
-                      {item.added > 0 && (
-                        <span className="lumina-folder-tree-diff-added">+{item.added}w</span>
-                      )}
-                      {item.removed > 0 && (
-                        <span className="lumina-folder-tree-diff-removed">−{item.removed}w</span>
-                      )}
-                    </span>
-                  )}
                   {item.isActive && isStreaming ? (
                     <span className="thinking-dot-pulse" style={{ width: 5, height: 5 }} />
                   ) : (
-                    <Check size={11} style={{ color: '#4ade80', opacity: 0.85 }} />
+                    <Check size={11} style={{ color: '#4ade80', opacity: 0.75 }} />
                   )}
                 </span>
               </div>

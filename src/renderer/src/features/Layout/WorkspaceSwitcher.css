@@ -6,22 +6,26 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
   -webkit-app-region: no-drag;
-  flex-shrink: 0;
+  flex-shrink: 1;
 }
 
 .ws-switcher-trigger {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 24px;
+  height: 20px;
+  min-width: 0;
   max-width: 184px;
-  padding: 0 7px 0 6px;
-  border-radius: 6px;
+  overflow: hidden;
+  padding: 0 6px 0 5px;
+  border-radius: 5px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-main);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   letter-spacing: -0.01em;
   cursor: pointer;

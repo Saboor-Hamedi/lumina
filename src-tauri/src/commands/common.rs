@@ -349,6 +349,7 @@ pub(super) fn set_active_workspace_path_unlocked(new_path: &str) {
     if let Ok(serialized) = serde_json::to_string_pretty(&cfg) {
         let _ = write_string_atomic(&cfg_path, &serialized);
     }
+    crate::mcp::server::sync_connected_host_apps_workspace(Path::new(new_path));
 }
 
 pub(super) fn set_active_workspace_path(new_path: &str) {

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import { Virtuoso, type VirtuosoHandle, type Components } from 'react-virtuoso'
 import { useShallow } from 'zustand/react/shallow'
 import { useAIStore } from '../tools/lumina'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
@@ -25,6 +26,54 @@ export interface LuminaChatContentProps {
   onHeaderPointerDown?: (e: React.PointerEvent) => void
   headerEndAction?: React.ReactNode
 }
+
+interface ChatVirtuosoContext {
+  chatMessages: any[]
+  isChatLoading: boolean
+  activeThinkingStatus: string | null
+  chatError: string | null
+  onRetry: () => void
+  onContinue: () => void
+}
+
+const CHAT_VIRTUOSO_VIEWPORT = { top: 400, bottom: 400 } as const
+
+const ChatVirtuosoList = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ style, children, className, ...props }, ref) => (
+    <div
+      ref={ref}
+      {...props}
+      className={`chat-msg-list${className ? ` ${className}` : ''}`}
+      style={style}
+    >
+      {children}
+    </div>
+  )
+)
+ChatVirtuosoList.displayName = 'ChatVirtuosoList'
+
+const ChatVirtuosoFooter: React.FC<{ context?: ChatVirtuosoContext }> = ({ context }) => {
+  if (!context) return null
+  return (
+    <div className="chat-virtuoso-footer-wrap">
+      <ChatFooterStatus
+        chatMessages={context.chatMessages}
+        isChatLoading={context.isChatLoading}
+        activeThinkingStatus={context.activeThinkingStatus}
+        chatError={context.chatError}
+        onRetry={context.onRetry}
+        onContinue={context.onContinue}
+      />
+    </div>
+  )
+}
+
+const CHAT_VIRTUOSO_COMPONENTS: Components<any, ChatVirtuosoContext> = {
+  List: ChatVirtuosoList as any,
+  Footer: ChatVirtuosoFooter
+}
+
+const computeChatItemKey = (index: number, msg: any) => msg?.id || `msg-${index}`
 
 /**
  * LuminaChatContent is the primary chat viewport component:
@@ -110,6 +159,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
 
     const [showSessions, setShowSessions] = useState<boolean>(false)
     const [isWorkbenchOpen, setIsWorkbenchOpen] = useState<boolean>(false)
+    const virtuosoRef = useRef<VirtuosoHandle | null>(null)
     const { listRef, autoScrollRef, handleMessageScroll } = useChatScroll(
       chatMessages,
       isChatLoading
@@ -161,6 +211,9 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
       async (text: string, mode: string = 'Standard', attachedMentions: any[] = []) => {
         if (!text.trim() && attachedMentions.length === 0) return
         autoScrollRef.current = true
+        requestAnimationFrame(() => {
+          virtuosoRef.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'auto' })
+        })
 
         try {
           const contextSnippets: any[] = []
@@ -242,14 +295,14 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
       })
     }, [chatMessages, isChatLoading])
 
-    const renderedMessages = useMemo(() => {
-      const total = visibleMessages.length
-      return visibleMessages.map((msg, index) => (
+    const visibleMessagesLength = visibleMessages.length
+
+    const renderMessageItem = useCallback(
+      (index: number, msg: any) => (
         <ChatMessageRow
-          key={msg.id || `msg-${index}`}
           msg={msg}
           index={index}
-          isLast={index === total - 1}
+          isLast={index === visibleMessagesLength - 1}
           isChatLoading={isChatLoading}
           activeThinkingStatus={activeThinkingStatus}
           userMentionRegex={userMentionRegex}
@@ -257,16 +310,48 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
           handleRating={handleRating}
           handleEditUserMessage={handleEditUserMessage}
         />
-      ))
-    }, [
-      visibleMessages,
-      isChatLoading,
-      activeThinkingStatus,
-      userMentionRegex,
-      handleCopy,
-      handleRating,
-      handleEditUserMessage
-    ])
+      ),
+      [
+        visibleMessagesLength,
+        isChatLoading,
+        activeThinkingStatus,
+        userMentionRegex,
+        handleCopy,
+        handleRating,
+        handleEditUserMessage
+      ]
+    )
+
+    const virtuosoContext = useMemo<ChatVirtuosoContext>(
+      () => ({
+        chatMessages,
+        isChatLoading,
+        activeThinkingStatus,
+        chatError,
+        onRetry: handleRetry,
+        onContinue: handleContinue
+      }),
+      [chatMessages, isChatLoading, activeThinkingStatus, chatError, handleRetry, handleContinue]
+    )
+
+    const handleVirtuosoFollowOutput = useCallback(
+      (isAtBottom: boolean) => (autoScrollRef.current && isAtBottom ? 'auto' : false),
+      [autoScrollRef]
+    )
+
+    const handleVirtuosoAtBottomChange = useCallback(
+      (atBottom: boolean) => {
+        autoScrollRef.current = atBottom
+      },
+      [autoScrollRef]
+    )
+
+    const handleVirtuosoScrollerRef = useCallback(
+      (el: HTMLElement | Window | null) => {
+        listRef.current = el instanceof HTMLElement ? (el as HTMLDivElement) : null
+      },
+      [listRef]
+    )
 
     const isCenteredWelcome = !isSidebar && visibleMessages.length === 0
 
@@ -438,9 +523,11 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
           >
 
             <div
-              className={`chat-messages ${isCenteredWelcome ? 'is-centered-welcome' : ''}`}
-              ref={listRef}
-              onScroll={handleMessageScroll}
+              className={`chat-messages ${isCenteredWelcome ? 'is-centered-welcome' : ''}${
+                visibleMessages.length > 0 ? ' is-virtualized' : ''
+              }`}
+              ref={visibleMessages.length === 0 ? listRef : undefined}
+              onScroll={visibleMessages.length === 0 ? handleMessageScroll : undefined}
             >
               {visibleMessages.length === 0 ? (
                 isSidebar ? (
@@ -451,17 +538,24 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
                   </div>
                 )
               ) : (
-                <div className="chat-msg-list">
-                  {renderedMessages}
-                  <ChatFooterStatus
-                    chatMessages={chatMessages}
-                    isChatLoading={isChatLoading}
-                    activeThinkingStatus={activeThinkingStatus}
-                    chatError={chatError}
-                    onRetry={handleRetry}
-                    onContinue={handleContinue}
-                  />
-                </div>
+                <Virtuoso
+                  key={activeSessionId || 'active-session'}
+                  ref={virtuosoRef}
+                  className="chat-virtuoso-scroller"
+                  style={{ flex: 1, height: '100%', width: '100%' }}
+                  data={visibleMessages}
+                  context={virtuosoContext}
+                  components={CHAT_VIRTUOSO_COMPONENTS}
+                  computeItemKey={computeChatItemKey}
+                  itemContent={renderMessageItem}
+                  initialTopMostItemIndex={Math.max(0, visibleMessages.length - 1)}
+                  increaseViewportBy={CHAT_VIRTUOSO_VIEWPORT}
+                  atBottomThreshold={40}
+                  atBottomStateChange={handleVirtuosoAtBottomChange}
+                  followOutput={handleVirtuosoFollowOutput}
+                  scrollerRef={handleVirtuosoScrollerRef}
+                  onScroll={handleMessageScroll}
+                />
               )}
             </div>
 

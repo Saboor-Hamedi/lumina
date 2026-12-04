@@ -102,11 +102,16 @@ html.theme-switching *::after {
   transition: none !important;
 }
 
-/* Freeze only structural shell transitions during OS window resize/maximize (avoids universal * full-DOM recalc) */
+/* Freeze only structural shell transitions during OS window resize/maximize (avoids GPU layer thrash & full-DOM recalc) */
+html.is-window-resizing .lumina-isolated-dock,
 html.is-window-resizing .title-bar,
 html.is-window-resizing .title-bar-inner,
 html.is-window-resizing .shell-body,
+html.is-window-resizing .lumina-activity-bar,
+html.is-window-resizing .lumina-activity-bar-right,
+html.is-window-resizing .activity-bar-inner,
 html.is-window-resizing .shell-workbench-column,
+html.is-window-resizing .status-bar,
 html.is-window-resizing .shell-sidebar-left,
 html.is-window-resizing .shell-sidebar-left > *,
 html.is-window-resizing .shell-sidebar-right,

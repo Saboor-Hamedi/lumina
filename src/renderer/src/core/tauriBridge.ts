@@ -46,10 +46,27 @@ export function markWindowResizing(): void {
   }, 120)
 }
 
+function normalizeHexColor(color: string): string | null {
+  const trimmed = color.trim()
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed
+  const shortHex = trimmed.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i)
+  if (shortHex) {
+    return `#${shortHex[1]}${shortHex[1]}${shortHex[2]}${shortHex[2]}${shortHex[3]}${shortHex[3]}`
+  }
+  const rgb = trimmed.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i)
+  if (rgb) {
+    const toHex = (n: string) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0')
+    return `#${toHex(rgb[1])}${toHex(rgb[2])}${toHex(rgb[3])}`
+  }
+  return null
+}
+
 export async function setWindowBackgroundColor(color: string): Promise<void> {
-  if (!isTauriRuntime || !/^#[0-9a-f]{6}$/i.test(color)) return
-  await getCurrentWindow().setBackgroundColor(color).catch(() => {})
-  await getCurrentWebview().setBackgroundColor(color).catch(() => {})
+  if (!isTauriRuntime) return
+  const hex = normalizeHexColor(color)
+  if (!hex) return
+  await getCurrentWindow().setBackgroundColor(hex).catch(() => {})
+  await getCurrentWebview().setBackgroundColor(hex).catch(() => {})
 }
 
 export function normalizeBinaryAsset(raw: unknown): Uint8Array {
@@ -80,7 +97,14 @@ export async function minimizeWindow(): Promise<void> {
 export async function toggleMaximizeWindow(): Promise<void> {
   markWindowResizing()
   if (isTauriRuntime) {
-    await getCurrentWindow().toggleMaximize()
+    const win = getCurrentWindow()
+    await win.toggleMaximize()
+    try {
+      const max = await win.isMaximized()
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-window-maximized', String(max))
+      }
+    } catch {}
   } else {
     ;(window as any).api?.toggleMaximize?.()
   }
@@ -1224,14 +1248,9 @@ export function initTauriBridge(): void {
     pickEmailAttachments,
     showEmailNotification,
 
-    // Model Context Protocol (MCP Client & Server)
+    // Model Context Protocol (Lumina MCP Server)
     mcpGetConfig: () => invoke<any>('mcp_get_config'),
     mcpSaveConfig: (config: any) => invoke<any>('mcp_save_config', { config }),
-    mcpListServers: () => invoke<any[]>('mcp_list_servers'),
-    mcpConnectServer: (serverId: string) => invoke<any>('mcp_connect_server', { serverId }),
-    mcpDisconnectServer: (serverId: string) => invoke<boolean>('mcp_disconnect_server', { serverId }),
-    mcpCallTool: (serverId: string, toolName: string, args: Record<string, any>) =>
-      invoke<any>('mcp_call_tool', { serverId, toolName, arguments: args }),
     mcpGetServerSnippet: (readOnly?: boolean) =>
       invoke<any>('mcp_get_server_snippet', { readOnly: readOnly ?? null }),
     mcpListHostApps: () => invoke<any[]>('mcp_list_host_apps'),
