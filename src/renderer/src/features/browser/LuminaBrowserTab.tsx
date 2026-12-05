@@ -25,6 +25,7 @@ import {
   QUICK_BOOKMARKS,
   SEARCH_BANGS,
   buildOmniboxSuggestions,
+  computeResponsiveBrowserZoom,
   extractDisplayHost,
   getFaviconUrl,
   normalizeDomain,
@@ -33,14 +34,18 @@ import {
 import './css/browser.css'
 
 export interface LuminaBrowserTabProps {
-  /** Whether this Lumina workspace tab is currently the active visible tab. */
+  /** Whether this browser surface is currently visible (hides native WebView while dragging). */
   isSelected?: boolean
+  /** Pointer-down handler on the tabbar to drag the dock between Left & Right sides. */
+  onHeaderPointerDown?: (e: React.PointerEvent) => void
+  /** Closes the browser dock completely (leaving Lumina AI intact). */
+  onCloseDock?: () => void
 }
 
 type BrowserPanelMode = 'none' | 'history' | 'accounts'
 
 const OVERLAY_SELECTOR =
-  '.modal-overlay, [role="dialog"], .command-palette-overlay, .native-dropdown-menu, .settings-modal-overlay, .quick-switcher-overlay, .context-menu, .backdrop-popover'
+  '.modal-overlay, [role="dialog"], [aria-modal="true"], .command-palette-overlay, .native-dropdown-menu, .settings-modal-overlay, .quick-switcher-overlay, .context-menu, .backdrop-popover, .image-lightbox-overlay'
 
 function hasBlockingOverlayInDom(): boolean {
   if (typeof document === 'undefined') return false
@@ -55,14 +60,31 @@ function getNativeBrowserApi() {
     browserSyncTab: (
       tabId: string,
       url: string,
-      bounds: { x: number; y: number; width: number; height: number },
-      visible: boolean
+      bounds: {
+        x: number
+        y: number
+        width: number
+        height: number
+        viewportWidth?: number
+        viewportHeight?: number
+      },
+      visible: boolean,
+      zoom?: number
     ) => Promise<void>
     browserSetBounds: (
       tabId: string,
-      bounds: { x: number; y: number; width: number; height: number },
-      visible: boolean
+      bounds: {
+        x: number
+        y: number
+        width: number
+        height: number
+        viewportWidth?: number
+        viewportHeight?: number
+      },
+      visible: boolean,
+      zoom?: number
     ) => Promise<void>
+    browserSetZoom?: (tabId: string, zoom: number) => Promise<void>
     browserNavigate: (tabId: string, url: string) => Promise<void>
     browserHistoryNav: (tabId: string, action: 'back' | 'forward' | 'reload') => Promise<void>
     browserHideAll: () => Promise<void>
@@ -73,10 +95,16 @@ function getNativeBrowserApi() {
   }
 }
 
-export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected = true }) => {
+export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
+  isSelected = true,
+  onHeaderPointerDown,
+  onCloseDock
+}) => {
   const tabs = useBrowserStore((s) => s.tabs)
   const activeTabId = useBrowserStore((s) => s.activeTabId)
   const searchEngine = useBrowserStore((s) => s.searchEngine)
+  const zoomMode = useBrowserStore((s) => s.zoomMode)
+  const zoomFactor = useBrowserStore((s) => s.zoomFactor)
   const history = useBrowserStore((s) => s.history)
   const savedAccounts = useBrowserStore((s) => s.savedAccounts)
   const hydrated = useBrowserStore((s) => s.hydrated)
@@ -89,10 +117,14 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
   const markTabSuspended = useBrowserStore((s) => s.markTabSuspended)
   const suspendInactiveTabs = useBrowserStore((s) => s.suspendInactiveTabs)
   const setSearchEngine = useBrowserStore((s) => s.setSearchEngine)
+  const setZoomFactor = useBrowserStore((s) => s.setZoomFactor)
+  const resetAutoZoom = useBrowserStore((s) => s.resetAutoZoom)
   const removeHistoryItem = useBrowserStore((s) => s.removeHistoryItem)
   const clearHistory = useBrowserStore((s) => s.clearHistory)
   const saveAccount = useBrowserStore((s) => s.saveAccount)
   const deleteAccount = useBrowserStore((s) => s.deleteAccount)
+
+  const [effectiveZoom, setEffectiveZoom] = useState<number>(zoomFactor)
 
   // Re-hydrate once settings finish loading from app-config.json
   const persistedBrowserCfg = useSettingsStore((s) => s.settings?.browser)
@@ -121,6 +153,12 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
 
   const viewportRef = useRef<HTMLDivElement | null>(null)
   const omniboxRef = useRef<HTMLInputElement | null>(null)
+  // Tracks the latest URL already loaded inside each native child WebView so in-page
+  // navigations/redirects from YouTube/Google don't bounce redundant browserSyncTab IPCs back to Rust.
+  const nativeUrlByTabRef = useRef<Record<string, string>>({})
+  const lastBoundsKeyRef = useRef<string>('')
+  const activeTabCurrentId = activeTab?.id || ''
+  const activeTabCurrentUrl = activeTab?.url || ''
 
   const nativeApi = getNativeBrowserApi()
   const activeEngineLabel =
@@ -188,6 +226,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
           (ev) => {
             const { tabId, url } = ev.payload || {}
             if (!tabId || !url) return
+            nativeUrlByTabRef.current[tabId] = url
             const state = useBrowserStore.getState()
             const tab = state.tabs.find((t) => t.id === tabId)
             if (tab && tab.url !== url) {
@@ -213,6 +252,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
           (ev) => {
             const tabId = ev.payload?.tabId
             if (!tabId) return
+            delete nativeUrlByTabRef.current[tabId]
             markTabSuspended(tabId)
           }
         )
@@ -233,18 +273,36 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
     }
   }, [markTabSuspended])
 
-  // Detect modal / command palette / dropdown overlays so embedded WebView hides cleanly behind them
+  // Detect modal / command palette / dropdown overlays ONLY while a live native WebView is active,
+  // watching childList only (zero attribute-mutation thrashing or layout reflows).
+  const needsOverlayWatch = Boolean(
+    nativeApi && isSelected && activePanel === 'none' && activeTabCurrentUrl
+  )
   useEffect(() => {
-    if (typeof document === 'undefined' || !nativeApi) return
+    if (typeof document === 'undefined' || !needsOverlayWatch) {
+      setOverlayOpen(false)
+      return
+    }
+    let rafId = 0
     const check = () => {
       const next = hasBlockingOverlayInDom()
       setOverlayOpen((prev) => (prev === next ? prev : next))
     }
+    const scheduleCheck = () => {
+      if (rafId) return
+      rafId = requestAnimationFrame(() => {
+        rafId = 0
+        check()
+      })
+    }
     check()
-    const observer = new MutationObserver(check)
+    const observer = new MutationObserver(scheduleCheck)
     observer.observe(document.body, { childList: true, subtree: true })
-    return () => observer.disconnect()
-  }, [nativeApi])
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId)
+      observer.disconnect()
+    }
+  }, [needsOverlayWatch])
 
   const measureViewportBounds = useCallback(() => {
     const el = viewportRef.current
@@ -257,84 +315,123 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
     const y = Math.max(0, Math.round(rect.top))
     const width = Math.max(20, Math.min(Math.round(rect.width), maxW - x))
     const height = Math.max(20, Math.min(Math.round(rect.height), maxH - y))
-    return { x, y, width, height }
+    return { x, y, width, height, viewportWidth: maxW, viewportHeight: maxH }
   }, [])
 
   const shouldShowWebview = Boolean(
-    isSelected && !overlayOpen && activePanel === 'none' && activeTab && activeTab.url
+    isSelected && !overlayOpen && activePanel === 'none' && activeTabCurrentId && activeTabCurrentUrl
   )
 
-  const syncNativeWebview = useCallback(() => {
+  const sendBoundsIfChanged = useCallback(
+    (tabId: string, force = false) => {
+      const api = getNativeBrowserApi()
+      if (!api) return
+      const bounds = measureViewportBounds()
+      if (!bounds) return
+      const nextZoom = computeResponsiveBrowserZoom(bounds.width, zoomMode, zoomFactor)
+      setEffectiveZoom((prev) => (Math.abs(prev - nextZoom) < 0.005 ? prev : nextZoom))
+      const key = `${tabId}:${bounds.x},${bounds.y},${bounds.width},${bounds.height},${bounds.viewportWidth},${bounds.viewportHeight}@${nextZoom}`
+      if (!force && lastBoundsKeyRef.current === key) return
+      lastBoundsKeyRef.current = key
+      api.browserSetBounds(tabId, bounds, true, nextZoom).catch(() => {})
+    },
+    [measureViewportBounds, zoomMode, zoomFactor]
+  )
+
+  // Sync whenever active tab ID, URL, zoom, panel, selection, or overlay state changes
+  // (primitive deps ensure document title updates never re-sync or recreate observers).
+  useEffect(() => {
     const api = getNativeBrowserApi()
     if (!api) return
 
-    if (!shouldShowWebview || !activeTab) {
-      api.browserHideAll().catch(() => {})
+    if (!shouldShowWebview || !activeTabCurrentId || !activeTabCurrentUrl) {
+      if (lastBoundsKeyRef.current !== '') {
+        lastBoundsKeyRef.current = ''
+        api.browserHideAll().catch(() => {})
+      }
       return
     }
 
     const bounds = measureViewportBounds()
     if (!bounds) {
+      lastBoundsKeyRef.current = ''
       api.browserHideAll().catch(() => {})
       return
     }
 
-    api.browserSyncTab(activeTab.id, activeTab.url, bounds, true).catch((err) => {
-      console.warn('[LuminaBrowser] browserSyncTab failed:', err)
-    })
-  }, [activeTab, measureViewportBounds, shouldShowWebview])
+    const nextZoom = computeResponsiveBrowserZoom(bounds.width, zoomMode, zoomFactor)
+    setEffectiveZoom((prev) => (Math.abs(prev - nextZoom) < 0.005 ? prev : nextZoom))
+    const boundsKey = `${activeTabCurrentId}:${bounds.x},${bounds.y},${bounds.width},${bounds.height},${bounds.viewportWidth},${bounds.viewportHeight}@${nextZoom}`
+    // If this URL change came from an in-page WebView navigation and bounds/zoom are unchanged, skip IPC.
+    if (
+      nativeUrlByTabRef.current[activeTabCurrentId] === activeTabCurrentUrl &&
+      lastBoundsKeyRef.current === boundsKey
+    ) {
+      return
+    }
 
-  // Sync whenever active tab, URL, panel, selection, or overlay state changes
-  // (plus a next-frame re-measure so newly shown tabs snap to final flex bounds)
-  useEffect(() => {
-    syncNativeWebview()
-    if (!shouldShowWebview) return
+    lastBoundsKeyRef.current = boundsKey
+    nativeUrlByTabRef.current[activeTabCurrentId] = activeTabCurrentUrl
+    api
+      .browserSyncTab(activeTabCurrentId, activeTabCurrentUrl, bounds, true, nextZoom)
+      .catch((err) => {
+        console.warn('[LuminaBrowser] browserSyncTab failed:', err)
+      })
+
     const rafId = requestAnimationFrame(() => {
-      syncNativeWebview()
+      sendBoundsIfChanged(activeTabCurrentId, false)
     })
     return () => cancelAnimationFrame(rafId)
-  }, [syncNativeWebview, shouldShowWebview])
+    // Intentionally omit zoomMode/zoomFactor here: zoom changes call browserSetZoom directly
+    // for instant, stutter-free scaling without re-running browserSyncTab.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldShowWebview, activeTabCurrentId, activeTabCurrentUrl, measureViewportBounds])
 
-  // Track viewport geometry changes (sidebar collapse/expand, split resize, window resize, animations)
+  // Track viewport geometry changes ONLY while the embedded WebView is visible
   useEffect(() => {
-    if (!nativeApi) return
+    if (!nativeApi || !shouldShowWebview || !activeTabCurrentId) return
     const el = viewportRef.current
     if (!el) return
 
     let rafId = 0
     const scheduleSync = () => {
-      cancelAnimationFrame(rafId)
+      if (rafId) cancelAnimationFrame(rafId)
       rafId = requestAnimationFrame(() => {
-        const api = getNativeBrowserApi()
-        if (!api) return
-        if (!shouldShowWebview || !activeTab) {
-          api.browserHideAll().catch(() => {})
-          return
-        }
-        const bounds = measureViewportBounds()
-        if (!bounds) return
-        api.browserSetBounds(activeTab.id, bounds, true).catch(() => {})
+        rafId = 0
+        sendBoundsIfChanged(activeTabCurrentId, false)
       })
     }
 
     const ro = new ResizeObserver(scheduleSync)
     ro.observe(el)
     if (document.documentElement) ro.observe(document.documentElement)
-
+    const dock = el.closest('.lumina-browser-dock')
+    if (dock) ro.observe(dock)
+    const stage = document.querySelector('.lumina-backdrop-stage')
+    if (stage) ro.observe(stage)
+    const pane = el.closest('.workspace-pane')
+    if (pane) ro.observe(pane)
     const shell = document.querySelector('.app-shell')
+    if (shell) ro.observe(shell)
+
+    stage?.addEventListener('transitionend', scheduleSync)
     shell?.addEventListener('transitionend', scheduleSync)
     window.addEventListener('resize', scheduleSync)
+    window.addEventListener('focus', scheduleSync)
     return () => {
-      cancelAnimationFrame(rafId)
+      if (rafId) cancelAnimationFrame(rafId)
       ro.disconnect()
+      stage?.removeEventListener('transitionend', scheduleSync)
       shell?.removeEventListener('transitionend', scheduleSync)
       window.removeEventListener('resize', scheduleSync)
+      window.removeEventListener('focus', scheduleSync)
     }
-  }, [activeTab, measureViewportBounds, nativeApi, shouldShowWebview])
+  }, [activeTabCurrentId, nativeApi, sendBoundsIfChanged, shouldShowWebview])
 
   // Ensure embedded WebViews are hidden when this workspace tab unmounts
   useEffect(() => {
     return () => {
+      lastBoundsKeyRef.current = ''
       const api = getNativeBrowserApi()
       if (api) api.browserHideAll().catch(() => {})
     }
@@ -397,6 +494,8 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
   const handleGoHome = () => {
     if (!activeTab) return
     setActivePanel('none')
+    delete nativeUrlByTabRef.current[activeTab.id]
+    lastBoundsKeyRef.current = ''
     const api = getNativeBrowserApi()
     if (api) {
       api.browserHideAll().catch(() => {})
@@ -464,6 +563,42 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
     flashNotice(`Copied ${label}`)
   }
 
+  const applyManualZoom = useCallback(
+    (next: number) => {
+      const clamped = Math.round(Math.max(0.5, Math.min(1.5, next)) * 100) / 100
+      setEffectiveZoom(clamped)
+      setZoomFactor(clamped)
+      if (activeTabCurrentId) {
+        getNativeBrowserApi()?.browserSetZoom?.(activeTabCurrentId, clamped).catch(() => {})
+      }
+    },
+    [activeTabCurrentId, setZoomFactor]
+  )
+
+  const handleStepZoom = useCallback(
+    (direction: -1 | 1) => {
+      const base = zoomMode === 'auto' ? effectiveZoom : zoomFactor
+      // Step cleanly to the next 10% boundary so 100%, 90%, 80%, 110% are always reachable
+      const next =
+        direction > 0
+          ? Math.floor((base + 0.001) * 10 + 1) / 10
+          : Math.ceil((base - 0.001) * 10 - 1) / 10
+      applyManualZoom(next)
+    },
+    [applyManualZoom, effectiveZoom, zoomFactor, zoomMode]
+  )
+
+  const handleResetAutoZoom = useCallback(() => {
+    resetAutoZoom()
+    const bounds = measureViewportBounds()
+    const nextAuto = computeResponsiveBrowserZoom(bounds?.width ?? 0, 'auto', 0.88)
+    setEffectiveZoom(nextAuto)
+    if (activeTabCurrentId) {
+      getNativeBrowserApi()?.browserSetZoom?.(activeTabCurrentId, nextAuto).catch(() => {})
+    }
+    flashNotice(`Responsive Auto Zoom (${Math.round(nextAuto * 100)}%)`)
+  }, [activeTabCurrentId, flashNotice, measureViewportBounds, resetAutoZoom])
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
       e.preventDefault()
@@ -476,13 +611,28 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h') {
       e.preventDefault()
       setActivePanel((p) => (p === 'history' ? 'none' : 'history'))
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === '-' || e.key === '_')) {
+      e.preventDefault()
+      handleStepZoom(-1)
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
+      e.preventDefault()
+      handleStepZoom(1)
+    } else if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+      e.preventDefault()
+      applyManualZoom(1.0)
     }
   }
 
   return (
     <div className="lumina-browser-root" onKeyDown={handleKeyDown}>
-      {/* Borderless internal browser tab strip */}
-      <div className="lumina-browser-tabbar" role="tablist" aria-label="Lumina Browser Tabs">
+      {/* Borderless internal browser tab strip (drag empty area to move dock Left/Right) */}
+      <div
+        className={`lumina-browser-tabbar${onHeaderPointerDown ? ' is-draggable' : ''}`}
+        role="tablist"
+        aria-label="Lumina Browser Tabs"
+        onPointerDown={onHeaderPointerDown}
+        title={onHeaderPointerDown ? 'Drag to move browser to left or right side' : undefined}
+      >
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab?.id
           const favicon = getFaviconUrl(tab.url)
@@ -550,6 +700,22 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
         >
           <Plus size={14} />
         </button>
+
+        {onCloseDock && (
+          <button
+            type="button"
+            className="lumina-browser-dock-close-btn"
+            title="Close Lumina Browser"
+            aria-label="Close Lumina Browser"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              onCloseDock()
+            }}
+          >
+            <X size={13} />
+          </button>
+        )}
       </div>
 
       {/* Navigation controls & Omnibox */}
@@ -669,7 +835,10 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
       {statusNotice && <div className="lumina-browser-notice">{statusNotice}</div>}
 
       {/* Viewport host */}
-      <div ref={viewportRef} className="lumina-browser-viewport">
+      <div
+        ref={viewportRef}
+        className={`lumina-browser-viewport${activeTab?.url && activePanel === 'none' ? ' is-web-active' : ''}`}
+      >
         {activePanel === 'history' ? (
           <div className="lumina-browser-panel">
             <div className="lumina-browser-panel-header">
@@ -970,6 +1139,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({ isSelected =
           />
         ) : null}
       </div>
+      <div className="lumina-browser-bottom-cap" aria-hidden="true" />
     </div>
   )
 }

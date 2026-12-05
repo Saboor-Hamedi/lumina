@@ -209,3 +209,110 @@ export function buildOmniboxSuggestions(
 
   return out
 }
+
+export type BrowserZoomMode = 'auto' | 'manual'
+
+export interface BrowserThemeSyncPayload {
+  isDark: boolean
+  bgR: number
+  bgG: number
+  bgB: number
+}
+
+/**
+ * Computes a comfortable, responsive WebView zoom factor based on the live pane width.
+ * Keeps Google, YouTube, and web apps crisp and un-cramped even when sidebars or the AI Agent dock are open.
+ */
+export function computeResponsiveBrowserZoom(
+  viewportWidth: number,
+  zoomMode: BrowserZoomMode = 'auto',
+  manualZoom = 0.88
+): number {
+  const clamp = (z: number) => Math.round(Math.max(0.5, Math.min(1.5, z)) * 100) / 100
+  if (zoomMode === 'manual') return clamp(manualZoom)
+  if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return 0.88
+  if (viewportWidth >= 1220) return 0.9
+  if (viewportWidth >= 980) return 0.85
+  if (viewportWidth >= 780) return 0.8
+  if (viewportWidth >= 600) return 0.74
+  return 0.68
+}
+
+/**
+ * Builds a Google AccountChooser URL pre-filled with Lumina's connected Google Auth email
+ * so the user can link their persistent Lumina Browser session in one click.
+ */
+export function buildGoogleAccountSignInUrl(email: string, continueUrl?: string): string {
+  const cleanEmail = email.trim()
+  const target =
+    continueUrl && /^https?:\/\//i.test(continueUrl) ? continueUrl : 'https://www.google.com/'
+  const params = new URLSearchParams()
+  if (cleanEmail) params.set('Email', cleanEmail)
+  params.set('continue', target)
+  return `https://accounts.google.com/AccountChooser?${params.toString()}`
+}
+
+/**
+ * Parses a hex (`#121218`, `#fff`) or `rgb(...)` / `rgba(...)` CSS color string into RGB bytes.
+ */
+export function parseCssColorToRgb(raw: string): { r: number; g: number; b: number } | null {
+  const s = (raw || '').trim()
+  if (!s) return null
+  const hex = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
+  if (hex) {
+    const h = hex[1]
+    if (h.length === 3) {
+      return {
+        r: parseInt(h[0] + h[0], 16),
+        g: parseInt(h[1] + h[1], 16),
+        b: parseInt(h[2] + h[2], 16)
+      }
+    }
+    return {
+      r: parseInt(h.slice(0, 2), 16),
+      g: parseInt(h.slice(2, 4), 16),
+      b: parseInt(h.slice(4, 6), 16)
+    }
+  }
+  const rgb = s.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/i)
+  if (rgb) {
+    return {
+      r: Math.max(0, Math.min(255, Math.round(Number(rgb[1])))),
+      g: Math.max(0, Math.min(255, Math.round(Number(rgb[2])))),
+      b: Math.max(0, Math.min(255, Math.round(Number(rgb[3]))))
+    }
+  }
+  return null
+}
+
+/**
+ * Reads Lumina's live theme surface color & dark/light polarity from the DOM so embedded WebViews
+ * match Lumina's active theme (`prefers-color-scheme` + background color).
+ */
+export function readLuminaThemeConfig(): BrowserThemeSyncPayload {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return { isDark: true, bgR: 18, bgG: 18, bgB: 24 }
+  }
+  const root = document.documentElement
+  const cs = window.getComputedStyle(root)
+  const rawBg =
+    cs.getPropertyValue('--bg-editor').trim() ||
+    cs.getPropertyValue('--bg-surface').trim() ||
+    cs.getPropertyValue('--bg-app').trim() ||
+    cs.backgroundColor
+  const parsed = parseCssColorToRgb(rawBg)
+  const dataTheme = (root.getAttribute('data-theme') || '').toLowerCase()
+  const isLightAttr = dataTheme.includes('light') || dataTheme === 'daylight' || dataTheme === 'paper'
+  if (parsed) {
+    const lum = (0.299 * parsed.r + 0.587 * parsed.g + 0.114 * parsed.b) / 255
+    return {
+      isDark: lum < 0.52,
+      bgR: parsed.r,
+      bgG: parsed.g,
+      bgB: parsed.b
+    }
+  }
+  return isLightAttr
+    ? { isDark: false, bgR: 255, bgG: 255, bgB: 255 }
+    : { isDark: true, bgR: 18, bgG: 18, bgB: 24 }
+}

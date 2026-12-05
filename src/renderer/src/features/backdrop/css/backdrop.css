@@ -48,7 +48,7 @@
 
 .lumina-backdrop-frame {
   position: relative;
-  order: 1;
+  order: 10;
   display: flex;
   flex-direction: column;
   flex: 1 1 0%;
@@ -61,12 +61,37 @@
 }
 
 .lumina-backdrop-stage.is-active .lumina-backdrop-frame,
-.lumina-backdrop-stage.is-active .lumina-isolated-dock {
+.lumina-backdrop-stage.is-active .lumina-isolated-dock,
+.lumina-backdrop-stage.is-active .lumina-browser-dock {
   border-radius: var(--lumina-backdrop-radius, 14px);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
     0 10px 28px -6px rgba(0, 0, 0, 0.42),
     0 0 0 1px rgba(0, 0, 0, 0.16);
+}
+
+/* Subtle active-surface focus ring when Editor, Lumina AI, and/or Browser are open together */
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-backdrop-frame,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-isolated-dock,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-browser-dock {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-isolated-dock.is-resizing,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-browser-dock.is-resizing {
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='editor'] > .lumina-backdrop-frame,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='lumina'] > .lumina-isolated-dock.is-open,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='browser'] > .lumina-browser-dock {
+  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 50%, var(--border-dim)) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent-color, var(--text-accent)) 28%, transparent),
+    0 8px 26px rgba(0, 0, 0, 0.16);
 }
 
 /* ============================================================================

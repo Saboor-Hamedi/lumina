@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useLuminaDockStore } from '../../features/AI/store/luminaDockStore'
+import { useBrowserStore } from '../../features/browser/utils/browserStore'
 import { useSettingsStore } from './SettingStore'
 import {
   type WorkspacePaneId,
@@ -666,17 +667,18 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   },
 
   openBrowserTab: () => {
+    useBrowserStore.getState().toggleDock()
     set((state) => {
-      const isAlreadyOpen = state.openTabs.includes(BROWSER_TAB_ID)
-      const nextTabs = isAlreadyOpen ? state.openTabs : [...state.openTabs, BROWSER_TAB_ID]
+      if (!state.openTabs.includes(BROWSER_TAB_ID)) return state
+      const nextTabs = state.openTabs.filter((id) => id !== BROWSER_TAB_ID)
+      const nextActive =
+        state.activeTabId === BROWSER_TAB_ID ? (nextTabs[0] ?? null) : state.activeTabId
       return {
         openTabs: nextTabs,
-        activeTabId: BROWSER_TAB_ID,
-        selectedNote: null,
-        focusedPane: 'primary',
+        activeTabId: nextActive,
         panes: {
           ...state.panes,
-          primary: { id: 'primary', tabs: nextTabs, activeTabId: BROWSER_TAB_ID }
+          primary: { id: 'primary', tabs: nextTabs, activeTabId: nextActive }
         }
       }
     })

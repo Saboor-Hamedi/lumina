@@ -105,6 +105,8 @@ export interface Settings {
   // Lumina Browser config: search engine, bounded history (max 250), and saved site accounts (stored in app_config.json)
   browser?: {
     searchEngine?: 'google' | 'duckduckgo' | 'bing' | 'perplexity'
+    zoomMode?: 'auto' | 'manual'
+    zoomFactor?: number
     history?: Array<{
       url: string
       title: string

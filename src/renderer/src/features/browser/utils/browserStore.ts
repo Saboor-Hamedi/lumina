@@ -1,18 +1,50 @@
 import { create } from 'zustand'
 import { useSettingsStore } from '../../../core/store/SettingStore'
+import { useLuminaDockStore } from '../../AI/store/luminaDockStore'
 import {
   extractDisplayHost,
   normalizeDomain,
   resolveBrowserInput,
   type BrowserHistoryItem,
   type BrowserSavedAccount,
-  type BrowserSearchEngine
+  type BrowserSearchEngine,
+  type BrowserZoomMode
 } from './browserUrl'
 
 /** Hard cap so browsing history never bloats `app-config.json` or slows down search. */
 export const MAX_HISTORY_ITEMS = 250
 /** Hard cap on saved site accounts in `app-config.json`. */
 export const MAX_SAVED_ACCOUNTS = 100
+
+export type BrowserDockSide = 'left' | 'between' | 'right'
+export const BROWSER_DOCK_MIN_WIDTH = 320
+export const BROWSER_DOCK_DEFAULT_WIDTH = 480
+export const BROWSER_DOCK_CLOSE_THRESHOLD = 120
+const BROWSER_DOCK_RESIZE_STEP = 20
+const MIN_EDITOR_BREATHING_WIDTH = 380
+
+export function resolveMaxBrowserDockWidth(): number {
+  if (typeof window === 'undefined') return 900
+  const vw = window.innerWidth
+  const luminaState = useLuminaDockStore.getState()
+  const luminaReserved = luminaState.isOpen ? luminaState.width + 14 : 48
+  const available = vw - luminaReserved - MIN_EDITOR_BREATHING_WIDTH
+  return Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(Math.round(vw * 0.58), available))
+}
+
+export function resolveBalancedBrowserDockWidth(preferred: number): number {
+  if (typeof window === 'undefined') return preferred
+  const vw = window.innerWidth
+  const maxW = resolveMaxBrowserDockWidth()
+  const luminaState = useLuminaDockStore.getState()
+  // When both Lumina AI and Editor are open, default to an even 3-pane balance if preferred is too wide
+  if (luminaState.isOpen) {
+    const evenTarget = Math.round((vw - luminaState.width - 24) * 0.48)
+    const bounded = Math.min(preferred, Math.max(BROWSER_DOCK_MIN_WIDTH, evenTarget), maxW)
+    return Math.round(Math.max(BROWSER_DOCK_MIN_WIDTH, bounded))
+  }
+  return Math.round(Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(maxW, preferred)))
+}
 
 export interface BrowserTabItem {
   id: string
@@ -23,13 +55,26 @@ export interface BrowserTabItem {
 }
 
 interface BrowserStoreState {
+  isDockOpen: boolean
+  dockSide: BrowserDockSide
+  dockWidth: number
+  isKeyboardResizing: boolean
   tabs: BrowserTabItem[]
   activeTabId: string | null
   searchEngine: BrowserSearchEngine
+  zoomMode: BrowserZoomMode
+  zoomFactor: number
   history: BrowserHistoryItem[]
   savedAccounts: BrowserSavedAccount[]
   hydrated: boolean
 
+  openDock: () => void
+  closeDock: () => void
+  toggleDock: () => void
+  setDockSide: (side: BrowserDockSide) => void
+  setDockWidth: (width: number) => void
+  setKeyboardResizing: (active: boolean) => void
+  nudgeDockWidth: (direction: 'left' | 'right', stepPx?: number) => boolean
   hydrateFromSettings: () => void
   openTab: (url: string, title?: string) => string
   createBlankTab: () => string
@@ -43,6 +88,8 @@ interface BrowserStoreState {
   markTabSuspended: (id: string) => void
   suspendInactiveTabs: () => Promise<number>
   setSearchEngine: (engine: BrowserSearchEngine) => void
+  setZoomFactor: (zoom: number) => void
+  resetAutoZoom: () => void
   recordHistory: (url: string, title?: string) => void
   removeHistoryItem: (url: string) => void
   clearHistory: () => void
@@ -61,7 +108,10 @@ function nextBrowserTabId(): string {
 let historyPersistTimer: ReturnType<typeof setTimeout> | null = null
 
 function persistBrowserConfig(
-  state: Pick<BrowserStoreState, 'searchEngine' | 'history' | 'savedAccounts'>,
+  state: Pick<
+    BrowserStoreState,
+    'searchEngine' | 'zoomMode' | 'zoomFactor' | 'history' | 'savedAccounts'
+  >,
   immediate = false
 ): void {
   const write = () => {
@@ -70,6 +120,8 @@ function persistBrowserConfig(
       settingsStore
         .updateSetting('browser', {
           searchEngine: state.searchEngine,
+          zoomMode: state.zoomMode,
+          zoomFactor: state.zoomFactor,
           history: state.history.slice(0, MAX_HISTORY_ITEMS),
           savedAccounts: state.savedAccounts.slice(0, MAX_SAVED_ACCOUNTS)
         })
@@ -96,12 +148,85 @@ const initialTab: BrowserTabItem = {
 }
 
 export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
+  isDockOpen: false,
+  dockSide: 'right',
+  dockWidth: BROWSER_DOCK_DEFAULT_WIDTH,
+  isKeyboardResizing: false,
   tabs: [initialTab],
   activeTabId: initialTab.id,
   searchEngine: 'google',
+  zoomMode: 'auto',
+  zoomFactor: 0.88,
   history: [],
   savedAccounts: [],
   hydrated: false,
+
+  openDock: () =>
+    set((state) => ({
+      isDockOpen: true,
+      dockWidth: resolveBalancedBrowserDockWidth(state.dockWidth)
+    })),
+
+  closeDock: () => {
+    const api = typeof window !== 'undefined' ? (window as any).api : null
+    if (api?.browserCloseAll) {
+      Promise.resolve(api.browserCloseAll()).catch(() => {})
+    } else if (api?.browserHideAll) {
+      Promise.resolve(api.browserHideAll()).catch(() => {})
+    }
+    set({ isDockOpen: false, isKeyboardResizing: false })
+  },
+
+  toggleDock: () => {
+    if (get().isDockOpen) {
+      get().closeDock()
+    } else {
+      get().openDock()
+    }
+  },
+
+  setDockSide: (side) => set({ dockSide: side }),
+
+  setDockWidth: (width) => {
+    const clamped = Math.round(
+      Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(resolveMaxBrowserDockWidth(), width))
+    )
+    set({ dockWidth: clamped })
+  },
+
+  setKeyboardResizing: (active) => {
+    if (get().isKeyboardResizing !== active) {
+      set({ isKeyboardResizing: active })
+    }
+  },
+
+  nudgeDockWidth: (direction, stepPx = BROWSER_DOCK_RESIZE_STEP) => {
+    if (!get().isDockOpen) return false
+    const luminaSide =
+      useSettingsStore.getState().settings?.luminaDockSide === 'left' ? 'left' : 'right'
+    const slot = get().dockSide
+    const growsRight = slot === 'left' || (slot === 'between' && luminaSide === 'left')
+    const isExpanding = (growsRight && direction === 'right') || (!growsRight && direction === 'left')
+
+    const maxW = resolveMaxBrowserDockWidth()
+    const current = Math.round(Math.max(BROWSER_DOCK_CLOSE_THRESHOLD, Math.min(maxW, get().dockWidth)))
+
+    if (isExpanding) {
+      const next = Math.min(maxW, Math.round(current + stepPx))
+      if (next !== current) {
+        set({ dockWidth: next })
+      }
+      return true
+    }
+
+    const nextRaw = Math.round(current - stepPx)
+    if (nextRaw <= BROWSER_DOCK_CLOSE_THRESHOLD) {
+      get().closeDock()
+      return true
+    }
+    set({ dockWidth: nextRaw })
+    return true
+  },
 
   hydrateFromSettings: () => {
     const cfg = useSettingsStore.getState().settings?.browser
@@ -111,6 +236,11 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
     }
     set({
       searchEngine: cfg.searchEngine || get().searchEngine,
+      zoomMode: cfg.zoomMode === 'manual' ? 'manual' : 'auto',
+      zoomFactor:
+        typeof cfg.zoomFactor === 'number' && Number.isFinite(cfg.zoomFactor)
+          ? Math.max(0.5, Math.min(1.5, cfg.zoomFactor))
+          : 0.88,
       history: Array.isArray(cfg.history) ? cfg.history.slice(0, MAX_HISTORY_ITEMS) : [],
       savedAccounts: Array.isArray(cfg.savedAccounts)
         ? cfg.savedAccounts.slice(0, MAX_SAVED_ACCOUNTS)
@@ -279,6 +409,18 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
   setSearchEngine: (engine) => {
     set({ searchEngine: engine })
     persistBrowserConfig(get(), true)
+  },
+
+  setZoomFactor: (zoom) => {
+    const clamped = Math.round(Math.max(0.5, Math.min(1.5, zoom)) * 100) / 100
+    set({ zoomMode: 'manual', zoomFactor: clamped })
+    // Debounce disk persistence so rapid zoom clicks never stall the UI
+    persistBrowserConfig(get(), false)
+  },
+
+  resetAutoZoom: () => {
+    set({ zoomMode: 'auto', zoomFactor: 0.88 })
+    persistBrowserConfig(get(), false)
   },
 
   recordHistory: (url, title) => {

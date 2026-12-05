@@ -31,6 +31,7 @@ import {
   RELEASE_NOTES_TAB_ID
 } from '../../core/store/workspaceStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { useBrowserStore } from '../browser/utils/browserStore'
 import { useToast } from '../../core/notification'
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 import '../../assets/mainlayout.css'
@@ -356,6 +357,8 @@ export const MainLayout: React.FC = () => {
     ]
   )
 
+  const isBrowserDockOpen = useBrowserStore((s) => s.isDockOpen)
+
   return (
     <div
       ref={appShellRef}
@@ -374,7 +377,7 @@ export const MainLayout: React.FC = () => {
           onToggleAIChat={handleToggleAIChat}
           onToggleGraph={handleToggleGraph}
           onToggleBrowser={() => useWorkspaceStore.getState().openBrowserTab()}
-          isBrowserActive={activeTabId === BROWSER_TAB_ID}
+          isBrowserActive={isBrowserDockOpen}
           onToggleTerminal={handleToggleTerminal}
           isTerminalOpen={isTerminalOpen}
           onOpenTheme={handleOpenTheme}

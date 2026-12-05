@@ -230,6 +230,14 @@
   overflow: hidden;
 }
 
+.lumina-browser-viewport.is-web-active {
+  background: #121218;
+}
+
+[data-theme*='light'] .lumina-browser-viewport.is-web-active {
+  background: #ffffff;
+}
+
 .lumina-browser-fallback-iframe {
   width: 100%;
   height: 100%;

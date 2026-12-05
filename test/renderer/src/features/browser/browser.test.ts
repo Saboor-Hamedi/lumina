@@ -4,7 +4,10 @@ import {
   extractDisplayHost,
   getFaviconUrl,
   normalizeDomain,
-  buildOmniboxSuggestions
+  buildOmniboxSuggestions,
+  computeResponsiveBrowserZoom,
+  buildGoogleAccountSignInUrl,
+  parseCssColorToRgb
 } from '../../../../../src/renderer/src/features/browser/utils/browserUrl'
 import {
   useBrowserStore,
@@ -167,13 +170,35 @@ describe('Lumina Browser store, bounded history, memory suspension & saved login
     expect(useBrowserStore.getState().savedAccounts).toHaveLength(0)
   })
 
-  it('openUrlInBrowserTab opens both the internal browser tab and the workspace Browser tab', () => {
+  it('openUrlInBrowserTab opens the side-docked browser on the backdrop without adding an editor tab', () => {
+    useBrowserStore.setState({ isDockOpen: false })
     openUrlInBrowserTab('https://developer.mozilla.org', 'MDN')
     const ws = useWorkspaceStore.getState()
     const br = useBrowserStore.getState()
-    expect(ws.openTabs).toContain(BROWSER_TAB_ID)
-    expect(ws.activeTabId).toBe(BROWSER_TAB_ID)
+    expect(ws.openTabs).not.toContain(BROWSER_TAB_ID)
+    expect(br.isDockOpen).toBe(true)
     expect(br.tabs[0].url).toBe('https://developer.mozilla.org/')
     expect(br.tabs[0].title).toBe('MDN')
+  })
+
+  it('computes responsive zoom for narrow/wide panes and respects manual zoom overrides', () => {
+    expect(computeResponsiveBrowserZoom(1300, 'auto')).toBe(0.9)
+    expect(computeResponsiveBrowserZoom(1000, 'auto')).toBe(0.85)
+    expect(computeResponsiveBrowserZoom(800, 'auto')).toBe(0.8)
+    expect(computeResponsiveBrowserZoom(650, 'auto')).toBe(0.74)
+    expect(computeResponsiveBrowserZoom(500, 'auto')).toBe(0.68)
+    expect(computeResponsiveBrowserZoom(500, 'manual', 1.1)).toBe(1.1)
+    expect(computeResponsiveBrowserZoom(500, 'manual', 3.0)).toBe(1.5)
+  })
+
+  it('builds Google AccountChooser URLs and parses hex/rgb theme colors', () => {
+    const signIn = buildGoogleAccountSignInUrl('saboor@gmail.com', 'https://www.youtube.com/')
+    expect(signIn).toContain('accounts.google.com/AccountChooser')
+    expect(signIn).toContain('Email=saboor%40gmail.com')
+    expect(signIn).toContain('continue=https%3A%2F%2Fwww.youtube.com%2F')
+
+    expect(parseCssColorToRgb('#121218')).toEqual({ r: 18, g: 18, b: 24 })
+    expect(parseCssColorToRgb('#fff')).toEqual({ r: 255, g: 255, b: 255 })
+    expect(parseCssColorToRgb('rgb(30, 32, 48)')).toEqual({ r: 30, g: 32, b: 48 })
   })
 })

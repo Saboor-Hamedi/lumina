@@ -1,0 +1,205 @@
+/* ============================================================================
+ * Isolated Lumina Browser Side Dock (`browserDock.css`)
+ * ============================================================================
+ * Matches `LuminaIsolatedDock` & `.lumina-backdrop-frame` identically:
+ * sits beside the main window on the backdrop, draggable between Left & Right,
+ * resizable with the exact `.sidebar-resizer` gap & knob, and disappears
+ * cleanly when closed (leaving Lumina AI intact).
+ * ============================================================================ */
+
+.lumina-browser-dock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  background: var(--bg-surface, var(--bg-app));
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: width;
+}
+
+/* Fixed minimum inner width so curtain-collapsing glides cleanly without squishing controls */
+.lumina-browser-dock-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 320px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Classic UI (Modern UI OFF, Backdrop OFF): clean full-bleed architectural IDE frame */
+html:not([data-modern-ui='true']) .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
+  border: 1px solid var(--border-dim, var(--border-color));
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+
+/* Modern UI ON (Backdrop OFF): exact Islands floating card (var(--island-radius, 10px)) */
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
+  border: 1px solid var(--border-color, var(--border-dim));
+  border-radius: var(--island-radius, 10px);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
+  border-radius: 0;
+  border-top: none;
+  border-bottom: none;
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
+  border-right: none;
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
+  border-left: none;
+}
+
+/* Dynamic flex order is applied inline via resolveSlotLayout (left / between / right) */
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
+  margin-left: var(--island-gap, 6px);
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
+  margin-right: var(--island-gap, 6px);
+}
+
+/* Bottom frame cap so rectangular native WebView never clips the bottom rounded corners */
+.lumina-browser-bottom-cap {
+  height: 0;
+  flex-shrink: 0;
+  background: var(--bg-surface, var(--bg-app));
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-bottom-cap {
+  height: var(--island-radius, 10px);
+}
+
+.lumina-backdrop-stage.is-active .lumina-browser-bottom-cap {
+  height: var(--lumina-backdrop-radius, 14px);
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-bottom-cap {
+  height: 0;
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
+  margin-left: 0;
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
+  margin-right: 0;
+}
+
+.lumina-browser-dock.is-resizing {
+  transition: none;
+}
+
+/* Lifted floating drag state while moving between left and right */
+.lumina-browser-dock.is-floating-drag {
+  z-index: 99999 !important;
+  transition: none;
+  opacity: 0.94;
+  border-radius: var(--lumina-backdrop-radius, 14px);
+  border: 1px solid color-mix(in srgb, var(--text-accent, #38bdf8) 45%, transparent) !important;
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.45),
+    0 8px 24px rgba(0, 0, 0, 0.25),
+    0 0 0 1px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+/* Resizer gap & knob inherits exact .lumina-dock-resizer styling from luminaIsolatedDock.css */
+.lumina-browser-dock-resizer {
+  z-index: auto;
+  background: transparent !important;
+}
+
+.lumina-browser-dock-resizer::after {
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 50% !important;
+  width: 2px !important;
+  transform: translateX(-50%) !important;
+  border-radius: 0 !important;
+}
+
+.lumina-backdrop-stage.is-active .lumina-browser-dock-resizer.open {
+  width: var(--island-gap, 8px) !important;
+  flex: 0 0 var(--island-gap, 8px) !important;
+  background: transparent !important;
+}
+
+.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock-resizer.open {
+  width: var(--island-gap, 6px) !important;
+  flex: 0 0 var(--island-gap, 6px) !important;
+  background: var(--bg-shell, var(--bg-app)) !important;
+}
+
+.lumina-browser-dock-resizer.is-resizing::after {
+  background: var(--accent-color, var(--text-accent)) !important;
+}
+
+/* Drag target placeholder on Left, Between, or Right (order applied inline) */
+.lumina-browser-dock-placeholder {
+  flex: 0 0 auto;
+  align-self: stretch;
+  height: 100%;
+  border-radius: var(--lumina-backdrop-radius, 14px);
+  border: 1.5px dashed color-mix(in srgb, var(--text-accent, #38bdf8) 55%, transparent);
+  background: color-mix(in srgb, var(--text-accent, #38bdf8) 8%, transparent);
+  box-sizing: border-box;
+  margin: 0 6px;
+}
+
+.lumina-browser-dock-loader {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Draggable tabbar cursor & dock close button */
+.lumina-browser-tabbar.is-draggable {
+  cursor: grab;
+}
+
+.lumina-browser-tabbar.is-draggable:active {
+  cursor: grabbing;
+}
+
+.lumina-browser-dock-close-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.lumina-browser-dock-close-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 10%, transparent);
+  color: var(--text-main);
+}

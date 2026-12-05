@@ -19,6 +19,7 @@ pub fn run() {
                 match event {
                     tauri::WindowEvent::Focused(true) => {
                         commands::sync_in_app_browser_with_main(window.app_handle(), true);
+                        commands::sync_browser_tabs_with_main(window.app_handle());
                     }
                     tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
                         commands::sync_in_app_browser_with_main(window.app_handle(), false);
@@ -239,9 +240,11 @@ pub fn run() {
             close_in_app_browser,
             browser_sync_tab,
             browser_set_bounds,
+            browser_set_zoom,
             browser_navigate,
             browser_history_nav,
             browser_hide_all,
+            browser_close_all,
             browser_close_tab,
             browser_suspend_inactive,
             browser_autofill_login,

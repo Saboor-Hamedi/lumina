@@ -56,11 +56,11 @@
 }
 
 .lumina-isolated-dock.side-left {
-  order: -1;
+  order: 2;
 }
 
 .lumina-isolated-dock.side-right {
-  order: 3;
+  order: 18;
 }
 
 /* Symmetric outer island gap on both left and right edges when Backdrop is inactive */
@@ -105,11 +105,11 @@
 }
 
 .lumina-dock-resizer.side-left {
-  order: 0;
+  order: 3;
 }
 
 .lumina-dock-resizer.side-right {
-  order: 2;
+  order: 17;
 }
 
 /* Full-height centered indicator line (no top/bottom gap) */

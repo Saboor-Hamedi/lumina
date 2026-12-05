@@ -20,6 +20,7 @@ import {
   stopDeepSeekSpeech,
   type DeepSeekVoiceId
 } from './hooks/deepseekVoice'
+import { streamOpenRouterSpeechPcm } from './hooks/openrouterVoice'
 import { voiceService } from './hooks/Services'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { extractMemoryCapture, luminaMemory } from '../../core/ai/memory/luminaMemory'
@@ -231,10 +232,25 @@ export class LuminaLiveVoiceEngine {
     return normalizeApiKey(useSettingsStore.getState().settings?.deepSeekKey)
   }
 
+  private getOpenRouterKey(): string {
+    return normalizeApiKey(useSettingsStore.getState().settings?.openrouterKey)
+  }
+
+  private isOpenRouterActive(): boolean {
+    return useSettingsStore.getState().settings?.activeProvider === 'openrouter'
+  }
+
+  private hasNeuralTtsKey(): boolean {
+    if (this.isOpenRouterActive()) {
+      return Boolean(this.getOpenRouterKey() || this.getDeepSeekKey())
+    }
+    return Boolean(this.getDeepSeekKey())
+  }
+
   setVoiceId(voiceId: LuminaLiveVoiceId): void {
-    // Only allow DeepSeek cloud voices when a DeepSeek key is configured
+    // Allow cloud neural voices when DeepSeek or OpenRouter (when active) has a key configured
     const effective: LuminaLiveVoiceId =
-      voiceId !== 'fast' && !this.getDeepSeekKey() ? 'fast' : voiceId
+      voiceId !== 'fast' && !this.hasNeuralTtsKey() ? 'fast' : voiceId
     try {
       localStorage.setItem(VOICE_STORAGE_KEY, effective)
     } catch {
@@ -299,9 +315,9 @@ export class LuminaLiveVoiceEngine {
       }
     }
 
-    // Always prefer real DeepSeek neural voices (Stella / Tide) when a DeepSeek key is configured
-    const hasDsKey = Boolean(this.getDeepSeekKey())
-    const effectiveVoice: LuminaLiveVoiceId = hasDsKey
+    // Prefer real cloud neural voices (OpenRouter TTS when OpenRouter is active, DeepSeek TTS otherwise)
+    const hasNeuralVoice = this.hasNeuralTtsKey()
+    const effectiveVoice: LuminaLiveVoiceId = hasNeuralVoice
       ? this.state.voiceId === 'tide'
         ? 'tide'
         : 'stella'
@@ -640,8 +656,8 @@ export class LuminaLiveVoiceEngine {
 
       if (chunks.length > 0) {
         const mode = this.state.voiceId
-        const dsKey = this.getDeepSeekKey()
-        const effectiveMode: LuminaLiveVoiceId = mode !== 'fast' && dsKey ? mode : 'fast'
+        const effectiveMode: LuminaLiveVoiceId =
+          mode !== 'fast' && this.hasNeuralTtsKey() ? mode : 'fast'
 
         for (const chunk of chunks) {
           this.audioQueue.push({ epoch, text: chunk, mode: effectiveMode })
@@ -961,6 +977,20 @@ export class LuminaLiveVoiceEngine {
           continue
         }
 
+        if (this.isOpenRouterActive()) {
+          const orKey = this.getOpenRouterKey()
+          if (orKey) {
+            try {
+              await this.streamAndPlayOpenRouterPcm(item.text, orKey, item.mode, epoch)
+              continue
+            } catch (err) {
+              if (!this.state.isActive || epoch !== this.turnEpoch) return
+              if (err instanceof Error && err.name === 'AbortError') return
+              console.warn('[LuminaLiveVoice] OpenRouter PCM TTS failed, falling back:', err)
+            }
+          }
+        }
+
         const dsKey = this.getDeepSeekKey()
         if (!dsKey) {
           this.emit({ phase: 'speaking', statusDetail: 'Speaking' })
@@ -1004,6 +1034,67 @@ export class LuminaLiveVoiceEngine {
       await this.playbackCtx.resume().catch(() => {})
     }
     return this.playbackCtx
+  }
+
+  /**
+   * Streams raw 24kHz PCM from OpenRouter's native TTS endpoint (`/api/v1/audio/speech`)
+   * and schedules each chunk gaplessly on Web Audio with real RMS lip-sync.
+   */
+  private async streamAndPlayOpenRouterPcm(
+    text: string,
+    apiKey: string,
+    voiceId: DeepSeekVoiceId,
+    epoch: number
+  ): Promise<void> {
+    const ctx = await this.ensurePlaybackContext()
+    if (!ctx || !this.state.isActive || epoch !== this.turnEpoch) return
+
+    let smoothLevel = 0.3
+    let lastEmitAt = 0
+
+    await streamOpenRouterSpeechPcm(
+      text,
+      apiKey,
+      voiceId,
+      (floats) => {
+        if (!this.state.isActive || epoch !== this.turnEpoch || !this.playbackCtx) return
+        if (floats.length === 0) return
+
+        let sumSq = 0
+        const step = Math.max(1, Math.floor(floats.length / 128))
+        let count = 0
+        for (let i = 0; i < floats.length; i += step) {
+          sumSq += floats[i] * floats[i]
+          count += 1
+        }
+        const target = Math.min(1, Math.sqrt(sumSq / Math.max(1, count)) * 3.8)
+        smoothLevel = smoothLevel * 0.5 + target * 0.5
+
+        const nowMs = performance.now()
+        if (this.state.phase !== 'speaking' || nowMs - lastEmitAt >= 60) {
+          lastEmitAt = nowMs
+          this.emit({ phase: 'speaking', statusDetail: 'Speaking', audioLevel: smoothLevel })
+        }
+
+        const buffer = this.playbackCtx.createBuffer(1, floats.length, DEEPSEEK_PCM_SAMPLE_RATE)
+        buffer.copyToChannel(floats, 0)
+
+        const source = this.playbackCtx.createBufferSource()
+        source.buffer = buffer
+        source.connect(this.playbackCtx.destination)
+
+        const now = this.playbackCtx.currentTime
+        const startAt = Math.max(now + 0.015, this.nextPcmPlayTime)
+        this.nextPcmPlayTime = startAt + buffer.duration
+
+        this.activePcmSources.add(source)
+        source.onended = () => {
+          this.activePcmSources.delete(source)
+        }
+        source.start(startAt)
+      },
+      this.abortController?.signal
+    )
   }
 
   /**

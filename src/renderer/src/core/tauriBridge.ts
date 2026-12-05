@@ -477,18 +477,36 @@ export function initTauriBridge(): void {
     browserSyncTab: (
       tabId: string,
       url: string,
-      bounds: { x: number; y: number; width: number; height: number },
-      visible: boolean
-    ) => invoke('browser_sync_tab', { tabId, url, bounds, visible }),
+      bounds: {
+        x: number
+        y: number
+        width: number
+        height: number
+        viewportWidth?: number
+        viewportHeight?: number
+      },
+      visible: boolean,
+      zoom?: number
+    ) => invoke('browser_sync_tab', { tabId, url, bounds, visible, zoom: zoom ?? null }),
     browserSetBounds: (
       tabId: string,
-      bounds: { x: number; y: number; width: number; height: number },
-      visible: boolean
-    ) => invoke('browser_set_bounds', { tabId, bounds, visible }),
+      bounds: {
+        x: number
+        y: number
+        width: number
+        height: number
+        viewportWidth?: number
+        viewportHeight?: number
+      },
+      visible: boolean,
+      zoom?: number
+    ) => invoke('browser_set_bounds', { tabId, bounds, visible, zoom: zoom ?? null }),
+    browserSetZoom: (tabId: string, zoom: number) => invoke('browser_set_zoom', { tabId, zoom }),
     browserNavigate: (tabId: string, url: string) => invoke('browser_navigate', { tabId, url }),
     browserHistoryNav: (tabId: string, action: 'back' | 'forward' | 'reload') =>
       invoke('browser_history_nav', { tabId, action }),
     browserHideAll: () => invoke('browser_hide_all'),
+    browserCloseAll: () => invoke('browser_close_all'),
     browserCloseTab: (tabId: string) => invoke('browser_close_tab', { tabId }),
     browserSuspendInactive: (keepTabId?: string | null) =>
       invoke<number>('browser_suspend_inactive', { keepTabId: keepTabId ?? null }),
@@ -1293,6 +1311,10 @@ export function initTauriBridge(): void {
 
   // Silently check and auto-download updates in the background shortly after desktop boot
   if (isTauriRuntime) {
+    void invoke('browser_close_all').catch(() => {})
+    window.addEventListener('beforeunload', () => {
+      void invoke('browser_close_all').catch(() => {})
+    })
     setTimeout(() => {
       void tauriApi.checkForUpdates()
     }, 3500)
