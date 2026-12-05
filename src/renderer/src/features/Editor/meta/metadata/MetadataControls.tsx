@@ -140,7 +140,12 @@ export const ActionPropertyControl: React.FC<{
               type="button"
               className="meta-action-icon-btn"
               aria-label="Ask AI"
-              onClick={() => window.dispatchEvent(new CustomEvent('open-inline-ai'))}
+              onClick={(e) => {
+                const anchorRect = e.currentTarget.getBoundingClientRect()
+                window.dispatchEvent(
+                  new CustomEvent('open-inline-ai', { detail: { anchorRect } })
+                )
+              }}
             >
               <Sparkles size={13} />
             </button>

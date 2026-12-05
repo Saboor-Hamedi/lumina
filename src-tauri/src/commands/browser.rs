@@ -26,20 +26,11 @@ use tauri::{
 const BROWSER_VIEW_LABEL: &str = "lumina-btab-main";
 const BROWSER_KEY_HOST: &str = "lumina-browser-key.invalid";
 
-/// Strictly keyboard & focus forwarder (zero CSS/theme touches) so:
-/// - Alt+Shift+ArrowLeft/Right resizes the Lumina Browser dock from inside external websites
-/// - Clicking/focusing inside an external website highlights the Browser dock's active focus border
+/// Strictly keyboard-only forwarder (zero CSS/theme touches, zero pointer/focus navigations)
+/// so Alt+Shift+ArrowLeft/Right and Ctrl/Cmd +/-/0 work from inside external websites
+/// without ever interfering with link clicks or page redirects.
 const BROWSER_SHORTCUT_BRIDGE_SCRIPT: &str = r#"(function() {
   if (window !== window.top) return;
-  var lastFocusPing = 0;
-  function notifyFocus() {
-    var now = Date.now();
-    if (now - lastFocusPing < 250) return;
-    lastFocusPing = now;
-    try { window.location.assign('https://lumina-browser-key.invalid/focus'); } catch (_) {}
-  }
-  window.addEventListener('pointerdown', notifyFocus, true);
-  window.addEventListener('focus', notifyFocus, true);
   window.addEventListener('keydown', function(e) {
     if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -47,6 +38,16 @@ const BROWSER_SHORTCUT_BRIDGE_SCRIPT: &str = r#"(function() {
         e.stopPropagation();
         var action = e.key === 'ArrowLeft' ? 'resize-left' : 'resize-right';
         try { window.location.assign('https://lumina-browser-key.invalid/' + action); } catch (_) {}
+      }
+    } else if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      var zAction = null;
+      if (e.key === '=' || e.key === '+') zAction = 'zoom-in';
+      else if (e.key === '-' || e.key === '_') zAction = 'zoom-out';
+      else if (e.key === '0') zAction = 'zoom-reset';
+      if (zAction) {
+        e.preventDefault();
+        e.stopPropagation();
+        try { window.location.assign('https://lumina-browser-key.invalid/' + zAction); } catch (_) {}
       }
     }
   }, true);
@@ -57,6 +58,7 @@ static PENDING_NAV_URL: Mutex<Option<tauri::Url>> = Mutex::new(None);
 static ACTIVE_TAB_ID: Mutex<Option<String>> = Mutex::new(None);
 static LAST_ACTIVE_BOUNDS: Mutex<Option<BrowserViewportBounds>> = Mutex::new(None);
 static LAST_APPLIED_PHYSICAL: Mutex<Option<(i32, i32, u32, u32, i32)>> = Mutex::new(None);
+static LAST_APPLIED_CLIP: Mutex<Option<(u32, u32, i32)>> = Mutex::new(None);
 static LAST_APPLIED_ZOOM: Mutex<Option<f64>> = Mutex::new(None);
 static BROWSER_VISIBILITY_EPOCH: AtomicU64 = AtomicU64::new(0);
 #[cfg(not(target_os = "macos"))]
@@ -100,6 +102,9 @@ pub fn close_browser_views_sync(app: &tauri::AppHandle) {
     }
     if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
         *applied = None;
+    }
+    if let Ok(mut clip) = LAST_APPLIED_CLIP.lock() {
+        *clip = None;
     }
     if let Ok(mut z) = LAST_APPLIED_ZOOM.lock() {
         *z = None;
@@ -221,7 +226,7 @@ fn apply_bottom_round_clip(
             && main_hwnd_raw != Some(child_hwnd.0 as isize)
         {
             if r <= 0 || w <= 2 || h <= 2 {
-                let _ = SetWindowRgn(child_hwnd, None, true);
+                let _ = SetWindowRgn(child_hwnd, None, false);
                 return;
             }
             let round_rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, r * 2, r * 2);
@@ -232,7 +237,8 @@ fn apply_bottom_round_clip(
                 let _ = DeleteObject(round_rgn.into());
                 let _ = DeleteObject(top_rect_rgn.into());
                 // SetWindowRgn takes ownership of `combined` on non-zero return.
-                if SetWindowRgn(child_hwnd, Some(combined), true) == 0 {
+                // Use bRedraw=false so DWM composites on the next vsync without blocking the UI thread.
+                if SetWindowRgn(child_hwnd, Some(combined), false) == 0 {
                     let _ = DeleteObject(combined.into());
                 }
             } else {
@@ -312,6 +318,24 @@ fn apply_webview_zoom(webview: &tauri::Webview, zoom: f64) {
 }
 
 #[cfg(target_os = "windows")]
+fn attach_native_focus_listener(app: &tauri::AppHandle, webview: &tauri::Webview) {
+    use webview2_com::FocusChangedEventHandler;
+    let focus_app = app.clone();
+    let _ = webview.with_webview(move |platform_wv| unsafe {
+        let controller = platform_wv.controller();
+        let mut token = Default::default();
+        let handler = FocusChangedEventHandler::create(Box::new(move |_, _| {
+            let _ = focus_app.emit_to("main", "lumina-browser:focus", serde_json::json!({}));
+            Ok(())
+        }));
+        let _ = controller.add_GotFocus(&handler, &mut token);
+    });
+}
+
+#[cfg(not(target_os = "windows"))]
+fn attach_native_focus_listener(_app: &tauri::AppHandle, _webview: &tauri::Webview) {}
+
+#[cfg(target_os = "windows")]
 fn set_webview_memory_level(webview: &tauri::Webview, low: bool) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
@@ -380,12 +404,25 @@ fn apply_webview_bounds_and_visibility(
         apply_windows_child_bounds_and_zorder(app, webview, pos, size);
     }
 
-    let bottom_radius_logical = LAST_ACTIVE_BOUNDS
+    // Only update the GDI/CALayer rounded-corner clip when size or radius actually changed
+    // (zero `with_webview` / `SetWindowRgn` calls while dragging horizontally).
+    let clip_key = (size.width, size.height, bottom_radius_px);
+    let clip_changed = LAST_APPLIED_CLIP
         .lock()
         .ok()
-        .and_then(|g| g.as_ref().and_then(|b| b.bottom_radius))
-        .unwrap_or(0.0);
-    apply_bottom_round_clip(app, webview, size, bottom_radius_px, bottom_radius_logical);
+        .map(|g| *g != Some(clip_key))
+        .unwrap_or(true);
+    if clip_changed || !was_visible {
+        let bottom_radius_logical = LAST_ACTIVE_BOUNDS
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().and_then(|b| b.bottom_radius))
+            .unwrap_or(0.0);
+        apply_bottom_round_clip(app, webview, size, bottom_radius_px, bottom_radius_logical);
+        if let Ok(mut clip) = LAST_APPLIED_CLIP.lock() {
+            *clip = Some(clip_key);
+        }
+    }
 
     if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
         *applied = Some(next_key);
@@ -426,8 +463,8 @@ fn compute_physical_bounds(
 
     let mut x = (bounds.x.max(0.0) * scale_x).round() as i32;
     let mut y = (bounds.y.max(0.0) * scale_y).round() as i32;
-    let mut w = (bounds.width.max(120.0) * scale_x).round() as u32;
-    let mut h = (bounds.height.max(120.0) * scale_y).round() as u32;
+    let mut w = (bounds.width.max(1.0) * scale_x).round() as u32;
+    let mut h = (bounds.height.max(1.0) * scale_y).round() as u32;
 
     if let Some(sz) = inner {
         if sz.width > 0 && sz.height > 0 {
@@ -546,7 +583,10 @@ pub async fn browser_sync_tab(
                 let action = nav_url.path().trim_matches('/');
                 if action == "focus" {
                     let _ = nav_app.emit_to("main", "lumina-browser:focus", serde_json::json!({}));
-                } else if action == "resize-left" || action == "resize-right" {
+                } else if matches!(
+                    action,
+                    "resize-left" | "resize-right" | "zoom-in" | "zoom-out" | "zoom-reset"
+                ) {
                     let _ = nav_app.emit_to(
                         "main",
                         "lumina-browser:shortcut",
@@ -600,6 +640,8 @@ pub async fn browser_sync_tab(
         .add_child(builder, pos, size)
         .map_err(|e| format!("Failed to embed browser webview: {}", e))?;
 
+    attach_native_focus_listener(&app, &child);
+
     if let Some(pending_url) = PENDING_NAV_URL.lock().ok().and_then(|mut p| p.take()) {
         if pending_url.as_str() != initial_url_str {
             let _ = child.navigate(pending_url);
@@ -641,6 +683,11 @@ pub async fn browser_set_bounds(
         if let Ok(mut last) = LAST_ACTIVE_BOUNDS.lock() {
             *last = Some(bounds);
         }
+    }
+    // Never contend with an in-progress `add_child` creation on the Win32 UI thread;
+    // `browser_sync_tab` already reads `LAST_ACTIVE_BOUNDS` immediately after creation completes.
+    if CREATING_VIEW.lock().map(|g| *g).unwrap_or(false) {
+        return Ok(());
     }
     if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
         if let Some(z) = zoom {

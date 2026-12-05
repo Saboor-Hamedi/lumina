@@ -4,7 +4,10 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { GripVertical, X, Check, Copy } from 'lucide-react'
 import { PulseLoader } from '../../components/PulseLoader'
-import { useInlineDragAndPosition } from './hooks/useInlineDragAndPosition'
+import {
+  useInlineDragAndPosition,
+  type InlineAnchorRect
+} from './hooks/useInlineDragAndPosition'
 import { useInlineContextExtractor } from './hooks/useInlineContextExtractor'
 import { useInlineGeneration } from './hooks/useInlineGeneration'
 import './css/inlineLumina.css'
@@ -16,11 +19,12 @@ export interface InlineLuminaProps {
   editorView?: any
   title?: string
   cursorPosition?: number | null
+  anchorRect?: InlineAnchorRect | null
 }
 
 /**
- * InlineLumina is a floating spotlight/modal prompt interface anchored to the active editor cursor.
- * Enables rewriting, expansion, code generation, and direct in-place document replacement.
+ * InlineLumina is a floating spotlight/modal prompt interface anchored to the active editor cursor
+ * (on Ctrl+K) or directly under the trigger button when clicked.
  */
 const InlineLumina: React.FC<InlineLuminaProps> = ({
   isOpen,
@@ -28,13 +32,16 @@ const InlineLumina: React.FC<InlineLuminaProps> = ({
   onInsert,
   editorView,
   title,
-  cursorPosition
+  cursorPosition,
+  anchorRect
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   const { modalRef, handleDragStart, modalStyle } = useInlineDragAndPosition({
     editorView,
-    isOpen
+    isOpen,
+    cursorPosition,
+    anchorRect
   })
 
   const { contextRange } = useInlineContextExtractor({

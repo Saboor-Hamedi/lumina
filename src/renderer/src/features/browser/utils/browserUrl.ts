@@ -5,8 +5,11 @@
 export type BrowserSearchEngine = 'google' | 'duckduckgo' | 'bing' | 'perplexity'
 
 export interface BrowserHistoryItem {
+  id?: number
   url: string
   title: string
+  domain?: string
+  searchQuery?: string | null
   visitedAt: number
   visits: number
 }

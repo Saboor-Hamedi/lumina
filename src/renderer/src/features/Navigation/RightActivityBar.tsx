@@ -1,6 +1,18 @@
-import React, { memo } from 'react'
-import { Info, List as ListIcon, Link2, Network, LayoutDashboard } from 'lucide-react'
-import ToolTip from '../../components/atoms/ToolTip'
+/**
+ * RightActivityBar.tsx
+ *
+ * Right Activity Bar rail for Lumina.
+ * Shares the exact same draggable zone renderer as `ActivityBar`, allowing
+ * seamless icon reordering and Left ↔ Right cross-rail movement.
+ */
+
+import React, { memo, useMemo } from 'react'
+import {
+  ActivityBarZoneList,
+  useActivityBarRailState,
+  type ActivityBarSharedActions
+} from './ActivityBarItemRenderer'
+import { ActivityBarMenu, useActivityBarContextMenu } from './ActivityBarMenu'
 import './css/activitybar.css'
 
 export type RightSidebarTabId = 'details' | 'outline' | 'backlinks'
@@ -13,96 +25,113 @@ export interface RightActivityBarProps {
   isGraphActive?: boolean
   onToggleCanvas?: () => void
   isCanvasActive?: boolean
+  onToggleBrowser?: () => void
+  isBrowserActive?: boolean
+  onToggleTerminal?: () => void
+  isTerminalOpen?: boolean
+  onOpenDocs?: () => void
   isZenHidden?: boolean
 }
 
-const RIGHT_TABS: ReadonlyArray<{
-  id: RightSidebarTabId
-  label: string
-  icon: React.ComponentType<{ size?: number }>
-}> = [
-  { id: 'details', label: 'Note Details', icon: Info },
-  { id: 'outline', label: 'Note Outline', icon: ListIcon },
-  { id: 'backlinks', label: 'Backlinks', icon: Link2 }
-]
+export const RightActivityBar: React.FC<RightActivityBarProps> = memo(
+  ({
+    isRightSidebarOpen,
+    activeTab,
+    onSelectTab,
+    onToggleGraph,
+    isGraphActive = false,
+    onToggleCanvas,
+    isCanvasActive = false,
+    onToggleBrowser,
+    isBrowserActive = false,
+    onToggleTerminal,
+    isTerminalOpen = false,
+    onOpenDocs,
+    isZenHidden = false
+  }) => {
+    const isMac =
+      typeof navigator !== 'undefined' &&
+      /mac/i.test(navigator.platform || navigator.userAgent)
+    const { isLeftSidebarOpen, sidebarActiveView, activeActivityItem, setActiveActivityItem } =
+      useActivityBarRailState()
+    const { menuState, handleContextMenu, closeMenu } = useActivityBarContextMenu()
 
-export const RightActivityBar: React.FC<RightActivityBarProps> = memo(({
-  isRightSidebarOpen,
-  activeTab,
-  onSelectTab,
-  onToggleGraph,
-  isGraphActive = false,
-  onToggleCanvas,
-  isCanvasActive = false,
-  isZenHidden = false
-}) => {
-  const isMac =
-    typeof navigator !== 'undefined' &&
-    /mac/i.test(navigator.platform || navigator.userAgent)
+    const actions = useMemo<ActivityBarSharedActions>(
+      () => ({
+        onToggleBrowser,
+        isBrowserActive,
+        onToggleTerminal,
+        isTerminalOpen,
+        onOpenDocs,
+        isRightSidebarOpen,
+        rightActiveTab: activeTab,
+        onSelectRightTab: onSelectTab,
+        onToggleGraph,
+        isGraphActive,
+        onToggleCanvas,
+        isCanvasActive
+      }),
+      [
+        onToggleBrowser,
+        isBrowserActive,
+        onToggleTerminal,
+        isTerminalOpen,
+        onOpenDocs,
+        isRightSidebarOpen,
+        activeTab,
+        onSelectTab,
+        onToggleGraph,
+        isGraphActive,
+        onToggleCanvas,
+        isCanvasActive
+      ]
+    )
 
-  const handleCanvasClick = () => {
-    if (onToggleCanvas) {
-      onToggleCanvas()
-    } else {
-      window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
-    }
+    return (
+      <>
+        <aside
+          className={`lumina-activity-bar lumina-activity-bar-right${isZenHidden ? ' zen-hidden' : ''}`}
+          data-testid="right-activity-bar"
+          data-activity-rail="right"
+          aria-label="Right Activity Bar"
+          onContextMenu={handleContextMenu}
+        >
+          <div className="activity-bar-inner">
+            <ActivityBarZoneList
+              zone="right-top"
+              className="activity-bar-top"
+              actions={actions}
+              isLeftSidebarOpen={isLeftSidebarOpen}
+              sidebarActiveView={sidebarActiveView}
+              activeActivityItem={activeActivityItem}
+              setActiveActivityItem={setActiveActivityItem}
+              isMac={isMac}
+            />
+            <ActivityBarZoneList
+              zone="right-bottom"
+              className="activity-bar-bottom"
+              actions={actions}
+              isLeftSidebarOpen={isLeftSidebarOpen}
+              sidebarActiveView={sidebarActiveView}
+              activeActivityItem={activeActivityItem}
+              setActiveActivityItem={setActiveActivityItem}
+              isMac={isMac}
+            />
+          </div>
+        </aside>
+        {menuState && (
+          <ActivityBarMenu
+            x={menuState.x}
+            y={menuState.y}
+            railSide="right"
+            targetItemId={menuState.targetItemId}
+            onClose={closeMenu}
+          />
+        )}
+      </>
+    )
   }
-
-  return (
-    <aside
-      className={`lumina-activity-bar lumina-activity-bar-right${isZenHidden ? ' zen-hidden' : ''}`}
-      data-testid="right-activity-bar"
-      aria-label="Right Activity Bar"
-    >
-      <div className="activity-bar-inner">
-        <div className="activity-bar-top">
-          {RIGHT_TABS.map(({ id, label, icon: Icon }) => {
-            const isActive = isRightSidebarOpen && activeTab === id && !isGraphActive && !isCanvasActive
-            return (
-              <ToolTip key={id} text={label} position="left">
-                <button
-                  type="button"
-                  className={`activity-bar-btn${isActive ? ' active' : ''}`}
-                  onClick={() => onSelectTab(id)}
-                  aria-label={label}
-                  aria-pressed={isActive}
-                >
-                  <Icon size={16} />
-                </button>
-              </ToolTip>
-            )
-          })}
-
-          {onToggleGraph && (
-            <ToolTip text={`Knowledge Graph (${isMac ? '⌘G' : 'Ctrl+G'})`} position="left">
-              <button
-                type="button"
-                className={`activity-bar-btn${isGraphActive ? ' active' : ''}`}
-                onClick={onToggleGraph}
-                aria-label="Knowledge Graph"
-                aria-pressed={isGraphActive}
-              >
-                <Network size={16} />
-              </button>
-            </ToolTip>
-          )}
-
-          <ToolTip text="Canvas" position="left">
-            <button
-              type="button"
-              className={`activity-bar-btn${isCanvasActive ? ' active' : ''}`}
-              onClick={handleCanvasClick}
-              aria-label="Canvas"
-              aria-pressed={isCanvasActive}
-            >
-              <LayoutDashboard size={16} />
-            </button>
-          </ToolTip>
-        </div>
-      </div>
-    </aside>
-  )
-})
+)
 
 RightActivityBar.displayName = 'RightActivityBar'
 export default RightActivityBar

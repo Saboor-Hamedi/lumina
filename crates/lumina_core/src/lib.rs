@@ -1,5 +1,6 @@
 #![deny(clippy::all)]
 
+pub mod browser_history;
 pub mod graph;
 pub mod metadata_store;
 pub mod openrouter_oauth;
@@ -12,6 +13,10 @@ pub mod updater;
 pub mod web_search;
 pub mod zip_util;
 
+pub use browser_history::{
+    build_browser_fts5_query, build_canonical_key, extract_domain, extract_search_query_from_url,
+    BrowserHistoryEntry, BrowserHistoryStore,
+};
 pub use graph::{build_graph_data_impl, GraphData, GraphLink, GraphNode, NoteInput};
 pub use openrouter_oauth::{
     build_openrouter_auth_url, exchange_openrouter_code, generate_pkce_pair, generate_state_token,

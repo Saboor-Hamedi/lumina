@@ -703,3 +703,24 @@
   gap: 4px;
   flex-shrink: 0;
 }
+
+.lumina-browser-visit-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text-main) 7%, transparent);
+  flex-shrink: 0;
+}
+
+.lumina-browser-visit-badge.is-repeat {
+  color: var(--accent-color, var(--text-accent));
+  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 14%, transparent);
+}

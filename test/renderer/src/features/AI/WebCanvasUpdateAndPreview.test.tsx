@@ -195,9 +195,9 @@ describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
       // No redundant second header/Expand bar inside the inline Canvas
       expect(screen.queryByText(/Click to open in Lumina Browser/i)).not.toBeInTheDocument()
 
-      // Clicking Run opens the site in the Lumina Browser workspace tab
-      // (openInLuminaBrowser -> openUrlInBrowserTab), not the legacy modal
-      // native WebView (window.api.openInAppBrowser).
+      // Clicking Run opens the site in the isolated Lumina Browser side dock
+      // (openInLuminaBrowser -> openUrlInBrowserTab -> useBrowserStore.openDock),
+      // not the legacy modal native WebView (window.api.openInAppBrowser).
       fireEvent.click(screen.getByTestId('lumina-site-run-btn'))
       await waitFor(() => {
         const browserState = useBrowserStore.getState()
@@ -207,10 +207,7 @@ describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
         expect(openedTab).toBeDefined()
         expect(openedTab?.title).toBe('Demo Site')
         expect(browserState.activeTabId).toBe(openedTab?.id)
-
-        const workspaceState = useWorkspaceStore.getState()
-        expect(workspaceState.openTabs).toContain(BROWSER_TAB_ID)
-        expect(workspaceState.activeTabId).toBe(BROWSER_TAB_ID)
+        expect(browserState.isDockOpen).toBe(true)
       })
       expect(openInAppBrowserMock).not.toHaveBeenCalled()
 

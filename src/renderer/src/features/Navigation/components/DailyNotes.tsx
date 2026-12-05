@@ -6,9 +6,10 @@ import { useSidebarViewStore, toggleSidebarView } from '../sidebarViewStore'
 
 export interface DailyNotesProps {
   isActivityBar?: boolean
+  tooltipPosition?: 'left' | 'right' | 'bottom'
 }
 
-const DailyNotes: React.FC<DailyNotesProps> = memo(({ isActivityBar = false }) => {
+const DailyNotes: React.FC<DailyNotesProps> = memo(({ isActivityBar = false, tooltipPosition }) => {
   const isLeftOpen = useSettingsStore((s: any) => s.settings?.sidebar?.isLeftOpen ?? true)
   const activeActivityItem = useSidebarViewStore((s) => s.activeActivityItem)
   const isTemplatesActive = isLeftOpen && activeActivityItem === 'templates'
@@ -18,7 +19,7 @@ const DailyNotes: React.FC<DailyNotesProps> = memo(({ isActivityBar = false }) =
   }
 
   return (
-    <ToolTip text="Daily Note" position={isActivityBar ? 'right' : 'bottom'}>
+    <ToolTip text="Daily Note" position={tooltipPosition ?? (isActivityBar ? 'right' : 'bottom')}>
       <button
         type="button"
         className={

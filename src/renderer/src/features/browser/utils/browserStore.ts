@@ -10,6 +10,16 @@ import {
   type BrowserSearchEngine,
   type BrowserZoomMode
 } from './browserUrl'
+import {
+  buildClientCanonicalKey,
+  clearAllHistoryEntries,
+  deleteHistoryEntry,
+  hasNativeHistoryDb,
+  isImmediateRedirectBounce,
+  recordHistoryVisit,
+  searchHistoryEntries,
+  updateHistoryEntryTitle
+} from './browserHistoryClient'
 
 /** Hard cap so browsing history never bloats `app-config.json` or slows down search. */
 export const MAX_HISTORY_ITEMS = 250
@@ -90,8 +100,14 @@ interface BrowserStoreState {
   setSearchEngine: (engine: BrowserSearchEngine) => void
   setZoomFactor: (zoom: number) => void
   resetAutoZoom: () => void
-  recordHistory: (url: string, title?: string) => void
-  removeHistoryItem: (url: string) => void
+  recordHistory: (
+    url: string,
+    title?: string,
+    searchQuery?: string,
+    fromInPageNav?: boolean
+  ) => void
+  searchHistory: (query: string, limit?: number) => Promise<BrowserHistoryItem[]>
+  removeHistoryItem: (url: string, id?: number) => void
   clearHistory: () => void
   saveAccount: (
     account: Omit<BrowserSavedAccount, 'id' | 'updatedAt'> & { id?: string }
@@ -124,7 +140,8 @@ function persistBrowserConfig(
           zoomFactor: state.zoomFactor,
           dockSide: state.dockSide,
           dockWidth: state.dockWidth,
-          history: state.history.slice(0, MAX_HISTORY_ITEMS),
+          // Keep SQLite (`lumina-browser-history.db`) as the single source of truth for history
+          history: hasNativeHistoryDb() ? [] : state.history.slice(0, MAX_HISTORY_ITEMS),
           savedAccounts: state.savedAccounts.slice(0, MAX_SAVED_ACCOUNTS)
         })
         .catch(() => {})
@@ -272,12 +289,34 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
           : 0.88,
       dockSide: nextSide,
       dockWidth: nextWidth,
-      history: Array.isArray(cfg.history) ? cfg.history.slice(0, MAX_HISTORY_ITEMS) : [],
+      history: hasNativeHistoryDb()
+        ? get().history
+        : Array.isArray(cfg.history)
+          ? cfg.history.slice(0, MAX_HISTORY_ITEMS)
+          : [],
       savedAccounts: Array.isArray(cfg.savedAccounts)
         ? cfg.savedAccounts.slice(0, MAX_SAVED_ACCOUNTS)
         : [],
       hydrated: true
     })
+
+    // Load history from SQLite FTS5 store (and one-time migrate any legacy JSON history entries)
+    if (hasNativeHistoryDb()) {
+      searchHistoryEntries('', MAX_HISTORY_ITEMS).then(async (rows) => {
+        if (!rows) return
+        if (rows.length === 0 && Array.isArray(cfg.history) && cfg.history.length > 0) {
+          for (const legacy of [...cfg.history].reverse()) {
+            if (legacy?.url) {
+              await recordHistoryVisit(legacy.url, legacy.title)
+            }
+          }
+          const migrated = await searchHistoryEntries('', MAX_HISTORY_ITEMS)
+          if (migrated) set({ history: migrated })
+        } else {
+          set({ history: rows })
+        }
+      })
+    }
   },
 
   openTab: (rawUrl: string, title?: string) => {
@@ -389,13 +428,18 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
   navigateTab: (id: string, rawInput: string) => {
     const resolved = resolveBrowserInput(rawInput, get().searchEngine)
     if (!resolved) return ''
-    const nextTitle = extractDisplayHost(resolved)
+    const trimmedInput = rawInput.trim()
+    const looksLikeSearch =
+      trimmedInput.length > 0 &&
+      !/^https?:\/\//i.test(trimmedInput) &&
+      (!trimmedInput.includes('.') || trimmedInput.includes(' '))
+    const nextTitle = looksLikeSearch ? trimmedInput : extractDisplayHost(resolved)
     set((state) => ({
       tabs: state.tabs.map((t) =>
         t.id === id ? { ...t, url: resolved, title: nextTitle, isSuspended: false } : t
       )
     }))
-    get().recordHistory(resolved, nextTitle)
+    get().recordHistory(resolved, nextTitle, looksLikeSearch ? trimmedInput : undefined, false)
     return resolved
   },
 
@@ -404,16 +448,23 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
       tabs: state.tabs.map((t) => (t.id === id ? { ...t, ...patch } : t))
     }))
     if (patch.url && /^https?:\/\//i.test(patch.url)) {
-      get().recordHistory(patch.url, patch.title)
+      get().recordHistory(patch.url, patch.title, undefined, true)
     } else if (patch.title) {
       const tab = get().tabs.find((t) => t.id === id)
       if (tab?.url) {
+        const key = buildClientCanonicalKey(tab.url)
         set((state) => ({
           history: state.history.map((h) =>
-            h.url === tab.url ? { ...h, title: patch.title! } : h
+            h.url === tab.url || buildClientCanonicalKey(h.url, h.searchQuery ?? undefined) === key
+              ? { ...h, title: patch.title! }
+              : h
           )
         }))
-        persistBrowserConfig(get(), false)
+        if (hasNativeHistoryDb()) {
+          updateHistoryEntryTitle(tab.url, patch.title)
+        } else {
+          persistBrowserConfig(get(), false)
+        }
       }
     }
   },
@@ -454,37 +505,101 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
     persistBrowserConfig(get(), false)
   },
 
-  recordHistory: (url, title) => {
+  recordHistory: (url, title, searchQuery, fromInPageNav = false) => {
     const trimmed = url.trim()
     if (!/^https?:\/\//i.test(trimmed)) return
-    const now = Date.now()
-    const cleanTitle = (title || '').trim() || extractDisplayHost(trimmed)
+    if (isImmediateRedirectBounce(trimmed, searchQuery, fromInPageNav)) return
 
+    const now = Date.now()
+    const cleanTitle = (title || '').trim() || searchQuery?.trim() || extractDisplayHost(trimmed)
+    const canonicalKey = buildClientCanonicalKey(trimmed, searchQuery)
+
+    // Optimistic deduplicated upsert in memory
     set((state) => {
-      const existing = state.history.find((h) => h.url === trimmed)
-      const filtered = state.history.filter((h) => h.url !== trimmed)
+      const existing = state.history.find(
+        (h) =>
+          h.url === trimmed ||
+          buildClientCanonicalKey(h.url, h.searchQuery ?? undefined) === canonicalKey
+      )
+      const filtered = state.history.filter(
+        (h) =>
+          h.url !== trimmed &&
+          buildClientCanonicalKey(h.url, h.searchQuery ?? undefined) !== canonicalKey
+      )
       const entry: BrowserHistoryItem = {
+        id: existing?.id,
         url: trimmed,
         title: cleanTitle || existing?.title || extractDisplayHost(trimmed),
+        domain: existing?.domain || extractDisplayHost(trimmed),
+        searchQuery: searchQuery ?? existing?.searchQuery ?? null,
         visitedAt: now,
         visits: (existing?.visits || 0) + 1
       }
       const nextHistory = [entry, ...filtered].slice(0, MAX_HISTORY_ITEMS)
       return { history: nextHistory }
     })
-    persistBrowserConfig(get(), false)
+
+    if (hasNativeHistoryDb()) {
+      recordHistoryVisit(trimmed, cleanTitle, searchQuery).then((saved) => {
+        if (!saved) return
+        const savedKey = buildClientCanonicalKey(saved.url, saved.searchQuery ?? undefined)
+        set((state) => {
+          const rest = state.history.filter(
+            (h) =>
+              h.id !== saved.id &&
+              h.url !== saved.url &&
+              buildClientCanonicalKey(h.url, h.searchQuery ?? undefined) !== savedKey
+          )
+          return { history: [saved, ...rest].slice(0, MAX_HISTORY_ITEMS) }
+        })
+      })
+    } else {
+      persistBrowserConfig(get(), false)
+    }
   },
 
-  removeHistoryItem: (url) => {
+  searchHistory: async (query, limit = 150) => {
+    if (hasNativeHistoryDb()) {
+      const rows = await searchHistoryEntries(query, limit)
+      if (rows) return rows
+    }
+    const q = query.trim().toLowerCase()
+    const all = get().history
+    if (!q) return all.slice(0, limit)
+    return all
+      .filter(
+        (h) =>
+          h.title.toLowerCase().includes(q) ||
+          h.url.toLowerCase().includes(q) ||
+          (h.searchQuery && h.searchQuery.toLowerCase().includes(q))
+      )
+      .slice(0, limit)
+  },
+
+  removeHistoryItem: (url, id) => {
+    const key = buildClientCanonicalKey(url)
     set((state) => ({
-      history: state.history.filter((h) => h.url !== url)
+      history: state.history.filter(
+        (h) =>
+          (id !== undefined ? h.id !== id : true) &&
+          h.url !== url &&
+          buildClientCanonicalKey(h.url, h.searchQuery ?? undefined) !== key
+      )
     }))
-    persistBrowserConfig(get(), true)
+    if (hasNativeHistoryDb()) {
+      deleteHistoryEntry(id ?? null, url)
+    } else {
+      persistBrowserConfig(get(), true)
+    }
   },
 
   clearHistory: () => {
     set({ history: [] })
-    persistBrowserConfig(get(), true)
+    if (hasNativeHistoryDb()) {
+      clearAllHistoryEntries()
+    } else {
+      persistBrowserConfig(get(), true)
+    }
   },
 
   saveAccount: (input) => {

@@ -514,6 +514,37 @@ export function initTauriBridge(): void {
       invoke<number>('browser_suspend_inactive', { keepTabId: keepTabId ?? null }),
     browserAutofillLogin: (tabId: string, username: string, password: string) =>
       invoke('browser_autofill_login', { tabId, username, password }),
+    browserHistoryRecord: (url: string, title?: string, searchQuery?: string) =>
+      invoke<{
+        id: number
+        url: string
+        title: string
+        domain: string
+        searchQuery?: string | null
+        visits: number
+        visitedAt: number
+      }>('browser_history_record', {
+        url,
+        title: title ?? null,
+        searchQuery: searchQuery ?? null
+      }),
+    browserHistoryUpdateTitle: (url: string, title: string) =>
+      invoke<boolean>('browser_history_update_title', { url, title }),
+    browserHistorySearch: (query?: string, limit?: number) =>
+      invoke<
+        Array<{
+          id: number
+          url: string
+          title: string
+          domain: string
+          searchQuery?: string | null
+          visits: number
+          visitedAt: number
+        }>
+      >('browser_history_search', { query: query ?? '', limit: limit ?? 100 }),
+    browserHistoryDelete: (id?: number | null, url?: string | null) =>
+      invoke<boolean>('browser_history_delete', { id: id ?? null, url: url ?? null }),
+    browserHistoryClear: () => invoke<void>('browser_history_clear'),
     saveDemoSite: (payload: {
       slug: string
       title: string

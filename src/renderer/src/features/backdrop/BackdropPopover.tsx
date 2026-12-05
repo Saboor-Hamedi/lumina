@@ -37,9 +37,14 @@ export const BackdropPopover: React.FC<BackdropPopoverProps> = ({
       if (!anchor) return
       const rect = anchor.getBoundingClientRect()
       const popoverHeight = popoverRef.current?.offsetHeight || 340
+      const popoverWidth = popoverRef.current?.offsetWidth || 344
       const maxTop = Math.max(12, window.innerHeight - popoverHeight - 12)
+      const fitsRight = rect.right + 8 + popoverWidth <= window.innerWidth - 12
+      const left = fitsRight
+        ? Math.round(rect.right + 8)
+        : Math.round(Math.max(12, rect.left - popoverWidth - 8))
       setCoords({
-        left: Math.round(rect.right + 8),
+        left,
         top: Math.round(Math.max(12, Math.min(rect.top, maxTop)))
       })
     }

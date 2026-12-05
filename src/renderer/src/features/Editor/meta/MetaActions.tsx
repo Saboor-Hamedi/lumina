@@ -184,19 +184,28 @@ export const MetaActions: React.FC<MetaActionsProps> = React.memo(
                 role="menuitem"
                 tabIndex={0}
                 className="dropdown-item"
-                onClick={() => {
+                onClick={(e) => {
+                  const anchorRect = e.currentTarget.getBoundingClientRect()
                   setShowMoreDropdown(false)
                   if (onInlineAI) {
-                    onInlineAI()
+                    ;(onInlineAI as any)(anchorRect)
                   } else {
-                    window.dispatchEvent(new CustomEvent('open-inline-ai'))
+                    window.dispatchEvent(
+                      new CustomEvent('open-inline-ai', { detail: { anchorRect } })
+                    )
                   }
                 }}
                 onKeyDown={(e) =>
                   handleItemKeyDown(e, () => {
+                    const anchorRect = e.currentTarget.getBoundingClientRect()
                     setShowMoreDropdown(false)
-                    if (onInlineAI) onInlineAI()
-                    else window.dispatchEvent(new CustomEvent('open-inline-ai'))
+                    if (onInlineAI) {
+                      ;(onInlineAI as any)(anchorRect)
+                    } else {
+                      window.dispatchEvent(
+                        new CustomEvent('open-inline-ai', { detail: { anchorRect } })
+                      )
+                    }
                   })
                 }
               >

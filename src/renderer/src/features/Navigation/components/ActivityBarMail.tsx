@@ -6,7 +6,11 @@ import { useCurrentUser } from '../../../core/hooks/useCurrentUser'
 import { playNewEmailTone } from '../../email/services/emailSoundService'
 import { EmailContainer } from '../../email/components/EmailContainer'
 
-export const ActivityBarMail: React.FC = memo(() => {
+export interface ActivityBarMailProps {
+  tooltipPosition?: 'left' | 'right'
+}
+
+export const ActivityBarMail: React.FC<ActivityBarMailProps> = memo(({ tooltipPosition = 'right' }) => {
   const [isMailOpen, setIsMailOpen] = useState(false)
   const [unreadEmailCount, setUnreadEmailCount] = useState(0)
   const prevUnreadCountRef = useRef(-1)
@@ -98,7 +102,7 @@ export const ActivityBarMail: React.FC = memo(() => {
     <div className="activity-bar-mail-wrapper" style={{ position: 'relative' }}>
       <ToolTip
         text={unreadEmailCount > 0 ? `Lumina Mail (${unreadEmailCount} unread)` : 'Lumina Mail'}
-        position="right"
+        position={tooltipPosition}
       >
         <button
           type="button"
@@ -115,7 +119,7 @@ export const ActivityBarMail: React.FC = memo(() => {
           <EmailContainer
             isOpen={isMailOpen}
             onClose={() => setIsMailOpen(false)}
-            anchor="left"
+            anchor={tooltipPosition === 'left' ? 'right' : 'left'}
           />,
           document.body
         )}

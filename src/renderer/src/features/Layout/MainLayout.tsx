@@ -376,6 +376,13 @@ export const MainLayout: React.FC = () => {
         <ActivityBar
           onToggleAIChat={handleToggleAIChat}
           onToggleGraph={handleToggleGraph}
+          isGraphActive={activeTabId === GRAPH_TAB_ID}
+          onToggleCanvas={handleOpenOrCreateCanvasTab}
+          isCanvasActive={
+            activeTabId !== GRAPH_TAB_ID &&
+            activeTabId !== BROWSER_TAB_ID &&
+            isCanvasNote(selectedSnippet)
+          }
           onToggleBrowser={() => useWorkspaceStore.getState().openBrowserTab()}
           isBrowserActive={isBrowserDockOpen}
           onToggleTerminal={handleToggleTerminal}
@@ -383,6 +390,9 @@ export const MainLayout: React.FC = () => {
           onOpenTheme={handleOpenTheme}
           onOpenDocs={handleOpenDocs}
           onOpenGuide={() => setShowGuideModal(true)}
+          isRightSidebarOpen={isRightSidebarOpen}
+          rightActiveTab={rightSidebarTab}
+          onSelectRightTab={handleSelectRightSidebarTab}
           isZenHidden={!isActivityBarVisible || (isZenModeEnabled && hideActivityBarInZen)}
         />
 
@@ -537,6 +547,11 @@ export const MainLayout: React.FC = () => {
             activeTabId !== BROWSER_TAB_ID &&
             isCanvasNote(selectedSnippet)
           }
+          onToggleBrowser={() => useWorkspaceStore.getState().openBrowserTab()}
+          isBrowserActive={isBrowserDockOpen}
+          onToggleTerminal={handleToggleTerminal}
+          isTerminalOpen={isTerminalOpen}
+          onOpenDocs={handleOpenDocs}
           isZenHidden={
             !isRightActivityBarVisible || (isZenModeEnabled && hideRightActivityBarInZen)
           }

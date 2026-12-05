@@ -15,8 +15,12 @@ import {
   Search,
   Sparkles,
   Trash2,
-  X
+  X,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw
 } from 'lucide-react'
+import ContextMenu from '../modals/ContextMenu'
 import { useBrowserStore, MAX_HISTORY_ITEMS } from './utils/browserStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import {
@@ -148,6 +152,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   const resetAutoZoom = useBrowserStore((s) => s.resetAutoZoom)
   const removeHistoryItem = useBrowserStore((s) => s.removeHistoryItem)
   const clearHistory = useBrowserStore((s) => s.clearHistory)
+  const searchHistory = useBrowserStore((s) => s.searchHistory)
   const saveAccount = useBrowserStore((s) => s.saveAccount)
   const deleteAccount = useBrowserStore((s) => s.deleteAccount)
 
@@ -168,7 +173,9 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   const [overlayOpen, setOverlayOpen] = useState(false)
   const [activePanel, setActivePanel] = useState<BrowserPanelMode>('none')
   const [historyFilter, setHistoryFilter] = useState('')
+  const [ftsHistoryResults, setFtsHistoryResults] = useState<typeof history | null>(null)
   const [statusNotice, setStatusNotice] = useState<string | null>(null)
+  const [toolbarMenu, setToolbarMenu] = useState<{ x: number; y: number } | null>(null)
 
   // Account form state (saved directly into app-config.json)
   const [accDomain, setAccDomain] = useState('')
@@ -184,6 +191,22 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   // navigations/redirects from YouTube/Google don't bounce redundant browserSyncTab IPCs back to Rust.
   const nativeUrlByTabRef = useRef<Record<string, string>>({})
   const lastBoundsKeyRef = useRef<string>('')
+  // Strict single-in-flight IPC backpressure so rapid drag/resize frames during heavy
+  // navigations (e.g. YouTube) coalesce cleanly instead of flooding the Win32 UI thread.
+  const ipcInFlightRef = useRef<boolean>(false)
+  const pendingBoundsRef = useRef<{
+    tabId: string
+    bounds: {
+      x: number
+      y: number
+      width: number
+      height: number
+      viewportWidth?: number
+      viewportHeight?: number
+      bottomRadius?: number
+    }
+    zoom: number
+  } | null>(null)
   const activeTabCurrentId = activeTab?.id || ''
   const activeTabCurrentUrl = activeTab?.url || ''
 
@@ -211,13 +234,38 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     [homeQuery, history, savedAccounts]
   )
 
+  // Blazing-fast SQLite FTS5 search whenever the History panel is open and query changes
+  useEffect(() => {
+    if (activePanel !== 'history') {
+      setFtsHistoryResults(null)
+      return
+    }
+    const q = historyFilter.trim()
+    if (!q) {
+      setFtsHistoryResults(null)
+      return
+    }
+    let cancelled = false
+    searchHistory(q, 150).then((rows) => {
+      if (!cancelled) setFtsHistoryResults(rows)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [activePanel, historyFilter, history, searchHistory])
+
   const filteredHistory = useMemo(() => {
-    const q = historyFilter.trim().toLowerCase()
+    const q = historyFilter.trim()
     if (!q) return history
+    if (ftsHistoryResults !== null) return ftsHistoryResults
+    const ql = q.toLowerCase()
     return history.filter(
-      (h) => h.title.toLowerCase().includes(q) || h.url.toLowerCase().includes(q)
+      (h) =>
+        h.title.toLowerCase().includes(ql) ||
+        h.url.toLowerCase().includes(ql) ||
+        (h.searchQuery && h.searchQuery.toLowerCase().includes(ql))
     )
-  }, [history, historyFilter])
+  }, [history, historyFilter, ftsHistoryResults])
 
   const flashNotice = useCallback((msg: string) => {
     setStatusNotice(msg)
@@ -326,20 +374,28 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     const el = viewportRef.current
     if (!el) return null
     const rect = el.getBoundingClientRect()
-    if (rect.width < 20 || rect.height < 20) return null
+    const dockEl = el.closest('.lumina-browser-dock') as HTMLElement | null
+    const dockRect = dockEl?.getBoundingClientRect()
     const maxW = typeof window !== 'undefined' ? window.innerWidth : rect.right
     const maxH = typeof window !== 'undefined' ? window.innerHeight : rect.bottom
-    // Use ceil(left/top) and floor(right/bottom) so the native WebView sits strictly inside
-    // the dock's 1px border and never pokes out on the right edge.
-    const x = Math.max(0, Math.ceil(rect.left))
-    const y = Math.max(0, Math.ceil(rect.top))
-    const right = Math.floor(Math.min(rect.right, maxW))
-    const bottom = Math.floor(Math.min(rect.bottom, maxH))
-    const width = Math.max(20, right - x)
-    const height = Math.max(20, bottom - y)
+
+    // Intersect viewport rect with its clipping `.lumina-browser-dock` container (inset by 1px border)
+    // so `.lumina-browser-dock-inner`'s min-width: 320px can NEVER let the native WebView spill out
+    // over the ActivityBar or Editor while resizing inward.
+    const clippedLeft = dockRect ? Math.max(rect.left, dockRect.left + 1) : rect.left
+    const clippedTop = dockRect ? Math.max(rect.top, dockRect.top + 1) : rect.top
+    const clippedRight = dockRect ? Math.min(rect.right, dockRect.right - 1) : rect.right
+    const clippedBottom = dockRect ? Math.min(rect.bottom, dockRect.bottom - 1) : rect.bottom
+
+    const x = Math.max(0, Math.ceil(clippedLeft))
+    const y = Math.max(0, Math.ceil(clippedTop))
+    const right = Math.floor(Math.min(clippedRight, maxW))
+    const bottom = Math.floor(Math.min(clippedBottom, maxH))
+    const width = right - x
+    const height = bottom - y
+    if (width < 24 || height < 24) return null
 
     let bottomRadius = 0
-    const dockEl = el.closest('.lumina-browser-dock')
     if (dockEl && typeof window !== 'undefined') {
       const parsed = parseFloat(window.getComputedStyle(dockEl).borderBottomLeftRadius || '0')
       if (Number.isFinite(parsed) && parsed > 0) {
@@ -353,20 +409,50 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     isSelected && !overlayOpen && activePanel === 'none' && activeTabCurrentId && activeTabCurrentUrl
   )
 
+  const flushPendingBounds = useCallback(() => {
+    if (ipcInFlightRef.current) return
+    const next = pendingBoundsRef.current
+    if (!next) return
+    const api = getNativeBrowserApi()
+    if (!api) {
+      pendingBoundsRef.current = null
+      return
+    }
+    pendingBoundsRef.current = null
+    ipcInFlightRef.current = true
+    api
+      .browserSetBounds(next.tabId, next.bounds, true, next.zoom)
+      .catch(() => {})
+      .finally(() => {
+        ipcInFlightRef.current = false
+        if (pendingBoundsRef.current) {
+          flushPendingBounds()
+        }
+      })
+  }, [])
+
   const sendBoundsIfChanged = useCallback(
     (tabId: string, force = false) => {
       const api = getNativeBrowserApi()
       if (!api) return
       const bounds = measureViewportBounds()
-      if (!bounds) return
+      if (!bounds) {
+        pendingBoundsRef.current = null
+        if (lastBoundsKeyRef.current !== '') {
+          lastBoundsKeyRef.current = ''
+          api.browserHideAll().catch(() => {})
+        }
+        return
+      }
       const nextZoom = computeResponsiveBrowserZoom(bounds.width, zoomMode, zoomFactor)
       setEffectiveZoom((prev) => (Math.abs(prev - nextZoom) < 0.005 ? prev : nextZoom))
       const key = `${tabId}:${bounds.x},${bounds.y},${bounds.width},${bounds.height},${bounds.viewportWidth},${bounds.viewportHeight},${bounds.bottomRadius}@${nextZoom}`
       if (!force && lastBoundsKeyRef.current === key) return
       lastBoundsKeyRef.current = key
-      api.browserSetBounds(tabId, bounds, true, nextZoom).catch(() => {})
+      pendingBoundsRef.current = { tabId, bounds, zoom: nextZoom }
+      flushPendingBounds()
     },
-    [measureViewportBounds, zoomMode, zoomFactor]
+    [measureViewportBounds, zoomMode, zoomFactor, flushPendingBounds]
   )
 
   // Sync whenever active tab ID, URL, zoom, panel, selection, or overlay state changes
@@ -376,6 +462,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     if (!api) return
 
     if (!shouldShowWebview || !activeTabCurrentId || !activeTabCurrentUrl) {
+      pendingBoundsRef.current = null
       if (lastBoundsKeyRef.current !== '') {
         lastBoundsKeyRef.current = ''
         api.browserHideAll().catch(() => {})
@@ -385,6 +472,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
 
     const bounds = measureViewportBounds()
     if (!bounds) {
+      pendingBoundsRef.current = null
       lastBoundsKeyRef.current = ''
       api.browserHideAll().catch(() => {})
       return
@@ -393,20 +481,30 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     const nextZoom = computeResponsiveBrowserZoom(bounds.width, zoomMode, zoomFactor)
     setEffectiveZoom((prev) => (Math.abs(prev - nextZoom) < 0.005 ? prev : nextZoom))
     const boundsKey = `${activeTabCurrentId}:${bounds.x},${bounds.y},${bounds.width},${bounds.height},${bounds.viewportWidth},${bounds.viewportHeight},${bounds.bottomRadius}@${nextZoom}`
-    // If this URL change came from an in-page WebView navigation and bounds/zoom are unchanged, skip IPC.
-    if (
-      nativeUrlByTabRef.current[activeTabCurrentId] === activeTabCurrentUrl &&
-      lastBoundsKeyRef.current === boundsKey
-    ) {
+    // If this URL change came from an in-page WebView navigation (link click / redirect),
+    // never bounce `browserSyncTab` back to Rust (which could abort in-flight redirects);
+    // only update bounds if the viewport moved/resized.
+    if (nativeUrlByTabRef.current[activeTabCurrentId] === activeTabCurrentUrl) {
+      if (lastBoundsKeyRef.current !== boundsKey) {
+        sendBoundsIfChanged(activeTabCurrentId, false)
+      }
       return
     }
 
     lastBoundsKeyRef.current = boundsKey
     nativeUrlByTabRef.current[activeTabCurrentId] = activeTabCurrentUrl
+    pendingBoundsRef.current = null
+    ipcInFlightRef.current = true
     api
       .browserSyncTab(activeTabCurrentId, activeTabCurrentUrl, bounds, true, nextZoom)
       .catch((err) => {
         console.warn('[LuminaBrowser] browserSyncTab failed:', err)
+      })
+      .finally(() => {
+        ipcInFlightRef.current = false
+        if (pendingBoundsRef.current) {
+          flushPendingBounds()
+        }
       })
 
     const rafId = requestAnimationFrame(() => {
@@ -618,8 +716,9 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
       if (activeTabCurrentId) {
         getNativeBrowserApi()?.browserSetZoom?.(activeTabCurrentId, clamped).catch(() => {})
       }
+      flashNotice(`Zoom ${Math.round(clamped * 100)}%`)
     },
-    [activeTabCurrentId, setZoomFactor]
+    [activeTabCurrentId, flashNotice, setZoomFactor]
   )
 
   const handleStepZoom = useCallback(
@@ -645,6 +744,32 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     }
     flashNotice(`Responsive Auto Zoom (${Math.round(nextAuto * 100)}%)`)
   }, [activeTabCurrentId, flashNotice, measureViewportBounds, resetAutoZoom])
+
+  // Forward Ctrl/Cmd + (+ / - / 0) from inside external webpages (WebView2 / WKWebView)
+  const zoomHandlersRef = useRef({ handleStepZoom, applyManualZoom })
+  zoomHandlersRef.current = { handleStepZoom, applyManualZoom }
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return
+    let disposed = false
+    let unlisten: (() => void) | null = null
+    import('@tauri-apps/api/event')
+      .then(async ({ listen }) => {
+        if (disposed) return
+        const un = await listen<{ action?: string }>('lumina-browser:shortcut', (ev) => {
+          const action = ev.payload?.action
+          if (action === 'zoom-in') zoomHandlersRef.current.handleStepZoom(1)
+          else if (action === 'zoom-out') zoomHandlersRef.current.handleStepZoom(-1)
+          else if (action === 'zoom-reset') zoomHandlersRef.current.applyManualZoom(1.0)
+        })
+        if (disposed) un()
+        else unlisten = un
+      })
+      .catch(() => {})
+    return () => {
+      disposed = true
+      unlisten?.()
+    }
+  }, [])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
@@ -767,8 +892,16 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
         </div>
       </div>
 
-      {/* Navigation controls & Omnibox */}
-      <div className="lumina-browser-toolbar">
+      {/* Navigation controls & Omnibox (right-click for native Lumina zoom menu) */}
+      <div
+        className="lumina-browser-toolbar"
+        onContextMenu={(e) => {
+          if ((e.target as HTMLElement).closest('input')) return
+          e.preventDefault()
+          e.stopPropagation()
+          setToolbarMenu({ x: e.clientX, y: e.clientY })
+        }}
+      >
         <div className="lumina-browser-nav-group">
           <button
             type="button"
@@ -885,7 +1018,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
                 <Clock size={15} />
                 <span>Browsing History</span>
                 <span className="lumina-browser-panel-meta">
-                  {history.length} / {MAX_HISTORY_ITEMS} max
+                  {history.length} {history.length === 1 ? 'item' : 'items'}
                 </span>
               </div>
               <div className="lumina-browser-panel-actions">
@@ -929,7 +1062,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
                 filteredHistory.map((item) => {
                   const fav = getFaviconUrl(item.url)
                   return (
-                    <div key={item.url} className="lumina-browser-list-row">
+                    <div key={item.id ?? item.url} className="lumina-browser-list-row">
                       <button
                         type="button"
                         className="lumina-browser-list-main"
@@ -945,11 +1078,28 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
                           <span className="lumina-browser-list-sub">{item.url}</span>
                         </div>
                       </button>
+                      <span
+                        className={`lumina-browser-visit-badge${item.visits > 1 ? ' is-repeat' : ''}`}
+                        title={`Visited ${item.visits} ${item.visits === 1 ? 'time' : 'times'}`}
+                      >
+                        {item.visits}×
+                      </span>
                       <button
                         type="button"
                         className="lumina-browser-icon-btn"
                         aria-label="Remove history item"
-                        onClick={() => removeHistoryItem(item.url)}
+                        onClick={() => {
+                          removeHistoryItem(item.url, item.id)
+                          setFtsHistoryResults((prev) =>
+                            prev
+                              ? prev.filter(
+                                  (h) =>
+                                    (item.id !== undefined ? h.id !== item.id : true) &&
+                                    h.url !== item.url
+                                )
+                              : null
+                          )
+                        }}
                       >
                         <Trash2 size={12} />
                       </button>
@@ -1178,6 +1328,56 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
           />
         ) : null}
       </div>
+
+      {toolbarMenu && (
+        <ContextMenu
+          x={toolbarMenu.x}
+          y={toolbarMenu.y}
+          onClose={() => setToolbarMenu(null)}
+          options={[
+            {
+              id: '__browser-zoom-header',
+              type: 'custom',
+              render: () => (
+                <div className="status-bar-menu-header">
+                  <span className="status-bar-menu-title">Browser Zoom</span>
+                  <span className="status-bar-menu-hint">{Math.round(effectiveZoom * 100)}%</span>
+                </div>
+              )
+            },
+            {
+              id: 'zoom-in',
+              label: 'Zoom In',
+              icon: <ZoomIn size={14} />,
+              shortcut: 'Ctrl++',
+              keepOpen: true,
+              onClick: () => handleStepZoom(1)
+            },
+            {
+              id: 'zoom-out',
+              label: 'Zoom Out',
+              icon: <ZoomOut size={14} />,
+              shortcut: 'Ctrl+-',
+              keepOpen: true,
+              onClick: () => handleStepZoom(-1)
+            },
+            {
+              id: 'zoom-reset',
+              label: 'Actual Size (100%)',
+              icon: <RotateCcw size={14} />,
+              shortcut: 'Ctrl+0',
+              onClick: () => applyManualZoom(1.0)
+            },
+            { id: '__zoom-div', type: 'divider' },
+            {
+              id: 'zoom-auto',
+              label: 'Auto Responsive Zoom',
+              icon: <Sparkles size={14} />,
+              onClick: () => handleResetAutoZoom()
+            }
+          ]}
+        />
+      )}
     </div>
   )
 }

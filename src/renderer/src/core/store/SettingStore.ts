@@ -102,6 +102,14 @@ export interface Settings {
   linkCardShowDescription?: boolean
   youtubeOpenInModal?: boolean
   openLinksInApp?: boolean
+  // Custom Left/Right ActivityBar icon order & hidden items (persisted across restarts)
+  activityBarLayout?: {
+    'left-top'?: string[]
+    'left-bottom'?: string[]
+    'right-top'?: string[]
+    'right-bottom'?: string[]
+  }
+  activityBarHidden?: string[]
   // Lumina Browser config: search engine, bounded history (max 250), and saved site accounts (stored in app_config.json)
   browser?: {
     searchEngine?: 'google' | 'duckduckgo' | 'bing' | 'perplexity'

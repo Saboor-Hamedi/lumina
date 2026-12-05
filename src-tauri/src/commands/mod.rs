@@ -14,6 +14,7 @@
 
 pub mod assets;
 pub mod browser;
+pub mod browser_history;
 pub mod common;
 pub mod google_oauth;
 pub mod links;
@@ -34,6 +35,7 @@ pub mod workspace;
 // Re-export every Tauri command and public helper so `lib.rs` stays flat.
 pub use assets::*;
 pub use browser::*;
+pub use browser_history::*;
 pub use common::{mark_internal_workspace_write, resolve_workspace_path, start_workspace_watcher};
 pub use google_oauth::*;
 pub use links::*;
