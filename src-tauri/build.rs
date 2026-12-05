@@ -56,21 +56,4 @@ fn main() {
     }
 
     tauri_build::build();
-
-    // Link the Tauri-generated Windows resource manifest into test binaries only
-    // (`tauri_build::build()` already links it into bins via `rustc-link-arg-bins`,
-    // so using `rustc-link-arg` here would pass `resource.lib` twice to MSVC `link.exe`
-    // and fail with CVT1100 / LNK1123).
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        if let Ok(out_dir) = std::env::var("OUT_DIR") {
-            let out_path = PathBuf::from(out_dir);
-            for candidate in ["libresource.a", "resource.lib"] {
-                let res_path = out_path.join(candidate);
-                if res_path.is_file() {
-                    println!("cargo:rustc-link-arg-tests={}", res_path.display());
-                    break;
-                }
-            }
-        }
-    }
 }
