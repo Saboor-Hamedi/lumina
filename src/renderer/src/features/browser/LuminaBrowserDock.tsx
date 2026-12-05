@@ -68,15 +68,26 @@ export const LuminaBrowserDock: React.FC = () => {
   const side = useBrowserStore((s) => s.dockSide)
   const storeWidth = useBrowserStore((s) => s.dockWidth)
   const isKeyboardResizing = useBrowserStore((s) => s.isKeyboardResizing)
+  const hydrated = useBrowserStore((s) => s.hydrated)
+  const hydrateFromSettings = useBrowserStore((s) => s.hydrateFromSettings)
   const closeDock = useBrowserStore((s) => s.closeDock)
   const setDockSide = useBrowserStore((s) => s.setDockSide)
   const setDockWidth = useBrowserStore((s) => s.setDockWidth)
+
+  // Hydrate saved dockSide & dockWidth as soon as app-config.json loads (before first open)
+  // so opening the browser after restart never flashes on the default side for a frame.
+  const persistedBrowserCfg = useSettingsStore((s) => s.settings?.browser)
+  useEffect(() => {
+    if (!hydrated || persistedBrowserCfg) {
+      hydrateFromSettings()
+    }
+  }, [hydrated, persistedBrowserCfg, hydrateFromSettings])
 
   const luminaSide: 'left' | 'right' = useSettingsStore((s) =>
     s.settings.luminaDockSide === 'left' ? 'left' : 'right'
   )
 
-  // Re-balance smoothly when Lumina AI opens/resizes or the main window resizes
+  // Re-balance smoothly & keep native WebView x-position synced when Lumina AI opens/resizes/moves
   const luminaOpen = useLuminaDockStore((s) => s.isOpen)
   const luminaWidth = useLuminaDockStore((s) => s.width)
   useEffect(() => {
@@ -87,11 +98,23 @@ export const LuminaBrowserDock: React.FC = () => {
       if (current > maxW) {
         setDockWidth(resolveBalancedBrowserDockWidth(current))
       }
+      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
     }
     rebalance()
+    const rafId = requestAnimationFrame(() =>
+      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
+    )
+    const settleTimer = window.setTimeout(
+      () => window.dispatchEvent(new Event('lumina-browser-bounds-dirty')),
+      260
+    )
     window.addEventListener('resize', rebalance, { passive: true })
-    return () => window.removeEventListener('resize', rebalance)
-  }, [isOpen, luminaOpen, luminaWidth, setDockWidth])
+    return () => {
+      cancelAnimationFrame(rafId)
+      window.clearTimeout(settleTimer)
+      window.removeEventListener('resize', rebalance)
+    }
+  }, [isOpen, luminaOpen, luminaWidth, luminaSide, setDockWidth])
 
   // Live width during mouse resize
   const [liveWidth, setLiveWidth] = useState<number | null>(null)
@@ -301,6 +324,11 @@ export const LuminaBrowserDock: React.FC = () => {
       <aside
         ref={dockRef}
         className={`lumina-browser-dock side-${layout.visualEdge}${isActivelyFloating ? ' is-floating-drag' : ''}${isResizing || isKeyboardResizing ? ' is-resizing' : ''}`}
+        onTransitionEnd={(e) => {
+          if (e.target === e.currentTarget && e.propertyName === 'width') {
+            window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
+          }
+        }}
         style={
           isActivelyFloating && dragFloatRect
             ? {

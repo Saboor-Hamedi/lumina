@@ -21,9 +21,19 @@ pub fn run() {
                         commands::sync_in_app_browser_with_main(window.app_handle(), true);
                         commands::sync_browser_tabs_with_main(window.app_handle());
                     }
-                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    tauri::WindowEvent::Moved(_) => {
+                        // Embedded child WebView moves with `main` natively at zero cost;
+                        // only sync standalone floating browser windows here.
                         commands::sync_in_app_browser_with_main(window.app_handle(), false);
-                        commands::sync_browser_tabs_with_main(window.app_handle());
+                    }
+                    tauri::WindowEvent::Resized(size) => {
+                        commands::sync_in_app_browser_with_main(window.app_handle(), false);
+                        if size.width > 0 && size.height > 0 {
+                            commands::sync_browser_tabs_with_main(window.app_handle());
+                        }
+                    }
+                    tauri::WindowEvent::Destroyed => {
+                        commands::close_browser_views_sync(window.app_handle());
                     }
                     _ => {}
                 }

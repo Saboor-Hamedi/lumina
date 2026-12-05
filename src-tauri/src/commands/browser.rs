@@ -53,6 +53,7 @@ const BROWSER_SHORTCUT_BRIDGE_SCRIPT: &str = r#"(function() {
 })();"#;
 
 static CREATING_VIEW: Mutex<bool> = Mutex::new(false);
+static PENDING_NAV_URL: Mutex<Option<tauri::Url>> = Mutex::new(None);
 static ACTIVE_TAB_ID: Mutex<Option<String>> = Mutex::new(None);
 static LAST_ACTIVE_BOUNDS: Mutex<Option<BrowserViewportBounds>> = Mutex::new(None);
 static LAST_APPLIED_PHYSICAL: Mutex<Option<(i32, i32, u32, u32, i32)>> = Mutex::new(None);
@@ -85,6 +86,26 @@ fn validate_browser_url(raw: &str) -> Result<tauri::Url, String> {
     match parsed.scheme() {
         "http" | "https" => Ok(parsed),
         other => Err(format!("Unsupported URL scheme: {}", other)),
+    }
+}
+
+/// Closes the warm embedded browser WebView and resets cached state (used on window teardown & close_all).
+pub fn close_browser_views_sync(app: &tauri::AppHandle) {
+    BROWSER_VISIBILITY_EPOCH.fetch_add(1, Ordering::SeqCst);
+    if let Ok(mut pending) = PENDING_NAV_URL.lock() {
+        *pending = None;
+    }
+    if let Ok(mut last) = LAST_ACTIVE_BOUNDS.lock() {
+        *last = None;
+    }
+    if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
+        *applied = None;
+    }
+    if let Ok(mut z) = LAST_APPLIED_ZOOM.lock() {
+        *z = None;
+    }
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
+        let _ = webview.close();
     }
 }
 
@@ -168,14 +189,15 @@ fn apply_windows_child_bounds_and_zorder(
     _size: PhysicalSize<u32>,
 ) {}
 
-/// Clips the Windows child WebView HWND so its bottom-left and bottom-right corners
-/// match the Lumina dock card's exact border-radius while keeping the top corners square.
+/// Clips the child WebView's bottom-left and bottom-right corners to match the Lumina
+/// dock card's exact border-radius while keeping top corners square (Windows GDI + macOS CALayer).
 #[cfg(target_os = "windows")]
-fn apply_windows_bottom_round_clip(
+fn apply_bottom_round_clip(
     app: &tauri::AppHandle,
     webview: &tauri::Webview,
     size: PhysicalSize<u32>,
     bottom_radius_px: i32,
+    _bottom_radius_logical: f64,
 ) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Gdi::{
@@ -203,7 +225,7 @@ fn apply_windows_bottom_round_clip(
                 return;
             }
             let round_rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, r * 2, r * 2);
-            let top_rect_rgn = CreateRectRgn(0, 0, w + 1, (h - r).max(1));
+            let top_rect_rgn = CreateRectRgn(0, 0, w, (h - r).max(1));
             let combined = CreateRectRgn(0, 0, 1, 1);
             if !round_rgn.is_invalid() && !top_rect_rgn.is_invalid() && !combined.is_invalid() {
                 let _ = CombineRgn(Some(combined), Some(round_rgn), Some(top_rect_rgn), RGN_OR);
@@ -228,12 +250,47 @@ fn apply_windows_bottom_round_clip(
     });
 }
 
-#[cfg(not(target_os = "windows"))]
-fn apply_windows_bottom_round_clip(
+#[cfg(target_os = "macos")]
+fn apply_bottom_round_clip(
+    _app: &tauri::AppHandle,
+    webview: &tauri::Webview,
+    _size: PhysicalSize<u32>,
+    _bottom_radius_px: i32,
+    bottom_radius_logical: f64,
+) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+
+    let radius = bottom_radius_logical.max(0.0);
+    let _ = webview.with_webview(move |platform_wv| unsafe {
+        let wk_webview = platform_wv.inner() as *mut AnyObject;
+        if wk_webview.is_null() {
+            return;
+        }
+        let _: () = msg_send![wk_webview, setWantsLayer: true];
+        let layer: *mut AnyObject = msg_send![wk_webview, layer];
+        if layer.is_null() {
+            return;
+        }
+        let _: () = msg_send![layer, setCornerRadius: radius];
+        let _: () = msg_send![layer, setMasksToBounds: radius > 0.0];
+        let flipped: bool = msg_send![layer, isGeometryFlipped];
+        let mask: usize = if flipped {
+            (1 << 2) | (1 << 3)
+        } else {
+            (1 << 0) | (1 << 1)
+        };
+        let _: () = msg_send![layer, setMaskedCorners: mask];
+    });
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn apply_bottom_round_clip(
     _app: &tauri::AppHandle,
     _webview: &tauri::Webview,
     _size: PhysicalSize<u32>,
     _bottom_radius_px: i32,
+    _bottom_radius_logical: f64,
 ) {}
 
 fn apply_webview_zoom(webview: &tauri::Webview, zoom: f64) {
@@ -323,7 +380,12 @@ fn apply_webview_bounds_and_visibility(
         apply_windows_child_bounds_and_zorder(app, webview, pos, size);
     }
 
-    apply_windows_bottom_round_clip(app, webview, size, bottom_radius_px);
+    let bottom_radius_logical = LAST_ACTIVE_BOUNDS
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().and_then(|b| b.bottom_radius))
+        .unwrap_or(0.0);
+    apply_bottom_round_clip(app, webview, size, bottom_radius_px, bottom_radius_logical);
 
     if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
         *applied = Some(next_key);
@@ -387,6 +449,27 @@ fn compute_physical_bounds(
     )
 }
 
+fn sync_existing_webview(
+    app: &tauri::AppHandle,
+    existing: &tauri::Webview,
+    parsed: tauri::Url,
+    pos: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+    bottom_radius_px: i32,
+    visible: bool,
+    zoom: Option<f64>,
+) {
+    if let Ok(curr) = existing.url() {
+        if curr.as_str() != parsed.as_str() {
+            let _ = existing.navigate(parsed);
+        }
+    }
+    if let Some(z) = zoom {
+        apply_webview_zoom(existing, z);
+    }
+    apply_webview_bounds_and_visibility(app, existing, pos, size, bottom_radius_px, visible);
+}
+
 #[tauri::command]
 pub async fn browser_sync_tab(
     app: tauri::AppHandle,
@@ -411,15 +494,7 @@ pub async fn browser_sync_tab(
 
     // Reuse the single warm WebView across all browser tabs (instant switch, zero lock deadlocks).
     if let Some(existing) = app.get_webview(BROWSER_VIEW_LABEL) {
-        if let Ok(curr) = existing.url() {
-            if curr.as_str() != parsed.as_str() {
-                let _ = existing.navigate(parsed);
-            }
-        }
-        if let Some(z) = zoom {
-            apply_webview_zoom(&existing, z);
-        }
-        apply_webview_bounds_and_visibility(&app, &existing, pos, size, bottom_radius_px, visible);
+        sync_existing_webview(&app, &existing, parsed, pos, size, bottom_radius_px, visible, zoom);
         return Ok(());
     }
 
@@ -428,6 +503,11 @@ pub async fn browser_sync_tab(
             return Ok(());
         };
         if *creating {
+            // Queue the latest requested URL so rapid tab switches during initial WebView creation
+            // are applied immediately once `add_child` finishes instead of being dropped.
+            if let Ok(mut pending) = PENDING_NAV_URL.lock() {
+                *pending = Some(parsed);
+            }
             return Ok(());
         }
         *creating = true;
@@ -444,17 +524,11 @@ pub async fn browser_sync_tab(
     let _creation_guard = CreationGuard;
 
     if let Some(existing) = app.get_webview(BROWSER_VIEW_LABEL) {
-        if let Ok(curr) = existing.url() {
-            if curr.as_str() != parsed.as_str() {
-                let _ = existing.navigate(parsed);
-            }
-        }
-        if let Some(z) = zoom {
-            apply_webview_zoom(&existing, z);
-        }
-        apply_webview_bounds_and_visibility(&app, &existing, pos, size, bottom_radius_px, visible);
+        sync_existing_webview(&app, &existing, parsed, pos, size, bottom_radius_px, visible, zoom);
         return Ok(());
     }
+
+    let initial_url_str = parsed.as_str().to_string();
 
     let main_win = app
         .get_window("main")
@@ -525,6 +599,12 @@ pub async fn browser_sync_tab(
     let child = main_win
         .add_child(builder, pos, size)
         .map_err(|e| format!("Failed to embed browser webview: {}", e))?;
+
+    if let Some(pending_url) = PENDING_NAV_URL.lock().ok().and_then(|mut p| p.take()) {
+        if pending_url.as_str() != initial_url_str {
+            let _ = child.navigate(pending_url);
+        }
+    }
 
     if let Some(z) = zoom {
         apply_webview_zoom(&child, z);
@@ -635,19 +715,7 @@ pub async fn browser_hide_all(app: tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn browser_close_all(app: tauri::AppHandle) -> Result<(), String> {
-    BROWSER_VISIBILITY_EPOCH.fetch_add(1, Ordering::SeqCst);
-    if let Ok(mut last) = LAST_ACTIVE_BOUNDS.lock() {
-        *last = None;
-    }
-    if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
-        *applied = None;
-    }
-    if let Ok(mut z) = LAST_APPLIED_ZOOM.lock() {
-        *z = None;
-    }
-    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
-        let _ = webview.close();
-    }
+    close_browser_views_sync(&app);
     Ok(())
 }
 

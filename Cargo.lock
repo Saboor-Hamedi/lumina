@@ -83,6 +83,7 @@ version = "3.3.5"
 dependencies = [
  "log",
  "lumina_core",
+ "objc2",
  "open",
  "portable-pty",
  "serde",

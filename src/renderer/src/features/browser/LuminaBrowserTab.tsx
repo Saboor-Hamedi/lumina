@@ -10,7 +10,6 @@ import {
   Globe,
   Home,
   KeyRound,
-  Moon,
   Plus,
   RotateCw,
   Search,
@@ -144,8 +143,6 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   const closeTab = useBrowserStore((s) => s.closeTab)
   const navigateTab = useBrowserStore((s) => s.navigateTab)
   const updateTabMeta = useBrowserStore((s) => s.updateTabMeta)
-  const markTabSuspended = useBrowserStore((s) => s.markTabSuspended)
-  const suspendInactiveTabs = useBrowserStore((s) => s.suspendInactiveTabs)
   const setSearchEngine = useBrowserStore((s) => s.setSearchEngine)
   const setZoomFactor = useBrowserStore((s) => s.setZoomFactor)
   const resetAutoZoom = useBrowserStore((s) => s.resetAutoZoom)
@@ -260,7 +257,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
             const state = useBrowserStore.getState()
             const tab = state.tabs.find((t) => t.id === tabId)
             if (tab && tab.url !== url) {
-              state.updateTabMeta(tabId, { url, isSuspended: false })
+              state.updateTabMeta(tabId, { url })
             }
           }
         )
@@ -277,22 +274,12 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
           if (!url) return
           useBrowserStore.getState().openTab(url)
         })
-        const unSuspended = await listen<{ tabId: string }>(
-          'lumina-browser:tab-suspended',
-          (ev) => {
-            const tabId = ev.payload?.tabId
-            if (!tabId) return
-            delete nativeUrlByTabRef.current[tabId]
-            markTabSuspended(tabId)
-          }
-        )
         if (disposed) {
           unNav()
           unTitle()
           unOpenTab()
-          unSuspended()
         } else {
-          unlisteners.push(unNav, unTitle, unOpenTab, unSuspended)
+          unlisteners.push(unNav, unTitle, unOpenTab)
         }
       })
       .catch(() => {})
@@ -301,7 +288,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
       disposed = true
       for (const fn of unlisteners) fn()
     }
-  }, [markTabSuspended])
+  }, [])
 
   // Detect modal / command palette / dropdown overlays ONLY while a live native WebView is active,
   // watching childList only (zero attribute-mutation thrashing or layout reflows).
@@ -469,17 +456,29 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
       }
     }
 
+    let maximizeSettleTimer: ReturnType<typeof setTimeout> | null = null
+    const handleWindowResize = () => {
+      scheduleSync()
+      if (maximizeSettleTimer) clearTimeout(maximizeSettleTimer)
+      // Catch delayed `data-window-maximized` attribute updates so bottomRadius clips cleanly
+      maximizeSettleTimer = setTimeout(() => {
+        maximizeSettleTimer = null
+        scheduleSync()
+      }, 120)
+    }
+
     const ro = new ResizeObserver(scheduleSync)
     ro.observe(el)
 
-    window.addEventListener('resize', scheduleSync)
+    window.addEventListener('resize', handleWindowResize)
     window.addEventListener('focus', scheduleSync)
     window.addEventListener('lumina-browser-bounds-dirty', scheduleSync)
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       if (trailingTimer) clearTimeout(trailingTimer)
+      if (maximizeSettleTimer) clearTimeout(maximizeSettleTimer)
       ro.disconnect()
-      window.removeEventListener('resize', scheduleSync)
+      window.removeEventListener('resize', handleWindowResize)
       window.removeEventListener('focus', scheduleSync)
       window.removeEventListener('lumina-browser-bounds-dirty', scheduleSync)
     }
@@ -569,15 +568,6 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     } else if (typeof window !== 'undefined') {
       window.open(activeTab.url, '_blank', 'noopener,noreferrer')
     }
-  }
-
-  const handleSuspendBackground = async () => {
-    const count = await suspendInactiveTabs()
-    flashNotice(
-      count > 0
-        ? `Suspended ${count} background tab${count === 1 ? '' : 's'} to free RAM`
-        : 'All background tabs are already asleep'
-    )
   }
 
   const handleSaveAccount = (e: React.FormEvent) => {
@@ -699,12 +689,8 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
                 key={tab.id}
                 role="tab"
                 aria-selected={isActive}
-                className={`lumina-browser-tab${isActive ? ' is-active' : ''}${tab.isSuspended ? ' is-suspended' : ''}`}
-                title={
-                  tab.url
-                    ? `${tab.title}${tab.isSuspended ? ' (Sleeping — click to wake)' : ''} — ${tab.url}`
-                    : 'New Tab'
-                }
+                className={`lumina-browser-tab${isActive ? ' is-active' : ''}`}
+                title={tab.url ? `${tab.title} — ${tab.url}` : 'New Tab'}
                 onClick={() => {
                   setActivePanel('none')
                   setActiveTab(tab.id)
@@ -870,16 +856,6 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
             onClick={() => setActivePanel((p) => (p === 'history' ? 'none' : 'history'))}
           >
             <Clock size={13} />
-          </button>
-
-          <button
-            type="button"
-            className="lumina-browser-icon-btn"
-            title="Sleep background tabs to free memory"
-            aria-label="Sleep background tabs"
-            onClick={handleSuspendBackground}
-          >
-            <Moon size={13} />
           </button>
 
           <button

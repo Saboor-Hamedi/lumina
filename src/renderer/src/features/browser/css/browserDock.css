@@ -16,6 +16,7 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
+  max-width: min(58vw, max(320px, calc(100vw - 380px)));
   margin: 0;
   background: var(--bg-surface, var(--bg-app));
   overflow: hidden;

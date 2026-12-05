@@ -135,10 +135,14 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
     } else {
       document.documentElement.removeAttribute('data-app-backdrop')
     }
+    const rafId = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
+    })
     return () => {
+      cancelAnimationFrame(rafId)
       document.documentElement.removeAttribute('data-app-backdrop')
     }
-  }, [isActive])
+  }, [isActive, config.padding, config.borderRadius])
 
   const stageStyle: CSSProperties = isActive
     ? ({
