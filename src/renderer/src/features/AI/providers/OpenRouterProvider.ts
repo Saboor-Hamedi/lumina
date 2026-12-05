@@ -180,9 +180,12 @@ export interface DiscoveredOpenRouterModel {
   id: string
   name: string
   isFree: boolean
+  contextLength?: number
 }
 
 const FEATURED_MODEL_PREFIXES = [
+  'stealth/',
+  'openrouter/',
   'anthropic/claude',
   'openai/gpt',
   'google/gemini',
@@ -191,16 +194,37 @@ const FEATURED_MODEL_PREFIXES = [
   'qwen/'
 ]
 
+const OPENROUTER_MODELS_CACHE_TTL_MS = 5 * 60 * 1000
+let cachedOpenRouterModels: {
+  keyHash: string
+  fetchedAt: number
+  models: DiscoveredOpenRouterModel[]
+} | null = null
+
 /**
- * Fetches live conversational models from OpenRouter, prioritizing free (`:free`)
- * models and flagship Claude/GPT/Gemini/DeepSeek models for easy discovery.
+ * Fetches ALL live conversational models from OpenRouter (including newly released
+ * stealth models like `stealth/tinsel-alpha` and `:free` models), cached for 5 minutes
+ * so Settings opens instantly while `forceRefresh` fetches fresh releases on demand.
  */
 export async function discoverOpenRouterModels(
-  apiKey?: string
+  apiKey?: string,
+  forceRefresh = false
 ): Promise<DiscoveredOpenRouterModel[]> {
+  const trimmedKey = apiKey?.trim() || ''
+  const keyHash = trimmedKey ? `${trimmedKey.slice(0, 12)}:${trimmedKey.length}` : 'anon'
+  const now = Date.now()
+  if (
+    !forceRefresh &&
+    cachedOpenRouterModels &&
+    cachedOpenRouterModels.keyHash === keyHash &&
+    now - cachedOpenRouterModels.fetchedAt < OPENROUTER_MODELS_CACHE_TTL_MS
+  ) {
+    return cachedOpenRouterModels.models
+  }
+
   const headers: Record<string, string> = { ...OPENROUTER_HEADERS }
-  if (apiKey?.trim()) {
-    headers.Authorization = `Bearer ${apiKey.trim()}`
+  if (trimmedKey) {
+    headers.Authorization = `Bearer ${trimmedKey}`
   }
 
   const response = await fetch(OPENROUTER_MODELS_URL, { headers })
@@ -219,18 +243,26 @@ export async function discoverOpenRouterModels(
     const completionPrice = Number(item?.pricing?.completion ?? NaN)
     const isFree =
       id.endsWith(':free') ||
+      id === 'openrouter/free' ||
+      id.startsWith('stealth/') ||
       (Number.isFinite(promptPrice) &&
         Number.isFinite(completionPrice) &&
         promptPrice === 0 &&
         completionPrice === 0)
 
+    const contextLength =
+      typeof item?.context_length === 'number' && item.context_length > 0
+        ? item.context_length
+        : undefined
+
     const rawName = typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : id
     const cleanName = isFree && !/\bfree\b/i.test(rawName) ? `${rawName} (Free)` : rawName
-    parsed.push({ id, name: cleanName, isFree })
+    parsed.push({ id, name: cleanName, isFree, contextLength })
   }
 
   const scoreModel = (m: DiscoveredOpenRouterModel): number => {
     let score = 0
+    if (m.id.startsWith('stealth/')) score += 260
     if (m.isFree) score += 200
     const featuredIdx = FEATURED_MODEL_PREFIXES.findIndex((p) => m.id.startsWith(p))
     if (featuredIdx >= 0) score += 100 - featuredIdx * 10
@@ -238,7 +270,8 @@ export async function discoverOpenRouterModels(
   }
 
   parsed.sort((a, b) => scoreModel(b) - scoreModel(a) || a.name.localeCompare(b.name))
-  return parsed.slice(0, 80)
+  cachedOpenRouterModels = { keyHash, fetchedAt: now, models: parsed }
+  return parsed
 }
 
 /**
@@ -272,7 +305,11 @@ export class OpenRouterProvider extends BaseProvider {
     const onThinkingStatusUpdate = options.onThinkingStatusUpdate as
       | ((status: string) => void)
       | undefined
-    const beat = () => {
+    let lastBeatAt = 0
+    const beat = (force = false) => {
+      const now = Date.now()
+      if (!force && now - lastBeatAt < 150) return
+      lastBeatAt = now
       try {
         onHeartbeat?.()
       } catch (_) {}

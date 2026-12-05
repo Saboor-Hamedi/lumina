@@ -27,6 +27,7 @@ import {
   ImageIcon,
   Plus,
   Network,
+  Globe,
   AtSign,
   Folder,
   Settings,
@@ -229,6 +230,8 @@ function renderCommandIcon(iconName?: string) {
       return <Book size={iconSize} className="item-icon action-icon" />
     case 'Network':
       return <Network size={iconSize} className="item-icon action-icon" />
+    case 'Globe':
+      return <Globe size={iconSize} className="item-icon action-icon" />
     case 'Square':
     case 'Layout':
       return <Square size={iconSize} className="item-icon action-icon" />

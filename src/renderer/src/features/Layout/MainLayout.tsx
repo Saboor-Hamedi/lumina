@@ -27,6 +27,7 @@ import {
   useWorkspaceStore,
   GRAPH_TAB_ID,
   LUMINA_TAB_ID,
+  BROWSER_TAB_ID,
   RELEASE_NOTES_TAB_ID
 } from '../../core/store/workspaceStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
@@ -296,6 +297,7 @@ export const MainLayout: React.FC = () => {
       openTabs.some(
         (id: string) =>
           id === GRAPH_TAB_ID ||
+          id === BROWSER_TAB_ID ||
           id === RELEASE_NOTES_TAB_ID ||
           snippetMap.has(id)
       ),
@@ -371,6 +373,8 @@ export const MainLayout: React.FC = () => {
         <ActivityBar
           onToggleAIChat={handleToggleAIChat}
           onToggleGraph={handleToggleGraph}
+          onToggleBrowser={() => useWorkspaceStore.getState().openBrowserTab()}
+          isBrowserActive={activeTabId === BROWSER_TAB_ID}
           onToggleTerminal={handleToggleTerminal}
           isTerminalOpen={isTerminalOpen}
           onOpenTheme={handleOpenTheme}
@@ -525,7 +529,11 @@ export const MainLayout: React.FC = () => {
           onToggleGraph={handleToggleGraph}
           isGraphActive={activeTabId === GRAPH_TAB_ID}
           onToggleCanvas={handleOpenOrCreateCanvasTab}
-          isCanvasActive={activeTabId !== GRAPH_TAB_ID && isCanvasNote(selectedSnippet)}
+          isCanvasActive={
+            activeTabId !== GRAPH_TAB_ID &&
+            activeTabId !== BROWSER_TAB_ID &&
+            isCanvasNote(selectedSnippet)
+          }
           isZenHidden={
             !isRightActivityBarVisible || (isZenModeEnabled && hideRightActivityBarInZen)
           }

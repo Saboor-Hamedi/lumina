@@ -1,0 +1,684 @@
+/* ============================================================================
+ * Lumina Browser — Borderless Multi-Tab Embedded Browser (`browser.css`)
+ * ============================================================================ */
+
+.lumina-browser-root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-editor, var(--bg-surface, var(--bg-app)));
+  color: var(--text-main);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Internal borderless browser tab strip */
+.lumina-browser-tabbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 8px;
+  background: var(--bg-surface, var(--bg-app));
+  border-bottom: 1px solid color-mix(in srgb, var(--border-dim) 70%, transparent);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+
+.lumina-browser-tabbar::-webkit-scrollbar {
+  display: none;
+}
+
+.lumina-browser-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  max-width: 190px;
+  min-width: 72px;
+  padding: 0 6px 0 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.lumina-browser-tab:hover {
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-browser-tab.is-active {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+  border-color: color-mix(in srgb, var(--border-dim) 90%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-browser-tab-favicon {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.lumina-browser-tab-icon {
+  flex-shrink: 0;
+  opacity: 0.72;
+}
+
+.lumina-browser-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.lumina-browser-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint, var(--text-muted));
+  cursor: pointer;
+  opacity: 0.45;
+  flex-shrink: 0;
+  transition: opacity 100ms ease, background 100ms ease, color 100ms ease;
+}
+
+.lumina-browser-tab:hover .lumina-browser-tab-close,
+.lumina-browser-tab.is-active .lumina-browser-tab-close {
+  opacity: 0.85;
+}
+
+.lumina-browser-tab-close:hover {
+  opacity: 1 !important;
+  background: color-mix(in srgb, var(--text-main) 12%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-browser-new-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin-left: 2px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.lumina-browser-new-tab-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+  color: var(--text-main);
+}
+
+/* Navigation & Omnibox Toolbar */
+.lumina-browser-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  background: var(--bg-surface, var(--bg-app));
+  border-bottom: 1px solid color-mix(in srgb, var(--border-dim) 70%, transparent);
+  flex-shrink: 0;
+}
+
+.lumina-browser-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.lumina-browser-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.lumina-browser-icon-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-browser-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lumina-browser-omnibox {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--border-dim) 85%, transparent);
+  background: color-mix(in srgb, var(--text-main) 4%, var(--bg-app));
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.lumina-browser-omnibox:focus-within {
+  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 60%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color, var(--text-accent)) 14%, transparent);
+}
+
+.lumina-browser-omnibox-icon {
+  color: var(--text-faint, var(--text-muted));
+  flex-shrink: 0;
+}
+
+.lumina-browser-omnibox-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.lumina-browser-omnibox-input::placeholder {
+  color: var(--text-faint, var(--text-muted));
+}
+
+/* Viewport Host (native WebView docks directly over this rect) */
+.lumina-browser-viewport {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: var(--bg-editor, var(--bg-app));
+  overflow: hidden;
+}
+
+.lumina-browser-fallback-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #ffffff;
+}
+
+/* Clean New Tab Start Page */
+.lumina-browser-home {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  gap: 20px;
+  overflow-y: auto;
+}
+
+.lumina-browser-home-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-main);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.lumina-browser-home-brand svg {
+  color: var(--accent-color, var(--text-accent));
+}
+
+.lumina-browser-home-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-panel, var(--bg-surface));
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.lumina-browser-home-search:focus-within {
+  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 65%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color, var(--text-accent)) 14%, transparent);
+}
+
+.lumina-browser-home-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 13.5px;
+  font-family: inherit;
+}
+
+.lumina-browser-bookmarks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 148px));
+  gap: 8px;
+  width: 100%;
+  max-width: 468px;
+}
+
+.lumina-browser-bookmark-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border-dim) 75%, transparent);
+  background: color-mix(in srgb, var(--text-main) 3%, transparent);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.lumina-browser-bookmark-card:hover {
+  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 9%, transparent);
+  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 42%, transparent);
+  transform: translateY(-1px);
+}
+
+.lumina-browser-bookmark-card img {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Sleeping / suspended tab visual hint */
+.lumina-browser-tab.is-suspended {
+  opacity: 0.62;
+}
+
+.lumina-browser-icon-btn {
+  position: relative;
+}
+
+.lumina-browser-icon-btn.is-active {
+  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 14%, transparent);
+  color: var(--accent-color, var(--text-accent));
+}
+
+.lumina-browser-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--accent-color, var(--text-accent));
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+}
+
+.lumina-browser-notice {
+  padding: 5px 12px;
+  font-size: 11.5px;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 12%, var(--bg-surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-color, var(--text-accent)) 30%, transparent);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* Home search suggestions & engine pills */
+.lumina-browser-home-search-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+}
+
+.lumina-browser-suggestions {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-panel, var(--bg-surface));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+}
+
+.lumina-browser-suggestion-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.lumina-browser-suggestion-item:hover,
+.lumina-browser-suggestion-item.is-selected {
+  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 12%, transparent);
+}
+
+.lumina-browser-suggestion-title {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-browser-suggestion-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 55%;
+}
+
+.lumina-browser-engine-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.lumina-browser-engine-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--border-dim) 80%, transparent);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.lumina-browser-engine-pill:hover {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+}
+
+.lumina-browser-engine-pill.is-active {
+  color: var(--accent-color, var(--text-accent));
+  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 50%, transparent);
+  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 12%, transparent);
+}
+
+.lumina-browser-bang-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-faint, var(--text-muted));
+}
+
+.lumina-browser-bang-hint code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Inline History & Saved Accounts Panels */
+.lumina-browser-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 22px;
+  gap: 12px;
+  overflow: hidden;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.lumina-browser-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lumina-browser-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.lumina-browser-panel-meta {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.lumina-browser-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lumina-browser-panel-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-dim);
+  background: color-mix(in srgb, var(--text-main) 4%, var(--bg-app));
+  color: var(--text-muted);
+}
+
+.lumina-browser-panel-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12.5px;
+}
+
+.lumina-browser-panel-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lumina-browser-panel-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.lumina-browser-list-row,
+.lumina-browser-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--border-dim) 55%, transparent);
+  background: color-mix(in srgb, var(--text-main) 2.5%, transparent);
+}
+
+.lumina-browser-list-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+}
+
+.lumina-browser-list-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.lumina-browser-list-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-browser-list-title small {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.lumina-browser-list-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-browser-account-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-dim);
+  background: color-mix(in srgb, var(--text-main) 3%, transparent);
+}
+
+.lumina-browser-account-form input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-app);
+  color: var(--text-main);
+  font-size: 12px;
+  outline: none;
+}
+
+.lumina-browser-password-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lumina-browser-password-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.lumina-browser-primary-btn {
+  grid-column: 1 / -1;
+  height: 32px;
+  border: none;
+  border-radius: 7px;
+  background: var(--accent-color, var(--text-accent));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lumina-browser-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-main);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.lumina-browser-text-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+}
+
+.lumina-browser-text-btn.is-danger {
+  color: #ef4444;
+  border-color: color-mix(in srgb, #ef4444 40%, transparent);
+}
+
+.lumina-browser-account-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}

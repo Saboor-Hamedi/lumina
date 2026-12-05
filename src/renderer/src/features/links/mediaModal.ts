@@ -16,6 +16,7 @@ import {
 import { useSettingStore } from '../../core/store/SettingStore'
 import { resolveLinkCardSettings } from './linkCardConfig'
 import { createIconButton, LINK_ICONS } from './linkIcons'
+import { openUrlInBrowserTab } from '../browser'
 import './linkEmbed.css'
 
 let activeCloseFn: (() => void) | null = null
@@ -38,12 +39,20 @@ export function openExternalUrl(url: string): void {
 }
 
 /**
- * Opens a URL inside Lumina's borderless, centered native Tauri WebView modal (`lumina-browser`),
- * paired with a dimmed backdrop overlay and floating top-right controls matching the YouTube modal.
- * Clicking anywhere on the dimmed backdrop, clicking Close, or pressing Esc closes both.
- * Falls back cleanly to `openWebModal` (iframe) or the system browser when unavailable.
+ * Opens a URL inside Lumina's dedicated multi-tab embedded browser workspace tab (`Lumina Browser`),
+ * shared by both Note Links and Lumina Chat links.
  */
 export function openInLuminaBrowser(url: string, title?: string): void {
+  const normalized = normalizeClickableUrl(url)
+  if (!normalized) return
+  closeYouTubeModal()
+  openUrlInBrowserTab(normalized, title)
+}
+
+/**
+ * Legacy modal-based native WebView helper (retained for reference).
+ */
+export function openInLuminaBrowserModal(url: string, title?: string): void {
   const normalized = normalizeClickableUrl(url)
   if (!normalized) return
   url = normalized

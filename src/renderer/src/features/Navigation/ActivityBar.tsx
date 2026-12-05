@@ -19,6 +19,7 @@
 import React, { memo, useState, useEffect, useRef } from 'react'
 import {
   Files,
+  Globe,
   Terminal,
   Palette,
   Book,
@@ -37,6 +38,8 @@ import './css/activitybar.css'
 export interface ActivityBarProps {
   isZenHidden?: boolean
   onToggleGraph?: () => void
+  onToggleBrowser?: () => void
+  isBrowserActive?: boolean
   onToggleAIChat?: () => void
   onToggleTerminal?: () => void
   isTerminalOpen?: boolean
@@ -48,6 +51,8 @@ export interface ActivityBarProps {
 export const ActivityBar: React.FC<ActivityBarProps> = memo(({
   isZenHidden = false,
   onToggleGraph,
+  onToggleBrowser,
+  isBrowserActive = false,
   onToggleAIChat,
   onToggleTerminal,
   isTerminalOpen = false,
@@ -138,6 +143,20 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(({
 
           {/* 2. Daily Note */}
           <DailyNotes isActivityBar={true} />
+
+          {/* 2b. Lumina Browser */}
+          <ToolTip text="Lumina Browser" position="right">
+            <button
+              type="button"
+              className={`activity-bar-btn ${isBrowserActive ? 'active' : ''}`}
+              onClick={() => onToggleBrowser?.()}
+              aria-label="Lumina Browser"
+              aria-pressed={isBrowserActive}
+              data-testid="activity-bar-browser-btn"
+            >
+              <Globe size={16} />
+            </button>
+          </ToolTip>
 
           {/* 3. Terminal */}
           <ToolTip text={`Terminal (${isMac ? '⌘J' : 'Ctrl+J'})`} position="right">

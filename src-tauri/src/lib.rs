@@ -22,6 +22,7 @@ pub fn run() {
                     }
                     tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
                         commands::sync_in_app_browser_with_main(window.app_handle(), false);
+                        commands::sync_browser_tabs_with_main(window.app_handle());
                     }
                     _ => {}
                 }
@@ -236,6 +237,14 @@ pub fn run() {
             fetch_link_metadata,
             open_in_app_browser,
             close_in_app_browser,
+            browser_sync_tab,
+            browser_set_bounds,
+            browser_navigate,
+            browser_history_nav,
+            browser_hide_all,
+            browser_close_tab,
+            browser_suspend_inactive,
+            browser_autofill_login,
             save_demo_site,
             write_demo_site_file,
             get_demo_site_preview_url,

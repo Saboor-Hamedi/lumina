@@ -19,10 +19,14 @@ export type { WorkspacePaneId, SplitOrientation, SplitPosition, PaneState, Split
 
 export const GRAPH_TAB_ID = '__graph__'
 export const LUMINA_TAB_ID = '__lumina__'
+export const BROWSER_TAB_ID = '__lumina_browser__'
 export const RELEASE_NOTES_TAB_ID = 'release-notes'
 
 export const isVirtualTabId = (id: string | null | undefined): boolean =>
-  id === GRAPH_TAB_ID || id === LUMINA_TAB_ID || id === RELEASE_NOTES_TAB_ID
+  id === GRAPH_TAB_ID ||
+  id === LUMINA_TAB_ID ||
+  id === BROWSER_TAB_ID ||
+  id === RELEASE_NOTES_TAB_ID
 
 /**
  * Deduplicates tab IDs and strips any legacy LUMINA_TAB_ID entries so Lumina AI
@@ -105,6 +109,7 @@ export interface WorkspaceStoreState {
   closeAllTabs: () => void
   togglePinTab: (id: string) => void
   openGraphTab: () => void
+  openBrowserTab: () => void
   openLuminaTab: () => void
   openReleaseNotesTab: () => void
   setPinnedTabs: (pinnedTabIds: string[]) => void
@@ -655,6 +660,23 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         panes: {
           ...state.panes,
           primary: { id: 'primary', tabs: nextTabs, activeTabId: GRAPH_TAB_ID }
+        }
+      }
+    })
+  },
+
+  openBrowserTab: () => {
+    set((state) => {
+      const isAlreadyOpen = state.openTabs.includes(BROWSER_TAB_ID)
+      const nextTabs = isAlreadyOpen ? state.openTabs : [...state.openTabs, BROWSER_TAB_ID]
+      return {
+        openTabs: nextTabs,
+        activeTabId: BROWSER_TAB_ID,
+        selectedNote: null,
+        focusedPane: 'primary',
+        panes: {
+          ...state.panes,
+          primary: { id: 'primary', tabs: nextTabs, activeTabId: BROWSER_TAB_ID }
         }
       }
     })

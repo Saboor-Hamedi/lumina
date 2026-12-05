@@ -121,7 +121,8 @@ export const SettingAssistant: React.FC = () => {
   const [cloudModelError, setCloudModelError] = useState<string | null>(null)
   const discoveryRequest = useRef(0)
 
-  const fetchCloudModels = useCallback(async (provider: string, apiKey: string) => {
+  const fetchCloudModels = useCallback(
+    async (provider: string, apiKey: string, forceRefresh = false) => {
     if (!apiKey && provider !== 'openrouter') return
     const api = (window as any)?.api
     if (provider !== 'gemini' && provider !== 'openrouter' && (!api || typeof api.listAIProviderModels !== 'function')) return
@@ -134,7 +135,7 @@ export const SettingAssistant: React.FC = () => {
         models = await discoverGeminiChatModels(apiKey)
         if (requestId !== discoveryRequest.current) return
       } else if (provider === 'openrouter') {
-        models = await discoverOpenRouterModels(apiKey)
+        models = await discoverOpenRouterModels(apiKey, forceRefresh)
         if (requestId !== discoveryRequest.current) return
       } else {
         const result = await api.listAIProviderModels(provider, apiKey)
@@ -475,7 +476,7 @@ export const SettingAssistant: React.FC = () => {
           modelError={cloudModelError}
           onApiKeyChange={(next) => updateSetting('openrouterKey', next)}
           onSelectModel={(val) => selectCloudModel('openrouter', val)}
-          onRefreshModels={(key) => void fetchCloudModels('openrouter', key)}
+          onRefreshModels={(key, force) => void fetchCloudModels('openrouter', key, force)}
         />
       )}
 

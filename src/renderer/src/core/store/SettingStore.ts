@@ -102,6 +102,25 @@ export interface Settings {
   linkCardShowDescription?: boolean
   youtubeOpenInModal?: boolean
   openLinksInApp?: boolean
+  // Lumina Browser config: search engine, bounded history (max 250), and saved site accounts (stored in app_config.json)
+  browser?: {
+    searchEngine?: 'google' | 'duckduckgo' | 'bing' | 'perplexity'
+    history?: Array<{
+      url: string
+      title: string
+      visitedAt: number
+      visits: number
+    }>
+    savedAccounts?: Array<{
+      id: string
+      domain: string
+      label: string
+      username: string
+      password?: string
+      loginUrl?: string
+      updatedAt: number
+    }>
+  }
   // Per-note Notion-style cover banner & profile emoji (stored ONLY in app_config.json)
   noteAppearance?: Record<
     string,

@@ -37,6 +37,7 @@ export const AI_MODEL_CATALOG: AIModelDefinition[] = [
   { provider: 'gemini', id: 'gemini-3.1-pro-preview', name: 'Gemini 3.1 Pro (Paid)' },
 
   { provider: 'openrouter', id: 'openrouter/free', name: 'OpenRouter Auto (Free)', isDefault: true },
+  { provider: 'openrouter', id: 'stealth/tinsel-alpha', name: 'Tinsel Alpha (Stealth · Free · 1M)' },
   { provider: 'openrouter', id: 'anthropic/claude-sonnet-4.5', name: 'Claude Sonnet 4.5 (OpenRouter)' },
   { provider: 'openrouter', id: 'anthropic/claude-haiku-4.5', name: 'Claude Haiku 4.5 (OpenRouter)' },
   { provider: 'openrouter', id: 'openai/gpt-4.1', name: 'GPT-4.1 (OpenRouter)' },

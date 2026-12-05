@@ -474,6 +474,26 @@ export function initTauriBridge(): void {
         title: title || null
       }),
     closeInAppBrowser: () => invoke('close_in_app_browser'),
+    browserSyncTab: (
+      tabId: string,
+      url: string,
+      bounds: { x: number; y: number; width: number; height: number },
+      visible: boolean
+    ) => invoke('browser_sync_tab', { tabId, url, bounds, visible }),
+    browserSetBounds: (
+      tabId: string,
+      bounds: { x: number; y: number; width: number; height: number },
+      visible: boolean
+    ) => invoke('browser_set_bounds', { tabId, bounds, visible }),
+    browserNavigate: (tabId: string, url: string) => invoke('browser_navigate', { tabId, url }),
+    browserHistoryNav: (tabId: string, action: 'back' | 'forward' | 'reload') =>
+      invoke('browser_history_nav', { tabId, action }),
+    browserHideAll: () => invoke('browser_hide_all'),
+    browserCloseTab: (tabId: string) => invoke('browser_close_tab', { tabId }),
+    browserSuspendInactive: (keepTabId?: string | null) =>
+      invoke<number>('browser_suspend_inactive', { keepTabId: keepTabId ?? null }),
+    browserAutofillLogin: (tabId: string, username: string, password: string) =>
+      invoke('browser_autofill_login', { tabId, username, password }),
     saveDemoSite: (payload: {
       slug: string
       title: string
