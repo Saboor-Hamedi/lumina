@@ -1,16 +1,16 @@
 //! Embedded Side-Docked Lumina Browser (`browser.rs`)
 //!
-//! Manages embedded child WebViews (`lumina-btab-<id>`) attached inside the `main`
-//! Tauri window for `LuminaBrowserDock` (the draggable left/right side dock on the backdrop).
+//! Uses a **single warm embedded child WebView** (`lumina-btab-main`) inside the `main`
+//! Tauri window for `LuminaBrowserDock`.
 //!
-//! - Exact CSS-to-physical pixel mapping via live `main.inner_size()`
-//! - Atomic `set_bounds` + Windows `SetWindowPos` / `ICoreWebView2Controller::SetBounds`
-//! - Race-safe `BROWSER_VISIBILITY_EPOCH` & `CREATING_TABS` creation guard
-//! - Automatic `COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW` on hidden tabs + LRU cap (3)
-//! - Cross-platform support across Windows, macOS, and Linux
-//! - Zero CSS/theme/accent injection into websites.
+//! Why a single warm child WebView:
+//! - Opening Tab 2, 3, 4... never spawns a second WebView2 environment on the same
+//!   locked `lumina-browser-profile` directory, completely eliminating the Windows
+//!   WebView2 multi-tab deadlock/freeze and cutting RAM usage dramatically.
+//! - Switching tabs simply navigates the warm WebView (`<1ms` dispatch).
+//! - Hidden browser docks automatically switch to `COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW`.
+//! - Works seamlessly across Windows, macOS, and Linux with zero CSS/theme injection.
 
-use std::collections::{HashMap, HashSet};
 #[cfg(not(target_os = "macos"))]
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -23,14 +23,23 @@ use tauri::{
     Emitter, Manager, PhysicalPosition, PhysicalSize, Rect, WebviewUrl,
 };
 
-const BROWSER_TAB_PREFIX: &str = "lumina-btab-";
-const MAX_LIVE_WEBVIEWS: usize = 3;
+const BROWSER_VIEW_LABEL: &str = "lumina-btab-main";
 const BROWSER_KEY_HOST: &str = "lumina-browser-key.invalid";
 
-/// Strictly keyboard-only forwarder (zero CSS/theme touches) so Alt+Shift+ArrowLeft/Right
-/// resizes the Lumina Browser dock even while keyboard focus is inside an external website.
+/// Strictly keyboard & focus forwarder (zero CSS/theme touches) so:
+/// - Alt+Shift+ArrowLeft/Right resizes the Lumina Browser dock from inside external websites
+/// - Clicking/focusing inside an external website highlights the Browser dock's active focus border
 const BROWSER_SHORTCUT_BRIDGE_SCRIPT: &str = r#"(function() {
   if (window !== window.top) return;
+  var lastFocusPing = 0;
+  function notifyFocus() {
+    var now = Date.now();
+    if (now - lastFocusPing < 250) return;
+    lastFocusPing = now;
+    try { window.location.assign('https://lumina-browser-key.invalid/focus'); } catch (_) {}
+  }
+  window.addEventListener('pointerdown', notifyFocus, true);
+  window.addEventListener('focus', notifyFocus, true);
   window.addEventListener('keydown', function(e) {
     if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -43,11 +52,11 @@ const BROWSER_SHORTCUT_BRIDGE_SCRIPT: &str = r#"(function() {
   }, true);
 })();"#;
 
-static LIVE_TABS_LRU: Mutex<Vec<String>> = Mutex::new(Vec::new());
-static CREATING_TABS: Mutex<Option<HashSet<String>>> = Mutex::new(None);
-static LAST_ACTIVE_BOUNDS: Mutex<Option<(String, BrowserViewportBounds)>> = Mutex::new(None);
-static LAST_APPLIED_PHYSICAL: Mutex<Option<(String, i32, i32, u32, u32)>> = Mutex::new(None);
-static LAST_APPLIED_ZOOM: Mutex<Option<HashMap<String, f64>>> = Mutex::new(None);
+static CREATING_VIEW: Mutex<bool> = Mutex::new(false);
+static ACTIVE_TAB_ID: Mutex<Option<String>> = Mutex::new(None);
+static LAST_ACTIVE_BOUNDS: Mutex<Option<BrowserViewportBounds>> = Mutex::new(None);
+static LAST_APPLIED_PHYSICAL: Mutex<Option<(i32, i32, u32, u32, i32)>> = Mutex::new(None);
+static LAST_APPLIED_ZOOM: Mutex<Option<f64>> = Mutex::new(None);
 static BROWSER_VISIBILITY_EPOCH: AtomicU64 = AtomicU64::new(0);
 #[cfg(not(target_os = "macos"))]
 static PROFILE_DIR_CACHE: OnceLock<Option<PathBuf>> = OnceLock::new();
@@ -63,19 +72,8 @@ pub struct BrowserViewportBounds {
     pub viewport_width: Option<f64>,
     #[serde(default)]
     pub viewport_height: Option<f64>,
-}
-
-fn tab_label(tab_id: &str) -> String {
-    let clean: String = tab_id
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
-        .take(40)
-        .collect();
-    format!(
-        "{}{}",
-        BROWSER_TAB_PREFIX,
-        if clean.is_empty() { "default" } else { &clean }
-    )
+    #[serde(default)]
+    pub bottom_radius: Option<f64>,
 }
 
 fn validate_browser_url(raw: &str) -> Result<tauri::Url, String> {
@@ -90,22 +88,22 @@ fn validate_browser_url(raw: &str) -> Result<tauri::Url, String> {
     }
 }
 
-/// Re-applies the active embedded browser tab's exact viewport bounds and Z-order
+/// Re-applies the active embedded browser's exact viewport bounds and Z-order
 /// whenever `main` is resized, maximized/restored, or refocused.
 pub fn sync_browser_tabs_with_main(app: &tauri::AppHandle) {
     let snapshot = LAST_ACTIVE_BOUNDS
         .lock()
         .ok()
         .and_then(|guard| guard.clone());
-    let Some((label, bounds)) = snapshot else {
+    let Some(bounds) = snapshot else {
         return;
     };
-    if let Some(webview) = app.get_webview(&label) {
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
         if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
             *applied = None;
         }
-        let (pos, size) = compute_physical_bounds(app, &bounds);
-        apply_webview_bounds_and_visibility(app, &webview, pos, size, true);
+        let (pos, size, bottom_radius_px) = compute_physical_bounds(app, &bounds);
+        apply_webview_bounds_and_visibility(app, &webview, pos, size, bottom_radius_px, true);
     }
 }
 
@@ -170,13 +168,80 @@ fn apply_windows_child_bounds_and_zorder(
     _size: PhysicalSize<u32>,
 ) {}
 
+/// Clips the Windows child WebView HWND so its bottom-left and bottom-right corners
+/// match the Lumina dock card's exact border-radius while keeping the top corners square.
+#[cfg(target_os = "windows")]
+fn apply_windows_bottom_round_clip(
+    app: &tauri::AppHandle,
+    webview: &tauri::Webview,
+    size: PhysicalSize<u32>,
+    bottom_radius_px: i32,
+) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Gdi::{
+        CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_OR,
+    };
+
+    let main_hwnd_raw = app
+        .get_window("main")
+        .and_then(|w| w.hwnd().ok())
+        .map(|h| h.0 as isize);
+
+    let w = size.width as i32;
+    let h = size.height as i32;
+    let r = bottom_radius_px.clamp(0, (w.min(h) / 2).max(0));
+
+    let _ = webview.with_webview(move |platform_wv| unsafe {
+        let controller = platform_wv.controller();
+        let mut child_hwnd = HWND::default();
+        if controller.ParentWindow(&mut child_hwnd).is_ok()
+            && !child_hwnd.is_invalid()
+            && main_hwnd_raw != Some(child_hwnd.0 as isize)
+        {
+            if r <= 0 || w <= 2 || h <= 2 {
+                let _ = SetWindowRgn(child_hwnd, None, true);
+                return;
+            }
+            let round_rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, r * 2, r * 2);
+            let top_rect_rgn = CreateRectRgn(0, 0, w + 1, (h - r).max(1));
+            let combined = CreateRectRgn(0, 0, 1, 1);
+            if !round_rgn.is_invalid() && !top_rect_rgn.is_invalid() && !combined.is_invalid() {
+                let _ = CombineRgn(Some(combined), Some(round_rgn), Some(top_rect_rgn), RGN_OR);
+                let _ = DeleteObject(round_rgn.into());
+                let _ = DeleteObject(top_rect_rgn.into());
+                // SetWindowRgn takes ownership of `combined` on non-zero return.
+                if SetWindowRgn(child_hwnd, Some(combined), true) == 0 {
+                    let _ = DeleteObject(combined.into());
+                }
+            } else {
+                if !round_rgn.is_invalid() {
+                    let _ = DeleteObject(round_rgn.into());
+                }
+                if !top_rect_rgn.is_invalid() {
+                    let _ = DeleteObject(top_rect_rgn.into());
+                }
+                if !combined.is_invalid() {
+                    let _ = DeleteObject(combined.into());
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "windows"))]
+fn apply_windows_bottom_round_clip(
+    _app: &tauri::AppHandle,
+    _webview: &tauri::Webview,
+    _size: PhysicalSize<u32>,
+    _bottom_radius_px: i32,
+) {}
+
 fn apply_webview_zoom(webview: &tauri::Webview, zoom: f64) {
     let clamped = (zoom.clamp(0.5, 1.5) * 100.0).round() / 100.0;
-    let label = webview.label().to_string();
     let unchanged = LAST_APPLIED_ZOOM
         .lock()
         .ok()
-        .and_then(|g| g.as_ref().and_then(|m| m.get(&label).copied()))
+        .and_then(|g| *g)
         .map(|prev| (prev - clamped).abs() < 0.005)
         .unwrap_or(false);
     if unchanged {
@@ -184,7 +249,7 @@ fn apply_webview_zoom(webview: &tauri::Webview, zoom: f64) {
     }
     if webview.set_zoom(clamped).is_ok() {
         if let Ok(mut guard) = LAST_APPLIED_ZOOM.lock() {
-            guard.get_or_insert_with(HashMap::new).insert(label, clamped);
+            *guard = Some(clamped);
         }
     }
 }
@@ -219,26 +284,28 @@ fn apply_webview_bounds_and_visibility(
     webview: &tauri::Webview,
     pos: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
+    bottom_radius_px: i32,
     visible: bool,
 ) {
-    let label = webview.label().to_string();
     if !visible {
-        if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
-            if applied.as_ref().map(|(l, ..)| l == &label).unwrap_or(false) {
-                *applied = None;
-            }
-        }
+        let was_visible = LAST_APPLIED_PHYSICAL
+            .lock()
+            .ok()
+            .map(|mut applied| applied.take().is_some())
+            .unwrap_or(false);
         let _ = webview.hide();
-        set_webview_memory_level(webview, true);
+        if was_visible {
+            set_webview_memory_level(webview, true);
+        }
         return;
     }
 
-    let next_key = (label.clone(), pos.x, pos.y, size.width, size.height);
-    let unchanged = LAST_APPLIED_PHYSICAL
+    let next_key = (pos.x, pos.y, size.width, size.height, bottom_radius_px);
+    let (was_visible, unchanged) = LAST_APPLIED_PHYSICAL
         .lock()
         .ok()
-        .map(|g| g.as_ref() == Some(&next_key))
-        .unwrap_or(false);
+        .map(|g| (g.is_some(), *g == Some(next_key)))
+        .unwrap_or((false, false));
     if unchanged {
         return;
     }
@@ -247,26 +314,19 @@ fn apply_webview_bounds_and_visibility(
         position: pos.into(),
         size: size.into(),
     });
-    let _ = webview.show();
-    set_webview_memory_level(webview, false);
-    apply_windows_child_bounds_and_zorder(app, webview, pos, size);
+
+    // Only call show(), Z-order bring-to-front, and memory-level restore on hidden -> visible
+    // transitions, never on every resize/drag frame.
+    if !was_visible {
+        let _ = webview.show();
+        set_webview_memory_level(webview, false);
+        apply_windows_child_bounds_and_zorder(app, webview, pos, size);
+    }
+
+    apply_windows_bottom_round_clip(app, webview, size, bottom_radius_px);
 
     if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
         *applied = Some(next_key);
-    }
-}
-
-fn hide_other_browser_tabs(app: &tauri::AppHandle, keep_label: Option<&str>) {
-    if keep_label.is_none() {
-        if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
-            *applied = None;
-        }
-    }
-    for (label, webview) in app.webviews() {
-        if label.starts_with(BROWSER_TAB_PREFIX) && keep_label != Some(label.as_str()) {
-            let _ = webview.hide();
-            set_webview_memory_level(&webview, true);
-        }
     }
 }
 
@@ -286,7 +346,7 @@ fn resolve_profile_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
 fn compute_physical_bounds(
     app: &tauri::AppHandle,
     bounds: &BrowserViewportBounds,
-) -> (PhysicalPosition<i32>, PhysicalSize<u32>) {
+) -> (PhysicalPosition<i32>, PhysicalSize<u32>, i32) {
     let main_win = app.get_window("main");
     let fallback_scale = main_win
         .as_ref()
@@ -318,40 +378,13 @@ fn compute_physical_bounds(
         }
     }
 
-    (PhysicalPosition::new(x, y), PhysicalSize::new(w, h))
-}
+    let bottom_radius_px = (bounds.bottom_radius.unwrap_or(0.0).max(0.0) * scale_x).round() as i32;
 
-fn touch_tab_and_evict_lru(app: &tauri::AppHandle, tab_id: &str) {
-    let evicted: Vec<String> = {
-        let Ok(mut lru) = LIVE_TABS_LRU.lock() else {
-            return;
-        };
-        lru.retain(|id| id != tab_id);
-        lru.insert(0, tab_id.to_string());
-        if lru.len() > MAX_LIVE_WEBVIEWS {
-            lru.split_off(MAX_LIVE_WEBVIEWS)
-        } else {
-            Vec::new()
-        }
-    };
-
-    for old_id in evicted {
-        let old_label = tab_label(&old_id);
-        if let Some(webview) = app.get_webview(&old_label) {
-            let _ = webview.close();
-        }
-        let _ = app.emit_to(
-            "main",
-            "lumina-browser:tab-suspended",
-            serde_json::json!({ "tabId": old_id }),
-        );
-    }
-}
-
-fn remove_from_lru(tab_id: &str) {
-    if let Ok(mut lru) = LIVE_TABS_LRU.lock() {
-        lru.retain(|id| id != tab_id);
-    }
+    (
+        PhysicalPosition::new(x, y),
+        PhysicalSize::new(w, h),
+        bottom_radius_px,
+    )
 }
 
 #[tauri::command]
@@ -364,18 +397,20 @@ pub async fn browser_sync_tab(
     zoom: Option<f64>,
 ) -> Result<(), String> {
     let parsed = validate_browser_url(&url)?;
-    let label = tab_label(&tab_id);
-    let (pos, size) = compute_physical_bounds(&app, &bounds);
+    let (pos, size, bottom_radius_px) = compute_physical_bounds(&app, &bounds);
     let epoch = BROWSER_VISIBILITY_EPOCH.load(Ordering::SeqCst);
 
+    if let Ok(mut active) = ACTIVE_TAB_ID.lock() {
+        *active = Some(tab_id);
+    }
     if visible {
-        hide_other_browser_tabs(&app, Some(&label));
         if let Ok(mut last) = LAST_ACTIVE_BOUNDS.lock() {
-            *last = Some((label.clone(), bounds.clone()));
+            *last = Some(bounds.clone());
         }
     }
 
-    if let Some(existing) = app.get_webview(&label) {
+    // Reuse the single warm WebView across all browser tabs (instant switch, zero lock deadlocks).
+    if let Some(existing) = app.get_webview(BROWSER_VIEW_LABEL) {
         if let Ok(curr) = existing.url() {
             if curr.as_str() != parsed.as_str() {
                 let _ = existing.navigate(parsed);
@@ -384,36 +419,31 @@ pub async fn browser_sync_tab(
         if let Some(z) = zoom {
             apply_webview_zoom(&existing, z);
         }
-        apply_webview_bounds_and_visibility(&app, &existing, pos, size, visible);
-        if visible {
-            touch_tab_and_evict_lru(&app, &tab_id);
-        }
+        apply_webview_bounds_and_visibility(&app, &existing, pos, size, bottom_radius_px, visible);
         return Ok(());
     }
 
     {
-        let Ok(mut guard) = CREATING_TABS.lock() else {
+        let Ok(mut creating) = CREATING_VIEW.lock() else {
             return Ok(());
         };
-        let set = guard.get_or_insert_with(HashSet::new);
-        if !set.insert(label.clone()) {
+        if *creating {
             return Ok(());
         }
+        *creating = true;
     }
 
-    struct CreationGuard(String);
+    struct CreationGuard;
     impl Drop for CreationGuard {
         fn drop(&mut self) {
-            if let Ok(mut guard) = CREATING_TABS.lock() {
-                if let Some(set) = guard.as_mut() {
-                    set.remove(&self.0);
-                }
+            if let Ok(mut creating) = CREATING_VIEW.lock() {
+                *creating = false;
             }
         }
     }
-    let _creation_guard = CreationGuard(label.clone());
+    let _creation_guard = CreationGuard;
 
-    if let Some(existing) = app.get_webview(&label) {
+    if let Some(existing) = app.get_webview(BROWSER_VIEW_LABEL) {
         if let Ok(curr) = existing.url() {
             if curr.as_str() != parsed.as_str() {
                 let _ = existing.navigate(parsed);
@@ -422,10 +452,7 @@ pub async fn browser_sync_tab(
         if let Some(z) = zoom {
             apply_webview_zoom(&existing, z);
         }
-        apply_webview_bounds_and_visibility(&app, &existing, pos, size, visible);
-        if visible {
-            touch_tab_and_evict_lru(&app, &tab_id);
-        }
+        apply_webview_bounds_and_visibility(&app, &existing, pos, size, bottom_radius_px, visible);
         return Ok(());
     }
 
@@ -434,18 +461,18 @@ pub async fn browser_sync_tab(
         .ok_or_else(|| "Main window not found".to_string())?;
 
     let nav_app = app.clone();
-    let nav_tab_id = tab_id.clone();
     let title_app = app.clone();
-    let title_tab_id = tab_id.clone();
     let new_win_app = app.clone();
 
     #[allow(unused_mut)]
-    let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(parsed))
+    let mut builder = WebviewBuilder::new(BROWSER_VIEW_LABEL, WebviewUrl::External(parsed))
         .initialization_script(BROWSER_SHORTCUT_BRIDGE_SCRIPT)
         .on_navigation(move |nav_url| {
             if nav_url.host_str() == Some(BROWSER_KEY_HOST) {
                 let action = nav_url.path().trim_matches('/');
-                if action == "resize-left" || action == "resize-right" {
+                if action == "focus" {
+                    let _ = nav_app.emit_to("main", "lumina-browser:focus", serde_json::json!({}));
+                } else if action == "resize-left" || action == "resize-right" {
                     let _ = nav_app.emit_to(
                         "main",
                         "lumina-browser:shortcut",
@@ -456,22 +483,26 @@ pub async fn browser_sync_tab(
             }
             let s = nav_url.as_str();
             if s.starts_with("http://") || s.starts_with("https://") {
-                let _ = nav_app.emit_to(
-                    "main",
-                    "lumina-browser:tab-navigated",
-                    serde_json::json!({ "tabId": nav_tab_id, "url": s }),
-                );
+                if let Some(current_tab) = ACTIVE_TAB_ID.lock().ok().and_then(|g| g.clone()) {
+                    let _ = nav_app.emit_to(
+                        "main",
+                        "lumina-browser:tab-navigated",
+                        serde_json::json!({ "tabId": current_tab, "url": s }),
+                    );
+                }
             }
             true
         })
         .on_document_title_changed(move |_webview, doc_title| {
             let trimmed = doc_title.trim();
             if !trimmed.is_empty() {
-                let _ = title_app.emit_to(
-                    "main",
-                    "lumina-browser:tab-title",
-                    serde_json::json!({ "tabId": title_tab_id, "title": trimmed }),
-                );
+                if let Some(current_tab) = ACTIVE_TAB_ID.lock().ok().and_then(|g| g.clone()) {
+                    let _ = title_app.emit_to(
+                        "main",
+                        "lumina-browser:tab-title",
+                        serde_json::json!({ "tabId": current_tab, "title": trimmed }),
+                    );
+                }
             }
         })
         .on_new_window(move |new_url, _features| {
@@ -493,22 +524,26 @@ pub async fn browser_sync_tab(
 
     let child = main_win
         .add_child(builder, pos, size)
-        .map_err(|e| format!("Failed to embed browser tab webview: {}", e))?;
+        .map_err(|e| format!("Failed to embed browser webview: {}", e))?;
 
     if let Some(z) = zoom {
         apply_webview_zoom(&child, z);
     }
 
     let still_visible = visible && BROWSER_VISIBILITY_EPOCH.load(Ordering::SeqCst) == epoch;
-    let (final_pos, final_size) = LAST_ACTIVE_BOUNDS
+    let (final_pos, final_size, final_radius) = LAST_ACTIVE_BOUNDS
         .lock()
         .ok()
-        .and_then(|g| g.as_ref().filter(|(l, _)| l == &label).map(|(_, b)| compute_physical_bounds(&app, b)))
-        .unwrap_or((pos, size));
-    apply_webview_bounds_and_visibility(&app, &child, final_pos, final_size, still_visible);
-    if still_visible {
-        touch_tab_and_evict_lru(&app, &tab_id);
-    }
+        .and_then(|g| g.as_ref().map(|b| compute_physical_bounds(&app, b)))
+        .unwrap_or((pos, size, bottom_radius_px));
+    apply_webview_bounds_and_visibility(
+        &app,
+        &child,
+        final_pos,
+        final_size,
+        final_radius,
+        still_visible,
+    );
 
     Ok(())
 }
@@ -516,26 +551,22 @@ pub async fn browser_sync_tab(
 #[tauri::command]
 pub async fn browser_set_bounds(
     app: tauri::AppHandle,
-    tab_id: String,
+    _tab_id: String,
     bounds: BrowserViewportBounds,
     visible: bool,
     zoom: Option<f64>,
 ) -> Result<(), String> {
-    let label = tab_label(&tab_id);
-    let (pos, size) = compute_physical_bounds(&app, &bounds);
-
+    let (pos, size, bottom_radius_px) = compute_physical_bounds(&app, &bounds);
     if visible {
-        hide_other_browser_tabs(&app, Some(&label));
         if let Ok(mut last) = LAST_ACTIVE_BOUNDS.lock() {
-            *last = Some((label.clone(), bounds));
+            *last = Some(bounds);
         }
     }
-
-    if let Some(webview) = app.get_webview(&label) {
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
         if let Some(z) = zoom {
             apply_webview_zoom(&webview, z);
         }
-        apply_webview_bounds_and_visibility(&app, &webview, pos, size, visible);
+        apply_webview_bounds_and_visibility(&app, &webview, pos, size, bottom_radius_px, visible);
     }
     Ok(())
 }
@@ -543,11 +574,10 @@ pub async fn browser_set_bounds(
 #[tauri::command]
 pub async fn browser_set_zoom(
     app: tauri::AppHandle,
-    tab_id: String,
+    _tab_id: String,
     zoom: f64,
 ) -> Result<(), String> {
-    let label = tab_label(&tab_id);
-    if let Some(webview) = app.get_webview(&label) {
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
         apply_webview_zoom(&webview, zoom);
     }
     Ok(())
@@ -556,12 +586,11 @@ pub async fn browser_set_zoom(
 #[tauri::command]
 pub async fn browser_navigate(
     app: tauri::AppHandle,
-    tab_id: String,
+    _tab_id: String,
     url: String,
 ) -> Result<(), String> {
     let parsed = validate_browser_url(&url)?;
-    let label = tab_label(&tab_id);
-    if let Some(webview) = app.get_webview(&label) {
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
         webview.navigate(parsed).map_err(|e| e.to_string())?;
     }
     Ok(())
@@ -570,11 +599,10 @@ pub async fn browser_navigate(
 #[tauri::command]
 pub async fn browser_history_nav(
     app: tauri::AppHandle,
-    tab_id: String,
+    _tab_id: String,
     action: String,
 ) -> Result<(), String> {
-    let label = tab_label(&tab_id);
-    let Some(webview) = app.get_webview(&label) else {
+    let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) else {
         return Ok(());
     };
     let script = match action.as_str() {
@@ -592,7 +620,16 @@ pub async fn browser_hide_all(app: tauri::AppHandle) -> Result<(), String> {
     if let Ok(mut last) = LAST_ACTIVE_BOUNDS.lock() {
         *last = None;
     }
-    hide_other_browser_tabs(&app, None);
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
+        apply_webview_bounds_and_visibility(
+            &app,
+            &webview,
+            PhysicalPosition::new(0, 0),
+            PhysicalSize::new(1, 1),
+            0,
+            false,
+        );
+    }
     Ok(())
 }
 
@@ -605,83 +642,40 @@ pub async fn browser_close_all(app: tauri::AppHandle) -> Result<(), String> {
     if let Ok(mut applied) = LAST_APPLIED_PHYSICAL.lock() {
         *applied = None;
     }
-    if let Ok(mut lru) = LIVE_TABS_LRU.lock() {
-        lru.clear();
-    }
     if let Ok(mut z) = LAST_APPLIED_ZOOM.lock() {
-        if let Some(map) = z.as_mut() {
-            map.clear();
-        }
+        *z = None;
     }
-    for (label, webview) in app.webviews() {
-        if label.starts_with(BROWSER_TAB_PREFIX) {
-            let _ = webview.close();
-        }
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn browser_close_tab(app: tauri::AppHandle, tab_id: String) -> Result<(), String> {
-    let label = tab_label(&tab_id);
-    if let Ok(mut last) = LAST_ACTIVE_BOUNDS.lock() {
-        if last.as_ref().map(|(l, _)| l == &label).unwrap_or(false) {
-            *last = None;
-        }
-    }
-    remove_from_lru(&tab_id);
-    if let Some(webview) = app.get_webview(&label) {
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
         let _ = webview.close();
     }
     Ok(())
 }
 
 #[tauri::command]
+pub async fn browser_close_tab(_app: tauri::AppHandle, _tab_id: String) -> Result<(), String> {
+    // Single warm WebView is reused across tabs; closing a tab updates UI state without tearing down WebView2.
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn browser_suspend_inactive(
     app: tauri::AppHandle,
-    keep_tab_id: Option<String>,
+    _keep_tab_id: Option<String>,
 ) -> Result<usize, String> {
-    let keep_label = keep_tab_id.as_deref().map(tab_label);
-    let mut suspended_ids: Vec<String> = Vec::new();
-
-    if let Ok(mut lru) = LIVE_TABS_LRU.lock() {
-        let mut retained = Vec::new();
-        for id in lru.drain(..) {
-            if keep_tab_id.as_deref() == Some(id.as_str()) {
-                retained.push(id);
-            } else {
-                suspended_ids.push(id);
-            }
-        }
-        *lru = retained;
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
+        set_webview_memory_level(&webview, true);
     }
-
-    for (label, webview) in app.webviews() {
-        if label.starts_with(BROWSER_TAB_PREFIX) && keep_label.as_deref() != Some(label.as_str()) {
-            let _ = webview.close();
-        }
-    }
-
-    for id in &suspended_ids {
-        let _ = app.emit_to(
-            "main",
-            "lumina-browser:tab-suspended",
-            serde_json::json!({ "tabId": id }),
-        );
-    }
-
-    Ok(suspended_ids.len())
+    Ok(0)
 }
 
 #[tauri::command]
 pub async fn browser_autofill_login(
     app: tauri::AppHandle,
-    tab_id: String,
+    _tab_id: String,
     username: String,
     password: String,
 ) -> Result<(), String> {
-    let label = tab_label(&tab_id);
-    let Some(webview) = app.get_webview(&label) else {
+    let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) else {
         return Err("Active browser tab is not loaded".to_string());
     };
     let user_json = serde_json::to_string(&username).map_err(|e| e.to_string())?;

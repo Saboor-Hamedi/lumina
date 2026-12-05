@@ -72,6 +72,15 @@
   margin-right: var(--island-gap, 6px);
 }
 
+/* Avoid double outer gap when Browser is docked outside Lumina on the same edge */
+.lumina-backdrop-stage:not(.is-active):has(> .lumina-browser-dock.side-left) .lumina-isolated-dock.side-left {
+  margin-left: 0;
+}
+
+.lumina-backdrop-stage:not(.is-active):has(> .lumina-browser-dock.side-right) .lumina-isolated-dock.side-right {
+  margin-right: 0;
+}
+
 [data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
   margin-left: 0;
 }

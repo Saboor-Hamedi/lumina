@@ -133,6 +133,11 @@ export const LuminaBrowserDock: React.FC = () => {
       if (!rect) return
 
       e.preventDefault()
+      try {
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      } catch {
+        // ignore if unsupported
+      }
       dragStartRef.current = {
         pointerX: e.clientX,
         startLeft: rect.left,
@@ -167,6 +172,7 @@ export const LuminaBrowserDock: React.FC = () => {
         width: info.width,
         height: Math.min(info.height, window.innerHeight - minTop)
       })
+      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
 
       setDragTargetSide(resolveDragTargetSlot(e.clientX, window.innerWidth))
     }
@@ -182,6 +188,7 @@ export const LuminaBrowserDock: React.FC = () => {
       }
       setIsDragging(false)
       setDragFloatRect(null)
+      requestAnimationFrame(() => window.dispatchEvent(new Event('lumina-browser-bounds-dirty')))
     }
 
     document.body.style.cursor = 'grabbing'
@@ -230,6 +237,7 @@ export const LuminaBrowserDock: React.FC = () => {
       latestRawWidth = rawNext
       const visualWidth = Math.round(Math.max(60, Math.min(maxW, rawNext)))
       setLiveWidth(visualWidth)
+      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
     }
 
     const onUp = () => {
@@ -320,9 +328,9 @@ export const LuminaBrowserDock: React.FC = () => {
                 </div>
               }
             >
-              {/* Hide native WebView while dragging or resizing so WebView2 never steals pointer events */}
+              {/* Keep native WebView live and rendering at 60fps during both drag and resize */}
               <LuminaBrowserTab
-                isSelected={!isDragging && !isResizing && !isKeyboardResizing}
+                isSelected={true}
                 onHeaderPointerDown={handleDragPointerDown}
                 onCloseDock={closeDock}
               />

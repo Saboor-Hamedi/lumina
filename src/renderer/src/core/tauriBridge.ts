@@ -484,6 +484,7 @@ export function initTauriBridge(): void {
         height: number
         viewportWidth?: number
         viewportHeight?: number
+        bottomRadius?: number
       },
       visible: boolean,
       zoom?: number
@@ -497,6 +498,7 @@ export function initTauriBridge(): void {
         height: number
         viewportWidth?: number
         viewportHeight?: number
+        bottomRadius?: number
       },
       visible: boolean,
       zoom?: number

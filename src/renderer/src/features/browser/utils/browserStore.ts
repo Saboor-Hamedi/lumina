@@ -110,7 +110,7 @@ let historyPersistTimer: ReturnType<typeof setTimeout> | null = null
 function persistBrowserConfig(
   state: Pick<
     BrowserStoreState,
-    'searchEngine' | 'zoomMode' | 'zoomFactor' | 'history' | 'savedAccounts'
+    'searchEngine' | 'zoomMode' | 'zoomFactor' | 'dockSide' | 'dockWidth' | 'history' | 'savedAccounts'
   >,
   immediate = false
 ): void {
@@ -122,6 +122,8 @@ function persistBrowserConfig(
           searchEngine: state.searchEngine,
           zoomMode: state.zoomMode,
           zoomFactor: state.zoomFactor,
+          dockSide: state.dockSide,
+          dockWidth: state.dockWidth,
           history: state.history.slice(0, MAX_HISTORY_ITEMS),
           savedAccounts: state.savedAccounts.slice(0, MAX_SAVED_ACCOUNTS)
         })
@@ -162,16 +164,29 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
   hydrated: false,
 
   openDock: () =>
-    set((state) => ({
-      isDockOpen: true,
-      dockWidth: resolveBalancedBrowserDockWidth(state.dockWidth)
-    })),
+    set((state) => {
+      const cfg = useSettingsStore.getState().settings?.browser
+      const savedSide: BrowserDockSide =
+        !state.hydrated &&
+        (cfg?.dockSide === 'left' || cfg?.dockSide === 'between' || cfg?.dockSide === 'right')
+          ? cfg.dockSide
+          : state.dockSide
+      const savedWidth =
+        !state.hydrated && typeof cfg?.dockWidth === 'number' && Number.isFinite(cfg.dockWidth)
+          ? cfg.dockWidth
+          : state.dockWidth
+      return {
+        isDockOpen: true,
+        dockSide: savedSide,
+        dockWidth: resolveBalancedBrowserDockWidth(savedWidth)
+      }
+    }),
 
   closeDock: () => {
+    // Hide (and put WebView2 into low-memory mode) instead of destroying the process,
+    // so reopening Lumina Browser is instant with zero cold-start freeze.
     const api = typeof window !== 'undefined' ? (window as any).api : null
-    if (api?.browserCloseAll) {
-      Promise.resolve(api.browserCloseAll()).catch(() => {})
-    } else if (api?.browserHideAll) {
+    if (api?.browserHideAll) {
       Promise.resolve(api.browserHideAll()).catch(() => {})
     }
     set({ isDockOpen: false, isKeyboardResizing: false })
@@ -185,13 +200,17 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
     }
   },
 
-  setDockSide: (side) => set({ dockSide: side }),
+  setDockSide: (side) => {
+    set({ dockSide: side })
+    persistBrowserConfig(get(), true)
+  },
 
   setDockWidth: (width) => {
     const clamped = Math.round(
       Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(resolveMaxBrowserDockWidth(), width))
     )
     set({ dockWidth: clamped })
+    persistBrowserConfig(get(), false)
   },
 
   setKeyboardResizing: (active) => {
@@ -234,6 +253,16 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
       set({ hydrated: true })
       return
     }
+    const nextSide: BrowserDockSide =
+      cfg.dockSide === 'left' || cfg.dockSide === 'between' || cfg.dockSide === 'right'
+        ? cfg.dockSide
+        : get().dockSide
+    const nextWidth =
+      typeof cfg.dockWidth === 'number' && Number.isFinite(cfg.dockWidth)
+        ? Math.round(
+            Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(resolveMaxBrowserDockWidth(), cfg.dockWidth))
+          )
+        : get().dockWidth
     set({
       searchEngine: cfg.searchEngine || get().searchEngine,
       zoomMode: cfg.zoomMode === 'manual' ? 'manual' : 'auto',
@@ -241,6 +270,8 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
         typeof cfg.zoomFactor === 'number' && Number.isFinite(cfg.zoomFactor)
           ? Math.max(0.5, Math.min(1.5, cfg.zoomFactor))
           : 0.88,
+      dockSide: nextSide,
+      dockWidth: nextWidth,
       history: Array.isArray(cfg.history) ? cfg.history.slice(0, MAX_HISTORY_ITEMS) : [],
       savedAccounts: Array.isArray(cfg.savedAccounts)
         ? cfg.savedAccounts.slice(0, MAX_SAVED_ACCOUNTS)

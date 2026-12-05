@@ -36,23 +36,16 @@
   overflow: hidden;
 }
 
-/* Classic UI (Modern UI OFF, Backdrop OFF): clean full-bleed architectural IDE frame */
-html:not([data-modern-ui='true']) .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
-  border: 1px solid var(--border-dim, var(--border-color));
-  border-radius: 0;
-  box-shadow: none;
-  margin: 0;
-}
-
-/* Modern UI ON (Backdrop OFF): exact Islands floating card (var(--island-radius, 10px)) */
-[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
+/* Without Backdrop, match `.lumina-isolated-dock` identically across Windows & macOS */
+.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
   border: 1px solid var(--border-color, var(--border-dim));
-  border-radius: var(--island-radius, 10px);
+  border-radius: 8px;
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.08),
     inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
 }
 
+/* When maximized without Backdrop, keep outer edges flush with the window */
 [data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
   border-radius: 0;
   border-top: none;
@@ -67,32 +60,13 @@ html:not([data-modern-ui='true']) .lumina-backdrop-stage:not(.is-active) .lumina
   border-left: none;
 }
 
-/* Dynamic flex order is applied inline via resolveSlotLayout (left / between / right) */
-[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
+/* Symmetric outer island gap on left/right edges when Backdrop is inactive (exact match to Lumina) */
+.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
   margin-left: var(--island-gap, 6px);
 }
 
-[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
+.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
   margin-right: var(--island-gap, 6px);
-}
-
-/* Bottom frame cap so rectangular native WebView never clips the bottom rounded corners */
-.lumina-browser-bottom-cap {
-  height: 0;
-  flex-shrink: 0;
-  background: var(--bg-surface, var(--bg-app));
-}
-
-[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-bottom-cap {
-  height: var(--island-radius, 10px);
-}
-
-.lumina-backdrop-stage.is-active .lumina-browser-bottom-cap {
-  height: var(--lumina-backdrop-radius, 14px);
-}
-
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-bottom-cap {
-  height: 0;
 }
 
 [data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {

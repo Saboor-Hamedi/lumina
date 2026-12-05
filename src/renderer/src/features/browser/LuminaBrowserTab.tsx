@@ -47,9 +47,37 @@ type BrowserPanelMode = 'none' | 'history' | 'accounts'
 const OVERLAY_SELECTOR =
   '.modal-overlay, [role="dialog"], [aria-modal="true"], .command-palette-overlay, .native-dropdown-menu, .settings-modal-overlay, .quick-switcher-overlay, .context-menu, .backdrop-popover, .image-lightbox-overlay'
 
-function hasBlockingOverlayInDom(): boolean {
+const BACKDROP_WRAPPER_SELECTOR =
+  '.command-palette-overlay, .modal-overlay, .settings-modal-overlay, .quick-switcher-overlay, .image-lightbox-overlay'
+
+const DIALOG_INNER_SELECTOR =
+  '.command-palette-container, [role="dialog"], [aria-modal="true"]'
+
+function rectsOverlap(a: DOMRect, b: DOMRect): boolean {
+  if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) return false
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+}
+
+function hasBlockingOverlayInDom(viewportEl: HTMLElement | null): boolean {
   if (typeof document === 'undefined') return false
-  return document.querySelector(OVERLAY_SELECTOR) !== null
+  const matches = document.querySelectorAll(OVERLAY_SELECTOR)
+  if (matches.length === 0) return false
+  const vpRect = viewportEl?.getBoundingClientRect()
+  if (!vpRect || vpRect.width < 10 || vpRect.height < 10) return true
+
+  for (let i = 0; i < matches.length; i++) {
+    const el = matches[i] as HTMLElement
+    // For full-screen backdrop overlays (like Command Palette), only hide the WebView
+    // when the actual dialog box overlaps the browser viewport — otherwise keep the
+    // webpage live without putting a blank layer over the browser.
+    const target = el.matches(BACKDROP_WRAPPER_SELECTOR)
+      ? ((el.querySelector(DIALOG_INNER_SELECTOR) || el.firstElementChild || el) as HTMLElement)
+      : el
+    if (rectsOverlap(target.getBoundingClientRect(), vpRect)) {
+      return true
+    }
+  }
+  return false
 }
 
 function getNativeBrowserApi() {
@@ -67,6 +95,7 @@ function getNativeBrowserApi() {
         height: number
         viewportWidth?: number
         viewportHeight?: number
+        bottomRadius?: number
       },
       visible: boolean,
       zoom?: number
@@ -80,6 +109,7 @@ function getNativeBrowserApi() {
         height: number
         viewportWidth?: number
         viewportHeight?: number
+        bottomRadius?: number
       },
       visible: boolean,
       zoom?: number
@@ -285,7 +315,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     }
     let rafId = 0
     const check = () => {
-      const next = hasBlockingOverlayInDom()
+      const next = hasBlockingOverlayInDom(viewportRef.current)
       setOverlayOpen((prev) => (prev === next ? prev : next))
     }
     const scheduleCheck = () => {
@@ -297,7 +327,8 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     }
     check()
     const observer = new MutationObserver(scheduleCheck)
-    observer.observe(document.body, { childList: true, subtree: true })
+    // Observe direct portal children on document.body only (zero subtree scanning overhead)
+    observer.observe(document.body, { childList: true, subtree: false })
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       observer.disconnect()
@@ -311,11 +342,24 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     if (rect.width < 20 || rect.height < 20) return null
     const maxW = typeof window !== 'undefined' ? window.innerWidth : rect.right
     const maxH = typeof window !== 'undefined' ? window.innerHeight : rect.bottom
-    const x = Math.max(0, Math.round(rect.left))
-    const y = Math.max(0, Math.round(rect.top))
-    const width = Math.max(20, Math.min(Math.round(rect.width), maxW - x))
-    const height = Math.max(20, Math.min(Math.round(rect.height), maxH - y))
-    return { x, y, width, height, viewportWidth: maxW, viewportHeight: maxH }
+    // Use ceil(left/top) and floor(right/bottom) so the native WebView sits strictly inside
+    // the dock's 1px border and never pokes out on the right edge.
+    const x = Math.max(0, Math.ceil(rect.left))
+    const y = Math.max(0, Math.ceil(rect.top))
+    const right = Math.floor(Math.min(rect.right, maxW))
+    const bottom = Math.floor(Math.min(rect.bottom, maxH))
+    const width = Math.max(20, right - x)
+    const height = Math.max(20, bottom - y)
+
+    let bottomRadius = 0
+    const dockEl = el.closest('.lumina-browser-dock')
+    if (dockEl && typeof window !== 'undefined') {
+      const parsed = parseFloat(window.getComputedStyle(dockEl).borderBottomLeftRadius || '0')
+      if (Number.isFinite(parsed) && parsed > 0) {
+        bottomRadius = Math.max(0, parsed - 1)
+      }
+    }
+    return { x, y, width, height, viewportWidth: maxW, viewportHeight: maxH, bottomRadius }
   }, [])
 
   const shouldShowWebview = Boolean(
@@ -330,7 +374,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
       if (!bounds) return
       const nextZoom = computeResponsiveBrowserZoom(bounds.width, zoomMode, zoomFactor)
       setEffectiveZoom((prev) => (Math.abs(prev - nextZoom) < 0.005 ? prev : nextZoom))
-      const key = `${tabId}:${bounds.x},${bounds.y},${bounds.width},${bounds.height},${bounds.viewportWidth},${bounds.viewportHeight}@${nextZoom}`
+      const key = `${tabId}:${bounds.x},${bounds.y},${bounds.width},${bounds.height},${bounds.viewportWidth},${bounds.viewportHeight},${bounds.bottomRadius}@${nextZoom}`
       if (!force && lastBoundsKeyRef.current === key) return
       lastBoundsKeyRef.current = key
       api.browserSetBounds(tabId, bounds, true, nextZoom).catch(() => {})
@@ -361,7 +405,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
 
     const nextZoom = computeResponsiveBrowserZoom(bounds.width, zoomMode, zoomFactor)
     setEffectiveZoom((prev) => (Math.abs(prev - nextZoom) < 0.005 ? prev : nextZoom))
-    const boundsKey = `${activeTabCurrentId}:${bounds.x},${bounds.y},${bounds.width},${bounds.height},${bounds.viewportWidth},${bounds.viewportHeight}@${nextZoom}`
+    const boundsKey = `${activeTabCurrentId}:${bounds.x},${bounds.y},${bounds.width},${bounds.height},${bounds.viewportWidth},${bounds.viewportHeight},${bounds.bottomRadius}@${nextZoom}`
     // If this URL change came from an in-page WebView navigation and bounds/zoom are unchanged, skip IPC.
     if (
       nativeUrlByTabRef.current[activeTabCurrentId] === activeTabCurrentUrl &&
@@ -387,44 +431,57 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shouldShowWebview, activeTabCurrentId, activeTabCurrentUrl, measureViewportBounds])
 
-  // Track viewport geometry changes ONLY while the embedded WebView is visible
+  // Track viewport geometry changes ONLY while the embedded WebView is visible,
+  // throttled to ~30fps with a trailing snap so IPC never floods the Win32 UI thread.
   useEffect(() => {
     if (!nativeApi || !shouldShowWebview || !activeTabCurrentId) return
     const el = viewportRef.current
     if (!el) return
 
     let rafId = 0
+    let trailingTimer: ReturnType<typeof setTimeout> | null = null
+    let lastSentTs = 0
+    const THROTTLE_MS = 32
+
+    const flush = () => {
+      rafId = 0
+      lastSentTs = performance.now()
+      sendBoundsIfChanged(activeTabCurrentId, false)
+    }
+
     const scheduleSync = () => {
-      if (rafId) cancelAnimationFrame(rafId)
-      rafId = requestAnimationFrame(() => {
-        rafId = 0
-        sendBoundsIfChanged(activeTabCurrentId, false)
-      })
+      const now = performance.now()
+      if (now - lastSentTs >= THROTTLE_MS) {
+        if (trailingTimer) {
+          clearTimeout(trailingTimer)
+          trailingTimer = null
+        }
+        if (!rafId) {
+          rafId = requestAnimationFrame(flush)
+        }
+      } else if (!trailingTimer) {
+        trailingTimer = setTimeout(() => {
+          trailingTimer = null
+          if (!rafId) {
+            rafId = requestAnimationFrame(flush)
+          }
+        }, THROTTLE_MS - (now - lastSentTs))
+      }
     }
 
     const ro = new ResizeObserver(scheduleSync)
     ro.observe(el)
-    if (document.documentElement) ro.observe(document.documentElement)
-    const dock = el.closest('.lumina-browser-dock')
-    if (dock) ro.observe(dock)
-    const stage = document.querySelector('.lumina-backdrop-stage')
-    if (stage) ro.observe(stage)
-    const pane = el.closest('.workspace-pane')
-    if (pane) ro.observe(pane)
-    const shell = document.querySelector('.app-shell')
-    if (shell) ro.observe(shell)
 
-    stage?.addEventListener('transitionend', scheduleSync)
-    shell?.addEventListener('transitionend', scheduleSync)
     window.addEventListener('resize', scheduleSync)
     window.addEventListener('focus', scheduleSync)
+    window.addEventListener('lumina-browser-bounds-dirty', scheduleSync)
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
+      if (trailingTimer) clearTimeout(trailingTimer)
       ro.disconnect()
-      stage?.removeEventListener('transitionend', scheduleSync)
-      shell?.removeEventListener('transitionend', scheduleSync)
       window.removeEventListener('resize', scheduleSync)
       window.removeEventListener('focus', scheduleSync)
+      window.removeEventListener('lumina-browser-bounds-dirty', scheduleSync)
     }
   }, [activeTabCurrentId, nativeApi, sendBoundsIfChanged, shouldShowWebview])
 
@@ -631,91 +688,97 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
         role="tablist"
         aria-label="Lumina Browser Tabs"
         onPointerDown={onHeaderPointerDown}
-        title={onHeaderPointerDown ? 'Drag to move browser to left or right side' : undefined}
+        title={onHeaderPointerDown ? 'Drag to move browser to left, between, or right' : undefined}
       >
-        {tabs.map((tab) => {
-          const isActive = tab.id === activeTab?.id
-          const favicon = getFaviconUrl(tab.url)
-          return (
-            <div
-              key={tab.id}
-              role="tab"
-              aria-selected={isActive}
-              className={`lumina-browser-tab${isActive ? ' is-active' : ''}${tab.isSuspended ? ' is-suspended' : ''}`}
-              title={
-                tab.url
-                  ? `${tab.title}${tab.isSuspended ? ' (Sleeping — click to wake)' : ''} — ${tab.url}`
-                  : 'New Tab'
-              }
-              onClick={() => {
-                setActivePanel('none')
-                setActiveTab(tab.id)
-              }}
-              onMouseDown={(e) => {
-                if (e.button === 1) {
-                  e.preventDefault()
-                  closeTab(tab.id)
+        <div className="lumina-browser-tabs-scroll">
+          {tabs.map((tab) => {
+            const isActive = tab.id === activeTab?.id
+            const favicon = getFaviconUrl(tab.url)
+            return (
+              <div
+                key={tab.id}
+                role="tab"
+                aria-selected={isActive}
+                className={`lumina-browser-tab${isActive ? ' is-active' : ''}${tab.isSuspended ? ' is-suspended' : ''}`}
+                title={
+                  tab.url
+                    ? `${tab.title}${tab.isSuspended ? ' (Sleeping — click to wake)' : ''} — ${tab.url}`
+                    : 'New Tab'
                 }
-              }}
-            >
-              {favicon ? (
-                <img
-                  src={favicon}
-                  alt=""
-                  className="lumina-browser-tab-favicon"
-                  onError={(e) => {
-                    ;(e.currentTarget as HTMLImageElement).style.display = 'none'
-                  }}
-                />
-              ) : (
-                <Globe size={12} className="lumina-browser-tab-icon" />
-              )}
-              <span className="lumina-browser-tab-title">
-                {tab.title || extractDisplayHost(tab.url)}
-              </span>
-              <button
-                type="button"
-                className="lumina-browser-tab-close"
-                aria-label={`Close ${tab.title || 'tab'}`}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  closeTab(tab.id)
+                onClick={() => {
+                  setActivePanel('none')
+                  setActiveTab(tab.id)
+                }}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault()
+                    closeTab(tab.id)
+                  }
                 }}
               >
-                <X size={11} />
-              </button>
-            </div>
-          )
-        })}
+                {favicon ? (
+                  <img
+                    src={favicon}
+                    alt=""
+                    className="lumina-browser-tab-favicon"
+                    onError={(e) => {
+                      ;(e.currentTarget as HTMLImageElement).style.display = 'none'
+                    }}
+                  />
+                ) : (
+                  <Globe size={12} className="lumina-browser-tab-icon" />
+                )}
+                <span className="lumina-browser-tab-title">
+                  {tab.title || extractDisplayHost(tab.url)}
+                </span>
+                <button
+                  type="button"
+                  className="lumina-browser-tab-close"
+                  aria-label={`Close ${tab.title || 'tab'}`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    closeTab(tab.id)
+                  }}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
 
-        <button
-          type="button"
-          className="lumina-browser-new-tab-btn"
-          title="New browser tab (Ctrl+T)"
-          aria-label="New browser tab"
-          onClick={() => {
-            setActivePanel('none')
-            createBlankTab()
-          }}
-        >
-          <Plus size={14} />
-        </button>
-
-        {onCloseDock && (
+        <div className="lumina-browser-tabbar-actions">
           <button
             type="button"
-            className="lumina-browser-dock-close-btn"
-            title="Close Lumina Browser"
-            aria-label="Close Lumina Browser"
+            className="lumina-browser-new-tab-btn"
+            title="New browser tab (Ctrl+T)"
+            aria-label="New browser tab"
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation()
-              onCloseDock()
+            onClick={() => {
+              setActivePanel('none')
+              createBlankTab()
             }}
           >
-            <X size={13} />
+            <Plus size={14} />
           </button>
-        )}
+
+          {onCloseDock && (
+            <button
+              type="button"
+              className="lumina-browser-dock-close-btn"
+              title="Close Lumina Browser"
+              aria-label="Close Lumina Browser"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                onCloseDock()
+              }}
+            >
+              <X size={13} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Navigation controls & Omnibox */}
@@ -1139,7 +1202,6 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
           />
         ) : null}
       </div>
-      <div className="lumina-browser-bottom-cap" aria-hidden="true" />
     </div>
   )
 }

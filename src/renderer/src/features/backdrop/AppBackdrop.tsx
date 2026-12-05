@@ -53,7 +53,25 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
     }
     document.addEventListener('pointerdown', handleInteraction, true)
     document.addEventListener('focusin', handleInteraction, true)
+
+    let disposed = false
+    let unlistenBrowserFocus: (() => void) | null = null
+    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+      import('@tauri-apps/api/event')
+        .then(async ({ listen }) => {
+          if (disposed) return
+          const un = await listen('lumina-browser:focus', () => {
+            setActiveSurface('browser')
+          })
+          if (disposed) un()
+          else unlistenBrowserFocus = un
+        })
+        .catch(() => {})
+    }
+
     return () => {
+      disposed = true
+      unlistenBrowserFocus?.()
       document.removeEventListener('pointerdown', handleInteraction, true)
       document.removeEventListener('focusin', handleInteraction, true)
     }

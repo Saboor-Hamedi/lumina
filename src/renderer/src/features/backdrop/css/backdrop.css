@@ -91,7 +91,7 @@
   border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 50%, var(--border-dim)) !important;
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent-color, var(--text-accent)) 28%, transparent),
-    0 8px 26px rgba(0, 0, 0, 0.16);
+    0 8px 26px rgba(0, 0, 0, 0.16) !important;
 }
 
 /* ============================================================================

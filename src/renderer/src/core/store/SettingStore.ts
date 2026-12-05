@@ -107,6 +107,8 @@ export interface Settings {
     searchEngine?: 'google' | 'duckduckgo' | 'bing' | 'perplexity'
     zoomMode?: 'auto' | 'manual'
     zoomFactor?: number
+    dockSide?: 'left' | 'between' | 'right'
+    dockWidth?: number
     history?: Array<{
       url: string
       title: string
