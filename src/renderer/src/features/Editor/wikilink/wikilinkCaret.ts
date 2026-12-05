@@ -50,23 +50,30 @@ export const wikilinkCaretFix = EditorView.domEventHandlers({
 
     if (!wikilink && parentLine) {
       const clickX = e.clientX
+      const clickY = e.clientY
       const linksOnLine = Array.from(
         parentLine.querySelectorAll(
           '.cm-atomic-wiki-link, .cm-atomic-wikilink-wrap, .cm-atomic-wiki-link-hidden-syntax'
         )
       )
       if (linksOnLine.length > 0) {
-        wikilink = linksOnLine.reduce<Element | null>((closest, el) => {
+        let bestDist = Infinity
+        for (const el of linksOnLine) {
           const rect = el.getBoundingClientRect()
-          const distToClosest = closest
-            ? Math.min(
-                Math.abs(clickX - closest.getBoundingClientRect().left),
-                Math.abs(clickX - closest.getBoundingClientRect().right)
-              )
-            : Infinity
-          const distToEl = Math.min(Math.abs(clickX - rect.left), Math.abs(clickX - rect.right))
-          return distToEl < distToClosest ? el : closest
-        }, null)
+          if (typeof clickY === 'number' && (clickY < rect.top - 2 || clickY > rect.bottom + 2)) {
+            continue
+          }
+          const dist =
+            clickX >= rect.left && clickX <= rect.right
+              ? 0
+              : Math.min(Math.abs(clickX - rect.left), Math.abs(clickX - rect.right))
+          // Only snap when clicking right next to the wikilink's hidden syntax (<= 6px);
+          // do NOT hijack clicks or drag-selections further away at the end of the line.
+          if (dist <= 6 && dist < bestDist) {
+            bestDist = dist
+            wikilink = el
+          }
+        }
       }
     }
 
@@ -140,15 +147,53 @@ export const wikilinkCaretFix = EditorView.domEventHandlers({
 
     if (targetLink) {
       const targetPos = isRightHalf ? targetLink.to : targetLink.from
+      const anchor =
+        e.shiftKey && view.state?.selection?.main ? view.state.selection.main.anchor : targetPos
 
       e.preventDefault()
       e.stopPropagation()
 
       view.focus()
       safeDispatch(view, {
-        selection: { anchor: targetPos, head: targetPos },
+        selection: { anchor, head: targetPos },
         userEvent: 'select'
       })
+
+      // Preserve drag-selection if the user holds the mouse button and drags away from the wikilink
+      if (
+        typeof window !== 'undefined' &&
+        typeof window.addEventListener === 'function' &&
+        typeof view.posAtCoords === 'function'
+      ) {
+        const cleanup = () => {
+          window.removeEventListener('mousemove', onMouseMove)
+          window.removeEventListener('mouseup', cleanup)
+          window.removeEventListener('blur', cleanup)
+        }
+        const onMouseMove = (moveEvent: MouseEvent) => {
+          if ((moveEvent.buttons & 1) === 0 || (view as EditorViewWithDestroyed).isDestroyed) {
+            cleanup()
+            return
+          }
+          try {
+            const head = view.posAtCoords({ x: moveEvent.clientX, y: moveEvent.clientY }, false)
+            if (typeof head !== 'number') return
+            const current = view.state.selection?.main
+            if (!current || current.anchor !== anchor || current.head !== head) {
+              safeDispatch(view, {
+                selection: { anchor, head },
+                scrollIntoView: true,
+                userEvent: 'select.pointer'
+              })
+            }
+          } catch {
+            cleanup()
+          }
+        }
+        window.addEventListener('mousemove', onMouseMove)
+        window.addEventListener('mouseup', cleanup, { once: true })
+        window.addEventListener('blur', cleanup, { once: true })
+      }
       return true
     }
 

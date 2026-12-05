@@ -13,6 +13,45 @@ import type { Extension } from '@codemirror/state'
  * Ensures clicks in the empty trailing space of a line clamp to line.to rather than jumping to next line.
  * =========================================================================================
  */
+/**
+ * Continues pointer drag-selection smoothly when a mousedown handler intercepts
+ * and clamps the initial caret anchor (e.g., clicking in trailing space at the end of a line).
+ */
+function startPointerDragSelection(view: EditorView, anchor: number): void {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
+
+  const cleanup = () => {
+    window.removeEventListener('mousemove', onMouseMove)
+    window.removeEventListener('mouseup', cleanup)
+    window.removeEventListener('blur', cleanup)
+  }
+
+  const onMouseMove = (moveEvent: MouseEvent) => {
+    if ((moveEvent.buttons & 1) === 0 || (view as EditorView & { isDestroyed?: boolean }).isDestroyed) {
+      cleanup()
+      return
+    }
+    try {
+      const head = view.posAtCoords({ x: moveEvent.clientX, y: moveEvent.clientY }, false)
+      if (typeof head !== 'number') return
+      const current = view.state.selection.main
+      if (current.anchor !== anchor || current.head !== head) {
+        view.dispatch({
+          selection: { anchor, head },
+          scrollIntoView: true,
+          userEvent: 'select.pointer'
+        })
+      }
+    } catch {
+      cleanup()
+    }
+  }
+
+  window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('mouseup', cleanup, { once: true })
+  window.addEventListener('blur', cleanup, { once: true })
+}
+
 export const emptyLineSelectionFix: Extension = EditorView.domEventHandlers({
   mousedown(e: MouseEvent, view: EditorView) {
     if (e.button !== 0) return false
@@ -58,14 +97,16 @@ export const emptyLineSelectionFix: Extension = EditorView.domEventHandlers({
       const line = view.state.doc.lineAt(domPos)
 
       // If clicked inside this line element but the coordinates resolved past line.to
-      // (into the next line/paragraph), clamp the cursor to line.to so it stays at the end of this sentence.
+      // (into the next line/paragraph), clamp the cursor to line.to AND preserve drag-selection!
       if (pos > line.to) {
+        const anchor = e.shiftKey ? view.state.selection.main.anchor : line.to
         e.preventDefault()
         view.focus()
         view.dispatch({
-          selection: { anchor: line.to, head: line.to },
-          userEvent: 'select'
+          selection: { anchor, head: line.to },
+          userEvent: 'select.pointer'
         })
+        startPointerDragSelection(view, anchor)
         return true
       }
     } catch {
