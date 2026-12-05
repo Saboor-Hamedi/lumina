@@ -153,6 +153,10 @@ pub fn run() {
             }
             commands::start_workspace_watcher(app.handle().clone());
             commands::start_live_voice_hotkey(app.handle().clone());
+            std::thread::spawn(|| {
+                let ws = commands::resolve_workspace_path();
+                mcp::server::sync_connected_host_apps_workspace(&ws);
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

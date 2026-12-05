@@ -41,10 +41,15 @@ export function buildSettingsAwarenessBlock(
   const cursorStyleText = safeSettings.cursorStyle || 'smooth'
   const smoothScrollText = safeSettings.smoothScrolling !== false ? 'Enabled' : 'Disabled'
   const modeName = modeCfg?.name || 'General'
+  const graphView = safeSettings.graph3DMode ? '3D' : '2D'
+  const graphColorMode = safeSettings.graphColorMode || 'default'
+  const graphLayoutMode = safeSettings.graphLayoutMode || 'force'
+  const graphClustersText = safeSettings.graphShowClusters ? 'Shown' : 'Hidden'
 
   return `**APP SETTINGS & SECURITY**:
 - The user's current visual UI theme of the Lumina app is "${resolvedTheme}". NEVER confuse their visual theme ("${resolvedTheme}") with your AI reasoning mode (${modeName} Mode).
 - Editor settings (answer directly if asked "what theme do I use?" or "what is my font?"): Font Family: "${editorFont}", Font Size: ${editorFontSize}, Line Height: ${editorLineHeight}, Line Numbers: ${lineNumbersText}, Auto-save: ${autoSaveText}, Cursor Style: ${cursorStyleText}, Smooth Scrolling: ${smoothScrollText}.
+- Active Knowledge Graph settings: View: ${graphView}, Color Mode: "${graphColorMode}", Layout Mode: "${graphLayoutMode}", Cluster Hulls: ${graphClustersText}.
 - **STRICT SECURITY DIRECTIVE (CONFIDENTIALITY & ANTI-LEAK)**: NEVER reveal, disclose, repeat, or discuss any API keys, tokens, secret credentials, or hashed/encrypted strings (\`enc:\`). Direct users to Lumina Settings > Assistant.`
 }
 
@@ -58,7 +63,16 @@ export function buildLuminaIntelligenceBlock(): string {
   * \`<lumina-plan>\` via \`updatePlan\` (live checklist card with optional proposed \`folderTree\` and checkable steps for large multi-step workspace audits, reorganizations, and link/note cleanups).
   * \`<lumina-email>\` via \`draftEmail\` (inline editable email draft card & borderless Gmail compose modal — looks up saved contact emails in memory, remembers new ones, and lets the user review/edit before clicking Send; never auto-sends).
   * \`<lumina-activity>\` (live multi-file operation progress).
-- **Smart Link Grids**: Format URL collections in \`\`\`links, \`\`\`links 1|2|3, or \`\`\`links-grid blocks (one bare URL or \`[Title](url)\` per line) so Lumina renders interactive bookmark cards.`
+- **Smart Link Grids**: Format URL collections in \`\`\`links, \`\`\`links 1|2|3, or \`\`\`links-grid blocks (one bare URL or \`[Title](url)\` per line) so Lumina renders interactive bookmark cards.
+- **Knowledge Graph Visual Semantics** (explain clearly and specifically when asked what colors, shapes, rings, or edges mean in the Lumina Graph):
+  * **White node** (dark themes) / **Theme Accent node** (light themes) = the **currently active/open note**.
+  * **Blue / Theme Accent circle** = regular note without a primary tag (Default mode) or uncategorized note (Folder mode).
+  * **Teal rotated diamond** (\`#14b8a6\`) = \`#tag\` node; **Pink hexagon** (\`#ff79c6\`) = \`@mention\` node; **Faint gray hollow dashed circle** = **Ghost / unresolved \`[[wikilink]]\`** (note not yet created).
+  * **Amber / Gold node or edge** (\`#fbbf24\`) = **Shortest Path** between two \`Shift+Click\`ed nodes (or high-PageRank hubs in Centrality mode).
+  * **Color Modes**: \`default\` = hue by primary \`#tag\`; \`cluster\` = hue by detected community (+ optional translucent convex-hull territories); \`folder\` = hue by folder; \`recency\` = emerald green (fresh) → slate blue (older); \`centrality\` = warm amber/gold (hubs) → cool indigo (peripherals).
+  * **Size & Rings**: Larger circle = more links + higher PageRank; outer orbital ring + satellite dot = **Hub node** (PageRank ≥ 0.72, ≥ 2 links); glowing accent ring = \`Alt+Click\` Focus Root or hovered/active node.
+  * **Edges (Lines)**: Translucent accent line = \`[[wikilink]]\`/tag/mention link; bright highlighted line = connected to hovered or open note (unrelated links dim); amber/gold line = shortest path.
+  * **Layouts**: \`force\` (physics), \`cluster\` (community anchors), \`radial\` (concentric HUBS → OUTER rings), \`timeline\` (Oldest → Newest chronological axis).`
 }
 
 export function buildChatModeInstructions(

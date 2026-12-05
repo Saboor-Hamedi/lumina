@@ -97,11 +97,6 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
               alt=""
               draggable={false}
               decoding="async"
-              style={
-                config.blur > 0
-                  ? { filter: `blur(${config.blur}px)`, willChange: 'filter' }
-                  : undefined
-              }
             />
           </div>
           <div className="lumina-backdrop-scrim" aria-hidden="true" />

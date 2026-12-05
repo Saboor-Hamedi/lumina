@@ -6,22 +6,54 @@
 
 .lumina-fold-chevron {
   position: absolute;
-  left: -24px;
-  top: 0;
-  bottom: 0;
+  left: -22px;
+  top: 0.8em;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
+  width: 18px;
+  height: 18px;
   cursor: pointer;
   color: var(--text-muted);
   opacity: 0;
-  border-radius: 2px;
+  border-radius: 4px;
   transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+/* Align chevron dead-center on the first visual line of each heading level
+   (accounting for heading padding-top and line-height) */
+.cm-line.cm-atomic-h1 .lumina-fold-chevron,
+.cm-line:has(.cm-heading1) .lumina-fold-chevron {
+  top: calc(10px + 0.64em);
+}
+
+.cm-line.cm-atomic-h2 .lumina-fold-chevron,
+.cm-line:has(.cm-heading2) .lumina-fold-chevron {
+  top: calc(12px + 0.67em);
+}
+
+.cm-line.cm-atomic-h3 .lumina-fold-chevron,
+.cm-line:has(.cm-heading3) .lumina-fold-chevron {
+  top: calc(8px + 0.69em);
+}
+
+.cm-line.cm-atomic-h4 .lumina-fold-chevron,
+.cm-line:has(.cm-heading4) .lumina-fold-chevron {
+  top: 0.725em;
+}
+
+.cm-line.cm-atomic-h5 .lumina-fold-chevron,
+.cm-line.cm-atomic-h6 .lumina-fold-chevron,
+.cm-line:has(.cm-heading5) .lumina-fold-chevron,
+.cm-line:has(.cm-heading6) .lumina-fold-chevron {
+  top: 0.75em;
 }
 
 /* Icon rotation based on fold state */
 .lumina-fold-chevron svg {
+  width: 13px;
+  height: 13px;
   transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -41,7 +73,7 @@
 
 .lumina-fold-chevron:hover {
   color: var(--text-accent);
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
 }
 
 /* Sleek, minimal fold placeholder with NO background and NO border */

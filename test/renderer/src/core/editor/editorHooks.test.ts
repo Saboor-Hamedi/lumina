@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
+import { EditorState as CmEditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import {
   handleCodeFenceEnter,
   handleListEnter,
@@ -32,6 +34,84 @@ describe('core/editor hooks and helpers', () => {
       expect(getReplacedBlock(null, 0)).toBeNull()
       expect(getReplacedBlock(undefined, 10)).toBeNull()
       expect(getReplacedBlock({} as any, -1)).toBeNull()
+    })
+
+    it('steps up line-by-line instead of jumping to top (pos 0) when moving up from the end', () => {
+      const parent = document.createElement('div')
+      document.body.appendChild(parent)
+      const doc = [
+        '# Top Heading',
+        'Intro paragraph',
+        'Section two',
+        'Middle line',
+        'Last line at bottom'
+      ].join('\n')
+
+      const view = new EditorView({
+        parent,
+        state: CmEditorState.create({
+          doc,
+          selection: { anchor: doc.length }
+        })
+      })
+
+      // Even if CM6 moveVertically fails in jsdom / near block widgets, ArrowUp must step
+      // to line 4 ("Middle line"), NEVER jump to pos 0 ("# Top Heading").
+      const moved = handleArrowUp(view)
+      expect(moved).toBe(true)
+      const landedLine = view.state.doc.lineAt(view.state.selection.main.head)
+      expect(landedLine.number).toBe(4)
+      expect(landedLine.text).toBe('Middle line')
+
+      // Pressing ArrowUp again steps to line 3 ("Section two"), line by line
+      handleArrowUp(view)
+      expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(3)
+
+      view.destroy()
+      parent.remove()
+    })
+
+    it('steps cleanly above a replaced block widget (navlink card) without jumping to top', () => {
+      const parent = document.createElement('div')
+      document.body.appendChild(parent)
+      const doc = [
+        '# Top Heading',
+        'Above navlinks',
+        'https://example.com/one',
+        'https://example.com/two',
+        'Bottom text'
+      ].join('\n')
+
+      const view = new EditorView({
+        parent,
+        state: CmEditorState.create({
+          doc,
+          selection: { anchor: doc.length }
+        })
+      })
+
+      const line3 = view.state.doc.line(3)
+      const line4 = view.state.doc.line(4)
+      // Simulate lines 3 and 4 being replaced by block link widgets
+      vi.spyOn(view, 'lineBlockAt').mockImplementation((pos: number) => {
+        if (pos >= line3.from && pos <= line3.to) {
+          return { from: line3.from, to: line3.to, widget: {} } as any
+        }
+        if (pos >= line4.from && pos <= line4.to) {
+          return { from: line4.from, to: line4.to, widget: {} } as any
+        }
+        const ln = view.state.doc.lineAt(pos)
+        return { from: ln.from, to: ln.to, widget: null } as any
+      })
+
+      handleArrowUp(view)
+      const landedLine = view.state.doc.lineAt(view.state.selection.main.head)
+      // Must land cleanly on line 2 ("Above navlinks"), NOT line 1 ("# Top Heading" / pos 0)
+      expect(landedLine.number).toBe(2)
+      expect(landedLine.text).toBe('Above navlinks')
+
+      view.destroy()
+      parent.remove()
     })
   })
 

@@ -358,9 +358,10 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
 
   // Release Three.js WebGL context ONLY on true unmount (never when graphData filters change!)
   useEffect(() => {
+    const mountedFg = internalRef.current
     return () => {
       try {
-        const fg = internalRef.current
+        const fg = internalRef.current || mountedFg
         const renderer = fg?.renderer?.()
         if (renderer) {
           renderer.dispose?.()

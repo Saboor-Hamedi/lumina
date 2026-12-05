@@ -180,7 +180,7 @@ fn read_ebml_vint(buf: &[u8], pos: usize) -> Option<(u64, usize, bool)> {
     if len > 8 || pos + len > buf.len() {
         return None;
     }
-    let mask = 0xFFu8 >> len;
+    let mask = 0xFFu8.checked_shr(len as u32).unwrap_or(0);
     let mut val = (first & mask) as u64;
     for i in 1..len {
         val = (val << 8) | (buf[pos + i] as u64);

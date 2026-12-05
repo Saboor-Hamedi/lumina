@@ -9,7 +9,9 @@ import {
   HelpCircle
 } from 'lucide-react'
 import Toggle from '../../components/toggle'
+import { Tooltip } from '../../ui/Tooltip'
 import { useMcpStore } from './mcpStore'
+import type { McpHostAppStatus } from './types'
 import './css/mcp.css'
 
 const ClaudeIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
@@ -56,6 +58,51 @@ function renderHostAppIcon(appId: string) {
     default:
       return <Plug size={15} />
   }
+}
+
+function renderHostAppTooltip(app: McpHostAppStatus, readOnly: boolean) {
+  const detailsByApp: Record<string, { summary: string; tip: string }> = {
+    claude: {
+      summary:
+        'Syncs Claude Desktop (Chat) and Claude Code (~/.claude.json) so Claude can read, search, and explore your active Lumina workspace.',
+      tip: 'Restart Claude Desktop or open a new chat after connecting. Workspace switches sync live.'
+    },
+    antigravity: {
+      summary:
+        'Registers Lumina in Antigravity MCP config so agents can search notes, inspect tags, and traverse your Knowledge Graph.',
+      tip: 'Start a new Antigravity session after connecting. Workspace switches sync automatically.'
+    },
+    codex: {
+      summary:
+        'Adds [mcp_servers.lumina] to Codex config.toml so Codex CLI and Codex App can query your Lumina workspace directly.',
+      tip: 'Restart Codex or open a new thread after connecting. Workspace switches sync live.'
+    }
+  }
+
+  const info = detailsByApp[app.id] || {
+    summary: `Connects ${app.name} to your active Lumina workspace over local MCP.`,
+    tip: 'Restart the app after connecting.'
+  }
+
+  const statusText = app.connected ? 'Connected' : app.detected ? 'Detected' : 'Not detected'
+  const statusClass = app.connected ? 'is-connected' : app.detected ? 'is-detected' : ''
+
+  return (
+    <div className="mcp-info-tooltip">
+      <div className="mcp-info-tooltip-head">
+        <strong>{app.name} MCP</strong>
+        <span className={`mcp-info-tooltip-status ${statusClass}`}>{statusText}</span>
+      </div>
+      <p className="mcp-info-tooltip-desc">{info.summary}</p>
+      <div className="mcp-info-tooltip-meta">
+        <span>Access: {readOnly ? 'Read-Only' : 'Read & Write'}</span>
+        <span>•</span>
+        <span>Click icon to open config</span>
+      </div>
+      <code className="mcp-info-tooltip-path">{app.configPath}</code>
+      <p className="mcp-info-tooltip-tip">{info.tip}</p>
+    </div>
+  )
 }
 
 const McpSettingsPanelInner: React.FC = () => {
@@ -150,15 +197,21 @@ const McpSettingsPanelInner: React.FC = () => {
                   </div>
                 </div>
                 <div className="mcp-host-actions">
-                  <button
-                    type="button"
-                    className="mcp-help-btn"
-                    onClick={() => void handleOpenAppDir(app.id)}
-                    title={`Open config folder (${app.configPath})`}
-                    aria-label={`Open ${app.name} config folder`}
+                  <Tooltip
+                    position="left"
+                    maxWidth={290}
+                    delay={120}
+                    text={() => renderHostAppTooltip(app, config.localServer.readOnly)}
                   >
-                    <HelpCircle size={13} />
-                  </button>
+                    <button
+                      type="button"
+                      className="mcp-help-btn"
+                      onClick={() => void handleOpenAppDir(app.id)}
+                      aria-label={`Open ${app.name} config folder`}
+                    >
+                      <HelpCircle size={13} />
+                    </button>
+                  </Tooltip>
                   <button
                     type="button"
                     className={`btn mcp-connect-btn ${app.connected ? 'btn-secondary connected' : 'btn-primary'}`}

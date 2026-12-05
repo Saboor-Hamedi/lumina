@@ -37,6 +37,7 @@ const safeDispatch = (
 
 export const wikilinkCaretFix = EditorView.domEventHandlers({
   mousedown(e: MouseEvent, view: EditorView) {
+    if ((typeof e.button === 'number' && e.button !== 0) || (typeof e.detail === 'number' && e.detail > 1)) return false
     const target = e.target as Element | null
     if (!target || typeof target.closest !== 'function' || target.closest('.cm-atomic-table')) return false
 

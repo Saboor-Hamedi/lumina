@@ -62,16 +62,17 @@ describe('Graph3D WebGL resource cleanup', () => {
     } as any)
   })
 
-  it('keeps the live WebGL context untouched while the graph is mounted', () => {
-    render(<Graph3D graphData={{ nodes: [], links: [] }} />)
+  it('keeps the live WebGL context untouched while mounted and across graphData rerenders', () => {
+    const { rerender } = render(<Graph3D graphData={{ nodes: [], links: [] }} />)
+    rerender(<Graph3D graphData={{ nodes: [{ id: 'a' }], links: [] }} />)
     expect(mocks.dispose).not.toHaveBeenCalled()
     expect(mocks.forceContextLoss).not.toHaveBeenCalled()
   })
 
-  it('disposes the renderer and force-releases the GPU context when the graph effect is torn down', () => {
-    const { rerender } = render(<Graph3D graphData={{ nodes: [], links: [] }} />)
+  it('disposes the renderer and force-releases the GPU context on unmount', () => {
+    const { unmount } = render(<Graph3D graphData={{ nodes: [], links: [] }} />)
 
-    rerender(<Graph3D graphData={{ nodes: [], links: [] }} />)
+    unmount()
 
     expect(mocks.dispose).toHaveBeenCalledTimes(1)
     expect(mocks.forceContextLoss).toHaveBeenCalledTimes(1)
@@ -93,9 +94,9 @@ describe('Graph3D WebGL resource cleanup', () => {
 
   it('still disposes safely when forceContextLoss is unavailable', () => {
     mocks.exposeForceContextLoss.value = false
-    const { rerender } = render(<Graph3D graphData={{ nodes: [], links: [] }} />)
+    const { unmount } = render(<Graph3D graphData={{ nodes: [], links: [] }} />)
 
-    rerender(<Graph3D graphData={{ nodes: [], links: [] }} />)
+    unmount()
 
     expect(mocks.dispose).toHaveBeenCalledTimes(1)
     expect(mocks.forceContextLoss).not.toHaveBeenCalled()

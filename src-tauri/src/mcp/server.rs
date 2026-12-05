@@ -69,12 +69,14 @@ fn read_bounded_note(path: &Path) -> Result<String, String> {
 #[derive(Debug, Clone)]
 pub struct McpServerOptions {
     pub vault_override: Option<PathBuf>,
+    pub follow_workspace: bool,
     pub read_only: bool,
 }
 
 impl McpServerOptions {
     pub fn from_args(args: &[String]) -> Self {
         let mut vault_override: Option<PathBuf> = None;
+        let mut follow_workspace = false;
         let mut read_only = false;
 
         let mut i = 0;
@@ -88,6 +90,9 @@ impl McpServerOptions {
                         i += 1;
                     }
                 }
+                "--follow-workspace" => {
+                    follow_workspace = true;
+                }
                 "--read-only" | "--readonly" => {
                     read_only = true;
                 }
@@ -98,14 +103,22 @@ impl McpServerOptions {
 
         Self {
             vault_override,
+            follow_workspace,
             read_only,
         }
     }
 
     /// Resolve the active Lumina workspace path.
-    /// Honors an explicit `--vault` / `--workspace` override when it exists on disk,
-    /// otherwise resolves the current active workspace dynamically from `app_config.json`.
+    /// When `--follow-workspace` is enabled (used by connected apps like Claude,
+    /// Antigravity, and Codex), reads `~/.lumina/active_workspace` live on every
+    /// request so workspace switches take effect immediately with zero restart
+    /// (and bypass Windows MSIX `%APPDATA%` virtualization).
     pub fn effective_vault_path(&self) -> PathBuf {
+        if self.follow_workspace {
+            if let Some(live) = read_active_workspace_pointer(&active_workspace_pointer_path()) {
+                return live;
+            }
+        }
         if let Some(ref p) = self.vault_override {
             if p.is_dir() {
                 return p.clone();
@@ -924,13 +937,15 @@ fn truncate_chars(s: &str, max_chars: usize) -> String {
 
 /// Build ready-to-copy JSON snippet for external MCP clients.
 pub fn build_server_snippet(vault_path: &Path, read_only: bool) -> (String, String) {
-    let exe = std::env::current_exe()
-        .ok()
-        .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|| "lumina".to_string());
+    let exe = resolve_mcp_server_executable();
     let vault_str = vault_path.to_string_lossy().to_string();
 
-    let mut args = vec!["--mcp".to_string(), "--vault".to_string(), vault_str];
+    let mut args = vec![
+        "--mcp".to_string(),
+        "--follow-workspace".to_string(),
+        "--vault".to_string(),
+        vault_str,
+    ];
     if read_only {
         args.push("--read-only".to_string());
     }
@@ -953,6 +968,99 @@ fn user_home_dir() -> PathBuf {
         .or_else(|_| std::env::var("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."))
+}
+
+fn standalone_mcp_exe_path(home: &Path) -> PathBuf {
+    #[cfg(target_os = "windows")]
+    let bin_name = "lumina-mcp.exe";
+    #[cfg(not(target_os = "windows"))]
+    let bin_name = "lumina-mcp";
+    home.join(".lumina").join("bin").join(bin_name)
+}
+
+fn copy_file_if_changed(src: &Path, dst: &Path) {
+    let Ok(src_meta) = fs::metadata(src) else {
+        return;
+    };
+    if let Ok(dst_meta) = fs::metadata(dst) {
+        let same_len = src_meta.len() == dst_meta.len();
+        let up_to_date = match (src_meta.modified(), dst_meta.modified()) {
+            (Ok(s), Ok(d)) => d >= s,
+            _ => false,
+        };
+        if same_len && up_to_date {
+            return;
+        }
+    }
+    if let Some(parent) = dst.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    // Best-effort copy: if an external MCP client (Claude/Antigravity/Codex) currently
+    // holds the binary open on Windows, keep the existing standalone binary untouched.
+    let _ = fs::copy(src, dst);
+}
+
+/// Sync a standalone copy of the Lumina binary to `~/.lumina/bin/lumina-mcp(.exe)`
+/// so closing Lumina, rebuilding in dev mode, or updating the app NEVER terminates
+/// Claude's, Antigravity's, or Codex's running MCP server process (and never locks
+/// `target/debug/app.exe` or `WebView2Loader.dll`).
+fn sync_standalone_mcp_executable(current_exe: &Path, home: &Path) -> PathBuf {
+    let dst = standalone_mcp_exe_path(home);
+    if current_exe != dst {
+        copy_file_if_changed(current_exe, &dst);
+
+        #[cfg(target_os = "windows")]
+        if let (Some(src_dir), Some(dst_dir)) = (current_exe.parent(), dst.parent()) {
+            let dll_src = src_dir.join("WebView2Loader.dll");
+            if dll_src.is_file() {
+                copy_file_if_changed(&dll_src, &dst_dir.join("WebView2Loader.dll"));
+            }
+        }
+    }
+
+    if dst.is_file() {
+        dst
+    } else {
+        current_exe.to_path_buf()
+    }
+}
+
+fn resolve_mcp_server_executable() -> String {
+    let Ok(current) = std::env::current_exe() else {
+        return "lumina".to_string();
+    };
+    let home = user_home_dir();
+    sync_standalone_mcp_executable(&current, &home)
+        .to_string_lossy()
+        .to_string()
+}
+
+/// Pointer file storing the currently active Lumina workspace path outside
+/// Windows MSIX `%APPDATA%` virtualization so running MCP servers pick up
+/// workspace switches immediately without restarting Claude, Antigravity, or Codex.
+fn active_workspace_pointer_path() -> PathBuf {
+    user_home_dir().join(".lumina").join("active_workspace")
+}
+
+fn write_active_workspace_pointer_to(pointer_path: &Path, vault_path: &Path) {
+    let raw = vault_path.to_string_lossy();
+    if !raw.trim().is_empty() {
+        let _ = write_string_atomic(pointer_path, raw.trim());
+    }
+}
+
+fn read_active_workspace_pointer(pointer_path: &Path) -> Option<PathBuf> {
+    let raw = fs::read_to_string(pointer_path).ok()?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let pb = PathBuf::from(trimmed);
+    if pb.is_dir() {
+        Some(pb)
+    } else {
+        None
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -1252,16 +1360,20 @@ pub fn install_host_app(app_id: &str, vault_path: &Path, read_only: bool) -> Res
     let (name, path) =
         host_app_config_path(app_id).ok_or_else(|| format!("Unsupported host app: {app_id}"))?;
 
-    let exe = std::env::current_exe()
-        .ok()
-        .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|| "lumina".to_string());
+    let exe = resolve_mcp_server_executable();
     let vault_str = vault_path.to_string_lossy().to_string();
 
-    let mut args = vec!["--mcp".to_string(), "--vault".to_string(), vault_str];
+    let mut args = vec![
+        "--mcp".to_string(),
+        "--follow-workspace".to_string(),
+        "--vault".to_string(),
+        vault_str,
+    ];
     if read_only {
         args.push("--read-only".to_string());
     }
+
+    write_active_workspace_pointer_to(&active_workspace_pointer_path(), vault_path);
 
     if app_id == "codex" {
         upsert_lumina_in_toml_config(&path, &exe, &args)?;
@@ -1341,9 +1453,11 @@ pub fn uninstall_host_app(app_id: &str) -> Result<McpHostAppStatus, String> {
     })
 }
 
-/// Whenever the user switches workspaces in Lumina, update `--vault` in any
-/// already-connected host app (Claude, Antigravity, Codex) so they stay in sync.
+/// Whenever the user switches workspaces in Lumina, update the live workspace
+/// pointer file (instant, zero-restart for running MCP servers) and keep any
+/// already-connected host app configs (Claude, Antigravity, Codex) in sync.
 pub fn sync_connected_host_apps_workspace(vault_path: &Path) {
+    write_active_workspace_pointer_to(&active_workspace_pointer_path(), vault_path);
     let cfg = crate::mcp::load_config_sync();
     let ro = cfg.local_server.read_only;
     for app in list_host_apps() {
@@ -1452,6 +1566,7 @@ mod tests {
         let vault = make_temp_vault("tools");
         let ro_opts = McpServerOptions {
             vault_override: Some(vault.clone()),
+            follow_workspace: false,
             read_only: true,
         };
 
@@ -1464,6 +1579,7 @@ mod tests {
 
         let rw_opts = McpServerOptions {
             vault_override: Some(vault.clone()),
+            follow_workspace: false,
             read_only: false,
         };
         let created = handle_tool_call(
@@ -1593,6 +1709,7 @@ daemon_auto_start = false
 
         let opts = McpServerOptions {
             vault_override: Some(vault.clone()),
+            follow_workspace: false,
             read_only: true,
         };
 
@@ -1625,5 +1742,57 @@ daemon_auto_start = false
         assert!(handle_request(&opts, "logging/setLevel", &json!({ "level": "info" })).is_ok());
 
         let _ = fs::remove_dir_all(&vault);
+    }
+
+    #[test]
+    fn test_active_workspace_pointer_roundtrip_and_follow_flag() {
+        let dir = make_temp_vault("pointer");
+        let ws_a = dir.join("workspace-a");
+        let ws_b = dir.join("workspace-b");
+        fs::create_dir_all(&ws_a).unwrap();
+        fs::create_dir_all(&ws_b).unwrap();
+
+        let pointer = dir.join("active_workspace");
+        assert!(read_active_workspace_pointer(&pointer).is_none());
+
+        write_active_workspace_pointer_to(&pointer, &ws_a);
+        assert_eq!(read_active_workspace_pointer(&pointer), Some(ws_a.clone()));
+
+        write_active_workspace_pointer_to(&pointer, &ws_b);
+        assert_eq!(read_active_workspace_pointer(&pointer), Some(ws_b.clone()));
+
+        let parsed = McpServerOptions::from_args(&[
+            "--follow-workspace".to_string(),
+            "--vault".to_string(),
+            ws_a.to_string_lossy().to_string(),
+            "--read-only".to_string(),
+        ]);
+        assert!(parsed.follow_workspace);
+        assert!(parsed.read_only);
+        assert_eq!(parsed.vault_override, Some(ws_a));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_sync_standalone_mcp_executable_isolates_binary() {
+        let dir = make_temp_vault("standalone-bin");
+        let fake_src_dir = dir.join("dev-build");
+        let fake_home = dir.join("home");
+        fs::create_dir_all(&fake_src_dir).unwrap();
+        fs::create_dir_all(&fake_home).unwrap();
+
+        let src_exe = fake_src_dir.join("app.exe");
+        fs::write(&src_exe, b"fake-binary-v1").unwrap();
+
+        let synced = sync_standalone_mcp_executable(&src_exe, &fake_home);
+        assert_eq!(synced, standalone_mcp_exe_path(&fake_home));
+        assert_eq!(fs::read(&synced).unwrap(), b"fake-binary-v1");
+
+        // Removing the original dev binary must not affect the standalone MCP executable
+        fs::remove_file(&src_exe).unwrap();
+        assert!(synced.is_file());
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

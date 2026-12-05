@@ -39,14 +39,66 @@ function applyBackdropCssVar(field: SliderField, value: number): void {
     stage.style.setProperty('--lumina-backdrop-radius', `${value}px`)
   } else if (field === 'blur') {
     stage.style.setProperty('--lumina-backdrop-blur', `${value}px`)
-    const img = stage.querySelector('.lumina-backdrop-bg-img') as HTMLElement | null
-    if (img) {
-      img.style.filter = value > 0 ? `blur(${value}px)` : ''
-    }
   } else if (field === 'dim') {
     stage.style.setProperty('--lumina-backdrop-dim', String(value / 100))
   }
 }
+
+interface PresetGridProps {
+  compact: boolean
+  enabled: boolean
+  presetId: string
+  hasCustomImage: boolean
+  onSelectNone: () => void
+  onSelectPreset: (id: string) => void
+}
+
+const PresetGrid: React.FC<PresetGridProps> = React.memo(
+  ({ compact, enabled, presetId, hasCustomImage, onSelectNone, onSelectPreset }) => (
+    <div
+      className={`backdrop-preset-grid${compact ? ' is-compact' : ''}`}
+      role="radiogroup"
+      aria-label="App backdrop presets"
+    >
+      <button
+        type="button"
+        className={`backdrop-preset-tile backdrop-none-tile${!enabled ? ' is-selected' : ''}`}
+        onClick={onSelectNone}
+        title="None (Solid App)"
+        aria-label="None"
+        aria-checked={!enabled}
+        role="radio"
+      >
+        <Ban size={15} />
+      </button>
+
+      {APP_BACKDROP_PRESETS.map((preset) => {
+        const isSelected = enabled && !hasCustomImage && presetId === preset.id
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            className={`backdrop-preset-tile${isSelected ? ' is-selected' : ''}`}
+            onClick={() => onSelectPreset(preset.id)}
+            title={preset.label}
+            aria-label={preset.label}
+            aria-checked={isSelected}
+            role="radio"
+          >
+            <img src={preset.value} alt={preset.label} decoding="async" loading="lazy" />
+            {isSelected && (
+              <span className="backdrop-preset-check" aria-hidden="true">
+                <Check size={10} strokeWidth={3} />
+              </span>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+)
+
+PresetGrid.displayName = 'PresetGrid'
 
 export const BackdropControls: React.FC<BackdropControlsProps> = ({
   compact = false,
@@ -56,7 +108,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
   const updateSetting = useSettingsStore((state) => state.updateSetting)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const rafRef = useRef<number | null>(null)
+  const pendingCssRef = useRef<{ field: SliderField; value: number } | null>(null)
   const commitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isPointerDraggingRef = useRef(false)
+  const isDirtyRef = useRef(false)
 
   const config = normalizeBackdropSettings(rawBackdrop)
 
@@ -69,7 +124,9 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
   const draftRef = useRef<SliderDraft>(draft)
   draftRef.current = draft
 
+  // Sync external store changes into local draft only when the user is not actively dragging
   useEffect(() => {
+    if (isPointerDraggingRef.current) return
     setDraft({
       padding: config.padding,
       borderRadius: config.borderRadius,
@@ -78,16 +135,21 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
     })
   }, [config.padding, config.borderRadius, config.blur, config.dim])
 
-  useEffect(() => {
-    return () => {
-      if (rafRef.current !== null && typeof cancelAnimationFrame === 'function') {
-        cancelAnimationFrame(rafRef.current)
-      }
-      if (commitTimerRef.current !== null) {
-        clearTimeout(commitTimerRef.current)
-      }
+  const cancelPendingSliderWork = useCallback(() => {
+    if (rafRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
     }
+    pendingCssRef.current = null
+    if (commitTimerRef.current !== null) {
+      clearTimeout(commitTimerRef.current)
+      commitTimerRef.current = null
+    }
+    isPointerDraggingRef.current = false
+    isDirtyRef.current = false
   }, [])
+
+  useEffect(() => cancelPendingSliderWork, [cancelPendingSliderWork])
 
   const patchConfig = useCallback(
     (patch: Partial<AppBackdropSettings>) => {
@@ -97,48 +159,96 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
     [updateSetting]
   )
 
-  const commitDraft = useCallback(() => {
+  const commitDraftIfDirty = useCallback(() => {
     if (commitTimerRef.current !== null) {
       clearTimeout(commitTimerRef.current)
       commitTimerRef.current = null
     }
+    isPointerDraggingRef.current = false
+    if (!isDirtyRef.current) return
+    isDirtyRef.current = false
     patchConfig({ ...draftRef.current })
   }, [patchConfig])
+
+  const handleSliderPointerDown = useCallback(() => {
+    isPointerDraggingRef.current = true
+    if (commitTimerRef.current !== null) {
+      clearTimeout(commitTimerRef.current)
+      commitTimerRef.current = null
+    }
+  }, [])
 
   const handleSliderInput = useCallback(
     (field: SliderField, nextValue: number) => {
       if (!Number.isFinite(nextValue)) return
-      setDraft((prev) => {
-        const updated = { ...prev, [field]: nextValue }
-        draftRef.current = updated
-        return updated
-      })
+      if (draftRef.current[field] === nextValue) return
 
-      // Apply live CSS var on the stage directly in RAF so dragging never triggers store/IPC jank
+      isDirtyRef.current = true
+      const updated = { ...draftRef.current, [field]: nextValue }
+      draftRef.current = updated
+      setDraft(updated)
+
+      // Coalesce DOM CSS variable updates to 1 per animation frame for 60fps dragging
+      pendingCssRef.current = { field, value: nextValue }
       if (typeof requestAnimationFrame === 'function') {
-        if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-        rafRef.current = requestAnimationFrame(() => {
-          rafRef.current = null
-          applyBackdropCssVar(field, nextValue)
-        })
+        if (rafRef.current === null) {
+          rafRef.current = requestAnimationFrame(() => {
+            rafRef.current = null
+            const pending = pendingCssRef.current
+            pendingCssRef.current = null
+            if (pending) {
+              applyBackdropCssVar(pending.field, pending.value)
+            }
+          })
+        }
       } else {
         applyBackdropCssVar(field, nextValue)
       }
 
-      // Debounced fallback commit (covers keyboard arrows & programmatic changes)
-      if (commitTimerRef.current !== null) clearTimeout(commitTimerRef.current)
-      commitTimerRef.current = setTimeout(() => {
-        commitTimerRef.current = null
-        patchConfig({ ...draftRef.current })
-      }, 160)
+      // Only schedule a debounced commit when NOT pointer-dragging (e.g. keyboard arrows).
+      // Pointer drags commit once cleanly on pointerup with zero mid-drag disk/IPC churn.
+      if (!isPointerDraggingRef.current) {
+        if (commitTimerRef.current !== null) clearTimeout(commitTimerRef.current)
+        commitTimerRef.current = setTimeout(() => {
+          commitTimerRef.current = null
+          if (!isDirtyRef.current) return
+          isDirtyRef.current = false
+          patchConfig({ ...draftRef.current })
+        }, 220)
+      }
     },
     [patchConfig]
+  )
+
+  const handleSelectNone = useCallback(() => {
+    cancelPendingSliderWork()
+    window.dispatchEvent(new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { mode: null } }))
+    patchConfig({ enabled: false })
+  }, [cancelPendingSliderWork, patchConfig])
+
+  const handleSelectPreset = useCallback(
+    (presetId: string) => {
+      cancelPendingSliderWork()
+      const latest = normalizeBackdropSettings(useSettingsStore.getState().settings?.appBackdrop)
+      const nextEnabled = preserveEnabledState ? latest.enabled : true
+      if (latest.enabled === nextEnabled && !latest.customImage && latest.presetId === presetId) {
+        return
+      }
+      updateSetting('appBackdrop', {
+        ...latest,
+        enabled: nextEnabled,
+        presetId,
+        customImage: null
+      })
+    },
+    [cancelPendingSliderWork, preserveEnabledState, updateSetting]
   )
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
+    cancelPendingSliderWork()
     try {
       const dataUrl = await compressBackdropImageFile(file)
       patchConfig({
@@ -162,62 +272,14 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
             Wallpaper Preset ({APP_BACKDROP_PRESETS.length})
           </div>
         )}
-        <div
-          className={`backdrop-preset-grid${compact ? ' is-compact' : ''}`}
-          role="radiogroup"
-          aria-label="App backdrop presets"
-        >
-          <button
-            type="button"
-            className={`backdrop-preset-tile backdrop-none-tile${!config.enabled ? ' is-selected' : ''}`}
-            onClick={() => {
-              if (commitTimerRef.current !== null) {
-                clearTimeout(commitTimerRef.current)
-                commitTimerRef.current = null
-              }
-              window.dispatchEvent(
-                new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { mode: null } })
-              )
-              patchConfig({ enabled: false })
-            }}
-            title="None (Solid App)"
-            aria-label="None"
-            aria-checked={!config.enabled}
-            role="radio"
-          >
-            <Ban size={15} />
-          </button>
-
-          {APP_BACKDROP_PRESETS.map((preset) => {
-            const isSelected =
-              config.enabled && !config.customImage && config.presetId === preset.id
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                className={`backdrop-preset-tile${isSelected ? ' is-selected' : ''}`}
-                onClick={() =>
-                  patchConfig({
-                    ...(preserveEnabledState ? {} : { enabled: true }),
-                    presetId: preset.id,
-                    customImage: null
-                  })
-                }
-                title={preset.label}
-                aria-label={preset.label}
-                aria-checked={isSelected}
-                role="radio"
-              >
-                <img src={preset.value} alt={preset.label} />
-                {isSelected && (
-                  <span className="backdrop-preset-check" aria-hidden="true">
-                    <Check size={10} strokeWidth={3} />
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </div>
+        <PresetGrid
+          compact={compact}
+          enabled={config.enabled}
+          presetId={config.presetId}
+          hasCustomImage={Boolean(config.customImage)}
+          onSelectNone={handleSelectNone}
+          onSelectPreset={handleSelectPreset}
+        />
       </div>
 
       <div className="backdrop-upload-row">
@@ -241,7 +303,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
           <button
             type="button"
             className="backdrop-action-btn is-danger"
-            onClick={() => patchConfig({ customImage: null })}
+            onClick={() => {
+              cancelPendingSliderWork()
+              patchConfig({ customImage: null })
+            }}
           >
             <Trash2 size={12} />
             <span>Remove</span>
@@ -251,12 +316,13 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
         <button
           type="button"
           className="backdrop-action-btn"
-          onClick={() =>
+          onClick={() => {
+            cancelPendingSliderWork()
             updateSetting('appBackdrop', {
               ...DEFAULT_APP_BACKDROP_SETTINGS,
               enabled: preserveEnabledState ? config.enabled : true
             })
-          }
+          }}
         >
           <RotateCcw size={12} />
           <span>Reset</span>
@@ -272,10 +338,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
               max={BACKDROP_LIMITS.padding.max}
               step={BACKDROP_LIMITS.padding.step}
               value={draft.padding}
+              onPointerDown={handleSliderPointerDown}
               onChange={(e) => handleSliderInput('padding', parseInt(e.target.value, 10))}
-              onPointerUp={commitDraft}
-              onMouseUp={commitDraft}
-              onBlur={commitDraft}
+              onPointerUp={commitDraftIfDirty}
+              onPointerCancel={commitDraftIfDirty}
               aria-label="Frame padding"
             />
             <span className="backdrop-compact-slider-val">{draft.padding}px</span>
@@ -288,10 +354,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
               max={BACKDROP_LIMITS.borderRadius.max}
               step={BACKDROP_LIMITS.borderRadius.step}
               value={draft.borderRadius}
+              onPointerDown={handleSliderPointerDown}
               onChange={(e) => handleSliderInput('borderRadius', parseInt(e.target.value, 10))}
-              onPointerUp={commitDraft}
-              onMouseUp={commitDraft}
-              onBlur={commitDraft}
+              onPointerUp={commitDraftIfDirty}
+              onPointerCancel={commitDraftIfDirty}
               aria-label="Corner radius"
             />
             <span className="backdrop-compact-slider-val">{draft.borderRadius}px</span>
@@ -304,10 +370,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
               max={BACKDROP_LIMITS.blur.max}
               step={BACKDROP_LIMITS.blur.step}
               value={draft.blur}
+              onPointerDown={handleSliderPointerDown}
               onChange={(e) => handleSliderInput('blur', parseInt(e.target.value, 10))}
-              onPointerUp={commitDraft}
-              onMouseUp={commitDraft}
-              onBlur={commitDraft}
+              onPointerUp={commitDraftIfDirty}
+              onPointerCancel={commitDraftIfDirty}
               aria-label="Wallpaper blur"
             />
             <span className="backdrop-compact-slider-val">{draft.blur}px</span>
@@ -320,10 +386,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
               max={BACKDROP_LIMITS.dim.max}
               step={BACKDROP_LIMITS.dim.step}
               value={draft.dim}
+              onPointerDown={handleSliderPointerDown}
               onChange={(e) => handleSliderInput('dim', parseInt(e.target.value, 10))}
-              onPointerUp={commitDraft}
-              onMouseUp={commitDraft}
-              onBlur={commitDraft}
+              onPointerUp={commitDraftIfDirty}
+              onPointerCancel={commitDraftIfDirty}
               aria-label="Wallpaper dim"
             />
             <span className="backdrop-compact-slider-val">{draft.dim}%</span>
@@ -342,10 +408,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
                 max={BACKDROP_LIMITS.padding.max}
                 step={BACKDROP_LIMITS.padding.step}
                 value={draft.padding}
+                onPointerDown={handleSliderPointerDown}
                 onChange={(e) => handleSliderInput('padding', parseInt(e.target.value, 10))}
-                onPointerUp={commitDraft}
-                onMouseUp={commitDraft}
-                onBlur={commitDraft}
+                onPointerUp={commitDraftIfDirty}
+                onPointerCancel={commitDraftIfDirty}
                 aria-label="Frame padding"
               />
               <span>{draft.padding}px</span>
@@ -363,10 +429,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
                 max={BACKDROP_LIMITS.borderRadius.max}
                 step={BACKDROP_LIMITS.borderRadius.step}
                 value={draft.borderRadius}
+                onPointerDown={handleSliderPointerDown}
                 onChange={(e) => handleSliderInput('borderRadius', parseInt(e.target.value, 10))}
-                onPointerUp={commitDraft}
-                onMouseUp={commitDraft}
-                onBlur={commitDraft}
+                onPointerUp={commitDraftIfDirty}
+                onPointerCancel={commitDraftIfDirty}
                 aria-label="Corner radius"
               />
               <span>{draft.borderRadius}px</span>
@@ -384,10 +450,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
                 max={BACKDROP_LIMITS.blur.max}
                 step={BACKDROP_LIMITS.blur.step}
                 value={draft.blur}
+                onPointerDown={handleSliderPointerDown}
                 onChange={(e) => handleSliderInput('blur', parseInt(e.target.value, 10))}
-                onPointerUp={commitDraft}
-                onMouseUp={commitDraft}
-                onBlur={commitDraft}
+                onPointerUp={commitDraftIfDirty}
+                onPointerCancel={commitDraftIfDirty}
                 aria-label="Wallpaper blur"
               />
               <span>{draft.blur}px</span>
@@ -405,10 +471,10 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
                 max={BACKDROP_LIMITS.dim.max}
                 step={BACKDROP_LIMITS.dim.step}
                 value={draft.dim}
+                onPointerDown={handleSliderPointerDown}
                 onChange={(e) => handleSliderInput('dim', parseInt(e.target.value, 10))}
-                onPointerUp={commitDraft}
-                onMouseUp={commitDraft}
-                onBlur={commitDraft}
+                onPointerUp={commitDraftIfDirty}
+                onPointerCancel={commitDraftIfDirty}
                 aria-label="Wallpaper dim"
               />
               <span>{draft.dim}%</span>

@@ -181,7 +181,10 @@ export function useEditorEvents({
         const scroller = view.dom.closest('.editor-scroller') as HTMLElement | null
 
         if (scroller) {
-          const scrollY = lineBlock.top - scroller.clientHeight / 2 + lineBlock.height / 2
+          const scrollerRect = scroller.getBoundingClientRect()
+          const contentRect = view.contentDOM.getBoundingClientRect()
+          const contentOffsetTop = contentRect.top - scrollerRect.top + scroller.scrollTop
+          const scrollY = contentOffsetTop + lineBlock.top - scroller.clientHeight / 2 + lineBlock.height / 2
           scroller.scrollTo({ top: Math.max(0, scrollY), behavior: 'smooth' })
         }
 
@@ -205,7 +208,10 @@ export function useEditorEvents({
         const scroller = view.dom.closest('.editor-scroller') as HTMLElement | null
 
         if (scroller) {
-          const scrollY = lineBlock.top - scroller.clientHeight / 2 + lineBlock.height / 2
+          const scrollerRect = scroller.getBoundingClientRect()
+          const contentRect = view.contentDOM.getBoundingClientRect()
+          const contentOffsetTop = contentRect.top - scrollerRect.top + scroller.scrollTop
+          const scrollY = contentOffsetTop + lineBlock.top - scroller.clientHeight / 2 + lineBlock.height / 2
           scroller.scrollTo({ top: Math.max(0, scrollY), behavior: 'smooth' })
         }
 

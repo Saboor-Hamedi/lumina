@@ -63,6 +63,23 @@
   order: 3;
 }
 
+/* Symmetric outer island gap on both left and right edges when Backdrop is inactive */
+.lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
+  margin-left: var(--island-gap, 6px);
+}
+
+.lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right {
+  margin-right: var(--island-gap, 6px);
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
+  margin-left: 0;
+}
+
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right {
+  margin-right: 0;
+}
+
 .lumina-isolated-dock.is-resizing {
   transition: none;
 }
@@ -105,20 +122,25 @@
   border-radius: 0 !important;
 }
 
-/* Backdrop active: clean transparent wallpaper gap between the two frames */
+/* Backdrop active: clean transparent wallpaper gap matching the left/right frame spacing */
 .lumina-backdrop-stage.is-active .lumina-dock-resizer.open,
 .lumina-backdrop-stage.is-active .lumina-dock-resizer.closed {
-  width: 6px !important;
-  flex: 0 0 6px !important;
+  width: var(--island-gap, 8px) !important;
+  flex: 0 0 var(--island-gap, 8px) !important;
   background: transparent !important;
 }
 
-/* Backdrop inactive: preserve the exact same 6px Modern UI gap between Lumina and Editor */
+/* Backdrop inactive: preserve the exact same 6px gap on both left and right sides */
 .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open,
 .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.closed {
-  width: 6px !important;
-  flex: 0 0 6px !important;
+  width: var(--island-gap, 6px) !important;
+  flex: 0 0 var(--island-gap, 6px) !important;
   background: var(--bg-shell, var(--bg-app)) !important;
+}
+
+/* When Lumina is docked on the right, guarantee symmetric breathing gap on the right side of notes */
+.lumina-backdrop-stage:has(> .lumina-isolated-dock.side-right) .lumina-backdrop-frame .shell-body:not(:has(> .lumina-activity-bar.lumina-activity-bar-right:not(.zen-hidden))) {
+  padding-right: var(--island-gap, 6px) !important;
 }
 
 .lumina-dock-resizer.closed {
@@ -171,10 +193,11 @@
   z-index: 10 !important;
 }
 
-/* Tighter horizontal margins & clean justified text inside Lumina chat */
+/* Single-source horizontal padding lives on div[data-virtuoso-scroller] (box-sizing: border-box)
+   so left and right chat gutters stay 100% symmetrical with zero right-edge overflow. */
 .lumina-isolated-dock .chat-messages {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
 }
 
 .lumina-isolated-dock .chat-msg-list {

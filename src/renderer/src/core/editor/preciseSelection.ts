@@ -156,15 +156,33 @@ function buildMarkersForRange(view: EditorView, range: SelectionRange): Rectangl
           }
         })
 
-        // Fill full line-height box on first and last visual rows of this .cm-line
-        if (lineContentTop !== null && linePieces[0].top > lineContentTop) {
-          linePieces[0].top = lineContentTop
+        // Fill full line-height box on the first/last selected visual rows WITHOUT stretching
+        // across unselected soft-wrapped rows of the same `.cm-line`.
+        const computedLineHeight = lineStyle ? parseFloat(lineStyle.lineHeight) : NaN
+        const firstPiece = linePieces[0]
+        const firstRowH = Math.max(1, firstPiece.bottom - firstPiece.top)
+        const firstLineH = Number.isFinite(computedLineHeight) ? computedLineHeight : firstRowH * 1.35
+        const firstHalfLeading = Math.max(0, (firstLineH - firstRowH) / 2)
+        const maxFirstSnap = Math.min(firstRowH * 0.5, Math.max(4, firstHalfLeading * 1.5))
+        if (lineContentTop !== null && firstPiece.top > lineContentTop) {
+          if (firstPiece.top - lineContentTop <= maxFirstSnap) {
+            firstPiece.top = lineContentTop
+          } else {
+            firstPiece.top = Math.max(lineContentTop, firstPiece.top - firstHalfLeading)
+          }
         }
-        if (
-          lineContentBottom !== null &&
-          linePieces[linePieces.length - 1].bottom < lineContentBottom
-        ) {
-          linePieces[linePieces.length - 1].bottom = lineContentBottom
+
+        const lastPiece = linePieces[linePieces.length - 1]
+        const lastRowH = Math.max(1, lastPiece.bottom - lastPiece.top)
+        const lastLineH = Number.isFinite(computedLineHeight) ? computedLineHeight : lastRowH * 1.35
+        const lastHalfLeading = Math.max(0, (lastLineH - lastRowH) / 2)
+        const maxLastSnap = Math.min(lastRowH * 0.5, Math.max(4, lastHalfLeading * 1.5))
+        if (lineContentBottom !== null && lastPiece.bottom < lineContentBottom) {
+          if (lineContentBottom - lastPiece.bottom <= maxLastSnap) {
+            lastPiece.bottom = lineContentBottom
+          } else {
+            lastPiece.bottom = Math.min(lineContentBottom, lastPiece.bottom + lastHalfLeading)
+          }
         }
 
         // Close line-height leading gaps (and prevent overlaps) between wrapped rows in the same line

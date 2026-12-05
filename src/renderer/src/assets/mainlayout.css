@@ -443,6 +443,8 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  width: 100%;
   position: relative;
   overflow: hidden;
   contain: layout style;
