@@ -160,6 +160,7 @@ function isRowInTargetFolder(item: any, targetFolderId: string | null): boolean 
 export interface ExplorerVirtuosoListProps {
   virtuosoRef: React.RefObject<any>
   flatTree: any[]
+  isLoading?: boolean
   virtuosoContext: any
   isDragging: boolean
   activeListDragItem?: any
@@ -207,6 +208,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
   virtuosoRef,
   flatTree,
   virtuosoContext,
+  isLoading = false,
   isDragging,
   activeListDragItem,
   isOverRootExplicit = false,
@@ -599,6 +601,9 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
               />
             )}
             {flatTree.length === 0 ? (
+            isLoading ? (
+              <div style={{ flex: 1 }} aria-busy="true" />
+            ) : (
             <div
               className="empty-state"
               style={{
@@ -610,6 +615,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
             >
               No notes or folders found
             </div>
+            )
           ) : (
             <Virtuoso
               ref={virtuosoRef}

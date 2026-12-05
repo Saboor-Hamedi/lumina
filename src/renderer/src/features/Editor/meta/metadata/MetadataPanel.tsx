@@ -1,24 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  AlignLeft,
-  Calendar,
   Check,
-  CheckSquare,
   Columns2,
   Columns3,
-  ExternalLink,
   GripVertical,
-  Hash,
-  Link2,
   Plus,
   Rows3,
-  Tag,
   X
 } from 'lucide-react'
-import { handleExternalLinkClick } from '../../../links'
 import type { Snippet } from '../../../../core/editor/types'
 import {
+  ACTION_PROPERTY_PRESETS,
+  isActionPropertyKey,
   QUICK_PROPERTY_PRESETS,
   SELECT_PRESET_OPTIONS,
   type MetadataProperty,
@@ -41,6 +35,13 @@ import {
   upsertNoteMetadata
 } from './metadataClient'
 import { CalendarDatePicker } from './CalendarDatePicker'
+import {
+  ActionPropertyControl,
+  PropertyTypeIcon,
+  SelectPillControl,
+  SmoothValueInput
+} from './MetadataControls'
+import { useMetadataDrag } from './useMetadataDrag'
 import './metadata.css'
 
 export interface MetadataPanelProps {
@@ -57,220 +58,16 @@ const PROPERTY_TYPE_CHOICES: Array<{ id: MetadataPropertyType; label: string }> 
   { id: 'number', label: 'Number' }
 ]
 
-const STATUS_DOT_COLORS: Record<string, string> = {
-  draft: '#94a3b8',
-  'in progress': '#3b82f6',
-  review: '#f59e0b',
-  done: '#10b981',
-  low: '#94a3b8',
-  medium: '#3b82f6',
-  high: '#f97316',
-  urgent: '#ef4444'
-}
-
-function PropertyTypeIcon({ type }: { type: MetadataPropertyType }) {
-  switch (type) {
-    case 'select':
-      return <Tag size={12} className="meta-prop-type-icon" />
-    case 'date':
-      return <Calendar size={12} className="meta-prop-type-icon" />
-    case 'checkbox':
-      return <CheckSquare size={12} className="meta-prop-type-icon" />
-    case 'url':
-      return <Link2 size={12} className="meta-prop-type-icon" />
-    case 'number':
-      return <Hash size={12} className="meta-prop-type-icon" />
-    default:
-      return <AlignLeft size={12} className="meta-prop-type-icon" />
-  }
-}
-
-/**
- * Isolated text/number/url input row with 0ms local typing and debounced SQLite flush.
- * Prevents parent re-renders and disk writes on every keystroke.
- */
-const SmoothValueInput: React.FC<{
-  prop: MetadataProperty
-  onCommit: (key: string, type: MetadataPropertyType, value: string) => void
-}> = React.memo(({ prop, onCommit }) => {
-  const [draft, setDraft] = useState(prop.value)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const latestDraftRef = useRef(prop.value)
-  const isDirtyRef = useRef(false)
-
-  useEffect(() => {
-    if (!isDirtyRef.current) {
-      setDraft(prop.value)
-      latestDraftRef.current = prop.value
-    }
-  }, [prop.value])
-
-  const flushNow = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-    if (isDirtyRef.current) {
-      isDirtyRef.current = false
-      onCommit(prop.key, prop.type, latestDraftRef.current)
-    }
-  }, [onCommit, prop.key, prop.type])
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-      if (isDirtyRef.current) {
-        isDirtyRef.current = false
-        onCommit(prop.key, prop.type, latestDraftRef.current)
-      }
-    }
-  }, [onCommit, prop.key, prop.type])
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const next = e.target.value
-    setDraft(next)
-    latestDraftRef.current = next
-    isDirtyRef.current = true
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null
-      isDirtyRef.current = false
-      onCommit(prop.key, prop.type, next)
-    }, 320)
-  }
-
-  return (
-    <>
-      <input
-        type={prop.type === 'number' ? 'number' : prop.type === 'url' ? 'url' : 'text'}
-        className="meta-prop-input"
-        value={draft}
-        placeholder={prop.type === 'url' ? 'https://...' : 'Empty'}
-        aria-label={formatPropertyLabel(prop.key)}
-        onChange={handleChange}
-        onBlur={flushNow}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.currentTarget.blur()
-          }
-        }}
-      />
-      {prop.type === 'url' && /^https?:\/\/\S+$/i.test(draft.trim()) && (
-        <button
-          type="button"
-          className="meta-prop-url-open"
-          title="Open URL"
-          aria-label={`Open ${prop.key} URL`}
-          onClick={() => handleExternalLinkClick(draft.trim())}
-        >
-          <ExternalLink size={12} />
-        </button>
-      )}
-    </>
-  )
-})
-SmoothValueInput.displayName = 'SmoothValueInput'
-
-/**
- * Refined Notion-style pill selector popover (replaces ugly native <select>).
- */
-const SelectPillControl: React.FC<{
-  prop: MetadataProperty
-  options: string[]
-  onSelect: (value: string) => void
-}> = React.memo(({ prop, options, onSelect }) => {
-  const [open, setOpen] = useState(false)
-  const wrapRef = useRef<HTMLDivElement | null>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onPointerDown = (e: MouseEvent) => {
-      const target = e.target as Node | null
-      if (target && wrapRef.current && !wrapRef.current.contains(target)) {
-        setOpen(false)
-      }
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown, true)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown, true)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [open])
-
-  const current = options.includes(prop.value) ? prop.value : options[0]
-  const dotColor = STATUS_DOT_COLORS[current.toLowerCase()] || 'var(--accent-color, var(--text-accent))'
-
-  return (
-    <div className="meta-select-wrap" ref={wrapRef}>
-      <button
-        type="button"
-        className="meta-select-pill"
-        aria-label={formatPropertyLabel(prop.key)}
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="meta-select-dot" style={{ background: dotColor }} />
-        <span>{current}</span>
-      </button>
-
-      {open && (
-        <div className="meta-select-menu" role="listbox" aria-label={formatPropertyLabel(prop.key)}>
-          {options.map((opt) => {
-            const c = STATUS_DOT_COLORS[opt.toLowerCase()] || 'var(--accent-color, var(--text-accent))'
-            const active = opt === current
-            return (
-              <button
-                key={opt}
-                type="button"
-                role="option"
-                aria-selected={active}
-                className={`meta-select-option ${active ? 'is-active' : ''}`}
-                onClick={() => {
-                  onSelect(opt)
-                  setOpen(false)
-                }}
-              >
-                <span className="meta-select-dot" style={{ background: c }} />
-                <span>{opt}</span>
-                {active && <Check size={12} className="meta-select-check" />}
-              </button>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
-})
-SelectPillControl.displayName = 'SelectPillControl'
-
 export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet }) => {
   const noteId = snippet?.id || null
   const [properties, setProperties] = useState<MetadataProperty[]>([])
   const [columns, setColumns] = useState<1 | 2 | 3>(1)
-  const [draggedKey, setDraggedKey] = useState<string | null>(null)
-  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null)
   const [addOpen, setAddOpen] = useState(false)
   const [newKeyInput, setNewKeyInput] = useState('')
   const [newPropType, setNewPropType] = useState<MetadataPropertyType>('text')
   const popoverRef = useRef<HTMLDivElement | null>(null)
   const listRef = useRef<HTMLDivElement | null>(null)
-  const ghostRef = useRef<HTMLDivElement | null>(null)
-  const ghostPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const loadedNoteRef = useRef<string | null>(null)
-  const dragCleanupRef = useRef<(() => void) | null>(null)
-
-  useEffect(() => {
-    return () => {
-      dragCleanupRef.current?.()
-    }
-  }, [])
 
   // Load metadata & column layout from Rust SQLite (and seed any existing YAML frontmatter properties once)
   useEffect(() => {
@@ -362,7 +159,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
     (rawKey: string, type: MetadataPropertyType, defaultValue = '') => {
       if (!noteId) return
       const cleanKey = sanitizePropertyKey(rawKey)
-      if (!cleanKey || isReservedMetadataKey(cleanKey)) return
+      if (!cleanKey || (type !== 'action' && isReservedMetadataKey(cleanKey))) return
 
       setProperties((prev) => {
         if (prev.some((p) => p.key.toLowerCase() === cleanKey.toLowerCase())) {
@@ -389,156 +186,38 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
     [noteId]
   )
 
-  const handleRowPointerDown = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>, sourceKey: string) => {
-      if (e.button !== 0 || !noteId) return
-      const target = e.target as HTMLElement | null
-      if (target?.closest('input, textarea, button, a, [role="listbox"], [role="dialog"]')) {
-        return
-      }
-
-      const startX = e.clientX
-      const startY = e.clientY
-      let active = false
-      let currentTargetKey: string | null = null
-      let prevCursor = ''
-      let prevUserSelect = ''
-      let rafId: number | null = null
-      let cachedRows: Array<{ key: string; rect: DOMRect }> = []
-
-      // Position compact drag pill right at the cursor tip (matches File Explorer drag ghost)
-      const GHOST_OFFSET_X = 12
-      const GHOST_OFFSET_Y = -12
-
-      const positionGhost = (clientX: number, clientY: number) => {
-        const x = clientX + GHOST_OFFSET_X
-        const y = clientY + GHOST_OFFSET_Y
-        ghostPosRef.current = { x, y }
-        if (ghostRef.current) {
-          ghostRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`
-        }
-      }
-
-      const snapshotRowRects = () => {
-        cachedRows = []
-        const container = listRef.current
-        if (!container) return
-        const rowEls = container.querySelectorAll<HTMLElement>('[data-prop-key]')
-        for (const el of rowEls) {
-          const key = el.getAttribute('data-prop-key')
-          if (key) cachedRows.push({ key, rect: el.getBoundingClientRect() })
-        }
-      }
-
-      const cleanup = () => {
-        window.removeEventListener('pointermove', onPointerMove)
-        window.removeEventListener('pointerup', onPointerUp)
-        window.removeEventListener('pointercancel', onPointerCancel)
-        window.removeEventListener('keydown', onKeyDown)
-        if (rafId !== null) {
-          cancelAnimationFrame(rafId)
-          rafId = null
-        }
-        if (active) {
-          document.body.style.cursor = prevCursor
-          document.body.style.userSelect = prevUserSelect
-        }
-        dragCleanupRef.current = null
-      }
-
-      const onPointerCancel = () => {
-        cleanup()
-        if (active) {
-          setDraggedKey(null)
-          setDropTargetKey(null)
-        }
-      }
-
-      const onKeyDown = (ev: KeyboardEvent) => {
-        if (ev.key === 'Escape') {
-          onPointerCancel()
-        }
-      }
-
-      const onPointerMove = (ev: PointerEvent) => {
-        if (!active) {
-          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return
-          active = true
-          prevCursor = document.body.style.cursor
-          prevUserSelect = document.body.style.userSelect
-          document.body.style.cursor = 'grabbing'
-          document.body.style.userSelect = 'none'
-          snapshotRowRects()
-          positionGhost(ev.clientX, ev.clientY)
-          setDraggedKey(sourceKey)
-        } else {
-          if (rafId !== null) cancelAnimationFrame(rafId)
-          rafId = requestAnimationFrame(() => {
-            positionGhost(ev.clientX, ev.clientY)
-            rafId = null
-          })
-        }
-
-        // O(N) pure coordinate math against cached rects (zero layout reflow per frame)
-        let hitKey: string | null = null
-        for (let i = 0; i < cachedRows.length; i++) {
-          const { key, rect } = cachedRows[i]
-          if (
-            ev.clientX >= rect.left - 6 &&
-            ev.clientX <= rect.right + 6 &&
-            ev.clientY >= rect.top - 2 &&
-            ev.clientY <= rect.bottom + 2
-          ) {
-            hitKey = key
-            break
-          }
-        }
-
-        const nextTarget = hitKey && hitKey !== sourceKey ? hitKey : null
-        if (nextTarget !== currentTargetKey) {
-          currentTargetKey = nextTarget
-          setDropTargetKey(nextTarget)
-        }
-      }
-
-      const onPointerUp = () => {
-        cleanup()
-        if (active) {
-          const finalTarget = currentTargetKey
-          setDraggedKey(null)
-          setDropTargetKey(null)
-          if (finalTarget && finalTarget !== sourceKey) {
-            setProperties((prev) => {
-              const fromIdx = prev.findIndex((p) => p.key === sourceKey)
-              const toIdx = prev.findIndex((p) => p.key === finalTarget)
-              if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev
-              const next = [...prev]
-              const [item] = next.splice(fromIdx, 1)
-              next.splice(toIdx, 0, item)
-              void reorderNoteMetadata(
-                noteId,
-                next.map((p) => p.key)
-              )
-              return next
-            })
-          }
-        }
-      }
-
-      dragCleanupRef.current?.()
-      dragCleanupRef.current = cleanup
-      window.addEventListener('pointermove', onPointerMove)
-      window.addEventListener('pointerup', onPointerUp)
-      window.addEventListener('pointercancel', onPointerCancel)
-      window.addEventListener('keydown', onKeyDown)
+  const handleReorderProperties = useCallback(
+    (sourceKey: string, targetKey: string) => {
+      if (!noteId || sourceKey === targetKey) return
+      setProperties((prev) => {
+        const fromIdx = prev.findIndex((p) => p.key === sourceKey)
+        const toIdx = prev.findIndex((p) => p.key === targetKey)
+        if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return prev
+        const next = [...prev]
+        const [item] = next.splice(fromIdx, 1)
+        next.splice(toIdx, 0, item)
+        void reorderNoteMetadata(
+          noteId,
+          next.map((p) => p.key)
+        )
+        return next
+      })
     },
     [noteId]
   )
 
-  if (!noteId || snippet?.isPartial) return null
+  const { draggedKey, dropTargetKey, ghostRef, ghostPosRef, handleRowPointerDown } =
+    useMetadataDrag({
+      noteId,
+      listRef,
+      onReorder: handleReorderProperties
+    })
+
+  if (!noteId || !snippet || snippet.isPartial) return null
 
   const existingKeys = new Set(properties.map((p) => p.key.toLowerCase()))
   const availablePresets = QUICK_PROPERTY_PRESETS.filter((p) => !existingKeys.has(p.key))
+  const availableActionPresets = ACTION_PROPERTY_PRESETS.filter((p) => !existingKeys.has(p.key))
   const draggedProp = draggedKey ? properties.find((p) => p.key === draggedKey) || null : null
 
   return (
@@ -569,12 +248,16 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                   <span className="meta-prop-drag-handle" aria-hidden="true">
                     <GripVertical size={11} />
                   </span>
-                  <PropertyTypeIcon type={prop.type} />
+                  {!isActionPropertyKey(prop.key) && (
+                    <PropertyTypeIcon type={prop.type} propKey={prop.key} />
+                  )}
                   <span className="meta-prop-key-label">{formatPropertyLabel(prop.key)}</span>
                 </div>
 
                 <div className="meta-prop-value-cell">
-                  {prop.type === 'checkbox' ? (
+                  {isActionPropertyKey(prop.key) ? (
+                    <ActionPropertyControl actionKey={prop.key} snippet={snippet} />
+                  ) : prop.type === 'checkbox' ? (
                     <button
                       type="button"
                       role="checkbox"
@@ -637,7 +320,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
               transform: `translate3d(${ghostPosRef.current.x}px, ${ghostPosRef.current.y}px, 0)`
             }}
           >
-            <PropertyTypeIcon type={draggedProp.type} />
+            <PropertyTypeIcon type={draggedProp.type} propKey={draggedProp.key} />
             <span className="meta-prop-key-label">{formatPropertyLabel(draggedProp.key)}</span>
             {draggedProp.value && (
               <span className="meta-prop-ghost-val">
@@ -714,6 +397,27 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                     <span>{preset.label}</span>
                   </button>
                 ))}
+              </div>
+            )}
+
+            {availableActionPresets.length > 0 && (
+              <div className="meta-props-actions-section">
+                <div className="meta-props-preset-section-label">Note actions</div>
+                <div className="meta-props-presets">
+                  {availableActionPresets.map((preset) => (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      className="meta-props-preset-chip"
+                      onClick={() =>
+                        handleAddProperty(preset.key, preset.type, preset.defaultValue)
+                      }
+                    >
+                      <PropertyTypeIcon type={preset.type} propKey={preset.key} />
+                      <span>{preset.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 

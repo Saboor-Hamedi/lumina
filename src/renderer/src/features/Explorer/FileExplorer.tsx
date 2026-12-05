@@ -763,6 +763,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                   <ExplorerVirtuosoList
                     virtuosoRef={virtuosoRef}
                     flatTree={flatTree}
+                    isLoading={isLoading}
                     virtuosoContext={virtuosoContext}
                     isDragging={!!activeListDragItem}
                     activeListDragItem={activeListDragItem}

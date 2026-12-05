@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import type { Extension } from '@codemirror/state'
+import { startPointerDragSelection } from './pointerDragSelection'
 
 /**
  * =========================================================================================
@@ -13,45 +14,6 @@ import type { Extension } from '@codemirror/state'
  * Ensures clicks in the empty trailing space of a line clamp to line.to rather than jumping to next line.
  * =========================================================================================
  */
-/**
- * Continues pointer drag-selection smoothly when a mousedown handler intercepts
- * and clamps the initial caret anchor (e.g., clicking in trailing space at the end of a line).
- */
-function startPointerDragSelection(view: EditorView, anchor: number): void {
-  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
-
-  const cleanup = () => {
-    window.removeEventListener('mousemove', onMouseMove)
-    window.removeEventListener('mouseup', cleanup)
-    window.removeEventListener('blur', cleanup)
-  }
-
-  const onMouseMove = (moveEvent: MouseEvent) => {
-    if ((moveEvent.buttons & 1) === 0 || (view as EditorView & { isDestroyed?: boolean }).isDestroyed) {
-      cleanup()
-      return
-    }
-    try {
-      const head = view.posAtCoords({ x: moveEvent.clientX, y: moveEvent.clientY }, false)
-      if (typeof head !== 'number') return
-      const current = view.state.selection.main
-      if (current.anchor !== anchor || current.head !== head) {
-        view.dispatch({
-          selection: { anchor, head },
-          scrollIntoView: true,
-          userEvent: 'select.pointer'
-        })
-      }
-    } catch {
-      cleanup()
-    }
-  }
-
-  window.addEventListener('mousemove', onMouseMove)
-  window.addEventListener('mouseup', cleanup, { once: true })
-  window.addEventListener('blur', cleanup, { once: true })
-}
-
 export const emptyLineSelectionFix: Extension = EditorView.domEventHandlers({
   mousedown(e: MouseEvent, view: EditorView) {
     if (e.button !== 0) return false

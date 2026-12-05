@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react'
+import { SmilePlus } from 'lucide-react'
 import { ToolTip } from '../../../ui/Tooltip'
 
 export const NATIVE_EMOJI_GROUPS: Array<{ label: string; emojis: string[] }> = [
@@ -63,25 +64,28 @@ export const MetaProfile: React.FC<MetaProfileProps> = React.memo(
 
     return (
       <>
-        {emoji && (
-          <div className={`note-profile-emoji-row ${hasCover ? 'overlaps-cover' : ''}`}>
-            <ToolTip text="Change icon" position="top">
-              <button
-                type="button"
-                className="note-profile-emoji-btn"
-                onClick={onToggle}
-                aria-label="Change note icon"
-              >
+        <div className="note-profile-emoji-row overlaps-cover">
+          <ToolTip text={emoji ? 'Change icon' : 'Add icon'} position="top">
+            <button
+              type="button"
+              data-meta-profile-trigger="true"
+              className={`note-profile-emoji-btn${emoji ? '' : ' is-empty-slot'}`}
+              onClick={onToggle}
+              aria-label={emoji ? 'Change note icon' : 'Add note icon'}
+            >
+              {emoji ? (
                 <span className="note-profile-emoji-glyph">{emoji}</span>
-              </button>
-            </ToolTip>
-          </div>
-        )}
+              ) : (
+                <SmilePlus size={18} className="note-profile-empty-icon" />
+              )}
+            </button>
+          </ToolTip>
+        </div>
 
         {isOpen && (
           <div
             ref={pickerRef}
-            className={`note-emoji-popover${!emoji ? ' align-right' : ''}`}
+            className="note-emoji-popover"
             role="dialog"
             aria-label="Choose note icon"
           >

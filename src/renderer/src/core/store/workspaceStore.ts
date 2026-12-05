@@ -1350,7 +1350,9 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     } catch (err) {
       console.error('[WorkspaceStore] ✗ Workspace sync failed:', err)
     } finally {
-      set({ isLoading: false })
+      if (mySeq === loadWorkspaceSeq) {
+        set({ isLoading: false })
+      }
     }
   },
 

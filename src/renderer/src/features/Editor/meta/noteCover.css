@@ -10,15 +10,94 @@
   align-items: flex-start;
   box-sizing: border-box;
   user-select: none;
+  container-type: inline-size;
+  container-name: note-cover;
 }
 
 .note-cover-root.no-cover {
-  min-height: 26px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .note-cover-root.no-cover.has-emoji {
   margin-bottom: 0;
+}
+
+/* Realistic subtle cover canvas when no background image is set — keeps timestamp (top-left),
+   3-dots menu (top-right), and icon/cover controls (bottom-right) in their exact positions */
+.note-cover-banner-wrap.is-empty-wrap {
+  margin: 0 0 12px 0;
+}
+
+.note-cover-empty-canvas {
+  position: relative;
+  width: 100%;
+  height: 152px;
+  border-radius: var(--island-radius, 10px);
+  border: 1px dashed color-mix(in srgb, var(--border-dim, rgba(128, 128, 128, 0.25)) 85%, transparent);
+  background-color: color-mix(in srgb, var(--text-main) 2.2%, transparent);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--text-main) 9%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.note-cover-empty-canvas:hover {
+  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 45%, var(--border-dim));
+  background-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 3.5%, transparent);
+}
+
+.note-cover-empty-invite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-faint, var(--text-muted));
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  opacity: 0.62;
+  transition: opacity 150ms ease, color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.note-cover-empty-canvas:hover .note-cover-empty-invite {
+  opacity: 0.95;
+  color: var(--text-muted);
+}
+
+.note-cover-empty-invite:hover {
+  opacity: 1 !important;
+  color: var(--text-main) !important;
+  background: color-mix(in srgb, var(--bg-app, #121216) 72%, transparent);
+  border-color: color-mix(in srgb, var(--border-dim) 90%, transparent);
+}
+
+.note-cover-timestamp.is-empty-slot {
+  background: color-mix(in srgb, var(--bg-editor, var(--bg-app)) 76%, transparent);
+  border-color: color-mix(in srgb, var(--border-dim) 65%, transparent);
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.note-cover-controls.is-empty-controls {
+  opacity: 0.72;
+  transform: none;
+  background: color-mix(in srgb, var(--bg-editor, var(--bg-app)) 82%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.note-cover-empty-canvas:hover .note-cover-controls.is-empty-controls,
+.note-cover-controls.is-empty-controls:focus-within {
+  opacity: 1;
 }
 
 .note-cover-empty-strip {
@@ -90,6 +169,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  max-width: calc(100% - 62px);
   padding: 3px 8px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--bg-app, #121216) 82%, transparent);
@@ -101,7 +181,16 @@
   font-weight: 500;
   letter-spacing: 0.01em;
   line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.note-cover-timestamp > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .note-cover-timestamp svg {
@@ -126,18 +215,15 @@
   z-index: 2;
 }
 
-/* Notion-style Profile Emoji Avatar — always anchored in its own dedicated slot above the title */
-.note-profile-emoji-row {
+/* Notion-style Profile Emoji Avatar — always anchored in its own dedicated overlapping slot */
+.note-profile-emoji-row,
+.note-profile-emoji-row.overlaps-cover {
   position: relative;
   z-index: 6;
   display: flex;
   align-items: center;
   align-self: flex-start;
-  margin: 34px 0 8px 10px;
-}
-
-.note-profile-emoji-row.overlaps-cover {
-  margin: -34px 0 8px 10px;
+  margin: -34px 0 8px 12px;
 }
 
 .note-profile-emoji-btn {
@@ -760,4 +846,56 @@
   z-index: 20000 !important;
   pointer-events: auto !important;
   opacity: 1 !important;
+}
+
+/* ============================================================================
+   Responsive Container Queries (`note-cover`):
+   Keeps timestamp (top-left), 3-dots menu (top-right), and cover/icon controls
+   (bottom-right) cleanly separated in narrow split panes and small windows.
+   ============================================================================ */
+.note-profile-emoji-btn.is-empty-slot {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--border-dim, rgba(128, 128, 128, 0.35)) 95%, transparent);
+  background: var(--bg-editor, var(--bg-panel));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  color: var(--text-faint, var(--text-muted));
+}
+
+.note-profile-emoji-btn.is-empty-slot:hover {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 65%, var(--border-color));
+  color: var(--accent-color, var(--text-accent));
+  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 8%, var(--bg-editor, var(--bg-panel)));
+}
+
+.note-profile-empty-icon {
+  opacity: 0.72;
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.note-profile-emoji-btn.is-empty-slot:hover .note-profile-empty-icon {
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+@container note-cover (max-width: 460px) {
+  .note-cover-empty-invite {
+    display: none;
+  }
+}
+
+@container note-cover (max-width: 390px) {
+  .note-cover-controls .note-cover-ctrl-btn span {
+    display: none;
+  }
+
+  .note-cover-controls .note-cover-ctrl-btn {
+    padding: 4px 6px;
+  }
+
+  .note-cover-timestamp {
+    max-width: calc(100% - 54px);
+    padding: 2px 6px;
+    font-size: 10px;
+  }
 }

@@ -6,7 +6,6 @@ import {
   Upload,
   Check,
   X,
-  SmilePlus,
   Clock,
   Plus
 } from 'lucide-react'
@@ -357,21 +356,12 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
                 </div>
               ) : (
                 <div className="note-cover-controls">
-                  {!emoji && (
-                    <button
-                      type="button"
-                      data-meta-profile-trigger="true"
-                      className="note-cover-ctrl-btn"
-                      onClick={handleToggleEmoji}
-                    >
-                      <SmilePlus size={10} />
-                      <span>Add icon</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     data-meta-cover-trigger="true"
                     className="note-cover-ctrl-btn"
+                    title="Change cover"
+                    aria-label="Change cover"
                     onClick={() => {
                       setEmojiPickerOpen(false)
                       setPickerOpen((v) => !v)
@@ -385,6 +375,7 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
                       <button
                         type="button"
                         className="note-cover-ctrl-btn"
+                        aria-label="Reposition cover"
                         onClick={() => {
                           setPickerOpen(false)
                           setIsRepositioning(true)
@@ -414,39 +405,49 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
             {menuSlot && <div className="note-cover-top-menu">{menuSlot}</div>}
           </div>
         ) : (
-          <div className="note-cover-empty-strip">
-            <div className="note-cover-empty-left">
+          <div className="note-cover-banner-wrap is-empty-wrap">
+            <div className="note-cover-empty-canvas">
+              {/* Top-left: Timestamp in the exact same anchor slot as an active cover */}
               {displayTimestamp && (
                 <ToolTip text={timestampTooltip} position="bottom">
-                  <div className="note-cover-inline-time">
-                    <Clock size={11} />
+                  <div className="note-cover-timestamp is-empty-slot">
+                    <Clock size={10} />
                     <span>{displayTimestamp}</span>
                   </div>
                 </ToolTip>
               )}
-            </div>
-            <div className="note-cover-empty-right">
-              {!emoji && (
-                <button
-                  type="button"
-                  data-meta-profile-trigger="true"
-                  className="note-cover-add-btn"
-                  onClick={handleToggleEmoji}
-                >
-                  <SmilePlus size={12} />
-                  <span>Add icon</span>
-                </button>
-              )}
+
+              {/* Center: Subtle realistic cover drop/picker cue */}
               <button
                 type="button"
-                className="note-cover-add-btn"
-                onClick={handleAddRandomCover}
+                className="note-cover-empty-invite"
+                data-meta-cover-trigger="true"
+                onClick={() => {
+                  setEmojiPickerOpen(false)
+                  setPickerOpen((v) => !v)
+                }}
               >
-                <ImageIcon size={12} />
-                <span>Add cover</span>
+                <ImageIcon size={13} />
+                <span>Add cover image</span>
               </button>
-              {menuSlot}
+
+              {/* Bottom-right: Cover action pill in the exact same anchor slot as an active cover */}
+              <div className="note-cover-controls is-empty-controls">
+                <button
+                  type="button"
+                  className="note-cover-ctrl-btn"
+                  title="Add cover"
+                  aria-label="Add cover"
+                  onClick={handleAddRandomCover}
+                >
+                  <ImageIcon size={10} />
+                  <span>Add cover</span>
+                </button>
+              </div>
             </div>
+
+            {/* Top-right: 3-dots menu anchored identically to active cover */}
+            {menuSlot && <div className="note-cover-top-menu">{menuSlot}</div>}
           </div>
         )}
 

@@ -4,8 +4,8 @@ Lumina v3.2.3 introduces a studio-grade **App Backdrop Frame** and a built-in **
 
 ## Studio App Backdrop Frame
 - **Open from ActivityBar**: Click the **App Backdrop** frame icon on the left ActivityBar to open the floating dropdown parallel to the rail (or toggle with `Ctrl + Alt + B` / `⌘⌥B` on macOS, or configure in **Settings → Look & Feel**).
-- **Presets & Custom Wallpapers**: Choose from 11 built-in wallpapers (shared with Note Meta covers), upload any custom image, or click the **None** icon to return to a solid edge-to-edge frame.
-- **Live Controls**: Adjust **Padding**, **Corner Radius**, **Blur**, and **Dim** smoothly at 60fps. When enabled, the outer wallpaper border also acts as a window drag region.
+- **Presets & Custom Wallpapers**: Choose from 11 built-in studio-grade `1280×720` offline wallpapers (shared with Note Covers), upload any custom image, or click the **None** icon to return to a solid edge-to-edge frame.
+- **Lightweight 60fps Controls**: Adjust **Padding**, **Corner Radius**, **Blur**, and **Dim** smoothly with single-RAF CSS variable updates and commit-on-release persistence. When enabled, the outer wallpaper border also acts as a window drag region.
 
 ## Lumina Studio Screen Recorder
 - **Open from ActivityBar**: Click the **Screen Recorder** video icon on the left ActivityBar (or press `Ctrl + Shift + R` / `⌘⇧R` on macOS).

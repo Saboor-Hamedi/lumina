@@ -341,6 +341,8 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
               onPointerDown={handleSliderPointerDown}
               onChange={(e) => handleSliderInput('padding', parseInt(e.target.value, 10))}
               onPointerUp={commitDraftIfDirty}
+              onMouseUp={commitDraftIfDirty}
+              onTouchEnd={commitDraftIfDirty}
               onPointerCancel={commitDraftIfDirty}
               aria-label="Frame padding"
             />
@@ -357,6 +359,8 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
               onPointerDown={handleSliderPointerDown}
               onChange={(e) => handleSliderInput('borderRadius', parseInt(e.target.value, 10))}
               onPointerUp={commitDraftIfDirty}
+              onMouseUp={commitDraftIfDirty}
+              onTouchEnd={commitDraftIfDirty}
               onPointerCancel={commitDraftIfDirty}
               aria-label="Corner radius"
             />
@@ -373,6 +377,8 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
               onPointerDown={handleSliderPointerDown}
               onChange={(e) => handleSliderInput('blur', parseInt(e.target.value, 10))}
               onPointerUp={commitDraftIfDirty}
+              onMouseUp={commitDraftIfDirty}
+              onTouchEnd={commitDraftIfDirty}
               onPointerCancel={commitDraftIfDirty}
               aria-label="Wallpaper blur"
             />
@@ -389,6 +395,8 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
               onPointerDown={handleSliderPointerDown}
               onChange={(e) => handleSliderInput('dim', parseInt(e.target.value, 10))}
               onPointerUp={commitDraftIfDirty}
+              onMouseUp={commitDraftIfDirty}
+              onTouchEnd={commitDraftIfDirty}
               onPointerCancel={commitDraftIfDirty}
               aria-label="Wallpaper dim"
             />
@@ -411,6 +419,8 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
                 onPointerDown={handleSliderPointerDown}
                 onChange={(e) => handleSliderInput('padding', parseInt(e.target.value, 10))}
                 onPointerUp={commitDraftIfDirty}
+                onMouseUp={commitDraftIfDirty}
+                onTouchEnd={commitDraftIfDirty}
                 onPointerCancel={commitDraftIfDirty}
                 aria-label="Frame padding"
               />
@@ -432,6 +442,8 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
                 onPointerDown={handleSliderPointerDown}
                 onChange={(e) => handleSliderInput('borderRadius', parseInt(e.target.value, 10))}
                 onPointerUp={commitDraftIfDirty}
+                onMouseUp={commitDraftIfDirty}
+                onTouchEnd={commitDraftIfDirty}
                 onPointerCancel={commitDraftIfDirty}
                 aria-label="Corner radius"
               />
@@ -453,6 +465,8 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
                 onPointerDown={handleSliderPointerDown}
                 onChange={(e) => handleSliderInput('blur', parseInt(e.target.value, 10))}
                 onPointerUp={commitDraftIfDirty}
+                onMouseUp={commitDraftIfDirty}
+                onTouchEnd={commitDraftIfDirty}
                 onPointerCancel={commitDraftIfDirty}
                 aria-label="Wallpaper blur"
               />
@@ -474,6 +488,8 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
                 onPointerDown={handleSliderPointerDown}
                 onChange={(e) => handleSliderInput('dim', parseInt(e.target.value, 10))}
                 onPointerUp={commitDraftIfDirty}
+                onMouseUp={commitDraftIfDirty}
+                onTouchEnd={commitDraftIfDirty}
                 onPointerCancel={commitDraftIfDirty}
                 aria-label="Wallpaper dim"
               />

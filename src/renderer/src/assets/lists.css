@@ -2,11 +2,11 @@
    Lumina Multi-Level List & Bullet Styling (`lists.css`)
    ========================================================================== */
 
-/* Base List Line: Inward Indentation from Headings and Paragraphs */
+/* Base List Line: Default inward indentation (overridden per-depth by inlinePreview.ts inline styles) */
 .markdown-editor .cm-line:has(.cm-atomic-list-marker),
 .cm-line:has(.cm-atomic-list-marker) {
-  padding-left: 2.2em !important;
-  text-indent: -1.4em !important;
+  padding-left: 2em;
+  text-indent: -1.2em;
 }
 
 /* List Marker Alcove with crisp spacing gap before text */

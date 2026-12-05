@@ -23,6 +23,7 @@ import { ExternalDropOverlay } from '../Explorer/drop'
 import { FolderDown, FileText } from 'lucide-react'
 import type { WorkspaceDropState } from '../Explorer/drop/hooks/useWorkspaceDrop'
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
+import PulseLoader from '../../components/PulseLoader'
 
 const Graph = React.lazy(() => import('../graph/Graph'))
 const ReleaseNotesTab = React.lazy(() => import('../../components/update/ReleaseNotesTab'))
@@ -63,7 +64,22 @@ const GraphTabPane = React.memo<PaneSpecialTabProps>(({ paneId, onNavigate }) =>
       }}
     >
       <GlobalErrorHandler source="Graph">
-        <React.Suspense fallback={null}>
+        <React.Suspense
+          fallback={
+            <div
+              style={{
+                flex: 1,
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <PulseLoader size="md" delayMs={0} message="Loading graph…" />
+            </div>
+          }
+        >
           <Graph embedded={true} isOpen={isSelected} onNavigate={onNavigate} />
         </React.Suspense>
       </GlobalErrorHandler>

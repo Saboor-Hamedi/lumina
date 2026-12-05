@@ -30,7 +30,7 @@ https://www.pinterest.com/pin/123456789/
 ```
 
 - Renders as a **full-width, zero-jump Smart Link Strip** with platform accent, favicon/badge, title, source/author, hover actions (**Peek**, **Copy**, **Open**, **Edit Source**), and a right-aligned thumbnail.
-- **Mermaid-Style Preview Lock**: Clicking on or near the preview strip will **never** accidentally flip it back to raw source. Click the **Edit Source** button on the strip to edit the raw URL; moving your cursor away (or pressing `Esc`) smoothly returns it to preview with zero layout jump.
+- **Mermaid-Style Preview Lock & Direct Selection**: Clicking on or near the preview strip will **never** accidentally flip it back to raw source. Dragging directly across any card (or across multiple cards and adjacent text) selects the underlying link block cleanly in CodeMirror for Copy, Cut, or Delete without opening the URL. Click the **Edit Source** button on the strip to edit the raw URL; moving your cursor away (or pressing `Esc`) smoothly returns it to preview with zero layout jump.
 - **Visual Media Peek**: Clicking the thumbnail (or the eye **Peek** button) on a Pinterest pin, social post, or article with a preview image opens a **borderless high-resolution image lightbox** right inside Lumina (`Esc` or click backdrop to close).
 
 ---

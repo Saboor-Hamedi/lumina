@@ -29,13 +29,15 @@ Writing in Lumina is as natural as jotting thoughts in a notebook, but with the 
 - **Checklists that Work:** Create to-do lists and check items off with a satisfying click or tap.
 - **Simple Tables:** Organize budgets, reading lists, and comparison charts with neat tables that format themselves.
 - **Visual Callout Boxes:** Highlight key quotes, tips, reminders, or questions in colorful, friendly boxes (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`).
+- **Note Covers, Profile Icons & Pinnable Properties:** Give any note a studio cover image, an overlapping emoji profile avatar, custom SQLite-backed properties (Status, Priority, Due Date, URL, Done, Author), and pinnable live Note Actions (**Ask AI**, **Voice Dictation**, **Live Voice**, **Drive Push**, **Progress** toggle + bar, and **Local Graph**) that you can drag-reorder across 1–3 columns.
 
 ---
 
 ### 🕸️ A Mind Map of Your Thoughts
 Our brains don't think in rigid folders; we think in connections.
 - **Effortless Linking:** Type `[[` anywhere in a note, and pick another note you've written to connect them together.
-- **The Knowledge Graph (`Ctrl + G`):** Open an interactive visual map that displays all your notes as glowing nodes. Watch your network of knowledge grow over time and uncover unexpected relationships between different projects and thoughts.
+- **The Knowledge Graph (`Ctrl + G`):** Open an interactive visual map (2D or 3D) that displays all your notes as glowing nodes. Watch your network of knowledge grow over time, uncover unexpected relationships, and ask Lumina AI to explain any node color, ring, cluster, or layout in your active graph.
+- **External AI Agent Sync (MCP):** Connect **Claude** (Desktop & Claude Code), **Antigravity**, or **Codex** directly to your local Lumina workspace via an isolated background MCP server that automatically tracks your active workspace with zero restarts.
 
 ---
 

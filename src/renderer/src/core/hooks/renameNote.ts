@@ -179,11 +179,16 @@ export const renameNote = async ({
   const storeState = useWorkspaceStore.getState()
   const liveNote = storeState.notes?.find((n: any) => n.id === item.id) || item
   const liveDraft = storeState.drafts?.[item.id]
-  const preservedCode = liveDraft !== undefined ? liveDraft : (liveNote.code ?? item.code)
+  const preservedCode =
+    liveDraft !== undefined
+      ? liveDraft
+      : liveNote.code !== undefined && liveNote.code !== ''
+        ? liveNote.code
+        : (item.code ?? '')
 
   const updatedItem = {
-    ...liveNote,
     ...item,
+    ...liveNote,
     code: preservedCode,
     title: baseName,
     language: lang

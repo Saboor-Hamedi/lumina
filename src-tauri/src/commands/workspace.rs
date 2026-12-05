@@ -209,7 +209,10 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
             format!("{}/{}", folder_id, file_name)
         };
 
-        // If previous relativePath/id existed and differs (rename), remove old file
+        // Detect rename: resolve old file path and read its existing content BEFORE writing/removing
+        // so renaming never drops body content, YAML properties, or createdAt timestamps.
+        let mut old_full_to_remove: Option<std::path::PathBuf> = None;
+        let mut old_disk_raw: Option<String> = None;
         if let Some(old_rel) = obj
             .get("relativePath")
             .or_else(|| obj.get("id"))
@@ -225,7 +228,8 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
                         && old_full.exists()
                         && old_full.is_file()
                     {
-                        let _ = fs::remove_file(old_full);
+                        old_disk_raw = fs::read_to_string(&old_full).ok();
+                        old_full_to_remove = Some(old_full);
                     }
                 }
             }
@@ -248,7 +252,21 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
                 .to_string()
         };
         let clean_title = safe_stem.trim_end_matches(ext).to_string();
-        let code = obj.get("code").and_then(|v| v.as_str()).unwrap_or("");
+        let raw_incoming_code = obj.get("code").and_then(|v| v.as_str()).unwrap_or("");
+        // Guard against a stale/partial rename payload wiping a non-empty note on disk
+        let fallback_old_body: Option<String> = if raw_incoming_code.is_empty() {
+            old_disk_raw.as_deref().and_then(|raw| {
+                let (_, body) = lumina_core::scanner::extract_and_strip_frontmatter(raw);
+                if !body.trim().is_empty() {
+                    Some(body.to_string())
+                } else {
+                    None
+                }
+            })
+        } else {
+            None
+        };
+        let code: &str = fallback_old_body.as_deref().unwrap_or(raw_incoming_code);
 
         let mut saved_created_at: Option<String> = None;
 
@@ -276,19 +294,24 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
                 .and_then(|v| v.as_f64())
                 .unwrap_or(0.0);
 
-            let existing_disk_created_at = if full_path.exists() {
-                fs::read_to_string(&full_path)
-                    .ok()
-                    .and_then(|raw| lumina_core::scanner::extract_and_strip_frontmatter(&raw).0.created_at)
-                    .or_else(|| {
-                        fs::metadata(&full_path)
+            let existing_disk_created_at = old_disk_raw
+                .as_deref()
+                .and_then(|raw| lumina_core::scanner::extract_and_strip_frontmatter(raw).0.created_at)
+                .or_else(|| {
+                    if full_path.exists() {
+                        fs::read_to_string(&full_path)
                             .ok()
-                            .and_then(|m| m.created().ok())
-                            .and_then(lumina_core::scanner::system_time_to_iso8601)
-                    })
-            } else {
-                None
-            };
+                            .and_then(|raw| lumina_core::scanner::extract_and_strip_frontmatter(&raw).0.created_at)
+                            .or_else(|| {
+                                fs::metadata(&full_path)
+                                    .ok()
+                                    .and_then(|m| m.created().ok())
+                                    .and_then(lumina_core::scanner::system_time_to_iso8601)
+                            })
+                    } else {
+                        None
+                    }
+                });
             let incoming_created_at = obj
                 .get("createdAt")
                 .and_then(|v| {
@@ -351,6 +374,9 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
                     };
                     merged_props.insert(clean_key.to_string(), str_val);
                 }
+            } else if let Some(ref raw_old) = old_disk_raw {
+                let (disk_fm, _) = lumina_core::scanner::extract_and_strip_frontmatter(raw_old);
+                merged_props = disk_fm.properties;
             } else if full_path.exists() {
                 if let Ok(raw_disk) = fs::read_to_string(&full_path) {
                     let (disk_fm, _) = lumina_core::scanner::extract_and_strip_frontmatter(&raw_disk);
@@ -396,8 +422,18 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
             }
         }
 
+        // Only remove the old file AFTER the new file is safely written to disk
+        if let Some(old_full) = old_full_to_remove {
+            if old_full != full_path {
+                let _ = fs::remove_file(old_full);
+            }
+        }
+
         let mut returned = snippet.clone();
         if let Some(ret_obj) = returned.as_object_mut() {
+            if fallback_old_body.is_some() {
+                ret_obj.insert("code".to_string(), Value::String(code.to_string()));
+            }
             ret_obj.insert("id".to_string(), Value::String(note_id));
             ret_obj.insert("fileName".to_string(), Value::String(file_name));
             ret_obj.insert("folderId".to_string(), Value::String(folder_id));

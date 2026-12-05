@@ -15,19 +15,45 @@ import { useSettingsStore } from '../../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { useTabDragStore, resolveDropZoneInRect, type TabDropTarget } from '../../Layout/tabDragDrop'
 
+type SidebarFocusTarget = 'note' | 'folder' | 'root' | null
+
+interface ExplorerBridgeApi {
+  renameFolder?: (oldPath: string, newPath: string) => Promise<unknown>
+  moveFiles?: (moves: Array<{ oldRelPath: string; newRelPath: string }>) => Promise<{ success?: boolean } | void>
+  moveFile?: (oldRelPath: string, newRelPath: string) => Promise<unknown>
+}
+
+interface DndActiveData {
+  item?: unknown
+  snippet?: Snippet
+}
+
+function getExplorerApi(): ExplorerBridgeApi | undefined {
+  return (window as Window & { api?: ExplorerBridgeApi }).api
+}
+
+function getEventClientCoords(ev: Event | null | undefined): { x: number; y: number } | null {
+  if (!ev) return null
+  const candidate = ev as Partial<MouseEvent>
+  if (typeof candidate.clientX === 'number' && typeof candidate.clientY === 'number') {
+    return { x: candidate.clientX, y: candidate.clientY }
+  }
+  return null
+}
+
 function patchStoreForMigratedImages(migratedImages: Map<string, string>): void {
   if (migratedImages.size === 0) return
-  const freshSnippets: any[] = useWorkspaceStore.getState().notes || []
-  useWorkspaceStore.setState((state: any) => {
+  const freshSnippets = useWorkspaceStore.getState().notes || []
+  useWorkspaceStore.setState((state) => {
     let nextTabs = [...state.openTabs]
     let nextActiveId = state.activeTabId
     let nextPinned = [...state.pinnedTabIds]
-    let nextSelected = state.selectedNote || state.selectedSnippet
+    let nextSelected = state.selectedNote
     for (const [oldId, newRel] of migratedImages.entries()) {
-      const found = freshSnippets.find((sn: any) => sn.relativePath === newRel)
+      const found = freshSnippets.find((sn) => sn.relativePath === newRel)
       if (found) {
-        nextTabs = nextTabs.map((tid: string) => (tid === oldId ? found.id : tid))
-        nextPinned = nextPinned.map((pid: string) => (pid === oldId ? found.id : pid))
+        nextTabs = nextTabs.map((tid) => (tid === oldId ? found.id : tid))
+        nextPinned = nextPinned.map((pid) => (pid === oldId ? found.id : pid))
         if (nextActiveId === oldId) nextActiveId = found.id
         if (nextSelected?.id === oldId) nextSelected = found
       }
@@ -36,8 +62,7 @@ function patchStoreForMigratedImages(migratedImages: Map<string, string>): void 
       openTabs: nextTabs,
       activeTabId: nextActiveId,
       pinnedTabIds: nextPinned,
-      selectedNote: nextSelected,
-      selectedSnippet: nextSelected
+      selectedNote: nextSelected
     }
   })
 }
@@ -77,7 +102,7 @@ interface UseExplorerDndParams {
   setSelectedNoteIds?: (updater: Set<string> | ((prev: Set<string>) => Set<string>)) => void
   selectedFolderIds?: Set<string>
   setSelectedFolderIds?: (updater: Set<string> | ((prev: Set<string>) => Set<string>)) => void
-  setSidebarFocus?: (focus: any) => void
+  setSidebarFocus?: (focus: SidebarFocusTarget) => void
   clearSelection?: () => void
   saveSnippet: (snippet: Snippet) => Promise<void>
   loadWorkspace: () => Promise<void>
@@ -277,11 +302,12 @@ export function useExplorerDnd({
   const handleListDragStart = useCallback(
     (event: DragStartEvent) => {
       const { active } = event
-      const actEv = (event as any).activatorEvent
-      if (actEv && typeof actEv.clientX === 'number' && typeof actEv.clientY === 'number') {
-        pointerPosRef.current.x = actEv.clientX
-        pointerPosRef.current.y = actEv.clientY
+      const actCoords = getEventClientCoords(event.activatorEvent)
+      if (actCoords) {
+        pointerPosRef.current.x = actCoords.x
+        pointerPosRef.current.y = actCoords.y
       }
+      const activeData = active.data?.current as DndActiveData | undefined
       autoSelectedOnDragRef.current = false
       if (String(active.id).startsWith('drag-folder-')) {
         const folderId = String(active.id).replace('drag-folder-', '')
@@ -303,7 +329,7 @@ export function useExplorerDnd({
         setActiveListDragItem({
           type: 'folder',
           id: active.id,
-          item: (active.data?.current as any)?.item,
+          item: activeData?.item,
           draggedFolderIds,
           draggedSnippetIds,
           draggedSnippetIdSet: new Set(draggedSnippetIds),
@@ -311,7 +337,7 @@ export function useExplorerDnd({
         })
       } else {
         const activeSnippet =
-          (active.data?.current as any)?.snippet || allSnippets.find((s) => s.id === active.id)
+          activeData?.snippet || allSnippets.find((s) => s.id === active.id)
         if (activeSnippet) {
           const fileId = String(active.id)
           const isFileSelected = selectedNoteIds.has(fileId)
@@ -408,17 +434,16 @@ export function useExplorerDnd({
         autoSelectedOnDragRef.current = false
         clearSelection?.()
       }
-      const { active, over } = event
-
-      const activatorEvent = (event as any).activatorEvent
-      const delta = (event as any).delta
+      const { active, over, delta } = event
+      const activeData = active.data?.current as DndActiveData | undefined
+      const activatorCoords = getEventClientCoords(event.activatorEvent)
 
       const dropX =
         pointerPosRef.current.x ||
-        (activatorEvent?.clientX ? activatorEvent.clientX + (delta?.x || 0) : 0)
+        (activatorCoords ? activatorCoords.x + (delta?.x || 0) : 0)
       const dropY =
         pointerPosRef.current.y ||
-        (activatorEvent?.clientY ? activatorEvent.clientY + (delta?.y || 0) : 0)
+        (activatorCoords ? activatorCoords.y + (delta?.y || 0) : 0)
 
       // Priority 1: Check if dropped onto a Lumina AI Composer card to insert as @mention
       if (dragItem?.type === 'file' && dropX > 0 && dropY > 0) {
@@ -448,7 +473,7 @@ export function useExplorerDnd({
             : [String(active.id)]
           let snippetsToMention = (allSnippets || []).filter((s) => idsToMention.includes(s.id))
           if (snippetsToMention.length === 0) {
-            const directSnippet = dragItem?.snippet || (active.data?.current as any)?.snippet
+            const directSnippet = dragItem?.snippet || activeData?.snippet
             if (directSnippet) snippetsToMention = [directSnippet]
           }
           if (snippetsToMention.length > 0) {
@@ -497,7 +522,7 @@ export function useExplorerDnd({
         let snippetsToDrop = (allSnippets || []).filter((s) => idsToDrop.includes(s.id))
 
         if (snippetsToDrop.length === 0) {
-          const directSnippet = dragItem?.snippet || (active.data?.current as any)?.snippet
+          const directSnippet = dragItem?.snippet || activeData?.snippet
           if (directSnippet) {
             snippetsToDrop = [directSnippet]
           }
@@ -628,7 +653,7 @@ export function useExplorerDnd({
             const newPath = targetFolderId ? `${targetFolderId}/${folderName}` : folderName
             if (newPath !== sourceFolderId) {
               try {
-                await (window as any).api.renameFolder(sourceFolderId, newPath)
+                await getExplorerApi()?.renameFolder?.(sourceFolderId, newPath)
                 if (targetFolderId) {
                   setExpandedFolders((prev: Set<string>) => new Set(prev).add(targetFolderId!))
                 }
@@ -709,10 +734,11 @@ export function useExplorerDnd({
         }
 
         if (moves.length > 0) {
+          const explorerApi = getExplorerApi()
           let batchSuccess = false
-          if ((window as any).api?.moveFiles) {
+          if (explorerApi?.moveFiles) {
             try {
-              const res = await (window as any).api.moveFiles(moves)
+              const res = await explorerApi.moveFiles(moves)
               batchSuccess = res?.success ?? true
             } catch (err) {
               console.warn('[ExplorerDnd] api.moveFiles failed, falling back to sequential move:', err)
@@ -722,9 +748,9 @@ export function useExplorerDnd({
           if (!batchSuccess) {
             for (const fb of fallbackMoves) {
               let moved = false
-              if ((window as any).api?.moveFile) {
+              if (explorerApi?.moveFile) {
                 try {
-                  await (window as any).api.moveFile(fb.oldRel, fb.newRel)
+                  await explorerApi.moveFile(fb.oldRel, fb.newRel)
                   moved = true
                 } catch (e) {
                   console.warn('[ExplorerDnd] api.moveFile fallback failed:', e)

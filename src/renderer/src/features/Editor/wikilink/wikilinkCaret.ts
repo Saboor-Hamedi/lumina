@@ -1,5 +1,6 @@
 import type { EditorSelection, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
+import { startPointerDragSelection } from '../../../core/editor/pointerDragSelection'
 
 type EditorViewWithDestroyed = EditorView & { isDestroyed?: boolean }
 
@@ -107,7 +108,11 @@ export const wikilinkCaretFix = EditorView.domEventHandlers({
 
     let targetLink: WikilinkMatch | undefined
 
-    if (wikilink.classList?.contains?.('cm-atomic-wiki-link-hidden-syntax')) {
+    if (typeof domPos === 'number' && domPos >= line.from && domPos <= line.to) {
+      targetLink = matches.find((link) => domPos >= link.from && domPos <= link.to)
+    }
+
+    if (!targetLink && wikilink.classList?.contains?.('cm-atomic-wiki-link-hidden-syntax')) {
       const hiddenDomPos = typeof view.posAtDOM === 'function' ? view.posAtDOM(wikilink) : 0
       targetLink = matches.find((link) => hiddenDomPos >= link.from && hiddenDomPos <= link.to)
     }
@@ -160,40 +165,7 @@ export const wikilinkCaretFix = EditorView.domEventHandlers({
       })
 
       // Preserve drag-selection if the user holds the mouse button and drags away from the wikilink
-      if (
-        typeof window !== 'undefined' &&
-        typeof window.addEventListener === 'function' &&
-        typeof view.posAtCoords === 'function'
-      ) {
-        const cleanup = () => {
-          window.removeEventListener('mousemove', onMouseMove)
-          window.removeEventListener('mouseup', cleanup)
-          window.removeEventListener('blur', cleanup)
-        }
-        const onMouseMove = (moveEvent: MouseEvent) => {
-          if ((moveEvent.buttons & 1) === 0 || (view as EditorViewWithDestroyed).isDestroyed) {
-            cleanup()
-            return
-          }
-          try {
-            const head = view.posAtCoords({ x: moveEvent.clientX, y: moveEvent.clientY }, false)
-            if (typeof head !== 'number') return
-            const current = view.state.selection?.main
-            if (!current || current.anchor !== anchor || current.head !== head) {
-              safeDispatch(view, {
-                selection: { anchor, head },
-                scrollIntoView: true,
-                userEvent: 'select.pointer'
-              })
-            }
-          } catch {
-            cleanup()
-          }
-        }
-        window.addEventListener('mousemove', onMouseMove)
-        window.addEventListener('mouseup', cleanup, { once: true })
-        window.addEventListener('blur', cleanup, { once: true })
-      }
+      startPointerDragSelection(view, anchor, { dispatch: safeDispatch })
       return true
     }
 
