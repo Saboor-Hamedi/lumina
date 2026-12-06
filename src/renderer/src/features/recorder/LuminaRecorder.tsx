@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   GripHorizontal,
-  Image as ImageIcon,
   Keyboard,
   Mic,
   MicOff,
@@ -15,12 +14,6 @@ import {
   Volume2,
   X
 } from 'lucide-react'
-import {
-  APP_BACKDROP_STUDIO_EVENT,
-  normalizeBackdropSettings,
-  type StudioBackdropOverride
-} from '../backdrop'
-import { useSettingsStore } from '../../core/store/SettingStore'
 import { useEscapeKeyHandler } from '../../core/shortcuts/useKeyboardShortcuts'
 import { KeystrokeOverlay } from './KeystrokeOverlay'
 import { RecordingReviewModal } from './RecordingReviewModal'
@@ -123,8 +116,6 @@ export const LuminaRecorder: React.FC = () => {
     useState<AudioEnhancementSettings>(DEFAULT_AUDIO_ENHANCEMENT)
   const [recoveringId, setRecoveringId] = useState<string | null>(null)
   const [shortsSource, setShortsSource] = useState<ShortsStudioSource | null>(null)
-  const rawBackdrop = useSettingsStore((s) => s.settings?.appBackdrop)
-  const backdropConfig = normalizeBackdropSettings(rawBackdrop)
 
   const closeShortsStudio = useCallback(() => {
     setShortsSource((prev) => {
@@ -203,29 +194,6 @@ export const LuminaRecorder: React.FC = () => {
     window.addEventListener('pointercancel', onUp)
   }
 
-  const setStudioBackdropOverride = useCallback((mode: StudioBackdropOverride) => {
-    window.dispatchEvent(new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { mode } }))
-  }, [])
-
-  // Coordinate a single backdrop stage between App Backdrop and Studio Recorder (never duplicates)
-  useEffect(() => {
-    const recorderEngaged =
-      isOpen ||
-      status === 'selecting' ||
-      status === 'countdown' ||
-      status === 'recording' ||
-      status === 'paused'
-    if (!recorderEngaged) {
-      setStudioBackdropOverride(null)
-      return
-    }
-    if (options.studioBackdrop) {
-      setStudioBackdropOverride(backdropConfig.enabled ? null : 'force-on')
-    } else {
-      setStudioBackdropOverride(backdropConfig.enabled ? 'force-off' : null)
-    }
-  }, [backdropConfig.enabled, isOpen, options.studioBackdrop, setStudioBackdropOverride, status])
-
   // Check for crash-recovered or unsaved recording drafts on startup
   useEffect(() => {
     let cancelled = false
@@ -248,14 +216,12 @@ export const LuminaRecorder: React.FC = () => {
     engineRef.current?.dispose()
     setCountdownVal(0)
     setStatus('idle')
-    setStudioBackdropOverride(null)
-  }, [setStatus, setStudioBackdropOverride])
+  }, [setStatus])
 
   const stopRecording = useCallback(async () => {
     const engine = engineRef.current
     if (!engine) {
       setStatus('idle')
-      setStudioBackdropOverride(null)
       return
     }
     setStatus('saving')
@@ -278,7 +244,6 @@ export const LuminaRecorder: React.FC = () => {
       const clip = await engine.stop()
       clearInterval(progressTimer)
       setProcessingPercent(100)
-      setStudioBackdropOverride(null)
       setAudioLevel(0)
 
       if (clip) {
@@ -296,13 +261,12 @@ export const LuminaRecorder: React.FC = () => {
       }
     } catch (err) {
       clearInterval(progressTimer)
-      setStudioBackdropOverride(null)
       setStatus('idle')
       setError(err instanceof Error ? err.message : 'Failed to process recording.')
     } finally {
       setProcessingPercent(0)
     }
-  }, [setError, setLastClip, setOpen, setStatus, setStudioBackdropOverride])
+  }, [setError, setLastClip, setOpen, setStatus])
 
   const startPreparedRecording = useCallback(async () => {
     const engine = engineRef.current
@@ -315,11 +279,10 @@ export const LuminaRecorder: React.FC = () => {
       setStatus('recording')
     } catch (err) {
       engine.dispose()
-      setStudioBackdropOverride(null)
       setStatus('idle')
       setError(formatCaptureError(err))
     }
-  }, [setError, setStatus, setStudioBackdropOverride])
+  }, [setError, setStatus])
 
   // Stage 1: Open OS window/screen picker immediately (no redundant modal, no pre-picker countdown)
   const handleStartClick = useCallback(async () => {
@@ -335,12 +298,6 @@ export const LuminaRecorder: React.FC = () => {
     setMicMuted(false)
     setElapsedMs(0)
     setStatus('selecting')
-
-    if (options.studioBackdrop && !backdropConfig.enabled) {
-      setStudioBackdropOverride('force-on')
-    } else if (!options.studioBackdrop && backdropConfig.enabled) {
-      setStudioBackdropOverride('force-off')
-    }
 
     const engine = engineRef.current ?? new LuminaRecorderEngine()
     engineRef.current = engine
@@ -368,12 +325,10 @@ export const LuminaRecorder: React.FC = () => {
       }
     } catch (err) {
       engine.dispose()
-      setStudioBackdropOverride(null)
       setStatus('idle')
       setError(formatCaptureError(err))
     }
   }, [
-    backdropConfig.enabled,
     cancelPreparedCapture,
     lastClip?.draftSessionId,
     options,
@@ -383,7 +338,6 @@ export const LuminaRecorder: React.FC = () => {
     setLastClip,
     setMicMuted,
     setStatus,
-    setStudioBackdropOverride,
     startPreparedRecording,
     status,
     stopRecording
@@ -445,9 +399,8 @@ export const LuminaRecorder: React.FC = () => {
     return () => {
       engineRef.current?.dispose()
       engineRef.current = null
-      setStudioBackdropOverride(null)
     }
-  }, [setStudioBackdropOverride])
+  }, [])
 
   const isLive = status === 'recording' || status === 'paused'
 
@@ -728,16 +681,6 @@ export const LuminaRecorder: React.FC = () => {
                 >
                   <Volume2 size={13} />
                   <span>App Audio</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`lumina-recorder-chip${options.studioBackdrop ? ' is-active' : ''}`}
-                  onClick={() => patchOptions({ studioBackdrop: !options.studioBackdrop })}
-                  aria-pressed={options.studioBackdrop}
-                >
-                  <ImageIcon size={13} />
-                  <span>Backdrop</span>
                 </button>
 
                 <button

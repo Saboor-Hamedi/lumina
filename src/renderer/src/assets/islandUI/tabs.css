@@ -3,6 +3,24 @@
  * Crisp buffer tabs, hairline vertical dividers, accent indicators
  * ============================================================ */
 
+[data-modern-ui='false'] .tabbar-outer-wrapper {
+  border: none !important;
+  border-bottom: none !important;
+  background: var(--bg-shell) !important;
+}
+
+[data-modern-ui='false'] .pinned-tabs-container {
+  border-right: none !important;
+}
+
+[data-modern-ui='false'] .workspace-tab,
+[data-modern-ui='false'] .workspace-tab:first-child,
+[data-modern-ui='false'] .workspace-tab:last-child,
+[data-modern-ui='false'] .workspace-tab.active {
+  border: none !important;
+  border-radius: 0 !important;
+}
+
 /* Tab Bar Outer Wrapper: Flush Obsidian-style tab strip aligned to 28px */
 .tabbar-outer-wrapper,
 [data-modern-ui='true'] .tabbar-outer-wrapper {

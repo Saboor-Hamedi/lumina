@@ -191,8 +191,12 @@ const QuickControls: React.FC = React.memo(() => {
           </span>
         </div>
 
-        <div className="quick-control-col" onClick={() => handleToggleModernUi()}>
-          <span className="quick-control-label">Modern UI</span>
+        <div
+          className="quick-control-col"
+          onClick={() => handleToggleModernUi()}
+          title="Switch between Island UI and Normal UI"
+        >
+          <span className="quick-control-label">{modernUi ? 'Island' : 'Normal'}</span>
           <span onClick={(e) => e.stopPropagation()}>
             <Toggle checked={modernUi} onChange={(e: any) => handleToggleModernUi(e.target.checked)} />
           </span>

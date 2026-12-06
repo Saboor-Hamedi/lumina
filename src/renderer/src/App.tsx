@@ -37,6 +37,10 @@ function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-modern-ui', String(isModernUi))
+    const rafId = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
+    })
+    return () => cancelAnimationFrame(rafId)
   }, [isModernUi])
 
   useEffect(() => {

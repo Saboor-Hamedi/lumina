@@ -26,7 +26,6 @@ import {
   Hash,
   Heart,
   Navigation,
-  Settings,
   Type,
   FileCode,
   TextSelect
@@ -34,7 +33,6 @@ import {
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import Version from '../../components/Version'
-import SettingDropdown from '../Navigation/components/SettingDropdown'
 import ToolTip from '../../components/atoms/ToolTip'
 import CapsLock from '../../components/capsLock'
 import StatusbarMenu from './StatusbarMenu'
@@ -44,10 +42,6 @@ import { DonateButton } from '../donate'
 export interface StatusBarProps {
   /** Toggle right inspector sidebar */
   onToggleInspector?: () => void
-  /** Open application settings dialog */
-  onSettingsClick?: () => void
-  /** Open theme picker */
-  onThemeClick?: () => void
   /** Smoothly hide status bar during Zen Mode */
   isZenHidden?: boolean
 }
@@ -81,14 +75,6 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
     group: 'center',
     menuGroup: 'Editor',
     icon: <Type size={14} />,
-    defaultVisible: true
-  },
-  {
-    id: 'account',
-    label: 'Settings',
-    group: 'left',
-    menuGroup: 'Settings',
-    icon: <Settings size={14} />,
     defaultVisible: true
   },
   {
@@ -161,8 +147,6 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
 
 export const StatusBar: React.FC<StatusBarProps> = ({
   onToggleInspector,
-  onSettingsClick,
-  onThemeClick,
   isZenHidden = false
 }) => {
   const selectedSnippet = useWorkspaceStore((s) => {
@@ -174,11 +158,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   })
   const openReleaseNotesTab = useWorkspaceStore((s) => s.openReleaseNotesTab)
   const [cursorPos, setCursorPos] = useState<CursorPosition>({ line: 1, col: 1, selectedChars: 0 })
-  const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false)
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
-  const settingsBtnRef = useRef<HTMLButtonElement | null>(null)
-  const isMac =
-    typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
   const statusBarItems = useSettingsStore((s) => s.settings.statusBarItems) as
     | Record<string, boolean>
     | null
@@ -206,18 +186,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     [statusBarItems, isVisible, updateSetting]
   )
 
-  const shortcutFor = useCallback(
-    (id: string): string | undefined => {
-      if (id === 'account') return isMac ? '⌘,' : 'Ctrl + ,'
-      return undefined
-    },
-    [isMac]
-  )
-
-  const toggleDropdown = useCallback((e?: React.MouseEvent) => {
-    if (e) e.stopPropagation()
-    setIsDropdownOpen((prev) => !prev)
-  }, [])
+  const shortcutFor = useCallback((): string | undefined => undefined, [])
 
   // Listen for active editor cursor movements and selection changes
   useEffect(() => {
@@ -286,31 +255,6 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
   const renderLeftItem = (id: string): React.ReactNode => {
     switch (id) {
-      case 'account':
-        return (
-          <>
-            <ToolTip text={isMac ? 'Settings (⌘,)' : 'Settings (Ctrl + ,)'} position="top">
-              <button
-                ref={settingsBtnRef}
-                type="button"
-                className={`status-bar-btn status-bar-profile-btn ${isDropdownOpen ? 'active' : ''}`}
-                onClick={toggleDropdown}
-                data-testid="status-bar-settings-btn"
-              >
-                <Settings size={12} />
-                <span>Settings</span>
-              </button>
-            </ToolTip>
-
-            <SettingDropdown
-              isOpen={isDropdownOpen}
-              onClose={() => setIsDropdownOpen(false)}
-              onSettingsClick={onSettingsClick}
-              onThemeClick={onThemeClick}
-              anchorRef={settingsBtnRef}
-            />
-          </>
-        )
       case 'version':
         return (
           <ToolTip text="What's New — Open Release Notes" position="top">

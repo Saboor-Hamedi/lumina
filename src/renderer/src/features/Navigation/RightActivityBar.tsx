@@ -29,6 +29,8 @@ export interface RightActivityBarProps {
   isBrowserActive?: boolean
   onToggleTerminal?: () => void
   isTerminalOpen?: boolean
+  onOpenSettings?: () => void
+  onOpenTheme?: () => void
   onOpenDocs?: () => void
   isZenHidden?: boolean
 }
@@ -46,6 +48,8 @@ export const RightActivityBar: React.FC<RightActivityBarProps> = memo(
     isBrowserActive = false,
     onToggleTerminal,
     isTerminalOpen = false,
+    onOpenSettings,
+    onOpenTheme,
     onOpenDocs,
     isZenHidden = false
   }) => {
@@ -62,6 +66,8 @@ export const RightActivityBar: React.FC<RightActivityBarProps> = memo(
         isBrowserActive,
         onToggleTerminal,
         isTerminalOpen,
+        onOpenSettings,
+        onOpenTheme,
         onOpenDocs,
         isRightSidebarOpen,
         rightActiveTab: activeTab,
@@ -76,6 +82,8 @@ export const RightActivityBar: React.FC<RightActivityBarProps> = memo(
         isBrowserActive,
         onToggleTerminal,
         isTerminalOpen,
+        onOpenSettings,
+        onOpenTheme,
         onOpenDocs,
         isRightSidebarOpen,
         activeTab,

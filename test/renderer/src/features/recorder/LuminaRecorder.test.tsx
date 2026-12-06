@@ -119,6 +119,15 @@ describe('LuminaRecorder feature', () => {
     fireEvent.mouseUp(paddingSlider)
     expect(useSettingsStore.getState().settings.appBackdrop?.padding).toBe(24)
 
+    // Even during active recording, backdrop stays controlled by the single source of truth
+    useRecorderStore.setState({ status: 'recording' })
+    fireEvent.click(radios[2])
+    expect(useSettingsStore.getState().settings.appBackdrop?.enabled).toBe(true)
+    fireEvent.click(screen.getByRole('radio', { name: 'None' }))
+    expect(useSettingsStore.getState().settings.appBackdrop?.enabled).toBe(false)
+    fireEvent.click(radios[1])
+    expect(useSettingsStore.getState().settings.appBackdrop?.enabled).toBe(true)
+
     const blurSlider = screen.getByLabelText('Wallpaper blur')
     fireEvent.change(blurSlider, { target: { value: '10' } })
     fireEvent.mouseUp(blurSlider)

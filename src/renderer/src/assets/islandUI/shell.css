@@ -73,17 +73,51 @@ html:not([data-native-opacity='true']) .lumina-app {
   padding-bottom: var(--island-gap, 6px) !important;
 }
 
-/* Classic UI (when Modern UI toggle is OFF): clean full-bleed architectural IDE frame */
+/* Normal UI (when Island UI toggle is OFF): seamless zero-gap, borderless flat IDE layout */
 .shell-workbench-row {
   background: var(--bg-editor, var(--bg-surface));
   border: none !important;
-  border-top: 1px solid var(--border-dim, var(--border-color)) !important;
-  border-bottom: 1px solid var(--border-dim, var(--border-color)) !important;
-  border-left: 1px solid var(--border-dim, var(--border-color)) !important;
-  border-right: 1px solid var(--border-dim, var(--border-color)) !important;
   border-radius: 0 !important;
   overflow: hidden !important;
   box-sizing: border-box;
+}
+
+[data-modern-ui='false'] .shell-body,
+[data-modern-ui='false'] .shell-workbench-column {
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+[data-modern-ui='false'] .sidebar-resizer {
+  width: 0 !important;
+  flex: 0 0 0px !important;
+  background: transparent !important;
+}
+
+[data-modern-ui='false'] .sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%) scaleY(0.86);
+  transform-origin: center;
+  border-radius: 0;
+  background: var(--accent-color, var(--text-accent));
+  opacity: 0;
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+[data-modern-ui='false'] .sidebar-resizer:hover::after,
+[data-modern-ui='false'] .sidebar-resizer:active::after,
+[data-modern-ui='false'] .app-shell.is-resizing-left .sidebar-resizer.left::after,
+[data-modern-ui='false'] .app-shell.is-resizing-right .sidebar-resizer.right::after {
+  opacity: 1;
+  transform: translateX(-50%) scaleY(1);
 }
 
 .shell-center-workspace {
@@ -148,10 +182,14 @@ html:not([data-native-opacity='true']) .lumina-app {
   bottom: 10px;
   left: 50%;
   width: 2px;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scaleY(0.86);
+  transform-origin: center;
   border-radius: 2px;
-  background: transparent;
-  transition: background var(--dur-fast, 100ms) var(--ease-snappy);
+  background: var(--accent-color, var(--text-accent));
+  opacity: 0;
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
 
@@ -174,7 +212,8 @@ html:not([data-native-opacity='true']) .lumina-app {
 [data-modern-ui='true'] .sidebar-resizer:active::after,
 [data-modern-ui='true'] .app-shell.is-resizing-left .sidebar-resizer.left::after,
 [data-modern-ui='true'] .app-shell.is-resizing-right .sidebar-resizer.right::after {
-  background: var(--accent-color) !important;
+  opacity: 1;
+  transform: translateX(-50%) scaleY(1);
 }
 
 /* Center Shell Column */

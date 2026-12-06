@@ -387,6 +387,7 @@ export const MainLayout: React.FC = () => {
           isBrowserActive={isBrowserDockOpen}
           onToggleTerminal={handleToggleTerminal}
           isTerminalOpen={isTerminalOpen}
+          onOpenSettings={handleOpenSettings}
           onOpenTheme={handleOpenTheme}
           onOpenDocs={handleOpenDocs}
           onOpenGuide={() => setShowGuideModal(true)}
@@ -529,8 +530,6 @@ export const MainLayout: React.FC = () => {
 
           <StatusBar
             onToggleInspector={handleToggleInspector}
-            onSettingsClick={handleOpenSettings}
-            onThemeClick={handleOpenTheme}
             isZenHidden={!isStatusBarVisible || (isZenModeEnabled && hideStatusBarInZen)}
           />
         </div>
@@ -551,6 +550,8 @@ export const MainLayout: React.FC = () => {
           isBrowserActive={isBrowserDockOpen}
           onToggleTerminal={handleToggleTerminal}
           isTerminalOpen={isTerminalOpen}
+          onOpenSettings={handleOpenSettings}
+          onOpenTheme={handleOpenTheme}
           onOpenDocs={handleOpenDocs}
           isZenHidden={
             !isRightActivityBarVisible || (isZenModeEnabled && hideRightActivityBarInZen)

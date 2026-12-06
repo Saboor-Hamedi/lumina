@@ -11,6 +11,8 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  Search,
+  Settings,
   Files,
   Globe,
   Terminal,
@@ -29,6 +31,7 @@ import {
 import ToolTip from '../../components/atoms/ToolTip'
 import DailyNotes from './components/DailyNotes'
 import ActivityBarMail from './components/ActivityBarMail'
+import SettingDropdown from './components/SettingDropdown'
 import { BackdropPopover } from '../backdrop'
 import { useSettingStore } from '../../core/store/SettingStore'
 import { useSidebarViewStore, toggleSidebarView } from './sidebarViewStore'
@@ -48,6 +51,8 @@ export interface ActivityBarSharedActions {
   onToggleTerminal?: () => void
   isTerminalOpen?: boolean
   onOpenDocs?: () => void
+  onOpenSettings?: () => void
+  onOpenTheme?: () => void
   // Right-origin actions
   isRightSidebarOpen: boolean
   rightActiveTab: string
@@ -62,6 +67,7 @@ const GHOST_META: Record<
   ActivityBarItemId,
   { label: string; icon: React.ComponentType<{ size?: number }> }
 > = {
+  search: { label: 'Search', icon: Search },
   explorer: { label: 'Explorer', icon: Files },
   daily: { label: 'Daily Note', icon: Calendar },
   browser: { label: 'Browser', icon: Globe },
@@ -71,6 +77,7 @@ const GHOST_META: Record<
   recorder: { label: 'Recorder', icon: Video },
   docs: { label: 'Docs', icon: Book },
   mail: { label: 'Mail', icon: Mail },
+  settings: { label: 'Settings', icon: Settings },
   details: { label: 'Details', icon: Info },
   outline: { label: 'Outline', icon: ListIcon },
   backlinks: { label: 'Backlinks', icon: Link2 },
@@ -151,6 +158,8 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
     const isRecording = recorderStatus === 'recording' || recorderStatus === 'paused'
     const [isBackdropPopoverOpen, setIsBackdropPopoverOpen] = useState(false)
     const backdropBtnRef = useRef<HTMLButtonElement | null>(null)
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false)
+    const settingsBtnRef = useRef<HTMLButtonElement | null>(null)
 
     const tooltipPos = railSide === 'left' ? 'right' : 'left'
 
@@ -166,6 +175,24 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
     const renderInner = () => {
       switch (id) {
+        case 'search':
+          return (
+            <ToolTip
+              text={isMac ? 'Search or Ask AI (⌘P)' : 'Search or Ask AI (Ctrl+P)'}
+              position={tooltipPos}
+            >
+              <button
+                type="button"
+                className="activity-bar-btn is-round"
+                onClick={() => window.dispatchEvent(new CustomEvent('open-ask-anything'))}
+                aria-label="Search or Ask AI"
+                data-testid="activity-bar-search-btn"
+              >
+                <Search size={15} />
+              </button>
+            </ToolTip>
+          )
+
         case 'explorer':
           return (
             <ToolTip text={`Explorer (${isMac ? '⌘B' : 'Ctrl+B'})`} position={tooltipPos}>
@@ -308,6 +335,35 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'mail':
           return <ActivityBarMail tooltipPosition={tooltipPos} />
+
+        case 'settings':
+          return (
+            <>
+              <ToolTip
+                text={isMac ? 'Settings (⌘,)' : 'Settings (Ctrl+,)'}
+                position={tooltipPos}
+              >
+                <button
+                  ref={settingsBtnRef}
+                  type="button"
+                  className={`activity-bar-btn${isSettingsOpen ? ' active' : ''}`}
+                  onClick={() => setIsSettingsOpen((prev) => !prev)}
+                  aria-label="Settings"
+                  aria-expanded={isSettingsOpen}
+                  data-testid="activity-bar-settings-btn"
+                >
+                  <Settings size={16} />
+                </button>
+              </ToolTip>
+              <SettingDropdown
+                isOpen={isSettingsOpen}
+                onClose={() => setIsSettingsOpen(false)}
+                onSettingsClick={actions.onOpenSettings}
+                onThemeClick={actions.onOpenTheme}
+                anchorRef={settingsBtnRef}
+              />
+            </>
+          )
 
         case 'details':
         case 'outline':

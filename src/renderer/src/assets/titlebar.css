@@ -88,129 +88,6 @@
   flex-shrink: 0;
 }
 
-.title-center {
-  position: static;
-  transform: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1 1 0%;
-  min-width: 0;
-  padding: 0 8px;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.unified-search-bar {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  background: color-mix(in srgb, var(--bg-surface) 55%, var(--bg-shell));
-  border: 1px solid color-mix(in srgb, var(--border-color) 80%, transparent);
-  border-radius: 6px;
-  height: 20px;
-  width: 100%;
-  max-width: 280px;
-  min-width: 0;
-  padding: 0 8px;
-  cursor: pointer;
-  transition:
-    background var(--dur-fast, 100ms) var(--ease-snappy),
-    border-color var(--dur-fast, 100ms) var(--ease-snappy);
-  -webkit-app-region: no-drag;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.unified-search-bar:hover {
-  background: var(--bg-surface);
-  border-color: var(--border-strong);
-}
-
-.search-icon {
-  color: var(--text-faint);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-right: 2px;
-  transition: color 0.15s ease, opacity 0.15s ease;
-  opacity: 0.9;
-}
-
-.unified-search-bar:hover .search-icon {
-  color: var(--accent-color);
-  opacity: 1;
-}
-
-.search-placeholder {
-  font-size: 11.5px;
-  font-weight: 450;
-  letter-spacing: -0.01em;
-  color: var(--text-muted);
-  opacity: 0.85;
-  flex: 1 1 auto;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
-  transition: color 0.15s ease, opacity 0.15s ease;
-}
-
-.unified-search-bar:hover .search-placeholder {
-  color: var(--text-main);
-  opacity: 1;
-}
-
-/* KBD Keycaps — Clean backgroundless shortcut text pushed cleanly to the right */
-.search-shortcuts-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
-  margin-left: 2px;
-  padding: 0;
-  border-radius: 0;
-  background: transparent !important;
-  border: none !important;
-}
-
-.titlebar-kbd {
-  font-size: 9.5px;
-  font-weight: 500;
-  font-family: var(--font-mono, inherit);
-  color: var(--text-faint);
-  opacity: 0.95;
-  background: transparent;
-  border: none;
-  padding: 0;
-  line-height: 1.2;
-  box-shadow: none;
-  user-select: none;
-  transition: color 0.15s ease, opacity 0.15s ease;
-}
-
-.unified-search-bar:hover .titlebar-kbd {
-  color: var(--text-muted);
-  opacity: 1;
-}
-
-.titlebar-kbd-plus {
-  font-size: 8.5px;
-  color: var(--text-faint);
-  opacity: 0.7;
-  font-weight: 500;
-  transition: color 0.15s ease, opacity 0.15s ease;
-}
-
-.unified-search-bar:hover .titlebar-kbd-plus {
-  color: var(--text-muted);
-  opacity: 1;
-}
-
 .title-right {
   display: flex;
   align-items: center;
@@ -425,19 +302,6 @@
     width: 32px !important;
   }
 
-  .title-bar .title-center {
-    padding: 0 4px;
-  }
-
-  .title-bar .unified-search-bar {
-    padding: 0 7px;
-    gap: 5px;
-  }
-
-  .title-bar .search-shortcuts-wrap {
-    display: none;
-  }
-
   .title-bar .ws-switcher-trigger {
     max-width: 120px;
   }
@@ -458,22 +322,6 @@
     gap: 3px;
   }
 
-  .title-bar .search-placeholder {
-    display: none;
-  }
-
-  .title-bar .unified-search-bar {
-    width: 28px;
-    max-width: 28px;
-    justify-content: center;
-    padding: 0;
-    gap: 0;
-  }
-
-  .title-bar .search-icon {
-    margin-right: 0;
-  }
-
   .title-bar .titlebar-sidebar-toggle-btn {
     width: 30px !important;
   }
@@ -484,10 +332,6 @@
 }
 
 @container titlebar (max-width: 320px) {
-  .title-bar .title-center {
-    display: none;
-  }
-
   .title-bar .title-left .app-logo-wrapper {
     gap: 2px !important;
   }

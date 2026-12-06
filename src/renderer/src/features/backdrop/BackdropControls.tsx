@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Ban, Check, RotateCcw, Trash2, Upload } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { LuminaSlider } from '../../components/atoms/LuminaSlider'
-import { APP_BACKDROP_STUDIO_EVENT } from './AppBackdrop'
 import {
   APP_BACKDROP_PRESETS,
   BACKDROP_LIMITS,
@@ -11,13 +10,12 @@ import {
   normalizeBackdropSettings,
   type AppBackdropSettings
 } from './utils/backdropConfig'
+import { isCssBackgroundValue } from '../Editor/meta/coverWallpapers'
 import './css/backdrop.css'
 
 export interface BackdropControlsProps {
   /** Compact layout for the ActivityBar popover; full layout for Settings. */
   compact?: boolean
-  /** When true, picking a preset does not force-enable permanent app backdrop if currently off. */
-  preserveEnabledState?: boolean
 }
 
 type SliderField = 'padding' | 'borderRadius' | 'blur' | 'dim'
@@ -85,7 +83,15 @@ const PresetGrid: React.FC<PresetGridProps> = React.memo(
             aria-checked={isSelected}
             role="radio"
           >
-            <img src={preset.value} alt={preset.label} decoding="async" loading="lazy" />
+            {isCssBackgroundValue(preset.value) ? (
+              <span
+                className="backdrop-preset-swatch"
+                style={{ background: preset.value }}
+                aria-hidden="true"
+              />
+            ) : (
+              <img src={preset.value} alt={preset.label} decoding="async" loading="lazy" />
+            )}
             {isSelected && (
               <span className="backdrop-preset-check" aria-hidden="true">
                 <Check size={10} strokeWidth={3} />
@@ -100,10 +106,7 @@ const PresetGrid: React.FC<PresetGridProps> = React.memo(
 
 PresetGrid.displayName = 'PresetGrid'
 
-export const BackdropControls: React.FC<BackdropControlsProps> = ({
-  compact = false,
-  preserveEnabledState = false
-}) => {
+export const BackdropControls: React.FC<BackdropControlsProps> = ({ compact = false }) => {
   const rawBackdrop = useSettingsStore((state) => state.settings?.appBackdrop)
   const updateSetting = useSettingsStore((state) => state.updateSetting)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -222,7 +225,6 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
 
   const handleSelectNone = useCallback(() => {
     cancelPendingSliderWork()
-    window.dispatchEvent(new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { mode: null } }))
     patchConfig({ enabled: false })
   }, [cancelPendingSliderWork, patchConfig])
 
@@ -230,18 +232,17 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
     (presetId: string) => {
       cancelPendingSliderWork()
       const latest = normalizeBackdropSettings(useSettingsStore.getState().settings?.appBackdrop)
-      const nextEnabled = preserveEnabledState ? latest.enabled : true
-      if (latest.enabled === nextEnabled && !latest.customImage && latest.presetId === presetId) {
+      if (latest.enabled && !latest.customImage && latest.presetId === presetId) {
         return
       }
       updateSetting('appBackdrop', {
         ...latest,
-        enabled: nextEnabled,
+        enabled: true,
         presetId,
         customImage: null
       })
     },
-    [cancelPendingSliderWork, preserveEnabledState, updateSetting]
+    [cancelPendingSliderWork, updateSetting]
   )
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -252,7 +253,7 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
     try {
       const dataUrl = await compressBackdropImageFile(file)
       patchConfig({
-        ...(preserveEnabledState ? {} : { enabled: true }),
+        enabled: true,
         customImage: dataUrl
       })
     } catch {
@@ -320,7 +321,7 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({
             cancelPendingSliderWork()
             updateSetting('appBackdrop', {
               ...DEFAULT_APP_BACKDROP_SETTINGS,
-              enabled: preserveEnabledState ? config.enabled : true
+              enabled: true
             })
           }}
         >

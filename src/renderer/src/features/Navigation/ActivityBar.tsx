@@ -28,6 +28,7 @@ export interface ActivityBarProps {
   onToggleAIChat?: () => void
   onToggleTerminal?: () => void
   isTerminalOpen?: boolean
+  onOpenSettings?: () => void
   onOpenTheme?: () => void
   onOpenDocs?: () => void
   onOpenGuide?: () => void
@@ -47,6 +48,8 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(
     isBrowserActive = false,
     onToggleTerminal,
     isTerminalOpen = false,
+    onOpenSettings,
+    onOpenTheme,
     onOpenDocs,
     isRightSidebarOpen = false,
     rightActiveTab = 'details',
@@ -64,6 +67,8 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(
         isBrowserActive,
         onToggleTerminal,
         isTerminalOpen,
+        onOpenSettings,
+        onOpenTheme,
         onOpenDocs,
         isRightSidebarOpen,
         rightActiveTab,
@@ -78,6 +83,8 @@ export const ActivityBar: React.FC<ActivityBarProps> = memo(
         isBrowserActive,
         onToggleTerminal,
         isTerminalOpen,
+        onOpenSettings,
+        onOpenTheme,
         onOpenDocs,
         isRightSidebarOpen,
         rightActiveTab,

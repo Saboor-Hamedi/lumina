@@ -2,9 +2,9 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, act } from '@testing-library/react'
 import {
   APP_BACKDROP_PRESETS,
-  APP_BACKDROP_STUDIO_EVENT,
   AppBackdrop,
   DEFAULT_APP_BACKDROP_SETTINGS,
+  TOGGLE_APP_BACKDROP_EVENT,
   normalizeBackdropSettings,
   resolveBackdropImageSrc
 } from '../../../../../src/renderer/src/features/backdrop'
@@ -53,7 +53,7 @@ describe('AppBackdrop feature', () => {
     )
   })
 
-  it('renders inactive by default and activates via settings or studio override event', () => {
+  it('uses settings.appBackdrop as the single source of truth and toggles cleanly on/off', () => {
     render(
       <AppBackdrop>
         <div data-testid="inner-shell">Lumina Shell</div>
@@ -65,25 +65,25 @@ describe('AppBackdrop feature', () => {
     expect(screen.getByTestId('inner-shell')).toBeInTheDocument()
     expect(document.documentElement.getAttribute('data-app-backdrop')).toBeNull()
 
-    // Studio recorder temporary override activates the backdrop stage
     act(() => {
-      window.dispatchEvent(new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { active: true } }))
+      window.dispatchEvent(new Event(TOGGLE_APP_BACKDROP_EVENT))
     })
     expect(stage).toHaveClass('is-active')
     expect(document.documentElement.getAttribute('data-app-backdrop')).toBe('true')
-    expect(stage.querySelector('.lumina-backdrop-bg-img')).toBeInTheDocument()
+    expect(stage.querySelectorAll('.lumina-backdrop-bg-img').length).toBe(1)
 
     act(() => {
-      window.dispatchEvent(new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { active: false } }))
+      window.dispatchEvent(new Event(TOGGLE_APP_BACKDROP_EVENT))
     })
     expect(stage).not.toHaveClass('is-active')
+    expect(stage.querySelectorAll('.lumina-backdrop-bg-img').length).toBe(0)
   })
 
-  it('never renders a duplicate backdrop layer and supports force-off override without mutating app setting', () => {
+  it('allows disabling and re-enabling backdrop freely with live slider CSS variables', () => {
     useSettingsStore.setState((state) => ({
       settings: {
         ...state.settings,
-        appBackdrop: { ...DEFAULT_APP_BACKDROP_SETTINGS, enabled: true }
+        appBackdrop: { ...DEFAULT_APP_BACKDROP_SETTINGS, enabled: true, padding: 20, blur: 6 }
       }
     }))
 
@@ -95,31 +95,29 @@ describe('AppBackdrop feature', () => {
 
     const stage = screen.getByTestId('app-backdrop-stage')
     expect(stage).toHaveClass('is-active')
-    expect(stage.querySelectorAll('.lumina-backdrop-bg-img').length).toBe(1)
+    expect(stage.style.getPropertyValue('--lumina-backdrop-padding')).toBe('20px')
+    expect(stage.style.getPropertyValue('--lumina-backdrop-blur')).toBe('6px')
 
-    // Even if studio override also requests force-on, still strictly one backdrop layer
+    // Turn off backdrop
     act(() => {
-      window.dispatchEvent(
-        new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { mode: 'force-on' } })
-      )
-    })
-    expect(stage.querySelectorAll('.lumina-backdrop-bg-img').length).toBe(1)
-
-    // Recorder can temporarily hide backdrop via force-off without turning off saved App Backdrop
-    act(() => {
-      window.dispatchEvent(
-        new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { mode: 'force-off' } })
-      )
+      useSettingsStore.getState().updateSetting('appBackdrop', {
+        ...DEFAULT_APP_BACKDROP_SETTINGS,
+        enabled: false
+      })
     })
     expect(stage).not.toHaveClass('is-active')
-    expect(useSettingsStore.getState().settings.appBackdrop?.enabled).toBe(true)
 
-    // Clearing override restores App Backdrop
+    // Bring backdrop back immediately — no stuck override
     act(() => {
-      window.dispatchEvent(
-        new CustomEvent(APP_BACKDROP_STUDIO_EVENT, { detail: { mode: null } })
-      )
+      useSettingsStore.getState().updateSetting('appBackdrop', {
+        ...DEFAULT_APP_BACKDROP_SETTINGS,
+        enabled: true,
+        padding: 28,
+        blur: 0
+      })
     })
     expect(stage).toHaveClass('is-active')
+    expect(stage.style.getPropertyValue('--lumina-backdrop-padding')).toBe('28px')
+    expect(stage.style.getPropertyValue('--lumina-backdrop-scale')).toBe('1')
   })
 })

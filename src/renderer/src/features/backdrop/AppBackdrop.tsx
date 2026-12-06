@@ -4,6 +4,7 @@ import {
   normalizeBackdropSettings,
   resolveBackdropImageSrc
 } from './utils/backdropConfig'
+import { isCssBackgroundValue } from '../Editor/meta/coverWallpapers'
 import LuminaIsolatedDock from '../AI/LuminaIsolatedDock'
 import LuminaBrowserDock from '../browser/LuminaBrowserDock'
 import { useLuminaDockStore } from '../AI/store/luminaDockStore'
@@ -17,19 +18,17 @@ export interface AppBackdropProps {
   className?: string
 }
 
-export const APP_BACKDROP_STUDIO_EVENT = 'lumina-backdrop-studio-override'
 export const TOGGLE_APP_BACKDROP_EVENT = 'toggle-app-backdrop'
-export type StudioBackdropOverride = 'force-on' | 'force-off' | null
 
 /**
- * Wraps the main Lumina application frame inside a customizable wallpaper stage
- * (Screen Studio / Open Screen aesthetic). Always renders at most one backdrop
- * layer — even when both App Backdrop and Studio Recorder are active.
+ * Wraps the main Lumina application frame inside a customizable wallpaper stage.
+ * Driven strictly by `settings.appBackdrop` as the single source of truth so
+ * toggling, changing presets, and adjusting sliders always work consistently
+ * (including while screen recording).
  */
 export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = '' }) => {
   const rawBackdrop = useSettingsStore((state) => state.settings?.appBackdrop)
   const updateSetting = useSettingsStore((state) => state.updateSetting)
-  const [studioOverride, setStudioOverride] = useState<StudioBackdropOverride>(null)
   const [activeSurface, setActiveSurface] = useState<ActiveBackdropSurface>('editor')
   const isLuminaOpen = useLuminaDockStore((s) => s.isOpen)
   const isBrowserOpen = useBrowserStore((s) => s.isDockOpen)
@@ -95,12 +94,7 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
   }, [isLuminaOpen])
 
   const config = normalizeBackdropSettings(rawBackdrop)
-  const isActive =
-    studioOverride === 'force-on'
-      ? true
-      : studioOverride === 'force-off'
-        ? false
-        : config.enabled
+  const isActive = config.enabled
   const bgSrc = isActive ? resolveBackdropImageSrc(config) : ''
 
   useEffect(() => {
@@ -108,24 +102,10 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
       const current = normalizeBackdropSettings(useSettingsStore.getState().settings?.appBackdrop)
       updateSetting('appBackdrop', { ...current, enabled: !current.enabled })
     }
-    const handleStudioOverride = (e: Event) => {
-      const detail = (
-        e as CustomEvent<{ mode?: StudioBackdropOverride; active?: boolean }>
-      ).detail
-      if (detail && 'mode' in detail) {
-        setStudioOverride(detail.mode ?? null)
-      } else if (typeof detail?.active === 'boolean') {
-        setStudioOverride(detail.active ? 'force-on' : null)
-      } else {
-        setStudioOverride(null)
-      }
-    }
 
     window.addEventListener(TOGGLE_APP_BACKDROP_EVENT, handleToggle)
-    window.addEventListener(APP_BACKDROP_STUDIO_EVENT, handleStudioOverride)
     return () => {
       window.removeEventListener(TOGGLE_APP_BACKDROP_EVENT, handleToggle)
-      window.removeEventListener(APP_BACKDROP_STUDIO_EVENT, handleStudioOverride)
     }
   }, [updateSetting])
 
@@ -149,6 +129,7 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
         '--lumina-backdrop-padding': `${config.padding}px`,
         '--lumina-backdrop-radius': `${config.borderRadius}px`,
         '--lumina-backdrop-blur': `${config.blur}px`,
+        '--lumina-backdrop-scale': config.blur > 0 ? '1.04' : '1',
         '--lumina-backdrop-dim': String(config.dim / 100)
       } as CSSProperties)
     : {}
@@ -165,13 +146,20 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
       {isActive && bgSrc && (
         <>
           <div className="lumina-backdrop-bg-layer" aria-hidden="true">
-            <img
-              className="lumina-backdrop-bg-img"
-              src={bgSrc}
-              alt=""
-              draggable={false}
-              decoding="async"
-            />
+            {isCssBackgroundValue(bgSrc) ? (
+              <div
+                className="lumina-backdrop-bg-img"
+                style={{ background: bgSrc }}
+              />
+            ) : (
+              <img
+                className="lumina-backdrop-bg-img"
+                src={bgSrc}
+                alt=""
+                draggable={false}
+                decoding="async"
+              />
+            )}
           </div>
           <div className="lumina-backdrop-scrim" aria-hidden="true" />
         </>

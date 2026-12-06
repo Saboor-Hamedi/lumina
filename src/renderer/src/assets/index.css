@@ -11,7 +11,7 @@
 @import './screenLoader.css';
 @import '../core/i18n/css/lumina-i18n.css';
 @import '../features/profile/profile.css';
-@import './modernUI/modernUi.css';
+@import './islandUI/islandUi.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

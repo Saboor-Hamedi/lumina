@@ -10,6 +10,7 @@ import { create } from 'zustand'
 import { useSettingsStore } from '../../core/store/SettingStore'
 
 export type ActivityBarItemId =
+  | 'search'
   | 'explorer'
   | 'daily'
   | 'browser'
@@ -19,6 +20,7 @@ export type ActivityBarItemId =
   | 'recorder'
   | 'docs'
   | 'mail'
+  | 'settings'
   | 'details'
   | 'outline'
   | 'backlinks'
@@ -54,8 +56,8 @@ export const ALL_ACTIVITY_ZONES: readonly ActivityBarZone[] = [
 ] as const
 
 export const DEFAULT_ACTIVITY_BAR_LAYOUT: ActivityBarLayout = {
-  'left-top': ['explorer', 'daily', 'browser', 'terminal', 'theme', 'backdrop', 'recorder'],
-  'left-bottom': ['docs', 'mail'],
+  'left-top': ['explorer', 'search', 'daily', 'browser', 'terminal', 'theme', 'backdrop', 'recorder'],
+  'left-bottom': ['docs', 'mail', 'settings'],
   'right-top': ['details', 'outline', 'backlinks', 'graph', 'canvas'],
   'right-bottom': []
 }
@@ -77,6 +79,7 @@ export interface ActivityBarItemMeta {
 }
 
 export const ACTIVITY_BAR_ITEM_META: Record<ActivityBarItemId, ActivityBarItemMeta> = {
+  search: { id: 'search', label: 'Search / Ask AI', shortcut: (m) => (m ? '⌘P' : 'Ctrl+P') },
   explorer: { id: 'explorer', label: 'Explorer', shortcut: (m) => (m ? '⌘B' : 'Ctrl+B') },
   daily: { id: 'daily', label: 'Daily Note' },
   browser: { id: 'browser', label: 'Lumina Browser' },
@@ -90,6 +93,7 @@ export const ACTIVITY_BAR_ITEM_META: Record<ActivityBarItemId, ActivityBarItemMe
   },
   docs: { id: 'docs', label: 'Documentation', shortcut: (m) => (m ? '⌘D' : 'Ctrl+D') },
   mail: { id: 'mail', label: 'Lumina Mail' },
+  settings: { id: 'settings', label: 'Settings', shortcut: (m) => (m ? '⌘,' : 'Ctrl+,') },
   details: { id: 'details', label: 'Note Details' },
   outline: { id: 'outline', label: 'Note Outline' },
   backlinks: { id: 'backlinks', label: 'Backlinks' },

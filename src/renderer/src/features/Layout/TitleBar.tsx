@@ -6,15 +6,14 @@
  * Custom Tauri frameless application title bar for Lumina.
  *
  * Architecture & Features:
- * - Left pane: Left sidebar toggle, app logo, and update status indicator.
- * - Center pane: Unified "Ask anything or Search..." quick-trigger input (Ctrl + P / Cmd + P).
- * - Right pane: User avatar / accent color quick controls & native-feel window buttons (Minimize, Maximize, Close).
+ * - Left pane: Left sidebar toggle, workspace switcher, and update status indicator.
+ * - Right pane: Calendar toggle, user avatar / accent color quick controls & native-feel window buttons (Minimize, Maximize, Close).
  * - Memoized and typed with strict TypeScript safety.
  * =========================================================================
  */
 
 import React, { useState, useEffect, useCallback, memo } from 'react'
-import { Square, X, Minus, Search, PanelLeftOpen, PanelLeftClose, User } from 'lucide-react'
+import { Square, X, Minus, PanelLeftOpen, PanelLeftClose, User } from 'lucide-react'
 import { useCurrentUser } from '../../core/hooks/useCurrentUser'
 import ToolTip from '../../components/atoms/ToolTip'
 import UpdateButton from '../../components/update/UpdateButton'
@@ -116,25 +115,6 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
           <WorkspaceSwitcher isHidden={isHidden} />
           <UpdateButton />
         </div>
-      </div>
-
-      <div className="title-center" data-tauri-drag-region>
-        <ToolTip text={isMac ? 'Search or Ask AI (⌘P)' : 'Search or Ask AI (Ctrl + P)'} position="bottom">
-          <div
-            className="unified-search-bar"
-            onClick={() => window.dispatchEvent(new CustomEvent('open-ask-anything'))}
-          >
-            <span className="search-icon">
-              <Search size={13} />
-            </span>
-            <span className="search-placeholder">Ask anything or Search...</span>
-            <div className="search-shortcuts-wrap">
-              <kbd className="titlebar-kbd">{isMac ? '⌘' : 'Ctrl'}</kbd>
-              <span className="titlebar-kbd-plus">+</span>
-              <kbd className="titlebar-kbd">P</kbd>
-            </div>
-          </div>
-        </ToolTip>
       </div>
 
       <div className="title-right" data-tauri-drag-region>

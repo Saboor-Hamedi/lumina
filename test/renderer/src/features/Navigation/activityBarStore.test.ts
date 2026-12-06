@@ -56,13 +56,17 @@ describe('activityBarStore layout helpers', () => {
   })
 
   it('swaps two icons directly in-place within the same rail and across Left ↔ Right', () => {
+    const explorerIdx = DEFAULT_ACTIVITY_BAR_LAYOUT['left-top'].indexOf('explorer')
+    const browserIdx = DEFAULT_ACTIVITY_BAR_LAYOUT['left-top'].indexOf('browser')
+    const graphIdx = DEFAULT_ACTIVITY_BAR_LAYOUT['right-top'].indexOf('graph')
+
     const sameRail = swapActivityItemsInLayout(DEFAULT_ACTIVITY_BAR_LAYOUT, 'explorer', 'browser')
-    expect(sameRail['left-top'][0]).toBe('browser')
-    expect(sameRail['left-top'][2]).toBe('explorer')
+    expect(sameRail['left-top'][explorerIdx]).toBe('browser')
+    expect(sameRail['left-top'][browserIdx]).toBe('explorer')
 
     const crossRail = swapActivityItemsInLayout(DEFAULT_ACTIVITY_BAR_LAYOUT, 'browser', 'graph')
-    expect(crossRail['left-top'][2]).toBe('graph')
-    expect(crossRail['right-top'][3]).toBe('browser')
+    expect(crossRail['left-top'][browserIdx]).toBe('graph')
+    expect(crossRail['right-top'][graphIdx]).toBe('browser')
   })
 
   it('toggles and normalizes hidden activity bar items cleanly', () => {

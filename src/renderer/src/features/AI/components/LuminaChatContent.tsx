@@ -463,7 +463,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
               )}
             </Popover>
 
-            {isWorkbenchOpen && (
+            {isWorkbenchOpen && (isModal || isSidebar) && (
               <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
             )}
 
@@ -602,6 +602,66 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             )}
           </div>
         </div>
+
+        {/* Lumina Dock Status Bar — matches main app 28px StatusBar so composer aligns flush with Sidebar & Editor */}
+        {!isModal && !isSidebar && (
+          <div className="lumina-dock-statusbar" role="status" aria-label="Lumina Status Bar">
+            <div className="lumina-dock-statusbar-left">
+              <ToolTip text="New Chat" position="top">
+                <button
+                  type="button"
+                  className="status-bar-btn"
+                  onClick={() => createNewSession()}
+                  aria-label="New Chat"
+                >
+                  <Plus size={12} />
+                  <span>New Chat</span>
+                </button>
+              </ToolTip>
+              <ToolTip text="AI Usage & Analytics" position="top">
+                <button
+                  type="button"
+                  className={`status-bar-btn${isWorkbenchOpen ? ' active' : ''}`}
+                  onClick={() => setIsWorkbenchOpen((prev) => !prev)}
+                  aria-label="Analytics"
+                  aria-expanded={isWorkbenchOpen}
+                >
+                  <BarChart3 size={12} />
+                  <span>Analytics</span>
+                </button>
+              </ToolTip>
+              {chatMessages.length > 0 && (
+                <ToolTip text="Clear Messages" position="top">
+                  <button
+                    type="button"
+                    className="status-bar-btn"
+                    onClick={() => {
+                      if (activeSessionId) clearSessionMessages(activeSessionId)
+                    }}
+                    aria-label="Clear Messages"
+                  >
+                    <Trash2 size={12} />
+                    <span>Clear</span>
+                  </button>
+                </ToolTip>
+              )}
+            </div>
+
+            <div className="lumina-dock-statusbar-right">
+              <span className="lumina-dock-statusbar-meta">
+                {isChatLoading
+                  ? 'Thinking…'
+                  : chatMessages.length > 0
+                    ? `${chatMessages.length} ${chatMessages.length === 1 ? 'msg' : 'msgs'}`
+                    : 'Ready'}
+              </span>
+            </div>
+
+            {isWorkbenchOpen && (
+              <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
+            )}
+          </div>
+        )}
       </div>
     )
   }

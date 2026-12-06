@@ -51,7 +51,7 @@ https://github.com/user-attachments/assets/50015363-b006-4625-9a17-5aaf11207f27
 - **100% Local-First Markdown** — Notes live as standard `.md` files on your filesystem with instant disk sync and rich cover headers.
 - **Native Rust Core (`crates/lumina_core`)** — Multithreaded Rayon disk scanning, sub-millisecond fuzzy search, and knowledge graph construction compiled directly into the Tauri binary.
 - **Integrated ConPTY / PTY Terminal (`Ctrl + J`)** — Real native pseudoterminal powered by `portable-pty` in Rust. Run **Git Bash**, **PowerShell**, **CMD**, **Zsh**, `vim`, `ssh`, `python`, and interactive CLIs with full `Tab` completion, `Ctrl+C`, and resizing right inside your workspace.
-- **Multi-Pane Split Views** — Drag tabs to split horizontally or vertically (`Ctrl + \` / `Ctrl + Alt + \`) with persistent pane layouts.
+- **Multi-Pane Split Views & Draggable Activity Rails** — Drag tabs to split horizontally or vertically (`Ctrl + \` / `Ctrl + Alt + \`), and drag & drop icons freely across both Left and Right Activity Bars (or right-click to toggle/reset) to match your personal workflow.
 - **AI Copilot with Safety Controls** — Works offline with **Ollama** or with cloud providers (DeepSeek, OpenAI, Claude) across 3 focused modes (*Planning & Strategy*, *Execution & Action*, *Research & Analysis*), plus voice transcription, inline **Approve / Reject** diff cards, and **multi-file Undo**.
 - **Spatial Infinite Canvas (`.canvas`)** — Freeform 2D whiteboard with shapes, magnetic ports, and orthogonal routing.
 - **2D & 3D Knowledge Graph** — Interactive force-directed 2D Canvas and 3D WebGL graph views with cluster physics and persistent node positions.
@@ -59,6 +59,18 @@ https://github.com/user-attachments/assets/50015363-b006-4625-9a17-5aaf11207f27
 - **Zen Mode (`Ctrl + .`)** — Hides chrome and toolbars while preserving running terminal sessions, with layered `Escape` handling.
 - **18 Curated Studio Themes & Theme-Accurate Exports** — Switch between 14 dark and 4 light themes with live UI previews, and export notes to self-contained **HTML**, **Markdown**, **Plain Text**, print-ready **PDF** (with auto-generated TOC), **Word (`.doc`)**, or **ZIP** archives.
 - **Direct Google Drive Push** — Push a **Single note**, **Bulk folder mirror**, or compressed **ZIP** workspace backup directly to Google Drive.
+
+### Customize Your Workspace — Drag & Drop Activity Rails
+
+Rearrange tools across the left and right Activity Bars, swap icons in place, or right-click to hide and reset your layout anytime:
+
+https://github.com/user-attachments/assets/d705c3a5-9e7e-4e14-97e8-a07d0e14ca7e
+
+### Note Metadata, Covers & Properties
+
+Customize every note with offline studio covers, icons, tags, status/priority/due-date properties, and pinnable quick actions:
+
+https://github.com/user-attachments/assets/297c2621-7f88-49aa-bc24-e190fd62955e
 
 ---
 

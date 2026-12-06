@@ -137,7 +137,7 @@ export interface Settings {
   noteAppearance?: Record<
     string,
     {
-      cover?: { type: 'gradient' | 'image'; value: string; positionY?: number } | null
+      cover?: { type: 'gradient' | 'image'; value: string; presetId?: string; positionY?: number } | null
       emoji?: string | null
     }
   >

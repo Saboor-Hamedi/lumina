@@ -54,6 +54,25 @@
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
+/* Keep bottom ActivityBar icons aligned flush with File Explorer, Editor & Sidebars above the 28px StatusBar */
+.shell-body:has(.status-bar:not(.zen-hidden)) .activity-bar-inner {
+  padding-bottom: 28px !important;
+}
+
+/* Full-round ActivityBar icon variant (Spotlight Search trigger moved from TitleBar) */
+.activity-bar-btn.is-round,
+[data-modern-ui='true'] .activity-bar-btn.is-round {
+  border-radius: 9999px !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.activity-bar-btn.is-round:hover,
+[data-modern-ui='true'] .activity-bar-btn.is-round:hover {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent) !important;
+  color: var(--text-main) !important;
+}
+
 .lumina-activity-bar.zen-hidden,
 .lumina-activity-bar-right.zen-hidden,
 [data-modern-ui='true'] .lumina-activity-bar.zen-hidden,

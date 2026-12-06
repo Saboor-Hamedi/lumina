@@ -1,9 +1,7 @@
 export {
   AppBackdrop,
-  APP_BACKDROP_STUDIO_EVENT,
   TOGGLE_APP_BACKDROP_EVENT,
-  type AppBackdropProps,
-  type StudioBackdropOverride
+  type AppBackdropProps
 } from './AppBackdrop'
 export { BackdropSettingsSection } from './BackdropSettingsSection'
 export { BackdropControls, type BackdropControlsProps } from './BackdropControls'

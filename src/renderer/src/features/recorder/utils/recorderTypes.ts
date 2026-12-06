@@ -11,7 +11,6 @@ export type RecorderQuality = '1080p' | '1440p' | 'source'
 export interface RecorderOptions {
   includeMic: boolean
   includeSystemAudio: boolean
-  studioBackdrop: boolean
   showKeystrokes: boolean
   quality: RecorderQuality
   countdownSeconds: number
@@ -47,7 +46,6 @@ export interface RecordedClip {
 export const DEFAULT_RECORDER_OPTIONS: RecorderOptions = {
   includeMic: true,
   includeSystemAudio: false,
-  studioBackdrop: true,
   showKeystrokes: true,
   quality: '1080p',
   countdownSeconds: 3
