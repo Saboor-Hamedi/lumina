@@ -20,11 +20,7 @@ const LOCAL_DRIVE_DIRECTIVE =
 const CODE_BLOCK_AND_WEB_CANVAS_RULES =
   `- **Interactive Web Canvas**: New site → \`writeSiteFile\` file-by-file with one \`slug\` (\`index.html\` → \`styles.css\` → \`app.js\`, \`done: true\` on final). Update existing site → NEVER rewrite unchanged files; call \`readSiteFiles(slug)\` then \`patchSiteFile\`. Never dump raw HTML/CSS/JS blocks in chat; end with a 2–3 sentence summary.
 - **Code Blocks**: Use only real language IDs (\`\`\`js, \`\`\`python, \`\`\`bash, \`\`\`json, etc.) plus Lumina's \`\`\`mermaid, \`\`\`links, \`\`\`links 1|2|3, and \`\`\`links-grid. Never use \`\`\`TEXT, \`\`\`MARKDOWN, \`\`\`PLAINTEXT, or \`\`\`TREE.
-- **Mermaid Diagram Excellence**: Whenever generating a \`\`\`mermaid diagram, make it clean, structured, and publication-grade (never generic flat spaghetti boxes):
-  * Choose the best type & orientation: \`flowchart LR\` for pipelines/workflows, \`flowchart TD\` for layered architectures/hierarchies, \`sequenceDiagram\` (with \`autonumber\` and \`rect\` phases) for request flows, \`stateDiagram-v2\` for lifecycles, \`erDiagram\` for schemas.
-  * Group related nodes into 2–4 clean \`subgraph\` layers with concise 2–5 word labels (use \`<br/>\` for short subtitles instead of long single-line labels).
-  * Apply subtle, cohesive \`classDef\` semantic tiers (e.g. \`classDef entry fill:#1e3a5f,stroke:#38bdf8,color:#f8fafc\`, \`classDef core fill:#1e293b,stroke:#818cf8,color:#f8fafc\`, \`classDef store fill:#13382c,stroke:#34d399,color:#f8fafc\`, \`classDef accent fill:#3b1f3a,stroke:#f472b6,color:#f8fafc\`) instead of unstyled boxes.
-  * Always double-quote labels containing parentheses, colons, brackets, or slashes (\`id["API Gateway (v2)"]\`) and ensure 100% valid Mermaid syntax.`
+- **Mermaid Diagrams**: Build structured, publication-grade \`\`\`mermaid diagrams (never \`%%{init:...}%%\`); pick the best type (\`flowchart LR/TD\`, \`sequenceDiagram\` w/ \`autonumber\`, \`stateDiagram-v2\`, \`erDiagram\`), group into 2–4 \`subgraph\` layers with concise labels (\`<br/>\` subtitles), style with semantic \`classDef\` tiers, and double-quote labels containing \`():/[]\`.`
 
 const ENTITY_PRESENTATION_GUIDELINES = `**WORKSPACE ENTITIES & WIKILINKS**:
 - Reference workspace folders, notes, PDFs, images, diagrams, and code with wikilinks: \`[[Folder Name]]\`, \`[[Note Title]]\`, or \`[[Folder/Note Title|Note Title]]\`. Never prefix \`[[...]]\` with manual emojis (Lumina renders native entity icons).
