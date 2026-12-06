@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Lumina",
-  "version": "3.3.6",
+  "version": "3.3.7",
   "identifier": "com.lumina.app",
   "build": {
     "beforeDevCommand": "npm run dev:renderer",
