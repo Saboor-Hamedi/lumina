@@ -258,6 +258,128 @@
   background: #ffffff;
 }
 
+/* Browser Dock Status Bar — exact 28px height & --bg-shell chrome matching Main App & Lumina AI */
+.lumina-browser-statusbar {
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
+  flex: 0 0 28px;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 6px;
+  background: var(--bg-shell);
+  border-top: 1px solid var(--border-dim);
+  font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', monospace);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-muted);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.lumina-browser-statusbar-left,
+.lumina-browser-statusbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+}
+
+.lumina-browser-statusbar-host {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 4px;
+  opacity: 0.78;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lumina-browser-statusbar .status-bar-btn {
+  opacity: 0.72 !important;
+}
+
+.lumina-browser-statusbar .status-bar-btn:hover {
+  opacity: 1 !important;
+  color: var(--text-main) !important;
+  background: color-mix(in srgb, var(--text-main) 7%, transparent) !important;
+}
+
+.lumina-browser-statusbar-loading {
+  font-size: 10.5px;
+  color: var(--accent-color, var(--text-accent));
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+/* Crisp 2px Chrome/Arc-style indeterminate loading bar above the live WebView */
+.lumina-browser-load-track {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  flex: 0 0 2px;
+  overflow: hidden;
+  background: transparent;
+  margin-top: -2px;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 160ms ease;
+  pointer-events: none;
+}
+
+.lumina-browser-load-track.is-loading {
+  opacity: 1;
+}
+
+.lumina-browser-load-bar {
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 40%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-color, var(--text-accent));
+}
+
+.lumina-browser-load-track.is-loading .lumina-browser-load-bar {
+  animation: lumina-browser-load-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes lumina-browser-load-slide {
+  0% {
+    left: -40%;
+    width: 35%;
+  }
+  50% {
+    left: 35%;
+    width: 45%;
+  }
+  100% {
+    left: 100%;
+    width: 30%;
+  }
+}
+
+.lumina-browser-spin {
+  animation: lumina-browser-spin 0.85s linear infinite;
+}
+
+@keyframes lumina-browser-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Clean New Tab Start Page */
 .lumina-browser-home {
   position: absolute;

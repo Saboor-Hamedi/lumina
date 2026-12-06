@@ -89,9 +89,9 @@ html:not([data-native-opacity='true']) .lumina-app {
 }
 
 [data-modern-ui='false'] .sidebar-resizer {
-  width: 0 !important;
-  flex: 0 0 0px !important;
-  background: transparent !important;
+  width: 1px !important;
+  flex: 0 0 1px !important;
+  background: color-mix(in srgb, var(--text-main) 6%, transparent) !important;
 }
 
 [data-modern-ui='false'] .sidebar-resizer::after {

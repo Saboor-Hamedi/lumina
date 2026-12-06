@@ -60,6 +60,12 @@ https://github.com/user-attachments/assets/50015363-b006-4625-9a17-5aaf11207f27
 - **18 Curated Studio Themes & Theme-Accurate Exports** — Switch between 14 dark and 4 light themes with live UI previews, and export notes to self-contained **HTML**, **Markdown**, **Plain Text**, print-ready **PDF** (with auto-generated TOC), **Word (`.doc`)**, or **ZIP** archives.
 - **Direct Google Drive Push** — Push a **Single note**, **Bulk folder mirror**, or compressed **ZIP** workspace backup directly to Google Drive.
 
+### 3-Column Thinking Workspace — Jump & Resize with Keyboard
+
+Keep **Notes (Editor)**, **Lumina AI**, and the **Native Embedded Browser** side by side. Jump focus across columns while preserving your cursor (`Alt + ← / →`) and resize any docked panel smoothly (`Alt + Shift + ← / →`):
+
+https://github.com/user-attachments/assets/6fe7e3b2-79f2-449e-95fe-7fec76b085bb
+
 ### Customize Your Workspace — Drag & Drop Activity Rails
 
 Rearrange tools across the left and right Activity Bars, swap icons in place, or right-click to hide and reset your layout anytime:
@@ -110,6 +116,8 @@ Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releas
 | `Ctrl + B` | Toggle Left Sidebar |
 | `Ctrl + \` | Split editor right |
 | `Ctrl + Alt + \` | Split editor down |
+| `Alt + ← / →` | Switch focus across Editor, Lumina AI, and Browser (preserves cursor) |
+| `Alt + Shift + ← / →` | Smoothly resize active Lumina AI or Browser column |
 | `Ctrl + K` | Inline AI edit / prompt inside editor |
 | `F2` / `Ctrl + R` | Rename active note or folder |
 | `Ctrl + W` | Close active tab |

@@ -258,6 +258,8 @@ pub fn run() {
             browser_close_tab,
             browser_suspend_inactive,
             browser_autofill_login,
+            browser_focus_active,
+            browser_focus_main,
             browser_history_record,
             browser_history_update_title,
             browser_history_search,

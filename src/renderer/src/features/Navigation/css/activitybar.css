@@ -7,9 +7,9 @@
 .lumina-activity-bar-right,
 [data-modern-ui='true'] .lumina-activity-bar,
 [data-modern-ui='true'] .lumina-activity-bar-right {
-  width: 40px !important;
-  min-width: 40px !important;
-  max-width: 40px !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
   height: 100% !important;
   background: var(--bg-shell) !important;
   border: none !important;
@@ -37,9 +37,9 @@
 }
 
 .activity-bar-inner {
-  width: 40px !important;
-  min-width: 40px !important;
-  max-width: 40px !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
   height: 100% !important;
   padding: 6px 0 !important;
   margin: 0 !important;
@@ -87,10 +87,10 @@
   transform: none !important;
 }
 
-/* Left rail pushes straight back (-40px) in exact 1:1 sync with its 40px -> 0px slot */
+/* Left rail pushes straight back (-34px) in exact 1:1 sync with its 34px -> 0px slot */
 .lumina-activity-bar:not(.lumina-activity-bar-right).zen-hidden .activity-bar-inner,
 [data-modern-ui='true'] .lumina-activity-bar:not(.lumina-activity-bar-right).zen-hidden .activity-bar-inner {
-  transform: translate3d(-40px, 0, 0) !important;
+  transform: translate3d(-34px, 0, 0) !important;
 }
 
 /* Right rail sits at localX=0 while its slot's left edge moves right from (W-40) -> W */
@@ -104,12 +104,12 @@
   flex-direction: column !important;
   align-items: center !important;
   justify-content: flex-start !important;
-  width: 40px !important;
-  min-width: 40px !important;
+  width: 34px !important;
+  min-width: 34px !important;
   padding: 0 !important;
   margin: 0 auto !important;
   flex-shrink: 0 !important;
-  gap: 4px !important;
+  gap: 3px !important;
   transform: translateZ(0);
   backface-visibility: hidden;
 }
@@ -119,17 +119,17 @@
   flex-direction: column !important;
   align-items: center !important;
   justify-content: flex-end !important;
-  width: 40px !important;
-  min-width: 40px !important;
+  width: 34px !important;
+  min-width: 34px !important;
   padding: 0 !important;
   margin: auto auto 0 auto !important;
   flex-shrink: 0 !important;
-  gap: 4px !important;
+  gap: 3px !important;
   transform: translateZ(0);
   backface-visibility: hidden;
 }
 
-/* Activity Bar Button: Dead-center 30x30 pill with 7px radius */
+/* Activity Bar Button: Dead-center 28x28 pill with 7px radius */
 .activity-bar-btn,
 .lumina-activity-bar-right .activity-bar-btn,
 [data-modern-ui='true'] .activity-bar-btn,
@@ -137,10 +137,10 @@
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  width: 30px !important;
-  height: 30px !important;
-  min-width: 30px !important;
-  min-height: 30px !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
   border-radius: 7px !important;
   border: none !important;
   background: transparent !important;

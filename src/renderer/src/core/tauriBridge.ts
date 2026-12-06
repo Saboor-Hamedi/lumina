@@ -512,6 +512,8 @@ export function initTauriBridge(): void {
     browserCloseTab: (tabId: string) => invoke('browser_close_tab', { tabId }),
     browserSuspendInactive: (keepTabId?: string | null) =>
       invoke<number>('browser_suspend_inactive', { keepTabId: keepTabId ?? null }),
+    browserFocusActive: () => invoke('browser_focus_active'),
+    browserFocusMain: () => invoke('browser_focus_main'),
     browserAutofillLogin: (tabId: string, username: string, password: string) =>
       invoke('browser_autofill_login', { tabId, username, password }),
     browserHistoryRecord: (url: string, title?: string, searchQuery?: string) =>

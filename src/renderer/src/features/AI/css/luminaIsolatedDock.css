@@ -47,9 +47,9 @@
 
 [data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open,
 [data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.closed {
-  width: 0 !important;
-  flex: 0 0 0px !important;
-  background: transparent !important;
+  width: 1px !important;
+  flex: 0 0 1px !important;
+  background: color-mix(in srgb, var(--text-main) 6%, transparent) !important;
 }
 
 /* When maximized without Backdrop, keep outer edges flush with the window so dark corners never peek through */

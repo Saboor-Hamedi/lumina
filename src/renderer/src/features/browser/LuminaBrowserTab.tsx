@@ -157,6 +157,31 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   const deleteAccount = useBrowserStore((s) => s.deleteAccount)
 
   const [effectiveZoom, setEffectiveZoom] = useState<number>(zoomFactor)
+  const [isPageLoading, setIsPageLoading] = useState<boolean>(false)
+  const loadingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const beginPageLoad = useCallback(() => {
+    setIsPageLoading(true)
+    if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current)
+    loadingTimeoutRef.current = setTimeout(() => {
+      loadingTimeoutRef.current = null
+      setIsPageLoading(false)
+    }, 10000)
+  }, [])
+
+  const finishPageLoad = useCallback(() => {
+    if (loadingTimeoutRef.current) {
+      clearTimeout(loadingTimeoutRef.current)
+      loadingTimeoutRef.current = null
+    }
+    setIsPageLoading(false)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) clearTimeout(loadingTimeoutRef.current)
+    }
+  }, [])
 
   // Re-hydrate once settings finish loading from app-config.json
   const persistedBrowserCfg = useSettingsStore((s) => s.settings?.browser)
@@ -302,10 +327,30 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
             const { tabId, url } = ev.payload || {}
             if (!tabId || !url) return
             nativeUrlByTabRef.current[tabId] = url
+            beginPageLoad()
             const state = useBrowserStore.getState()
             const tab = state.tabs.find((t) => t.id === tabId)
             if (tab && tab.url !== url) {
               state.updateTabMeta(tabId, { url })
+            }
+          }
+        )
+        const unLoad = await listen<{ tabId: string; loading: boolean; url?: string }>(
+          'lumina-browser:page-load',
+          (ev) => {
+            const { tabId, loading, url } = ev.payload || {}
+            if (!tabId) return
+            const state = useBrowserStore.getState()
+            if (state.activeTabId === tabId) {
+              if (loading) beginPageLoad()
+              else finishPageLoad()
+            }
+            if (url) {
+              nativeUrlByTabRef.current[tabId] = url
+              const tab = state.tabs.find((t) => t.id === tabId)
+              if (tab && tab.url !== url) {
+                state.updateTabMeta(tabId, { url })
+              }
             }
           }
         )
@@ -324,10 +369,11 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
         })
         if (disposed) {
           unNav()
+          unLoad()
           unTitle()
           unOpenTab()
         } else {
-          unlisteners.push(unNav, unTitle, unOpenTab)
+          unlisteners.push(unNav, unLoad, unTitle, unOpenTab)
         }
       })
       .catch(() => {})
@@ -597,9 +643,10 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
       const resolved = navigateTab(activeTab.id, raw)
       if (!resolved) return
       setActivePanel('none')
+      beginPageLoad()
       setAddressInput(resolved)
     },
-    [activeTab, navigateTab]
+    [activeTab, beginPageLoad, navigateTab]
   )
 
   const handleOmniboxSubmit = (e: React.FormEvent) => {
@@ -639,15 +686,17 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   const handleHistoryNav = (action: 'back' | 'forward' | 'reload') => {
     if (!activeTab?.url) return
     setActivePanel('none')
+    beginPageLoad()
     const api = getNativeBrowserApi()
     if (api) {
-      api.browserHistoryNav(activeTab.id, action).catch(() => {})
+      api.browserHistoryNav(activeTab.id, action).catch(() => finishPageLoad())
     }
   }
 
   const handleGoHome = () => {
     if (!activeTab) return
     setActivePanel('none')
+    finishPageLoad()
     delete nativeUrlByTabRef.current[activeTab.id]
     lastBoundsKeyRef.current = ''
     const api = getNativeBrowserApi()
@@ -926,12 +975,12 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
           <button
             type="button"
             className="lumina-browser-icon-btn"
-            title="Reload"
+            title={isPageLoading ? 'Loading…' : 'Reload'}
             aria-label="Reload"
             disabled={!activeTab?.url}
             onClick={() => handleHistoryNav('reload')}
           >
-            <RotateCw size={13} />
+            <RotateCw size={13} className={isPageLoading ? 'lumina-browser-spin' : undefined} />
           </button>
           <button
             type="button"
@@ -1005,6 +1054,14 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
       </div>
 
       {statusNotice && <div className="lumina-browser-notice">{statusNotice}</div>}
+
+      {/* Thin 2px animated loading bar directly above the WebView */}
+      <div
+        className={`lumina-browser-load-track${isPageLoading ? ' is-loading' : ''}`}
+        aria-hidden={!isPageLoading}
+      >
+        <div className="lumina-browser-load-bar" />
+      </div>
 
       {/* Viewport host */}
       <div
@@ -1327,6 +1384,51 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
           />
         ) : null}
+      </div>
+
+      {/* Browser Dock Status Bar — exact 28px height & --bg-shell chrome matching Main App & Lumina AI */}
+      <div
+        className="lumina-browser-statusbar"
+        role="status"
+        aria-label="Browser Status Bar"
+        onContextMenu={(e) => {
+          e.preventDefault()
+          setToolbarMenu({ x: e.clientX, y: e.clientY })
+        }}
+      >
+        <div className="lumina-browser-statusbar-left">
+          <span className="lumina-browser-statusbar-host">
+            <Globe size={11} />
+            <span>{activeTab.url ? extractDisplayHost(activeTab.url) : 'New Tab'}</span>
+          </span>
+          {isPageLoading && <span className="lumina-browser-statusbar-loading">Loading…</span>}
+        </div>
+
+        <div className="lumina-browser-statusbar-right">
+          <button
+            type="button"
+            className="status-bar-btn"
+            onClick={() => (zoomMode === 'manual' ? handleResetAutoZoom() : applyManualZoom(1.0))}
+            title={
+              zoomMode === 'manual'
+                ? 'Click to restore Auto Responsive Zoom'
+                : 'Auto Responsive Zoom (click for 100%)'
+            }
+          >
+            <span>{Math.round(effectiveZoom * 100)}%</span>
+          </button>
+          {activeTab.url && (
+            <button
+              type="button"
+              className="status-bar-btn"
+              onClick={handleOpenExternal}
+              title="Open in default browser"
+              aria-label="Open in default browser"
+            >
+              <ExternalLink size={11} />
+            </button>
+          )}
+        </div>
       </div>
 
       {toolbarMenu && (

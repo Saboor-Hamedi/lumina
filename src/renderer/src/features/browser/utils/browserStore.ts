@@ -30,8 +30,9 @@ export type BrowserDockSide = 'left' | 'between' | 'right'
 export const BROWSER_DOCK_MIN_WIDTH = 320
 export const BROWSER_DOCK_DEFAULT_WIDTH = 480
 export const BROWSER_DOCK_CLOSE_THRESHOLD = 120
-const BROWSER_DOCK_RESIZE_STEP = 20
+const BROWSER_DOCK_RESIZE_STEP = 16
 const MIN_EDITOR_BREATHING_WIDTH = 380
+let keyboardResizeSettleTimer: ReturnType<typeof setTimeout> | null = null
 
 export function resolveMaxBrowserDockWidth(): number {
   if (typeof window === 'undefined') return 900
@@ -247,20 +248,45 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
     const maxW = resolveMaxBrowserDockWidth()
     const current = Math.round(Math.max(BROWSER_DOCK_CLOSE_THRESHOLD, Math.min(maxW, get().dockWidth)))
 
+    const notifyBoundsAndSettle = () => {
+      if (typeof window !== 'undefined') {
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
+        })
+      }
+      if (keyboardResizeSettleTimer) clearTimeout(keyboardResizeSettleTimer)
+      keyboardResizeSettleTimer = setTimeout(() => {
+        keyboardResizeSettleTimer = null
+        if (get().isKeyboardResizing) {
+          set({ isKeyboardResizing: false })
+        }
+        persistBrowserConfig(get(), false)
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
+        }
+      }, 180)
+    }
+
     if (isExpanding) {
       const next = Math.min(maxW, Math.round(current + stepPx))
       if (next !== current) {
-        set({ dockWidth: next })
+        set({ dockWidth: next, isKeyboardResizing: true })
+        notifyBoundsAndSettle()
       }
       return true
     }
 
     const nextRaw = Math.round(current - stepPx)
     if (nextRaw <= BROWSER_DOCK_CLOSE_THRESHOLD) {
+      if (keyboardResizeSettleTimer) {
+        clearTimeout(keyboardResizeSettleTimer)
+        keyboardResizeSettleTimer = null
+      }
       get().closeDock()
       return true
     }
-    set({ dockWidth: nextRaw })
+    set({ dockWidth: nextRaw, isKeyboardResizing: true })
+    notifyBoundsAndSettle()
     return true
   },
 

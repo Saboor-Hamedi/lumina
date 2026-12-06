@@ -21,6 +21,7 @@ import WorkspaceSwitcher from './WorkspaceSwitcher'
 import AccentColor from '../theme/AccentColor'
 import { useFontSettings } from '../../core/hooks/useFontSettings'
 import { useSettingStore } from '../../core/store/SettingStore'
+import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { CalendarToggle } from '../calendar'
 import { minimizeWindow, toggleMaximizeWindow, closeWindow } from '../../core/tauriBridge'
 import '../../assets/titlebar.css'
@@ -38,6 +39,15 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
   const [isAccentOpen, setIsAccentOpen] = useState<boolean>(false)
   const { themeAccentColor, updateThemeAccentColor } = useFontSettings()
   const { user, isLoggedIn } = useCurrentUser()
+  const activeNoteTitle = useWorkspaceStore((s) => {
+    const note = s.selectedNote || (s as any).selectedSnippet
+    if (note?.title) return note.title as string
+    if (s.activeTabId && Array.isArray(s.notes)) {
+      const found = s.notes.find((n: any) => n.id === s.activeTabId)
+      if (found?.title) return found.title as string
+    }
+    return ''
+  })
   const [imgError, setImgError] = useState<boolean>(false)
 
   useEffect(() => {
@@ -116,6 +126,12 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
           <UpdateButton />
         </div>
       </div>
+
+      {activeNoteTitle && (
+        <div className="title-active-note" data-tauri-drag-region aria-hidden="true">
+          <span className="title-active-note-text">{activeNoteTitle}</span>
+        </div>
+      )}
 
       <div className="title-right" data-tauri-drag-region>
         <div className="window-controls" data-testid="window-controls">

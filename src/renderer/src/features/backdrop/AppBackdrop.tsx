@@ -9,6 +9,7 @@ import LuminaIsolatedDock from '../AI/LuminaIsolatedDock'
 import LuminaBrowserDock from '../browser/LuminaBrowserDock'
 import { useLuminaDockStore } from '../AI/store/luminaDockStore'
 import { useBrowserStore } from '../browser/utils/browserStore'
+import { SURFACE_FOCUS_EVENT } from '../../core/shortcuts/surfaceFocus'
 import './css/backdrop.css'
 
 export type ActiveBackdropSurface = 'editor' | 'lumina' | 'browser'
@@ -50,8 +51,15 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
         setActiveSurface((prev) => (prev === next ? prev : next))
       }
     }
+    const handleExplicitSurfaceFocus = (e: Event) => {
+      const next = (e as CustomEvent<{ surface?: ActiveBackdropSurface }>).detail?.surface
+      if (next === 'editor' || next === 'lumina' || next === 'browser') {
+        setActiveSurface((prev) => (prev === next ? prev : next))
+      }
+    }
     document.addEventListener('pointerdown', handleInteraction, true)
     document.addEventListener('focusin', handleInteraction, true)
+    window.addEventListener(SURFACE_FOCUS_EVENT, handleExplicitSurfaceFocus)
 
     let disposed = false
     let unlistenBrowserFocus: (() => void) | null = null
@@ -73,6 +81,7 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
       unlistenBrowserFocus?.()
       document.removeEventListener('pointerdown', handleInteraction, true)
       document.removeEventListener('focusin', handleInteraction, true)
+      window.removeEventListener(SURFACE_FOCUS_EVENT, handleExplicitSurfaceFocus)
     }
   }, [])
 

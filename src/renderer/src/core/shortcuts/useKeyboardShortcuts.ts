@@ -4,6 +4,7 @@ import { DEFAULT_SHORTCUTS, buildShortcutGroups, SHORTCUT_DISPLAY_GROUPS } from 
 import { useSettingsStore } from '../store/SettingStore'
 import { useLuminaDockStore } from '../../features/AI/store/luminaDockStore'
 import { useBrowserStore } from '../../features/browser/utils/browserStore'
+import { switchSurfaceFocus } from './surfaceFocus'
 
 export { buildShortcutGroups, SHORTCUT_DISPLAY_GROUPS }
 
@@ -561,7 +562,10 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
             const action = ev.payload?.action
             if (action === 'resize-left' || action === 'resize-right') {
               const dir: 'left' | 'right' = action === 'resize-left' ? 'left' : 'right'
-              useBrowserStore.getState().nudgeDockWidth(dir, 28)
+              useBrowserStore.getState().nudgeDockWidth(dir, 16)
+            } else if (action === 'focus-left' || action === 'focus-right') {
+              const dir: 'left' | 'right' = action === 'focus-left' ? 'left' : 'right'
+              switchSurfaceFocus(dir)
             }
           })
           if (disposedBrowserShortcut) un()
@@ -582,6 +586,21 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
 
       const userShortcuts = useSettingsStore.getState().settings.shortcuts || {}
       const getKey = (id: string): string => getActiveShortcutKey(id, userShortcuts)
+
+      // Switch focus left/right across open surfaces (Editor ↔ Lumina AI ↔ Browser)
+      // while preserving cursor position (default: Alt + Left / Right; customizable in Settings)
+      const isFocusSurfaceLeft = matchesShortcut(e, getKey('focusSurfaceLeft'))
+      const isFocusSurfaceRight =
+        !isFocusSurfaceLeft && matchesShortcut(e, getKey('focusSurfaceRight'))
+      if (isFocusSurfaceLeft || isFocusSurfaceRight) {
+        const dir: 'left' | 'right' = isFocusSurfaceLeft ? 'left' : 'right'
+        if (switchSurfaceFocus(dir)) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+          return
+        }
+      }
 
       // Smooth 60fps hold-to-resize / open / close for focused Dock (Lumina AI or Lumina Browser)
       // (default: Shift + Alt + Left / Right; Shift + Option on macOS)

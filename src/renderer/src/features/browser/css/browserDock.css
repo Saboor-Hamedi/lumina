@@ -56,9 +56,9 @@
 }
 
 [data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock-resizer.open {
-  width: 0 !important;
-  flex: 0 0 0px !important;
-  background: transparent !important;
+  width: 1px !important;
+  flex: 0 0 1px !important;
+  background: color-mix(in srgb, var(--text-main) 6%, transparent) !important;
 }
 
 [data-modern-ui='false'] .lumina-browser-tabbar,

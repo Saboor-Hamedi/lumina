@@ -19,7 +19,7 @@ use std::sync::Mutex;
 use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use tauri::{
-    webview::{NewWindowResponse, WebviewBuilder},
+    webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder},
     Emitter, Manager, PhysicalPosition, PhysicalSize, Rect, WebviewUrl,
 };
 
@@ -38,6 +38,13 @@ const BROWSER_SHORTCUT_BRIDGE_SCRIPT: &str = r#"(function() {
         e.stopPropagation();
         var action = e.key === 'ArrowLeft' ? 'resize-left' : 'resize-right';
         try { window.location.assign('https://lumina-browser-key.invalid/' + action); } catch (_) {}
+      }
+    } else if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
+        var fAction = e.key === 'ArrowLeft' ? 'focus-left' : 'focus-right';
+        try { window.location.assign('https://lumina-browser-key.invalid/' + fAction); } catch (_) {}
       }
     } else if ((e.ctrlKey || e.metaKey) && !e.altKey) {
       var zAction = null;
@@ -572,6 +579,7 @@ pub async fn browser_sync_tab(
         .ok_or_else(|| "Main window not found".to_string())?;
 
     let nav_app = app.clone();
+    let load_app = app.clone();
     let title_app = app.clone();
     let new_win_app = app.clone();
 
@@ -585,7 +593,13 @@ pub async fn browser_sync_tab(
                     let _ = nav_app.emit_to("main", "lumina-browser:focus", serde_json::json!({}));
                 } else if matches!(
                     action,
-                    "resize-left" | "resize-right" | "zoom-in" | "zoom-out" | "zoom-reset"
+                    "resize-left"
+                        | "resize-right"
+                        | "focus-left"
+                        | "focus-right"
+                        | "zoom-in"
+                        | "zoom-out"
+                        | "zoom-reset"
                 ) {
                     let _ = nav_app.emit_to(
                         "main",
@@ -606,6 +620,23 @@ pub async fn browser_sync_tab(
                 }
             }
             true
+        })
+        .on_page_load(move |_webview, payload| {
+            let is_loading = matches!(payload.event(), PageLoadEvent::Started);
+            let url_str = payload.url().as_str();
+            if url_str.starts_with("http://") || url_str.starts_with("https://") {
+                if let Some(current_tab) = ACTIVE_TAB_ID.lock().ok().and_then(|g| g.clone()) {
+                    let _ = load_app.emit_to(
+                        "main",
+                        "lumina-browser:page-load",
+                        serde_json::json!({
+                            "tabId": current_tab,
+                            "loading": is_loading,
+                            "url": url_str
+                        }),
+                    );
+                }
+            }
         })
         .on_document_title_changed(move |_webview, doc_title| {
             let trimmed = doc_title.trim();
@@ -823,4 +854,22 @@ pub async fn browser_autofill_login(
     );
 
     webview.eval(&script).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn browser_focus_active(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
+        let _ = webview.set_focus();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn browser_focus_main(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(main_webview) = app.get_webview("main") {
+        let _ = main_webview.set_focus();
+    } else if let Some(main_win) = app.get_window("main") {
+        let _ = main_win.set_focus();
+    }
+    Ok(())
 }
