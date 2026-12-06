@@ -5,7 +5,7 @@
  * Renders a pane's TabBar, optional Breadcrumbs, and mounted TabContentPanes.
  */
 
-import React, { useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import TabBar from './TabBar'
 import TabContentPane from './TabContentPane'
 import Breadcrumbs from '../Breadcrumbs/index'
@@ -13,6 +13,7 @@ import {
   useWorkspaceStore,
   GRAPH_TAB_ID,
   LUMINA_TAB_ID,
+  BROWSER_TAB_ID,
   RELEASE_NOTES_TAB_ID,
   type WorkspacePaneId
 } from '../../core/store/workspaceStore'
@@ -21,10 +22,12 @@ import { useSettingsStore } from '../../core/store/SettingStore'
 import { useTabDragStore } from './tabDragDrop'
 import { ExternalDropOverlay } from '../Explorer/drop'
 import { FolderDown, FileText } from 'lucide-react'
-import { LuminaChatContent } from '../AI/components/LuminaChatContent'
 import type { WorkspaceDropState } from '../Explorer/drop/hooks/useWorkspaceDrop'
+import GlobalErrorHandler from '../../components/GlobalErrorHandler'
+import PulseLoader from '../../components/PulseLoader'
 
 const Graph = React.lazy(() => import('../graph/Graph'))
+const LuminaBrowserTab = React.lazy(() => import('../browser/LuminaBrowserTab'))
 const ReleaseNotesTab = React.lazy(() => import('../../components/update/ReleaseNotesTab'))
 
 interface PaneSpecialTabProps {
@@ -38,6 +41,11 @@ const GraphTabPane = React.memo<PaneSpecialTabProps>(({ paneId, onNavigate }) =>
       ? state.activeTabId === GRAPH_TAB_ID
       : state.panes[paneId]?.activeTabId === GRAPH_TAB_ID
   )
+  const [hasBeenSelected, setHasBeenSelected] = useState(isSelected)
+  useEffect(() => {
+    if (isSelected && !hasBeenSelected) setHasBeenSelected(true)
+  }, [isSelected, hasBeenSelected])
+  if (!hasBeenSelected) return null
   return (
     <div
       style={{
@@ -57,37 +65,82 @@ const GraphTabPane = React.memo<PaneSpecialTabProps>(({ paneId, onNavigate }) =>
         transition: 'opacity 0.08s ease-out'
       }}
     >
-      <React.Suspense fallback={null}>
-        <Graph embedded={true} isOpen={isSelected} onNavigate={onNavigate} />
-      </React.Suspense>
+      <GlobalErrorHandler source="Graph">
+        <React.Suspense
+          fallback={
+            <div
+              style={{
+                flex: 1,
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <PulseLoader size="md" delayMs={0} message="Loading graph…" />
+            </div>
+          }
+        >
+          <Graph embedded={true} isOpen={isSelected} onNavigate={onNavigate} />
+        </React.Suspense>
+      </GlobalErrorHandler>
     </div>
   )
 })
 GraphTabPane.displayName = 'GraphTabPane'
 
-const LuminaTabPane = React.memo<{ paneId: WorkspacePaneId }>(({ paneId }) => {
+const BrowserTabPane = React.memo<{ paneId: WorkspacePaneId }>(({ paneId }) => {
   const isSelected = useWorkspaceStore((state) =>
     paneId === 'primary'
-      ? state.activeTabId === LUMINA_TAB_ID
-      : state.panes[paneId]?.activeTabId === LUMINA_TAB_ID
+      ? state.activeTabId === BROWSER_TAB_ID
+      : state.panes[paneId]?.activeTabId === BROWSER_TAB_ID
   )
+  const [hasBeenSelected, setHasBeenSelected] = useState(isSelected)
+  useEffect(() => {
+    if (isSelected && !hasBeenSelected) setHasBeenSelected(true)
+  }, [isSelected, hasBeenSelected])
+  if (!hasBeenSelected) return null
   return (
     <div
       style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        opacity: isSelected ? 1 : 0,
+        pointerEvents: isSelected ? 'auto' : 'none',
+        visibility: isSelected ? 'visible' : 'hidden',
         display: isSelected ? 'flex' : 'none',
-        flex: 1,
-        width: '100%',
-        height: '100%',
-        position: 'relative',
         overflow: 'hidden',
-        flexDirection: 'column'
+        zIndex: isSelected ? 10 : 1
       }}
     >
-      <LuminaChatContent isSidebar={false} isModal={false} />
+      <GlobalErrorHandler source="Lumina Browser">
+        <React.Suspense
+          fallback={
+            <div
+              style={{
+                flex: 1,
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <PulseLoader size="md" delayMs={0} message="Opening Lumina Browser…" />
+            </div>
+          }
+        >
+          <LuminaBrowserTab isSelected={isSelected} />
+        </React.Suspense>
+      </GlobalErrorHandler>
     </div>
   )
 })
-LuminaTabPane.displayName = 'LuminaTabPane'
+BrowserTabPane.displayName = 'BrowserTabPane'
 
 const ReleaseNotesTabPane = React.memo<{ paneId: WorkspacePaneId }>(({ paneId }) => {
   const isSelected = useWorkspaceStore((state) =>
@@ -108,9 +161,11 @@ const ReleaseNotesTabPane = React.memo<{ paneId: WorkspacePaneId }>(({ paneId })
         flexDirection: 'column'
       }}
     >
-      <React.Suspense fallback={null}>
-        <ReleaseNotesTab />
-      </React.Suspense>
+      <GlobalErrorHandler source="Release Notes">
+        <React.Suspense fallback={null}>
+          <ReleaseNotesTab />
+        </React.Suspense>
+      </GlobalErrorHandler>
     </div>
   )
 })
@@ -190,6 +245,7 @@ export const WorkspacePane: React.FC<WorkspacePaneProps> = React.memo(
         !activeId ||
         activeId === GRAPH_TAB_ID ||
         activeId === LUMINA_TAB_ID ||
+        activeId === BROWSER_TAB_ID ||
         activeId === RELEASE_NOTES_TAB_ID
       )
         return null
@@ -201,8 +257,11 @@ export const WorkspacePane: React.FC<WorkspacePaneProps> = React.memo(
         if (tabId === GRAPH_TAB_ID) {
           return <GraphTabPane key={`${paneId}:${tabId}`} paneId={paneId} onNavigate={onNavigate} />
         }
+        if (tabId === BROWSER_TAB_ID) {
+          return <BrowserTabPane key={`${paneId}:${tabId}`} paneId={paneId} />
+        }
         if (tabId === LUMINA_TAB_ID) {
-          return <LuminaTabPane key={`${paneId}:${tabId}`} paneId={paneId} />
+          return null
         }
         if (tabId === RELEASE_NOTES_TAB_ID) {
           return <ReleaseNotesTabPane key={`${paneId}:${tabId}`} paneId={paneId} />

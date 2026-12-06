@@ -9,11 +9,95 @@ import {
   Simulation
 } from 'd3-force'
 
+type LayoutMode = 'force' | 'cluster' | 'radial' | 'timeline'
+
 let simulation: Simulation<any, any> | undefined
 let nodes: any[] = []
 let links: any[] = []
 let positionsBuffer: Float32Array
 let isBufferLocked = false
+let currentLayoutMode: LayoutMode = 'force'
+let currentSettings: { repelForce?: number; linkForce?: number; centerForce?: number } = {}
+
+function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
+  const nodeCount = nodes.length
+  const baseCharge = nodeCount <= 8 ? -250 : -800
+  const centerStrength = nodeCount <= 8 ? 0.15 : (currentSettings.centerForce ?? 0.05)
+
+  if (mode === 'cluster') {
+    // Compute distinct clusters and place their centroids on a clean ring
+    const clusterIds = Array.from(new Set(nodes.map((n) => n.clusterId ?? 0)))
+    const clusterCount = Math.max(1, clusterIds.length)
+    const ringRadius = Math.min(520, Math.max(180, clusterCount * 52))
+    const anchorMap = new Map<number, { x: number; y: number }>()
+    clusterIds.forEach((cid, idx) => {
+      const angle = (idx / clusterCount) * Math.PI * 2
+      anchorMap.set(cid, {
+        x: Math.cos(angle) * ringRadius,
+        y: Math.sin(angle) * ringRadius
+      })
+    })
+
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.75 * (currentSettings.repelForce || 1))
+    sim.force('center', null)
+    sim.force(
+      'x',
+      forceX((d: any) => anchorMap.get(d.clusterId ?? 0)?.x ?? 0).strength(0.24)
+    )
+    sim.force(
+      'y',
+      forceY((d: any) => anchorMap.get(d.clusterId ?? 0)?.y ?? 0).strength(0.24)
+    )
+    return
+  }
+
+  if (mode === 'radial') {
+    // Concentric PageRank rings: top hubs in center, lower-rank nodes on outer orbits
+    const maxRing = Math.min(580, Math.max(220, Math.sqrt(nodeCount) * 38))
+    const ringTargets = new Map<string, { x: number; y: number }>()
+    const sorted = [...nodes].sort((a, b) => (b.pageRank ?? 0) - (a.pageRank ?? 0))
+    sorted.forEach((n, idx) => {
+      const rank = typeof n.pageRank === 'number' ? n.pageRank : 1 - idx / Math.max(1, nodeCount)
+      const radius = (1 - Math.min(1, Math.max(0, rank))) * maxRing
+      const angle = idx * 2.399963229728653 // Golden angle for even angular distribution
+      ringTargets.set(n.id, {
+        x: Math.cos(angle) * radius,
+        y: Math.sin(angle) * radius
+      })
+    })
+
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.45 * (currentSettings.repelForce || 1))
+    sim.force('center', null)
+    sim.force(
+      'x',
+      forceX((d: any) => ringTargets.get(d.id)?.x ?? 0).strength(0.28)
+    )
+    sim.force(
+      'y',
+      forceY((d: any) => ringTargets.get(d.id)?.y ?? 0).strength(0.28)
+    )
+    return
+  }
+
+  if (mode === 'timeline') {
+    // Chronological stream left -> right by normalized timestamp
+    const spanX = Math.min(1200, Math.max(420, nodeCount * 14))
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.4 * (currentSettings.repelForce || 1))
+    sim.force('center', null)
+    sim.force(
+      'x',
+      forceX((d: any) => ((d.timeNorm ?? 0.5) - 0.5) * spanX).strength(0.45)
+    )
+    sim.force('y', forceY(0).strength(0.08))
+    return
+  }
+
+  // Default 'force' galaxy layout
+  ;(sim.force('charge') as any)?.strength(baseCharge * (currentSettings.repelForce || 1))
+  sim.force('center', forceCenter(0, 0))
+  sim.force('x', forceX(0).strength(centerStrength))
+  sim.force('y', forceY(0).strength(centerStrength))
+}
 
 self.onmessage = (e: MessageEvent) => {
   const { type, payload } = e.data
@@ -24,18 +108,20 @@ self.onmessage = (e: MessageEvent) => {
       source: typeof l.source === 'object' ? l.source.id : l.source,
       target: typeof l.target === 'object' ? l.target.id : l.target
     }))
+    currentSettings = payload.settings || {}
+    currentLayoutMode = (payload.layoutMode as LayoutMode) || 'force'
 
     if (simulation) simulation.stop()
 
     const nodeCount = nodes.length
     const baseCharge = nodeCount <= 8 ? -250 : -800
-    const centerStrength = nodeCount <= 8 ? 0.15 : (payload.settings?.centerForce ?? 0.05)
+    const centerStrength = nodeCount <= 8 ? 0.15 : (currentSettings.centerForce ?? 0.05)
 
     simulation = forceSimulation(nodes)
       .force(
         'charge',
         forceManyBody()
-          .strength(baseCharge * (payload.settings?.repelForce || 1))
+          .strength(baseCharge * (currentSettings.repelForce || 1))
           .distanceMax(1000)
       )
       .force(
@@ -43,13 +129,17 @@ self.onmessage = (e: MessageEvent) => {
         forceLink(links)
           .id((d: any) => d.id)
           .distance((link: any) => (nodeCount <= 8 ? 60 : 30) + ((link.weight || 1) * 2))
-          .strength(0.1 * (payload.settings?.linkForce || 1))
+          .strength(0.1 * (currentSettings.linkForce || 1))
       )
       .force('collide', forceCollide().radius(15).iterations(1))
       .force('center', forceCenter(0, 0))
       .force('x', forceX(0).strength(centerStrength))
       .force('y', forceY(0).strength(centerStrength))
       .alphaDecay(0.05)
+
+    if (currentLayoutMode !== 'force') {
+      applyLayoutForces(simulation, currentLayoutMode)
+    }
 
     positionsBuffer = new Float32Array(nodes.length * 2)
     isBufferLocked = false
@@ -65,15 +155,23 @@ self.onmessage = (e: MessageEvent) => {
 
       ;(self.postMessage as any)({ type: 'TICK', positions: positionsBuffer }, [positionsBuffer.buffer])
     })
+  } else if (type === 'SET_LAYOUT') {
+    if (!simulation) return
+    currentLayoutMode = (payload?.layoutMode as LayoutMode) || 'force'
+    // Release pinned coordinates when switching to a structured layout so nodes flow cleanly
+    if (currentLayoutMode !== 'force') {
+      nodes.forEach((n) => {
+        n.fx = null
+        n.fy = null
+      })
+    }
+    applyLayoutForces(simulation, currentLayoutMode)
+    simulation.alpha(1).restart()
   } else if (type === 'UPDATE_SETTINGS') {
     if (!simulation) return
-    const nodeCount = nodes.length
-    const baseCharge = nodeCount <= 8 ? -250 : -800
-    const centerStrength = nodeCount <= 8 ? 0.15 : (payload.settings?.centerForce ?? 0.05)
-    ;(simulation.force('charge') as any)?.strength(baseCharge * (payload.settings?.repelForce || 1))
-    ;(simulation.force('link') as any)?.strength(0.1 * (payload.settings?.linkForce || 1))
-    ;(simulation.force('x') as any)?.strength(centerStrength)
-    ;(simulation.force('y') as any)?.strength(centerStrength)
+    currentSettings = payload.settings || currentSettings
+    ;(simulation.force('link') as any)?.strength(0.1 * (currentSettings.linkForce || 1))
+    applyLayoutForces(simulation, currentLayoutMode)
     simulation.alpha(1).restart()
   } else if (type === 'RELEASE_BUFFER') {
     if (payload && payload.buffer) {

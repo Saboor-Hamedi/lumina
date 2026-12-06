@@ -70,6 +70,17 @@
   box-shadow: var(--elev-dialog) !important;
 }
 
+[data-modern-ui='false'] .inline-lumina-modal {
+  outline: none !important;
+  border-radius: 6px !important;
+}
+
+[data-modern-ui='false'] .ai-chat-modal-container,
+[data-modern-ui='false'] .email-modal-container,
+[data-modern-ui='false'] .email-dropdown-container {
+  border-radius: 6px !important;
+}
+
 .inline-lumina-form-compact,
 .inline-lumina-escape-hint,
 .inline-lumina-response-compact {

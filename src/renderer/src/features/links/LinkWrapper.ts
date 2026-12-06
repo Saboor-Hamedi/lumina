@@ -164,10 +164,26 @@ export class LinkWrapperWidget extends WidgetType {
       this.selectBlockInEditor(view, wrapEl)
     })
 
-    // Left-button drag across the card selects the link block cleanly instead of opening it
-    let dragStartX = 0
-    let dragStartY = 0
-    let trackingDrag = false
+    // Left-button drag across a card (or across multiple cards / text) creates a real
+    // CodeMirror selection that stays selected on mouseup without opening the URL.
+    const resolveAnyWrapperRange = (el: HTMLElement): { from: number; to: number } => {
+      const docLen = view.state.doc.length
+      const rawFrom = Number(el.dataset.linkBlockFrom)
+      const rawTo = Number(el.dataset.linkBlockTo)
+      const span =
+        Number.isFinite(rawFrom) && Number.isFinite(rawTo) ? Math.max(0, rawTo - rawFrom) : 0
+      let from = Number.isFinite(rawFrom) ? Math.min(Math.max(0, rawFrom), docLen) : 0
+      try {
+        const domPos = view.posAtDOM(el)
+        if (typeof domPos === 'number' && domPos >= 0) {
+          from = Math.min(domPos, docLen)
+        }
+      } catch {
+        // keep dataset fallback
+      }
+      return { from, to: Math.min(docLen, Math.max(from, from + span)) }
+    }
+
     wrapEl.addEventListener('mousedown', (e: MouseEvent) => {
       const target = e.target as HTMLElement | null
       if (target?.closest('button')) return
@@ -175,24 +191,86 @@ export class LinkWrapperWidget extends WidgetType {
         this.selectBlockInEditor(view, wrapEl)
         return
       }
-      if (e.button === 0) {
-        dragStartX = e.clientX
-        dragStartY = e.clientY
-        trackingDrag = true
+      if (e.button !== 0) return
+
+      // Prevent CodeMirror's competing MouseSelection from collapsing our block selection on mouseup
+      e.stopPropagation()
+
+      const dragStartX = e.clientX
+      const dragStartY = e.clientY
+      const startRange = this.resolveLiveRange(view, wrapEl)
+      let didDragSelect = false
+
+      const onWindowMove = (moveEv: MouseEvent) => {
+        if ((moveEv.buttons & 1) === 0) {
+          cleanup()
+          return
+        }
+        if (!didDragSelect) {
+          if (Math.hypot(moveEv.clientX - dragStartX, moveEv.clientY - dragStartY) <= 5) return
+          didDragSelect = true
+          view.focus()
+          view.dispatch({
+            selection: { anchor: startRange.from, head: startRange.to },
+            userEvent: 'select.pointer'
+          })
+        }
+
+        moveEv.preventDefault()
+        const hoveredEl = document.elementFromPoint(moveEv.clientX, moveEv.clientY)
+        const hoveredWrap = hoveredEl?.closest('.lumina-link-wrapper') as HTMLElement | null
+        if (hoveredWrap) {
+          const targetRange = resolveAnyWrapperRange(hoveredWrap)
+          const nextFrom = Math.min(startRange.from, targetRange.from)
+          const nextTo = Math.max(startRange.to, targetRange.to)
+          const cur = view.state.selection.main
+          if (cur.from !== nextFrom || cur.to !== nextTo) {
+            view.dispatch({
+              selection: { anchor: nextFrom, head: nextTo },
+              userEvent: 'select.pointer'
+            })
+          }
+          return
+        }
+
+        const pos = view.posAtCoords({ x: moveEv.clientX, y: moveEv.clientY }, false)
+        if (typeof pos === 'number') {
+          const anchor = pos < startRange.from ? startRange.to : startRange.from
+          const head = pos < startRange.from ? pos : Math.max(pos, startRange.to)
+          const cur = view.state.selection.main
+          if (cur.anchor !== anchor || cur.head !== head) {
+            view.dispatch({
+              selection: { anchor, head },
+              scrollIntoView: true,
+              userEvent: 'select.pointer'
+            })
+          }
+        }
       }
-    })
-    wrapEl.addEventListener('mousemove', (e: MouseEvent) => {
-      if (!trackingDrag || (e.buttons & 1) === 0) {
-        trackingDrag = false
-        return
+
+      const cleanup = () => {
+        window.removeEventListener('mousemove', onWindowMove)
+        window.removeEventListener('mouseup', onWindowUp)
+        window.removeEventListener('blur', cleanup)
       }
-      if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 6) {
-        trackingDrag = false
-        this.selectBlockInEditor(view, wrapEl)
+
+      const onWindowUp = () => {
+        cleanup()
+        if (didDragSelect) {
+          const suppressClick = (clickEv: MouseEvent) => {
+            clickEv.preventDefault()
+            clickEv.stopPropagation()
+          }
+          wrapEl.addEventListener('click', suppressClick, { capture: true, once: true })
+          window.setTimeout(() => {
+            wrapEl.removeEventListener('click', suppressClick, { capture: true })
+          }, 120)
+        }
       }
-    })
-    wrapEl.addEventListener('mouseup', () => {
-      trackingDrag = false
+
+      window.addEventListener('mousemove', onWindowMove)
+      window.addEventListener('mouseup', onWindowUp)
+      window.addEventListener('blur', cleanup)
     })
 
     return wrapEl

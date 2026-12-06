@@ -1,3 +1,4 @@
+import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 /**
  * =========================================================================
  * AccentColor Component (`AccentColor.tsx`)
@@ -129,15 +130,14 @@ const VerticalOpacitySlider: React.FC = React.memo(() => {
 
   return (
     <div className="accent-vertical-slider-track-wrap" title={`App Transparency: ${localVal}%`}>
-      <input
-        type="range"
-        min="70"
-        max="100"
-        step="1"
+      <LuminaSlider
+        orientation="vertical"
+        min={70}
+        max={100}
+        step={1}
         value={localVal}
         onInput={handleInput}
         onChange={handleInput}
-        className="lumina-vertical-range-slider"
         aria-label="App Transparency"
       />
     </div>
@@ -191,8 +191,12 @@ const QuickControls: React.FC = React.memo(() => {
           </span>
         </div>
 
-        <div className="quick-control-col" onClick={() => handleToggleModernUi()}>
-          <span className="quick-control-label">Modern UI</span>
+        <div
+          className="quick-control-col"
+          onClick={() => handleToggleModernUi()}
+          title="Switch between Island UI and Normal UI"
+        >
+          <span className="quick-control-label">{modernUi ? 'Island' : 'Normal'}</span>
           <span onClick={(e) => e.stopPropagation()}>
             <Toggle checked={modernUi} onChange={(e: any) => handleToggleModernUi(e.target.checked)} />
           </span>
@@ -475,6 +479,7 @@ export const AccentColor: React.FC<AccentColorProps> = ({
       >
         <Profile
           accentColor={localColor || defaultColor}
+          showVersion={false}
           onActionComplete={onClose}
           style={{ border: 'none', background: 'transparent', height: '32px' }}
         />

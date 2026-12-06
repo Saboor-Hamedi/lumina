@@ -1,0 +1,210 @@
+/* ============================================================================
+ * Isolated Lumina Browser Side Dock (`browserDock.css`)
+ * ============================================================================
+ * Matches `LuminaIsolatedDock` & `.lumina-backdrop-frame` identically:
+ * sits beside the main window on the backdrop, draggable between Left & Right,
+ * resizable with the exact `.sidebar-resizer` gap & knob, and disappears
+ * cleanly when closed (leaving Lumina AI intact).
+ * ============================================================================ */
+
+.lumina-browser-dock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  max-width: min(65vw, max(220px, calc(100vw - 300px)));
+  margin: 0;
+  background: var(--bg-surface, var(--bg-app));
+  overflow: hidden;
+  box-sizing: border-box;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: width;
+}
+
+/* Fixed minimum inner width so curtain-collapsing glides cleanly without squishing controls */
+.lumina-browser-dock-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 220px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Without Backdrop, match `.lumina-isolated-dock` identically across Windows & macOS */
+.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
+  border: 1px solid var(--border-color, var(--border-dim));
+  border-radius: 8px;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
+}
+
+/* Normal UI (Island UI OFF): zero gap, zero border, zero rounded corners on Browser dock & tabs */
+[data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+[data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock-resizer.open {
+  width: 1px !important;
+  flex: 0 0 1px !important;
+  background: color-mix(in srgb, var(--text-main) 6%, transparent) !important;
+}
+
+[data-modern-ui='false'] .lumina-browser-tabbar,
+[data-modern-ui='false'] .lumina-browser-tab {
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+/* When maximized without Backdrop, keep top/bottom & outer edges flush while preserving inner Island UI radius */
+[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
+  border-top: none;
+  border-bottom: none;
+}
+
+/* Flush outer edges on both left and right when Backdrop is inactive (zero outer gap, rounded inner corners) */
+.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
+  margin-left: 0;
+  border-left: none;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
+
+.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
+  margin-right: 0;
+  border-right: none;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+/* Island UI ON without Backdrop: keep crisp 6px gap between Editor, Lumina, and Browser */
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock-resizer.open {
+  width: var(--island-gap, 6px) !important;
+  flex: 0 0 var(--island-gap, 6px) !important;
+  background: var(--bg-shell, var(--bg-app)) !important;
+}
+
+.lumina-browser-dock.is-resizing {
+  transition: none;
+}
+
+/* Lifted floating drag state while moving between left and right */
+.lumina-browser-dock.is-floating-drag {
+  z-index: 99999 !important;
+  transition: none;
+  opacity: 0.94;
+  border-radius: var(--lumina-backdrop-radius, 14px);
+  border: 1px solid color-mix(in srgb, var(--text-accent, #38bdf8) 45%, transparent) !important;
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.45),
+    0 8px 24px rgba(0, 0, 0, 0.25),
+    0 0 0 1px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+/* Resizer gap & knob inherits exact .lumina-dock-resizer styling from luminaIsolatedDock.css */
+.lumina-browser-dock-resizer {
+  z-index: auto;
+  background: transparent !important;
+}
+
+/* Identical inset centered indicator line & smooth hover animation as .sidebar-resizer */
+.lumina-browser-dock-resizer::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%) scaleY(0.86);
+  transform-origin: center;
+  border-radius: 2px;
+  background: var(--accent-color, var(--text-accent));
+  opacity: 0;
+  transition:
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.lumina-backdrop-stage.is-active .lumina-browser-dock-resizer.open {
+  width: var(--island-gap, 6px) !important;
+  flex: 0 0 var(--island-gap, 6px) !important;
+  background: transparent !important;
+}
+
+.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock-resizer.open {
+  width: var(--island-gap, 6px) !important;
+  flex: 0 0 var(--island-gap, 6px) !important;
+  background: var(--bg-shell, var(--bg-app)) !important;
+}
+
+.sidebar-resizer.lumina-browser-dock-resizer:hover::after,
+.sidebar-resizer.lumina-browser-dock-resizer:active::after,
+.sidebar-resizer.lumina-browser-dock-resizer.is-resizing::after {
+  opacity: 1;
+  transform: translateX(-50%) scaleY(1);
+}
+
+/* Drag target placeholder on Left, Between, or Right (order applied inline) */
+.lumina-browser-dock-placeholder {
+  flex: 0 0 auto;
+  align-self: stretch;
+  height: 100%;
+  border-radius: var(--lumina-backdrop-radius, 14px);
+  border: 1.5px dashed color-mix(in srgb, var(--text-accent, #38bdf8) 55%, transparent);
+  background: color-mix(in srgb, var(--text-accent, #38bdf8) 8%, transparent);
+  box-sizing: border-box;
+  margin: 0 6px;
+}
+
+.lumina-browser-dock-loader {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Draggable tabbar cursor & dock close button */
+.lumina-browser-tabbar.is-draggable {
+  cursor: grab;
+}
+
+.lumina-browser-tabbar.is-draggable:active {
+  cursor: grabbing;
+}
+
+.lumina-browser-dock-close-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 110ms ease, color 110ms ease;
+}
+
+.lumina-browser-dock-close-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 10%, transparent);
+  color: var(--text-main);
+}

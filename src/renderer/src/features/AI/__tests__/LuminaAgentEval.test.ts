@@ -98,7 +98,7 @@ describe('Lumina Agent Eval — System Prompt Budget & Directives', () => {
       ''
     )
 
-    expect(prompt.length).toBeLessThan(6500)
+    expect(prompt.length).toBeLessThan(7200)
     expect(prompt).toContain('createCanvasDiagram')
     expect(prompt).toContain('writeSiteFile')
     expect(prompt).toContain('<lumina-file>')

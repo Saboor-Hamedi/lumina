@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { SlidersHorizontal, Share2, RotateCcw } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import Toggle from '../../components/toggle'
+import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 
 type AdvancedSubTab = 'system' | 'graph'
 
@@ -133,18 +134,15 @@ export const SettingAdvanced: React.FC = () => {
                 <div className="row-hint">Adjust node radius multiplier.</div>
               </div>
               <div className="range-wrap">
-                <input
-                  type="range"
-                  min="0.5"
-                  max="2.0"
-                  step="0.1"
-                  defaultValue={settings.graphNodeSize || 1.5}
-                  onMouseUp={(e) => {
-                    updateSetting('graphNodeSize', parseFloat((e.target as HTMLInputElement).value))
+                <LuminaSlider
+                  min={0.5}
+                  max={2.0}
+                  step={0.1}
+                  value={settings.graphNodeSize || 1.5}
+                  onChange={(e) => {
+                    updateSetting('graphNodeSize', parseFloat(e.target.value))
                   }}
-                  onTouchEnd={(e) => {
-                    updateSetting('graphNodeSize', parseFloat((e.target as HTMLInputElement).value))
-                  }}
+                  aria-label="Graph node size"
                 />
               </div>
             </div>

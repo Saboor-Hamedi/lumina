@@ -62,8 +62,14 @@ export class DeepSeekProvider extends BaseProvider {
     const onToolActivity = options.onToolActivity as
       | ((toolName: string, args: Record<string, any>, result: any) => void)
       | undefined
+    const onHeartbeat = options.onHeartbeat as (() => void) | undefined
+    const beat = () => {
+      try {
+        onHeartbeat?.()
+      } catch (_) {}
+    }
     const conversation: any[] = [...messages]
-    const maxSteps = 8
+    const maxSteps = 30
 
     for (let step = 0; step < maxSteps; step++) {
       const modelId = options.model || this.defaultModel
@@ -102,7 +108,8 @@ export class DeepSeekProvider extends BaseProvider {
         { id: string; name: string; argumentsText: string }
       >()
 
-      for await (const chunk of this.parseSSE(response)) {
+      for await (const chunk of this.parseSSE(response, beat)) {
+        beat()
         const delta = chunk?.choices?.[0]?.delta
         const content = delta?.content
         if (content) {

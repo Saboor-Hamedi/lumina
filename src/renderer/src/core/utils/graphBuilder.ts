@@ -9,8 +9,16 @@ export interface GraphNode {
   snippetId?: string
   label?: string
   primaryTag?: string
+  folder?: string
+  timestamp?: number
   ageFactor?: number
   linkCount?: number
+  pageRank?: number
+  clusterId?: number
+  clusterColor?: string
+  clusterLabel?: string
+  timeNorm?: number
+  timelapseOrder?: number
   x?: number
   y?: number
   z?: number

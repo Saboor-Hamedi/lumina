@@ -65,7 +65,7 @@ describe('GraphSidebar', () => {
 
   it('updates Node Size slider optimistically and commits on mouseup', () => {
     render(<GraphSidebar {...defaultProps} />)
-    const slider = document.querySelector('.graph-slider')
+    const slider = screen.getByText('Node Size').closest('.nexus-slider-row').querySelector('input[type="range"]')
     fireEvent.change(slider, { target: { value: '1.2' } })
     expect(useSettingsStore.getState().settings.graphNodeSize).toBe(1.2)
     fireEvent.mouseUp(slider, { target: { value: '1.2' } })

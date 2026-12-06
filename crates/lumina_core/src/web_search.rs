@@ -771,16 +771,40 @@ pub fn search_web_impl(query: &str, max_results: usize) -> Result<WebSearchRespo
         }
     }
 
+    let wants_youtube_only = lower.contains("youtube");
+
+    // 0b. Direct YouTube playable video search when user explicitly asks for YouTube
+    if wants_youtube_only && combined.len() < limit {
+        let topic = clean_query
+            .split_whitespace()
+            .filter(|w| {
+                let lw = w.to_ascii_lowercase();
+                !matches!(lw.as_str(), "youtube" | "video" | "videos" | "on" | "search" | "find")
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        let yt_terms = if topic.is_empty() { clean_query.clone() } else { topic };
+        let yt_query = format!("site:youtube.com/watch {}", yt_terms);
+        if let Ok(video_results) = search_yahoo_html(&browser_client, &yt_query, limit, "video") {
+            if !video_results.is_empty() {
+                sources.push("videos");
+                push_unique(&mut combined, &mut seen, video_results, limit);
+            }
+        }
+    }
+
     // 1. Primary live web index: Yahoo Web Search HTML (verified real results, zero bot-honeypot junk)
-    if let Ok(web_results) = search_yahoo_html(&browser_client, &clean_query, limit, "web") {
-        if !web_results.is_empty() {
-            sources.push("web");
-            let take_cap = if wants_scholar || wants_videos || wants_repo {
-                (limit * 2 / 3).max(4)
-            } else {
-                limit
-            };
-            push_unique(&mut combined, &mut seen, web_results, take_cap);
+    if combined.len() < limit {
+        if let Ok(web_results) = search_yahoo_html(&browser_client, &clean_query, limit, "web") {
+            if !web_results.is_empty() {
+                sources.push("web");
+                let take_cap = if wants_scholar || wants_videos || wants_repo {
+                    (limit * 2 / 3).max(4)
+                } else {
+                    limit
+                };
+                push_unique(&mut combined, &mut seen, web_results, take_cap);
+            }
         }
     }
 
@@ -794,9 +818,9 @@ pub fn search_web_impl(query: &str, max_results: usize) -> Result<WebSearchRespo
         }
     }
 
-    // 3. Video enrichment (YouTube via Yahoo Web Search)
-    if wants_videos && combined.len() < limit {
-        let yt_query = format!("site:youtube.com {}", clean_query);
+    // 3. Video enrichment (YouTube playable videos via Yahoo Web Search)
+    if wants_videos && !wants_youtube_only && combined.len() < limit {
+        let yt_query = format!("site:youtube.com/watch {}", clean_query);
         if let Ok(video_results) = search_yahoo_html(&browser_client, &yt_query, 4, "video") {
             if !video_results.is_empty() {
                 sources.push("videos");

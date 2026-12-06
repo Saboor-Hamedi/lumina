@@ -141,8 +141,11 @@ export const useFontSettings = (): FontSettings => {
   )
 
   const persistDebounceRef = useRef<any>(null)
+  const pendingCursorSaveRef = useRef<(() => void) | null>(null)
   const caretDebounceRef = useRef<any>(null)
   const accentDebounceRef = useRef<any>(null)
+  const baseColorsRef = useRef<Record<string, any>>(baseColors)
+  baseColorsRef.current = baseColors
 
   // Load settings on mount
   useEffect(() => {
@@ -452,7 +455,33 @@ export const useFontSettings = (): FontSettings => {
     if (api?.onSettingsChanged) {
       settingsChangedUnsubscribe = api.onSettingsChanged(async (settings: any) => {
         try {
-          const cursorSettings = settings?.cursor || {}
+          if (!settings || typeof settings !== 'object') return
+
+          // `api.saveSetting(key, value)` broadcasts partial updates like `{ browser: ... }`
+          // or `{ sidebar: ... }`. Ignore updates that do not touch cursor, accent, or font keys
+          // so saving unrelated settings never resets the user's accent color or caret style.
+          const hasCursorObj =
+            'cursor' in settings && settings.cursor && typeof settings.cursor === 'object'
+          const hasCaretKeys =
+            hasCursorObj ||
+            'caretWidth' in settings ||
+            'width' in settings ||
+            'caret width' in settings ||
+            'cursorStyle' in settings ||
+            'caretStyle' in settings ||
+            'caretColor' in settings ||
+            'color' in settings
+          const hasAccentKey = hasCursorObj || 'themeAccentColor' in settings
+          const hasFontKeys =
+            hasCursorObj ||
+            'fontFamily' in settings ||
+            'fontSize' in settings ||
+            'previewFontFamily' in settings ||
+            'previewFontSize' in settings
+
+          if (!hasCaretKeys && !hasAccentKey && !hasFontKeys) return
+
+          const cursorSettings = hasCursorObj ? settings.cursor : {}
           const incoming = {
             caretWidth:
               cursorSettings.caretWidth ??
@@ -474,77 +503,111 @@ export const useFontSettings = (): FontSettings => {
             previewFontSize: cursorSettings.previewFontSize ?? settings?.previewFontSize
           }
 
-          let caretWidthVal = incoming.caretWidth
-          if (caretWidthVal !== undefined && caretWidthVal !== null) {
-            if (typeof caretWidthVal === 'string' && caretWidthVal.includes('px')) {
-              caretWidthVal = parseInt(caretWidthVal.replace('px', ''), 10)
-            } else if (typeof caretWidthVal === 'string') {
-              caretWidthVal = parseInt(caretWidthVal, 10)
-            }
-            if (isNaN(caretWidthVal) || caretWidthVal < 1) {
-              caretWidthVal = parseInt(DEFAULTS.CARET_WIDTH.replace('px', ''), 10)
-            }
-          }
-
-          const normalizedWidth = clampCaretWidth(caretWidthVal || DEFAULTS.CARET_WIDTH)
-          const savedCaretStyle = incoming.caretStyle || DEFAULTS.CARET_STYLE
-          const savedCaretColor = incoming.caretColor || ''
-          const savedThemeAccentColor = incoming.themeAccentColor || ''
-
           const root = document.documentElement
-          root.style.setProperty('--caret-style', savedCaretStyle)
-          root.setAttribute('data-caret-style', savedCaretStyle || 'smooth')
-          root.style.setProperty('--caret-width', normalizedWidth)
 
-          let finalCaretColor = savedCaretColor
-          if (!finalCaretColor || finalCaretColor.trim() === '') {
-            const currentTheme = getTheme(settings?.theme || DEFAULTS.THEME)
-            finalCaretColor =
-              currentTheme.colors['--caret-color'] ||
-              currentTheme.colors['--text-accent'] ||
-              '#40bafa'
-          } else if (!finalCaretColor.startsWith('#')) {
-            finalCaretColor = `#${finalCaretColor}`
-          }
-          root.style.setProperty('--caret-color', finalCaretColor)
+          if (hasCaretKeys) {
+            let caretWidthVal = incoming.caretWidth
+            if (caretWidthVal !== undefined && caretWidthVal !== null) {
+              if (typeof caretWidthVal === 'string' && caretWidthVal.includes('px')) {
+                caretWidthVal = parseInt(caretWidthVal.replace('px', ''), 10)
+              } else if (typeof caretWidthVal === 'string') {
+                caretWidthVal = parseInt(caretWidthVal, 10)
+              }
+              if (isNaN(caretWidthVal) || caretWidthVal < 1) {
+                caretWidthVal = parseInt(DEFAULTS.CARET_WIDTH.replace('px', ''), 10)
+              }
+            }
 
-          let finalThemeAccentColor = savedThemeAccentColor
-          if (finalThemeAccentColor && !finalThemeAccentColor.startsWith('#')) {
-            finalThemeAccentColor = `#${finalThemeAccentColor}`
-          }
-          if (finalThemeAccentColor) {
-            root.style.setProperty('--text-accent', finalThemeAccentColor)
-            root.style.setProperty('--accent-color', finalThemeAccentColor)
-            root.style.setProperty('--atomic-editor-accent', finalThemeAccentColor)
-            root.style.setProperty('--atomic-editor-link', finalThemeAccentColor)
-          } else {
-            const currentTheme = getTheme(settings?.theme || DEFAULTS.THEME)
-            const fallbackAccent = currentTheme.colors['--text-accent'] || '#40bafa'
-            root.style.setProperty('--text-accent', fallbackAccent)
-            root.style.setProperty('--accent-color', fallbackAccent)
-            root.style.setProperty('--atomic-editor-accent', fallbackAccent)
-            root.style.setProperty('--atomic-editor-link', fallbackAccent)
+            const normalizedWidth = clampCaretWidth(caretWidthVal || DEFAULTS.CARET_WIDTH)
+            const savedCaretStyle = incoming.caretStyle || DEFAULTS.CARET_STYLE
+            const savedCaretColor = incoming.caretColor || ''
+
+            root.style.setProperty('--caret-style', savedCaretStyle)
+            root.setAttribute('data-caret-style', savedCaretStyle || 'smooth')
+            root.style.setProperty('--caret-width', normalizedWidth)
+
+            let finalCaretColor = savedCaretColor
+            if (!finalCaretColor || finalCaretColor.trim() === '') {
+              const activeThemeName =
+                settings?.theme || root.getAttribute('data-theme') || DEFAULTS.THEME
+              const currentTheme = getTheme(activeThemeName)
+              finalCaretColor =
+                currentTheme.colors['--caret-color'] ||
+                currentTheme.colors['--text-accent'] ||
+                '#40bafa'
+            } else if (!finalCaretColor.startsWith('#')) {
+              finalCaretColor = `#${finalCaretColor}`
+            }
+            root.style.setProperty('--caret-color', finalCaretColor)
+
+            setCaretStyle(savedCaretStyle)
+            setCaretWidth(normalizedWidth)
+            setCaretColor(savedCaretColor || '')
           }
 
-          const isMono = (f: string): boolean => Boolean(f && (f.toLowerCase().includes('mono') || f.toLowerCase().includes('code')))
-          if (incoming.editorFontFamily) {
-            const efStack = buildFontFamilyStack(incoming.editorFontFamily, isMono(incoming.editorFontFamily))
-            root.style.setProperty('--font-editor', efStack)
-            root.style.setProperty('--editor-font-family', efStack)
+          if (hasAccentKey) {
+            const savedThemeAccentColor = incoming.themeAccentColor || ''
+            let finalThemeAccentColor = savedThemeAccentColor
+            if (finalThemeAccentColor && !finalThemeAccentColor.startsWith('#')) {
+              finalThemeAccentColor = `#${finalThemeAccentColor}`
+            }
+            if (finalThemeAccentColor) {
+              root.style.setProperty('--text-accent', finalThemeAccentColor)
+              root.style.setProperty('--accent-color', finalThemeAccentColor)
+              root.style.setProperty('--atomic-editor-accent', finalThemeAccentColor)
+              root.style.setProperty('--atomic-editor-link', finalThemeAccentColor)
+              const rgbMatch = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(
+                finalThemeAccentColor
+              )
+              if (rgbMatch) {
+                root.style.setProperty(
+                  '--text-accent-rgb',
+                  `${parseInt(rgbMatch[1], 16)}, ${parseInt(rgbMatch[2], 16)}, ${parseInt(rgbMatch[3], 16)}`
+                )
+              }
+            } else {
+              const activeThemeName =
+                settings?.theme || root.getAttribute('data-theme') || DEFAULTS.THEME
+              const currentTheme = getTheme(activeThemeName)
+              const fallbackAccent = currentTheme.colors['--text-accent'] || '#40bafa'
+              root.style.setProperty('--text-accent', fallbackAccent)
+              root.style.setProperty('--accent-color', fallbackAccent)
+              root.style.setProperty('--atomic-editor-accent', fallbackAccent)
+              root.style.setProperty('--atomic-editor-link', fallbackAccent)
+              root.style.setProperty(
+                '--text-accent-rgb',
+                currentTheme.colors['--text-accent-rgb'] || '64, 186, 250'
+              )
+            }
+            setThemeAccentColor(savedThemeAccentColor || '')
+            setBaseColors((prev) => {
+              const next = { ...prev }
+              if (savedThemeAccentColor) next.themeAccentColor = savedThemeAccentColor
+              else delete next.themeAccentColor
+              return next
+            })
           }
-          if (incoming.editorFontSize)
-            root.style.setProperty('--editor-font-size', `${incoming.editorFontSize / 16}rem`)
-          if (incoming.previewFontFamily) {
-            const pfStack = buildFontFamilyStack(incoming.previewFontFamily, false)
-            root.style.setProperty('--preview-font-family', pfStack)
-          }
-          if (incoming.previewFontSize)
-            root.style.setProperty('--preview-font-size', `${incoming.previewFontSize / 16}rem`)
 
-          setCaretStyle(savedCaretStyle)
-          setCaretWidth(normalizedWidth)
-          setCaretColor(savedCaretColor || '')
-          setThemeAccentColor(savedThemeAccentColor || '')
+          if (hasFontKeys) {
+            const isMono = (f: string): boolean =>
+              Boolean(f && (f.toLowerCase().includes('mono') || f.toLowerCase().includes('code')))
+            if (incoming.editorFontFamily) {
+              const efStack = buildFontFamilyStack(
+                incoming.editorFontFamily,
+                isMono(incoming.editorFontFamily)
+              )
+              root.style.setProperty('--font-editor', efStack)
+              root.style.setProperty('--editor-font-family', efStack)
+            }
+            if (incoming.editorFontSize)
+              root.style.setProperty('--editor-font-size', `${incoming.editorFontSize / 16}rem`)
+            if (incoming.previewFontFamily) {
+              const pfStack = buildFontFamilyStack(incoming.previewFontFamily, false)
+              root.style.setProperty('--preview-font-family', pfStack)
+            }
+            if (incoming.previewFontSize)
+              root.style.setProperty('--preview-font-size', `${incoming.previewFontSize / 16}rem`)
+          }
 
           requestAnimationFrame(() => {
             window.dispatchEvent(new CustomEvent('caret-style-update'))
@@ -616,9 +679,32 @@ export const useFontSettings = (): FontSettings => {
     }
     window.addEventListener('lumina-settings-reset', handleSettingsReset)
 
+    const handleAccentChanged = (e: any) => {
+      const nextColor = typeof e?.detail?.color === 'string' ? e.detail.color.trim() : ''
+      setThemeAccentColor((prev) => (prev === nextColor ? prev : nextColor))
+      setBaseColors((prev) => {
+        if ((prev.themeAccentColor || '') === nextColor) return prev
+        const next = { ...prev }
+        if (nextColor) next.themeAccentColor = nextColor
+        else delete next.themeAccentColor
+        return next
+      })
+    }
+    window.addEventListener('theme-accent-changed', handleAccentChanged)
+
     return () => {
+      if (persistDebounceRef.current) {
+        clearTimeout(persistDebounceRef.current)
+        persistDebounceRef.current = null
+      }
+      if (pendingCursorSaveRef.current) {
+        const flush = pendingCursorSaveRef.current
+        pendingCursorSaveRef.current = null
+        flush()
+      }
       window.removeEventListener('caret-style-update', handleCaretUpdate)
       window.removeEventListener('theme-changed', handleThemeUpdate)
+      window.removeEventListener('theme-accent-changed', handleAccentChanged)
       window.removeEventListener('lumina-settings-reset', handleSettingsReset)
       if (settingsChangedUnsubscribe) {
         settingsChangedUnsubscribe()
@@ -710,57 +796,70 @@ export const useFontSettings = (): FontSettings => {
     themeAccentColor
   ])
 
-  const persistTheme = useCallback(
-    (next: Record<string, any>) => {
-      try {
-        const merged = { ...baseColors, ...next }
-        if (!merged.themeAccentColor) {
-          delete merged.themeAccentColor
-        }
-        setBaseColors(merged)
-
-        if (persistDebounceRef.current) {
-          clearTimeout(persistDebounceRef.current)
-        }
-
-        persistDebounceRef.current = setTimeout(async () => {
-          try {
-            let caretWidthValue = merged.caretWidth
-            if (typeof caretWidthValue === 'string' && caretWidthValue.includes('px')) {
-              caretWidthValue = parseInt(caretWidthValue.replace('px', ''), 10)
-            } else if (typeof caretWidthValue === 'string') {
-              caretWidthValue = parseInt(caretWidthValue, 10)
-            }
-            if (isNaN(caretWidthValue) || caretWidthValue < 1) {
-              caretWidthValue = parseInt(DEFAULTS.CARET_WIDTH.replace('px', ''), 10)
-            }
-
-            const cursorSettings: any = {
-              caretWidth: caretWidthValue,
-              caretStyle: merged.caretStyle,
-              caretColor: merged.caretColor,
-              editorFontFamily: merged.editorFontFamily,
-              editorFontSize: merged.editorFontSize,
-              previewFontFamily: merged.previewFontFamily,
-              previewFontSize: merged.previewFontSize
-            }
-            if (merged.themeAccentColor) {
-              cursorSettings.themeAccentColor = merged.themeAccentColor
-            }
-
-            const api = (window as any).api
-            await api?.saveSetting?.('cursor', cursorSettings)
-            localStorage.setItem('theme-colors', JSON.stringify(merged))
-          } catch (err) {
-            console.warn('[useFontSettings] Failed to save cursor settings asynchronously:', err)
-          }
-        }, 300)
-      } catch (err) {
-        console.warn('[useFontSettings] Failed to merge cursor settings:', err)
+  const persistTheme = useCallback((next: Record<string, any>) => {
+    try {
+      const merged = { ...baseColorsRef.current, ...next }
+      if (!merged.themeAccentColor) {
+        delete merged.themeAccentColor
       }
-    },
-    [baseColors]
-  )
+      baseColorsRef.current = merged
+      setBaseColors(merged)
+
+      // Persist synchronously to localStorage so instant reloads or sibling hooks never miss it
+      try {
+        localStorage.setItem('theme-colors', JSON.stringify(merged))
+      } catch {
+        // ignore storage quota errors
+      }
+
+      if (persistDebounceRef.current) {
+        clearTimeout(persistDebounceRef.current)
+      }
+
+      const writeToDisk = () => {
+        pendingCursorSaveRef.current = null
+        try {
+          let caretWidthValue = merged.caretWidth
+          if (typeof caretWidthValue === 'string' && caretWidthValue.includes('px')) {
+            caretWidthValue = parseInt(caretWidthValue.replace('px', ''), 10)
+          } else if (typeof caretWidthValue === 'string') {
+            caretWidthValue = parseInt(caretWidthValue, 10)
+          }
+          if (isNaN(caretWidthValue) || caretWidthValue < 1) {
+            caretWidthValue = parseInt(DEFAULTS.CARET_WIDTH.replace('px', ''), 10)
+          }
+
+          const cursorSettings: any = {
+            caretWidth: caretWidthValue,
+            caretStyle: merged.caretStyle,
+            caretColor: merged.caretColor,
+            editorFontFamily: merged.editorFontFamily,
+            editorFontSize: merged.editorFontSize,
+            previewFontFamily: merged.previewFontFamily,
+            previewFontSize: merged.previewFontSize
+          }
+          if (merged.themeAccentColor) {
+            cursorSettings.themeAccentColor = merged.themeAccentColor
+          }
+
+          const api = (window as any).api
+          api?.saveSetting?.('cursor', cursorSettings)?.catch?.((err: any) => {
+            console.warn('[useFontSettings] Failed to save cursor settings asynchronously:', err)
+          })
+        } catch (err) {
+          console.warn('[useFontSettings] Failed to save cursor settings asynchronously:', err)
+        }
+      }
+
+      pendingCursorSaveRef.current = writeToDisk
+      persistDebounceRef.current = setTimeout(() => {
+        persistDebounceRef.current = null
+        writeToDisk()
+      }, 150)
+    } catch (err) {
+      console.warn('[useFontSettings] Failed to merge cursor settings:', err)
+    }
+  }, [])
 
   const updateEditorFontFamily = useCallback(
     (fontFamily: string) => {
@@ -895,28 +994,12 @@ export const useFontSettings = (): FontSettings => {
       }
       window.dispatchEvent(new CustomEvent('theme-accent-changed', { detail: { color: rawColor } }))
 
-      if (accentDebounceRef.current) clearTimeout(accentDebounceRef.current)
-      accentDebounceRef.current = setTimeout(() => {
-        setThemeAccentColor(rawColor)
-        if (!rawColor) {
-          setBaseColors((prev) => {
-            const next = { ...prev }
-            delete next.themeAccentColor
-            return next
-          })
-          try {
-            const s = localStorage.getItem('theme-colors')
-            if (s) {
-              const parsed = JSON.parse(s)
-              delete parsed.themeAccentColor
-              localStorage.setItem('theme-colors', JSON.stringify(parsed))
-            }
-          } catch {}
-          persistTheme({ themeAccentColor: null })
-        } else {
-          persistTheme({ themeAccentColor: rawColor })
-        }
-      }, 50)
+      if (accentDebounceRef.current) {
+        clearTimeout(accentDebounceRef.current)
+        accentDebounceRef.current = null
+      }
+      setThemeAccentColor(rawColor)
+      persistTheme({ themeAccentColor: rawColor || null })
     },
     [persistTheme]
   )

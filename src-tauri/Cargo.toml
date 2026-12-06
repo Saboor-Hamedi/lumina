@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "3.1.2"
+version = "3.3.7"
 description = "Lumina - A premium, AI-powered thinking environment."
 authors = ["Saboor Hamedi"]
 license = "MIT"
@@ -21,7 +21,7 @@ tauri-build = { version = "2.7.6", features = [] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.12.7", features = [] }
+tauri = { version = "2.12.7", features = ["unstable"] }
 tauri-plugin-log = "2"
 portable-pty = "0.8"
 open = "5"
@@ -31,6 +31,7 @@ lumina_core = { path = "../crates/lumina_core" }
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
     "Win32_System_Com",
     "Win32_System_Threading",
     "Win32_UI_Input_KeyboardAndMouse",
@@ -38,3 +39,6 @@ windows = { version = "0.62", features = [
     "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"

@@ -1,15 +1,15 @@
 /**
- * Shared types & permission tier definitions for `features/localAccess/`.
+ * Shared types & permission tier definitions for Lumina AI (local access + workspace writes).
  *
  * Permission tiers (stored in `SettingStore.settings.localPermissions`):
- * - `review`  (Request Review): prompt on every local access command.
- * - `default` (Default):        allow drive listing & session-approved folders; prompt otherwise.
- * - `auto`    (Auto):           allow non-sensitive reads automatically; prompt on sensitive paths.
- * - `turbo`   (Turbo):          run without UI prompts (Rust secret/system denylist still enforced).
+ * - `default` (Default):        routine workspace writes & session-approved folders run; ask before sensitive/destructive actions.
+ * - `review`  (Request Review): ask approval before every local access and workspace write.
+ * - `auto`    (Auto):           run non-sensitive searches and edits automatically; ask before deletions/sensitive paths.
+ * - `turbo`   (Turbo):          full autonomy — search and write anywhere without UI approval prompts.
  */
 
-/** Active permission mode selected in the Composer Local Permissions dropdown. */
-export type LocalPermissionMode = 'review' | 'default' | 'auto' | 'turbo'
+/** Active permission mode selected in the Composer Permissions dropdown. */
+export type LocalPermissionMode = 'default' | 'review' | 'auto' | 'turbo'
 
 /** Strictly read-only local filesystem operations exposed to Lumina AI. */
 export type LocalAccessAction = 'list_drives' | 'list_dir' | 'search_files' | 'read_file'
@@ -28,24 +28,24 @@ export const DEFAULT_LOCAL_PERMISSION_MODE: LocalPermissionMode = 'default'
 /** Ordered options rendered in `LocalPermissionDropdown` and Settings. */
 export const LOCAL_PERMISSION_OPTIONS: LocalPermissionOption[] = [
   {
-    value: 'review',
-    label: 'Request Review',
-    description: 'Every command requires approval.'
-  },
-  {
     value: 'default',
     label: 'Default',
-    description: 'Ask before sensitive operations.'
+    description: 'Ask before sensitive or destructive actions.'
+  },
+  {
+    value: 'review',
+    label: 'Request Review',
+    description: 'Ask approval for every search and file write.'
   },
   {
     value: 'auto',
     label: 'Auto',
-    description: 'Automatically decide if commands run.'
+    description: 'Auto-run searches and edits; ask before deleting.'
   },
   {
     value: 'turbo',
     label: 'Turbo',
-    description: 'Run all commands without restrictions.'
+    description: 'Full autonomy — search and write without prompts.'
   }
 ]
 

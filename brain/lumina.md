@@ -29,19 +29,22 @@ Writing in Lumina is as natural as jotting thoughts in a notebook, but with the 
 - **Checklists that Work:** Create to-do lists and check items off with a satisfying click or tap.
 - **Simple Tables:** Organize budgets, reading lists, and comparison charts with neat tables that format themselves.
 - **Visual Callout Boxes:** Highlight key quotes, tips, reminders, or questions in colorful, friendly boxes (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`).
+- **Note Covers, Profile Icons & Pinnable Properties:** Give any note a studio cover image, an overlapping emoji profile avatar, custom SQLite-backed properties (Status, Priority, Due Date, URL, Done, Author), and pinnable live Note Actions (**Ask AI**, **Voice Dictation**, **Live Voice**, **Drive Push**, **Progress** toggle + bar, and **Local Graph**) that you can drag-reorder across 1–3 columns.
 
 ---
 
 ### 🕸️ A Mind Map of Your Thoughts
 Our brains don't think in rigid folders; we think in connections.
 - **Effortless Linking:** Type `[[` anywhere in a note, and pick another note you've written to connect them together.
-- **The Knowledge Graph (`Ctrl + G`):** Open an interactive visual map that displays all your notes as glowing nodes. Watch your network of knowledge grow over time and uncover unexpected relationships between different projects and thoughts.
+- **The Knowledge Graph (`Ctrl + G`):** Open an interactive visual map (2D or 3D) that displays all your notes as glowing nodes. Watch your network of knowledge grow over time, uncover unexpected relationships, and ask Lumina AI to explain any node color, ring, cluster, or layout in your active graph.
+- **External AI Agent Sync (MCP):** Connect **Claude** (Desktop & Claude Code), **Antigravity**, or **Codex** directly to your local Lumina workspace via an isolated background MCP server that automatically tracks your active workspace with zero restarts.
 
 ---
 
 ### 🤝 An AI Companion That Listens and Remembers
-Unlike generic AI tools that forget who you are every time you start a new conversation, Lumina features an intelligent sidekick (`Ctrl + Shift + \`) that gets to know you:
-- **Personalized Memory:** It remembers your name, goals, writing style, and project details, so you never have to repeat background context.
+Unlike generic AI tools that forget who you are every time you start a new conversation, Lumina features an intelligent sidekick (`Ctrl + Shift + \`) docked in its own always-available, draggable side frame (right or left edge, even in Zen Mode):
+- **Personalized Memory:** It remembers your name, contacts, goals, writing style, and project details, so you never have to repeat background context.
+- **Draft & Send Emails via Gmail:** Ask Lumina to write an email to anyone—it checks your Lumina Memory for saved contact addresses (and saves new ones for next time), presents a clean, borderless inline email card with a **Send** button, and opens a full editable compose modal (From, To, Subject, and Markdown-to-HTML body) so you always review before sending through your connected Google account.
 - **Instant Workspace Indexing (`/index`):** Query notes across tags, folders, or links with dynamic interactive index badges that let you jump right to matching files.
 - **Self-Healing Diagnostics (`/doctor`):** Run an instantaneous, zero-overhead health check on your workspace database, storage, and sync.
 - **Project Partner:** Ask it to summarize lengthy articles, draft introductions, review your grammar, or brainstorm creative names.
@@ -52,7 +55,7 @@ Unlike generic AI tools that forget who you are every time you start a new conve
 ### 🎙️ Speak Your Mind with Voice Dictation & Live Voice
 When your thoughts are racing faster than your fingers can type, let your voice take the lead:
 - **Voice Dictation (`Shift + Alt + V`):** Speak naturally—Lumina transcribes your voice directly into text inside your note or composer.
-- **Real-Time Live Voice (`Shift + Alt + L`):** Start a hands-free, two-way voice conversation right beside your open note. Lumina sees your workspace and active draft in real time and can create notes, update sections, or build `.canvas` diagrams on the spot.
+- **Real-Time Live Voice (`Shift + Alt + L`):** Start a hands-free, two-way voice conversation inline inside Lumina Chat across all supported AI models (DeepSeek, Gemini, OpenAI, Claude, and Ollama), or from the OS Spotlight floating window. Lumina sees your workspace and active draft in real time, supports **Quiet-Listen & Silent Note-Capture** (*"keep quiet"*, *"just listen"*, or *"open a note and write whatever we say"*), interrupts cleanly with `Space`, and routes live web searches straight into chat.
 
 ---
 
@@ -83,9 +86,9 @@ Never worry about losing your work:
 ### 🎨 A Space That Matches Your Style
 Personalize your digital desk to suit your taste:
 - **20+ Beautiful Themes (`Ctrl + T`):** From warm amber tones for late-night journaling to calm slates and crisp day themes.
-- **Unified ActivityBar Navigation:** Quick access to New Notes, Daily Notes, Knowledge Graph, Infinite Canvas (`.canvas`), AI Assistant, and Lumina Mail.
-- **Draggable Lumina Mail Client:** Access your Gmail directly in an elegant, fully draggable window with seamless note attachments.
-- **Ambient Caps Lock Indicator:** A glowing fluid blob light in your accent color breathes at the center of the status bar whenever Caps Lock is on, auto-detected from hardware on startup.
+- **Unified ActivityBar Navigation:** Quick access to New Notes, Daily Notes, Knowledge Graph, Infinite Canvas (`.canvas`), App Backdrop, Screen Recorder, and Lumina Mail—while Lumina AI stays docked in its own collapsible, draggable side frame.
+- **Draggable Lumina Mail Client & Inline AI Email Composer:** Access your Gmail directly in an elegant, draggable window with seamless note attachments, or ask Lumina AI in chat to draft and send formatted emails with one click after review.
+- **Ambient Caps Lock Indicator & Non-Blocking Diagnostics:** A glowing fluid blob light breathes at the center of the status bar whenever Caps Lock is on, and any runtime diagnostics surface quietly in a compact Status Bar error popover instead of interrupting your workspace.
 - **Streamlined Status Bar:** Compact, non-intrusive status metrics (word count, reading time, line/column) designed to stay clean across all screen sizes.
 - **Expressive Note Icons (`Ctrl + Win + .`):** Pick from hundreds of clear, friendly icons to give each note or project its own personality.
 - **Comfort for Your Eyes:** Tuned contrast and typography make reading and writing pleasant for hours at a time.

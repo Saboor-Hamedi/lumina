@@ -27,6 +27,7 @@ import {
   ImageIcon,
   Plus,
   Network,
+  Globe,
   AtSign,
   Folder,
   Settings,
@@ -229,6 +230,8 @@ function renderCommandIcon(iconName?: string) {
       return <Book size={iconSize} className="item-icon action-icon" />
     case 'Network':
       return <Network size={iconSize} className="item-icon action-icon" />
+    case 'Globe':
+      return <Globe size={iconSize} className="item-icon action-icon" />
     case 'Square':
     case 'Layout':
       return <Square size={iconSize} className="item-icon action-icon" />
@@ -852,8 +855,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
       e.stopPropagation()
 
-      // Allow instant switching between Ctrl+P (Notes) and Ctrl+Shift+P (Commands & Settings via `>`) while open
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'p' || e.key === 'P')) {
+      // Allow instant switching between Ctrl/Cmd+P (Notes) and Ctrl/Cmd+Shift+P (Commands & Settings via `>`) while open
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        (e.key === 'p' || e.key === 'P' || e.code === 'KeyP')
+      ) {
         e.preventDefault()
         if (e.shiftKey) {
           if (!query.trimStart().startsWith('>')) {
@@ -901,11 +908,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         if (filtered.length > 0) {
           setSelectedIndex((prev) => Math.max(0, prev - 8))
         }
-      } else if (e.key === 'Home' && e.ctrlKey) {
+      } else if (e.key === 'Home' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
         isKeyboardNavRef.current = true
         setSelectedIndex(0)
-      } else if (e.key === 'End' && e.ctrlKey) {
+      } else if (e.key === 'End' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
         isKeyboardNavRef.current = true
         if (filtered.length > 0) setSelectedIndex(filtered.length - 1)

@@ -48,22 +48,26 @@
   align-items: center;
   gap: 4px;
   height: 20px;
-  padding: 0 7px 0 5px;
+  padding: 0 6px 0 5px;
   border-radius: 5px;
   font-size: 11px !important;
   font-weight: 500;
   line-height: 1;
-  max-width: min(160px, 100%);
+  max-width: min(220px, 100%);
+  min-width: 0;
+  flex-shrink: 0;
   color: var(--text-muted) !important;
-  background: var(--bg-hover, rgba(255, 255, 255, 0.04)) !important;
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
+  background: color-mix(in srgb, var(--text-main) 5%, transparent) !important;
+  border: none !important;
+  box-shadow: none !important;
   vertical-align: middle;
 }
 
 .chat-entity-mention.user-attachment-chip:hover {
   color: var(--text-main) !important;
-  background: var(--bg-active, rgba(255, 255, 255, 0.08)) !important;
-  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 35%, transparent) !important;
+  background: color-mix(in srgb, var(--text-main) 9%, transparent) !important;
+  border: none !important;
+  box-shadow: none !important;
   text-decoration: none !important;
 }
 
@@ -72,7 +76,7 @@
   height: 11px;
 }
 
-/* Wikilinks & Rich Workspace Entity Mentions in AI Response (Balanced Inline Pill) */
+/* Wikilinks & Workspace File/Folder Mentions — Clean Inline Link Style (Zero Background/Border) */
 .chat-wikilink-chip,
 .chat-entity-mention,
 .mention-chip,
@@ -80,61 +84,78 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  vertical-align: -0.14em;
+  vertical-align: -0.12em;
   line-height: 1.35;
-  font-size: 0.9em;
+  font-size: inherit;
   font-family: inherit;
   font-weight: 500;
   color: var(--text-main);
   cursor: pointer;
-  background: color-mix(in srgb, var(--text-main) 5%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--border-color, var(--border-subtle)) 88%, transparent) !important;
-  border-radius: 5px;
-  padding: 0 6px 0 5px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  padding: 0 1px;
   margin: 0 1px;
-  max-width: min(240px, 100%);
+  max-width: min(260px, 100%);
   min-width: 0;
   overflow: hidden;
   box-sizing: border-box;
   text-decoration: none !important;
   white-space: nowrap;
   user-select: text;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+  transition: color 120ms ease;
 }
 
 .chat-wikilink-chip:hover,
 .chat-entity-mention:hover,
 .mention-chip:hover,
 .chat-user-mention-pill:hover {
-  background: color-mix(in srgb, var(--text-accent, #38bdf8) 12%, transparent) !important;
-  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 38%, transparent) !important;
-  color: var(--text-main) !important;
-  text-decoration: none !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: var(--text-accent) !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px;
 }
 
-/* Folder Mentions: Subtle warm/accent folder identity */
+/* Full-round circular icon badge on file mentions (NOT on folder mentions) */
+.chat-entity-mention:not(.entity-type-folder) .chat-mention-icon-wrapper {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--text-main) 9%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Folder Mentions: Clean uncircled folder icon, link-style inline text */
 .chat-entity-mention.entity-type-folder {
   font-weight: 500;
   color: var(--text-main);
-  background: color-mix(in srgb, var(--folder-color, var(--text-accent, #f59e0b)) 7%, transparent) !important;
-  border-color: color-mix(in srgb, var(--folder-color, var(--text-accent, #f59e0b)) 22%, var(--border-color)) !important;
+  background: transparent !important;
+  border: none !important;
 }
 
 .chat-entity-mention.entity-type-folder:hover {
-  background: color-mix(in srgb, var(--folder-color, var(--text-accent, #f59e0b)) 14%, transparent) !important;
-  border-color: color-mix(in srgb, var(--folder-color, var(--text-accent, #f59e0b)) 42%, transparent) !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.chat-entity-mention.entity-type-folder .chat-mention-icon-wrapper {
+  background: transparent;
+  border-radius: 0;
 }
 
 .chat-entity-mention.entity-type-folder .chat-mention-icon.folder-icon {
-  color: var(--folder-color, var(--text-accent, #f59e0b));
+  color: var(--text-muted);
 }
 
-/* Note Mentions */
+/* Note & File Mentions: Clean muted icons inside circular badge */
 .chat-entity-mention.entity-type-note .chat-mention-icon.file-icon {
-  color: var(--text-accent, #38bdf8);
+  color: var(--text-muted);
 }
 
 /* PDF Mentions */
@@ -380,12 +401,13 @@
   transition: color 0.14s ease-out;
 }
 
-/* Hover: Subtle inline tint without heavy box/border */
+/* Hover: Pure inline link underline, zero background or border */
 .mention-chip:hover,
 .chat-user-mention-pill:hover,
 .chat-entity-mention:hover {
-  background: color-mix(in srgb, var(--text-accent, #38bdf8) 10%, transparent) !important;
-  box-shadow: none;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
   color: var(--text-accent) !important;
 }
 
@@ -393,20 +415,20 @@
 .chat-user-mention-pill:hover .chat-user-mention-text,
 .chat-entity-mention:hover .chat-entity-mention-text {
   color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .mention-chip:hover .chat-mention-icon-wrapper,
 .chat-user-mention-pill:hover .chat-mention-icon-wrapper,
 .chat-entity-mention:hover .chat-mention-icon-wrapper {
-  transform: scale(1.15) translateY(-0.5px);
-  filter: drop-shadow(0 0 5px rgba(var(--text-accent-rgb, 168, 85, 247), 0.55)) brightness(1.18);
+  color: var(--text-accent);
 }
 
-/* Light theme hover contrast */
 [data-theme='light'] .chat-entity-mention:hover,
 [data-theme='polaris'] .chat-entity-mention:hover {
-  background: rgba(var(--text-accent-rgb, 99, 102, 241), 0.11) !important;
-  box-shadow: 0 0 0 1px rgba(var(--text-accent-rgb, 99, 102, 241), 0.24) inset;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 /* Hierarchical Folder & File Lists inside Chat Responses */

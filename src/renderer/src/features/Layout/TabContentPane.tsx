@@ -22,7 +22,7 @@
  * =========================================================================
  */
 
-import React, { useLayoutEffect } from 'react'
+import React, { useState, useEffect, useLayoutEffect } from 'react'
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 import { useWorkspaceStore, type WorkspacePaneId } from '../../core/store/workspaceStore'
 import { countExplorerPerfRender, markExplorerPerf } from '../Explorer/utils/explorerPerf'
@@ -98,9 +98,19 @@ export const TabContentPane: React.FC<TabContentPaneProps> = React.memo(
       return state.panes[paneId]?.activeTabId === snippet.id
     })
 
+    // Lazy-mount background tabs only once visited so restored sessions with many open tabs
+    // don't mount dozens of CodeMirror instances and window resize listeners at once.
+    const [hasBeenSelected, setHasBeenSelected] = useState(isSelected)
+    useEffect(() => {
+      if (isSelected && !hasBeenSelected) {
+        setHasBeenSelected(true)
+      }
+    }, [isSelected, hasBeenSelected])
+
     useLayoutEffect(() => {
+      if (!hasBeenSelected) return
       markExplorerPerf('TabContentPane-mount', { noteId: snippet.id, isSelected })
-    }, [])
+    }, [hasBeenSelected])
 
     useLayoutEffect(() => {
       if (!isSelected) return
@@ -108,7 +118,7 @@ export const TabContentPane: React.FC<TabContentPaneProps> = React.memo(
       requestAnimationFrame(() => markExplorerPerf('tab-visible-frame', { noteId: snippet.id }))
     }, [isSelected, snippet.id])
 
-    if (!snippet) return null
+    if (!snippet || !hasBeenSelected) return null
 
     const paneContent =
       snippet.type === 'image' ? (
@@ -154,7 +164,7 @@ export const TabContentPane: React.FC<TabContentPaneProps> = React.memo(
           zIndex: isSelected ? 10 : 1
         }}
       >
-        <GlobalErrorHandler>{paneContent}</GlobalErrorHandler>
+        <GlobalErrorHandler source={snippet.fileName?.endsWith('.canvas') ? 'Canvas' : 'Editor'}>{paneContent}</GlobalErrorHandler>
       </div>
     )
   },

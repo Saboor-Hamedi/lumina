@@ -1,17 +1,20 @@
 import React, { useMemo } from 'react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { ChatPreBlock } from './LuminaChatPreBlock'
+import { ChatPreBlock, ChatLinkGridBlock } from './LuminaChatPreBlock'
+import { extractYouTubeId, type LinkWrapperItem } from '../../links'
 import { ChatInlineCode } from './LuminaChatInlineCode'
 import { ChatBlockquote } from './LuminaChatBlockquote'
 import { ChatLink } from './LuminaChatLink'
 import { ThinkingBlock } from './LuminaThinkingBlock'
 import { ActivityCard } from './LuminaActivityCard'
-import { MemoryBadge } from './LuminaMemoryBadge'
+import { MemoryBadge, classifyMemoryBadgeKind } from './LuminaMemoryBadge'
 import { LuminaAuditBadge } from './LuminaAuditBadge'
 import { LuminaHealthBadge } from './LuminaHealthBadge'
 import { LuminaIndexBadge } from './LuminaIndexBadge'
 import { LuminaSiteBadge } from './LuminaSiteBadge'
+import { LuminaEmailBadge } from './LuminaEmailBadge'
+import { LuminaPlanBadge } from './LuminaPlanBadge'
 import { LuminaLocalFileBadge } from '../../localAccess'
 import {
   processMarkdownContent,
@@ -32,6 +35,56 @@ export interface MessageContentProps {
 
 const REMARK_PLUGINS = [remarkGfm]
 const LUMINA_INTERNAL_SCHEMES = /^(?:wikilink|folder|note):/i
+
+/**
+ * Extracts playable YouTube video links from Markdown that are NOT already inside a
+ * fenced ` ```links ` block, so YouTube search results always render as interactive video cards.
+ */
+function extractUncardedYouTubeVideos(rawText: string): LinkWrapperItem[] {
+  if (!rawText || !/youtu\.?be/i.test(rawText)) return []
+
+  // Collect YouTube IDs already rendered inside explicit ```links blocks so we never duplicate
+  const alreadyCardedIds = new Set<string>()
+  const stripped = rawText.replace(/```(?:links?|links?-grid)[^\n]*\n([\s\S]*?)```/gi, (_, body: string) => {
+    const urls = body.match(/https?:\/\/[^\s)>"']+/gi) || []
+    for (const u of urls) {
+      const id = extractYouTubeId(u)
+      if (id) alreadyCardedIds.add(id)
+    }
+    return ''
+  })
+
+  // Also ignore generic code fences (e.g. ```js)
+  const withoutCodeFences = stripped.replace(/```[\s\S]*?```/g, '')
+
+  const seenIds = new Set<string>(alreadyCardedIds)
+  const items: LinkWrapperItem[] = []
+
+  // 1. Match Markdown links: [Label](https://www.youtube.com/watch?v=...)
+  const mdLinkRe = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi
+  let m: RegExpExecArray | null
+  while ((m = mdLinkRe.exec(withoutCodeFences)) !== null) {
+    const rawLabel = m[1].replace(/\*\*/g, '').trim()
+    const url = m[2].trim()
+    const ytId = extractYouTubeId(url)
+    if (!ytId || seenIds.has(ytId)) continue
+    seenIds.add(ytId)
+    const label = /^https?:\/\//i.test(rawLabel) || /^youtube\.com$/i.test(rawLabel) ? undefined : rawLabel
+    items.push({ url, label, youtubeId: ytId })
+  }
+
+  // 2. Match bare YouTube URLs not already captured
+  const bareUrlRe = /https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?[^\s)<>"']+|shorts\/[^\s)<>"']+)|youtu\.be\/[^\s)<>"']+)/gi
+  while ((m = bareUrlRe.exec(withoutCodeFences)) !== null) {
+    const url = m[0].replace(/[.,;:!?]+$/, '')
+    const ytId = extractYouTubeId(url)
+    if (!ytId || seenIds.has(ytId)) continue
+    seenIds.add(ytId)
+    items.push({ url, youtubeId: ytId })
+  }
+
+  return items.slice(0, 6)
+}
 
 const luminaUrlTransform = (url: string): string => {
   if (LUMINA_INTERNAL_SCHEMES.test(url)) return url
@@ -59,9 +112,37 @@ const MarkdownBlock: React.FC<{ content: string; components: any }> = React.memo
  */
 export const MessageContent: React.FC<MessageContentProps> = React.memo(
   ({ content, isStreaming = false, onSkipThinking }) => {
-    const blocks = useMemo(() => {
+    const rawBlocks = useMemo(() => {
       return parseMessageBlocks(content)
     }, [content])
+
+    // Collapse/batch multiple memory blocks of the same action (e.g. 100 deleted memory items -> 1 badge)
+    const blocks = useMemo(() => {
+      const result: Array<any> = []
+      const seenMemoryByKind = new Map<string, number>()
+
+      for (const block of rawBlocks) {
+        if (block.type === 'memory') {
+          const kind = classifyMemoryBadgeKind(block.content)
+          const existingIdx = seenMemoryByKind.get(kind)
+          if (existingIdx !== undefined) {
+            const existing = result[existingIdx]
+            existing.batchCount = (existing.batchCount || 1) + 1
+            if (existing.batchCount <= 5 && block.content) {
+              existing.content = existing.content
+                ? `${existing.content}\n${block.content}`
+                : block.content
+            }
+          } else {
+            seenMemoryByKind.set(kind, result.length)
+            result.push({ ...block, batchCount: 1 })
+          }
+          continue
+        }
+        result.push(block)
+      }
+      return result
+    }, [rawBlocks])
 
     const hasExplicitMemoryBlock = useMemo(() => {
       return blocks.some((b) => b.type === 'memory')
@@ -86,6 +167,11 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
       )
       return m ? m[0] : ''
     }, [blocks, content])
+
+    const autoYouTubeItems = useMemo(() => {
+      if (isStreaming || !content) return []
+      return extractUncardedYouTubeVideos(content)
+    }, [content, isStreaming])
 
     const lastThinkIdx = useMemo(() => {
       let idx = -1
@@ -131,7 +217,7 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
           if (block.type === 'memory') {
             return (
               <div key={`mem-${idx}`} className="lumina-memory-block-wrap">
-                <MemoryBadge content={block.content} />
+                <MemoryBadge content={block.content} count={block.batchCount || 1} />
               </div>
             )
           }
@@ -190,8 +276,26 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
               />
             )
           }
+          if (block.type === 'email') {
+            return (
+              <LuminaEmailBadge
+                key={`email-${idx}`}
+                content={block.content}
+                isStreaming={isStreaming}
+              />
+            )
+          }
           if (block.type === 'file') {
             return <LuminaLocalFileBadge key={`file-${idx}`} content={block.content} />
+          }
+          if (block.type === 'plan') {
+            return (
+              <LuminaPlanBadge
+                key={`plan-${idx}`}
+                content={block.content}
+                isStreaming={isStreaming}
+              />
+            )
           }
           return (
             <MarkdownBlock
@@ -201,6 +305,9 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
             />
           )
         })}
+        {autoYouTubeItems.length > 0 && (
+          <ChatLinkGridBlock items={autoYouTubeItems} columns={1} />
+        )}
         {hasMemoryFallback && (
           <div className="lumina-memory-block-wrap">
             <MemoryBadge content={memoryContent} />

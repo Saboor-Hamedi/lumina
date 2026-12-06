@@ -29,7 +29,7 @@ body.lumina-live-window-mode #screen-loader {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: 12px 10px;
+  padding: 8px 8px;
   box-sizing: border-box;
   background: transparent;
 }
@@ -39,6 +39,10 @@ body.lumina-live-window-mode #screen-loader {
   top: auto;
   right: auto;
   left: auto;
+  width: 100%;
+  max-width: 300px;
+  height: 100%;
+  min-height: 0;
   z-index: 1;
 }
 
@@ -47,10 +51,42 @@ body.lumina-live-window-mode #screen-loader {
   background: var(--accent-soft) !important;
   color: var(--text-accent) !important;
   box-shadow: 0 0 0 1px var(--border-accent);
+  animation: luminaLiveBtnPulse 1.6s ease-in-out infinite;
+}
+
+.lumina-live-trigger-btn.is-live.phase-speaking {
+  animation: luminaLiveBtnPulse 0.9s ease-in-out infinite;
 }
 
 .lumina-live-trigger-btn.is-live:hover {
   background: color-mix(in srgb, var(--text-accent) 22%, transparent) !important;
+}
+
+.lumina-live-icon-anim {
+  animation: luminaLiveIconWave 1.1s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes luminaLiveBtnPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--text-accent) 20%, transparent);
+  }
+}
+
+@keyframes luminaLiveIconWave {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
 }
 
 /* Floating stage confined inside the active Editor pane (absolute) or viewport fallback (fixed) */
@@ -66,30 +102,31 @@ body.lumina-live-window-mode #screen-loader {
   font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif);
 }
 
-/* Locked-geometry top row: zero horizontal/vertical shake during status or button changes */
+/* Locked-geometry top row: compact height so transcript gets maximum space */
 .lumina-live-head-row {
   display: grid;
-  grid-template-columns: 38px 136px 38px;
+  grid-template-columns: 36px 124px 36px;
   align-items: start;
   justify-items: center;
-  gap: 8px;
-  min-height: 158px;
+  gap: 6px;
+  min-height: 128px;
+  flex-shrink: 0;
   pointer-events: none;
 }
 
 .lumina-live-head-spacer {
-  width: 38px;
+  width: 36px;
   height: 1px;
   pointer-events: none;
 }
 
 .lumina-live-orb-column {
-  width: 136px;
-  padding-top: 22px;
+  width: 124px;
+  padding-top: 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
 }
 
@@ -460,11 +497,16 @@ body.lumina-live-window-mode #screen-loader {
 .lumina-live-transcript-card {
   pointer-events: auto;
   position: relative;
-  border-radius: 14px;
-  border: none;
-  background: color-mix(in srgb, var(--surface-2, var(--bg-panel)) 88%, transparent);
-  box-shadow: var(--elev-dialog);
-  padding: 10px 14px 8px;
+  width: 100%;
+  max-width: 296px;
+  flex: 1 1 auto;
+  min-height: 0;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  background: var(--bg-surface, var(--bg-panel, #16181d));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  padding: 10px 12px 10px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -510,17 +552,27 @@ body.lumina-live-window-mode #screen-loader {
 }
 
 .lumina-live-transcript-scroll {
-  max-height: 210px;
+  flex: 1 1 auto;
+  min-height: 60px;
+  max-height: 270px;
   overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   user-select: text;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink-3, #64748b) 40%, transparent) transparent;
 }
 
 .lumina-live-transcript-scroll::-webkit-scrollbar {
-  display: none;
+  width: 4px;
+}
+
+.lumina-live-transcript-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--ink-3, #64748b) 40%, transparent);
+  border-radius: 4px;
 }
 
 .lumina-live-transcript-empty {
@@ -534,6 +586,8 @@ body.lumina-live-window-mode #screen-loader {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .lumina-live-turn.is-user {
@@ -557,13 +611,16 @@ body.lumina-live-window-mode #screen-loader {
 }
 
 .lumina-live-caption {
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
   background: transparent;
   border: none;
   padding: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .lumina-live-caption.is-user {

@@ -62,6 +62,7 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
 
     let unlistenShow: (() => void) | null = null
     let unlistenHide: (() => void) | null = null
+    let unlistenSpace: (() => void) | null = null
 
     void listen('live-voice-window-show', () => {
       applyTheme(localStorage.getItem('theme-id') || 'dark')
@@ -77,9 +78,23 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
       unlistenHide = fn
     })
 
+    void listen('live-voice-space-action', () => {
+      if (luminaGeminiLive.state.isActive && luminaGeminiLive.state.phase === 'speaking') {
+        luminaGeminiLive.interrupt()
+      } else if (
+        luminaLiveVoice.state.isActive &&
+        (luminaLiveVoice.state.phase === 'speaking' || luminaLiveVoice.state.phase === 'thinking')
+      ) {
+        luminaLiveVoice.interrupt()
+      }
+    }).then((fn) => {
+      unlistenSpace = fn
+    })
+
     return () => {
       unlistenShow?.()
       unlistenHide?.()
+      unlistenSpace?.()
       document.documentElement.classList.remove('lumina-live-window-mode')
       document.body.classList.remove('lumina-live-window-mode')
     }

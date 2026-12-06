@@ -6,15 +6,14 @@
  * Custom Tauri frameless application title bar for Lumina.
  *
  * Architecture & Features:
- * - Left pane: Left sidebar toggle, app logo, and update status indicator.
- * - Center pane: Unified "Ask anything or Search..." quick-trigger input (Ctrl + P / Cmd + P).
- * - Right pane: User avatar / accent color quick controls & native-feel window buttons (Minimize, Maximize, Close).
+ * - Left pane: Left sidebar toggle, workspace switcher, and update status indicator.
+ * - Right pane: Calendar toggle, user avatar / accent color quick controls & native-feel window buttons (Minimize, Maximize, Close).
  * - Memoized and typed with strict TypeScript safety.
  * =========================================================================
  */
 
 import React, { useState, useEffect, useCallback, memo } from 'react'
-import { Square, X, Minus, Search, PanelLeftOpen, PanelLeftClose, User } from 'lucide-react'
+import { Square, X, Minus, PanelLeftOpen, PanelLeftClose, User } from 'lucide-react'
 import { useCurrentUser } from '../../core/hooks/useCurrentUser'
 import ToolTip from '../../components/atoms/ToolTip'
 import UpdateButton from '../../components/update/UpdateButton'
@@ -22,6 +21,7 @@ import WorkspaceSwitcher from './WorkspaceSwitcher'
 import AccentColor from '../theme/AccentColor'
 import { useFontSettings } from '../../core/hooks/useFontSettings'
 import { useSettingStore } from '../../core/store/SettingStore'
+import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { CalendarToggle } from '../calendar'
 import { minimizeWindow, toggleMaximizeWindow, closeWindow } from '../../core/tauriBridge'
 import '../../assets/titlebar.css'
@@ -39,6 +39,15 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
   const [isAccentOpen, setIsAccentOpen] = useState<boolean>(false)
   const { themeAccentColor, updateThemeAccentColor } = useFontSettings()
   const { user, isLoggedIn } = useCurrentUser()
+  const activeNoteTitle = useWorkspaceStore((s) => {
+    const note = s.selectedNote || (s as any).selectedSnippet
+    if (note?.title) return note.title as string
+    if (s.activeTabId && Array.isArray(s.notes)) {
+      const found = s.notes.find((n: any) => n.id === s.activeTabId)
+      if (found?.title) return found.title as string
+    }
+    return ''
+  })
   const [imgError, setImgError] = useState<boolean>(false)
 
   useEffect(() => {
@@ -112,30 +121,17 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
             {isLeftSidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
           </button>
         </ToolTip>
-        <div className="app-logo-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '4px', position: 'relative', flexShrink: 0 }}>
+        <div className="app-logo-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '4px', position: 'relative', minWidth: 0, flexShrink: 1 }}>
           <WorkspaceSwitcher isHidden={isHidden} />
           <UpdateButton />
         </div>
       </div>
 
-      <div className="title-center" data-tauri-drag-region>
-        <ToolTip text={isMac ? 'Search or Ask AI (⌘P)' : 'Search or Ask AI (Ctrl + P)'} position="bottom">
-          <div
-            className="unified-search-bar"
-            onClick={() => window.dispatchEvent(new CustomEvent('open-ask-anything'))}
-          >
-            <span className="search-icon">
-              <Search size={13} />
-            </span>
-            <span className="search-placeholder">Ask anything or Search...</span>
-            <div className="search-shortcuts-wrap">
-              <kbd className="titlebar-kbd">{isMac ? '⌘' : 'Ctrl'}</kbd>
-              <span className="titlebar-kbd-plus">+</span>
-              <kbd className="titlebar-kbd">P</kbd>
-            </div>
-          </div>
-        </ToolTip>
-      </div>
+      {activeNoteTitle && (
+        <div className="title-active-note" data-tauri-drag-region aria-hidden="true">
+          <span className="title-active-note-text">{activeNoteTitle}</span>
+        </div>
+      )}
 
       <div className="title-right" data-tauri-drag-region>
         <div className="window-controls" data-testid="window-controls">

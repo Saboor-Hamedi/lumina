@@ -29,6 +29,7 @@ import type { ToastType } from '../../core/notification'
 import { markExplorerPerf } from '../Explorer/utils/explorerPerf'
 import { stripMarkdownFrontmatter } from '../../../../shared/frontmatter'
 import { handleExternalLinkClick } from '../links'
+import { useErrorStore } from '../../core/store/errorStore'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -53,6 +54,13 @@ export class EditorCanvasErrorBoundary extends Component<ErrorBoundaryProps, Err
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.error('[EditorCanvasErrorBoundary] AtomicEditor crashed:', error, errorInfo)
+    useErrorStore.getState().reportError({
+      name: error?.name || 'Error',
+      message: error?.message || 'Editor render error',
+      stack: error?.stack || '',
+      componentStack: errorInfo?.componentStack || '',
+      source: 'Editor'
+    })
   }
 
   handleRetry = () => {
@@ -65,44 +73,8 @@ export class EditorCanvasErrorBoundary extends Component<ErrorBoundaryProps, Err
   render(): ReactNode {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback
-      return (
-        <div
-          role="alert"
-          style={{
-            padding: '24px',
-            margin: '16px',
-            border: '1px solid var(--color-border-subtle, rgba(255,255,255,0.1))',
-            borderRadius: '8px',
-            background: 'var(--color-surface, #1e1e1e)',
-            color: 'var(--color-text-main, #e0e0e0)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-            alignItems: 'flex-start'
-          }}
-        >
-          <div style={{ fontWeight: 600, fontSize: '15px', color: '#f87171' }}>
-            Editor encountered an error
-          </div>
-          <div style={{ fontSize: '13px', opacity: 0.85, fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
-            {this.state.error?.message || 'An unexpected rendering error occurred inside the editor.'}
-          </div>
-          <button
-            onClick={this.handleRetry}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '4px',
-              background: 'var(--color-primary, #38bdf8)',
-              color: '#000',
-              fontWeight: 500,
-              border: 'none',
-              cursor: 'pointer'
-            }}
-          >
-            Reload Editor
-          </button>
-        </div>
-      )
+      // Errors are surfaced exclusively in the StatusBar error icon & popover.
+      return null
     }
     return this.props.children
   }

@@ -1,8 +1,10 @@
 mod commands;
 mod export;
+pub mod mcp;
 
 pub use commands::*;
 pub use export::*;
+pub use mcp::*;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -17,9 +19,21 @@ pub fn run() {
                 match event {
                     tauri::WindowEvent::Focused(true) => {
                         commands::sync_in_app_browser_with_main(window.app_handle(), true);
+                        commands::sync_browser_tabs_with_main(window.app_handle());
                     }
-                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    tauri::WindowEvent::Moved(_) => {
+                        // Embedded child WebView moves with `main` natively at zero cost;
+                        // only sync standalone floating browser windows here.
                         commands::sync_in_app_browser_with_main(window.app_handle(), false);
+                    }
+                    tauri::WindowEvent::Resized(size) => {
+                        commands::sync_in_app_browser_with_main(window.app_handle(), false);
+                        if size.width > 0 && size.height > 0 {
+                            commands::sync_browser_tabs_with_main(window.app_handle());
+                        }
+                    }
+                    tauri::WindowEvent::Destroyed => {
+                        commands::close_browser_views_sync(window.app_handle());
                     }
                     _ => {}
                 }
@@ -78,13 +92,50 @@ pub fn run() {
                 use tauri::Manager;
                 use webview2_com::Microsoft::Web::WebView2::Win32::{
                     ICoreWebView2Settings3, ICoreWebView2Settings5,
+                    COREWEBVIEW2_PERMISSION_KIND_CAMERA,
+                    COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
+                    COREWEBVIEW2_PERMISSION_STATE_ALLOW,
                 };
-                use windows::core::Interface;
+                use webview2_com::PermissionRequestedEventHandler;
+                use windows::core::{Interface, PWSTR};
 
                 for window in app.webview_windows().values() {
                     let _ = window.with_webview(|webview| unsafe {
                         if let Ok(core) = webview.controller().CoreWebView2() {
+                            // Auto-approve trusted local Lumina origins for mic/media permissions
+                            // so WebView2 never interrupts with raw localhost/tauri.localhost prompts.
+                            let mut perm_token: i64 = 0;
+                            let perm_handler = PermissionRequestedEventHandler::create(Box::new(
+                                |_webview, args| {
+                                    if let Some(args) = args {
+                                        let mut uri_pwstr = PWSTR::null();
+                                        let uri_str = if args.Uri(&mut uri_pwstr).is_ok() {
+                                            webview2_com::take_pwstr(uri_pwstr)
+                                        } else {
+                                            String::new()
+                                        };
+                                        let is_lumina_origin = uri_str.starts_with("http://localhost:")
+                                            || uri_str.starts_with("http://tauri.localhost")
+                                            || uri_str.starts_with("https://tauri.localhost")
+                                            || uri_str.starts_with("tauri://");
+
+                                        let mut kind = Default::default();
+                                        if is_lumina_origin && args.PermissionKind(&mut kind).is_ok() {
+                                            if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE
+                                                || kind == COREWEBVIEW2_PERMISSION_KIND_CAMERA
+                                            {
+                                                let _ = args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
+                                            }
+                                        }
+                                    }
+                                    Ok(())
+                                },
+                            ));
+                            let _ = core.add_PermissionRequested(&perm_handler, &mut perm_token);
+
                             if let Ok(settings) = core.Settings() {
+                                // Disable WebView2's native browser right-click menu (Reload/Inspect/Print)
+                                let _ = settings.SetAreDefaultContextMenusEnabled(false);
                                 // Disable WebView2's built-in browser accelerators (Ctrl+P Print,
                                 // Ctrl+R/F5 Reload, Ctrl+F Find, Alt+Left/Right navigation, etc.)
                                 // so app shortcuts and Alt modifier combos reach the DOM on the
@@ -114,6 +165,10 @@ pub fn run() {
             }
             commands::start_workspace_watcher(app.handle().clone());
             commands::start_live_voice_hotkey(app.handle().clone());
+            std::thread::spawn(|| {
+                let ws = commands::resolve_workspace_path();
+                mcp::server::sync_connected_host_apps_workspace(&ws);
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -134,6 +189,7 @@ pub fn run() {
             switch_workspace,
             remove_recent_workspace,
             open_file_dialog,
+            pick_import_files_dialog,
             import_external_paths,
             save_image_from_path,
             clean_orphans,
@@ -149,6 +205,18 @@ pub fn run() {
             export_write_markdown_bundle,
             export_write_zip,
             export_render_pdf,
+            pick_recording_save_path,
+            write_recording_chunk,
+            start_recording_draft,
+            append_recording_draft_chunk,
+            finalize_recording_draft,
+            list_recoverable_recordings,
+            save_recording_draft_to_path,
+            discard_recording_draft,
+            read_recording_draft_preview,
+            check_ffmpeg_available,
+            export_short_with_ffmpeg,
+            export_enhanced_recording,
             save_workspace_image,
             read_asset_bytes,
             get_setting,
@@ -180,6 +248,23 @@ pub fn run() {
             fetch_link_metadata,
             open_in_app_browser,
             close_in_app_browser,
+            browser_sync_tab,
+            browser_set_bounds,
+            browser_set_zoom,
+            browser_navigate,
+            browser_history_nav,
+            browser_hide_all,
+            browser_close_all,
+            browser_close_tab,
+            browser_suspend_inactive,
+            browser_autofill_login,
+            browser_focus_active,
+            browser_focus_main,
+            browser_history_record,
+            browser_history_update_title,
+            browser_history_search,
+            browser_history_delete,
+            browser_history_clear,
             save_demo_site,
             write_demo_site_file,
             get_demo_site_preview_url,
@@ -210,9 +295,19 @@ pub fn run() {
             metadata_set_layout,
             toggle_live_voice_window,
             hide_live_voice_window,
+            handle_live_voice_space,
             pause_live_voice_hotkey,
             resume_live_voice_hotkey,
-            sync_live_voice_hotkey
+            sync_live_voice_hotkey,
+            mcp_get_config,
+            mcp_save_config,
+            mcp_get_server_snippet,
+            mcp_list_host_apps,
+            mcp_install_host_app,
+            mcp_uninstall_host_app,
+            mcp_open_host_app_dir,
+            openrouter_oauth_login,
+            openrouter_oauth_cancel
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

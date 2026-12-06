@@ -74,6 +74,14 @@ export const Editor: React.FC<EditorProps> = memo(
     const [showFindWidget, setShowFindWidget] = useState(false)
     const [replaceModeActive, setReplaceModeActive] = useState(false)
     const [isInlineAIOpen, setIsInlineAIOpen] = useState(false)
+    const [inlineAIAnchorRect, setInlineAIAnchorRect] = useState<{
+      top: number
+      bottom: number
+      left: number
+      right: number
+      width: number
+      height: number
+    } | null>(null)
     const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
     const [slashState, setSlashState] = useState<SlashState>({ isOpen: false })
     const slashHandlerRef = useRef<{ isOpen: boolean }>({ isOpen: false })
@@ -223,6 +231,7 @@ export const Editor: React.FC<EditorProps> = memo(
       },
       onInlineAI: () => {
         if (isActive) {
+          setInlineAIAnchorRect(null)
           setIsInlineAIOpen(true)
           return true
         }
@@ -231,11 +240,29 @@ export const Editor: React.FC<EditorProps> = memo(
     })
 
     useEffect(() => {
-      const handleOpenAIEvent = () => {
-        if (isActive) setIsInlineAIOpen(true)
+      const handleOpenAIEvent = (e: Event) => {
+        if (!isActive) return
+        const rect = (e as CustomEvent<{ anchorRect?: DOMRect }>)?.detail?.anchorRect
+        setInlineAIAnchorRect(
+          rect
+            ? {
+                top: rect.top,
+                bottom: rect.bottom,
+                left: rect.left,
+                right: rect.right,
+                width: rect.width,
+                height: rect.height
+              }
+            : null
+        )
+        setIsInlineAIOpen(true)
       }
       window.addEventListener('open-inline-ai', handleOpenAIEvent)
-      return () => window.removeEventListener('open-inline-ai', handleOpenAIEvent)
+      window.addEventListener('open-inline-lumina', handleOpenAIEvent)
+      return () => {
+        window.removeEventListener('open-inline-ai', handleOpenAIEvent)
+        window.removeEventListener('open-inline-lumina', handleOpenAIEvent)
+      }
     }, [isActive])
 
     const interimVoiceRangeRef = useRef<{ from: number; to: number } | null>(null)
@@ -341,7 +368,26 @@ export const Editor: React.FC<EditorProps> = memo(
       [setIsDirty]
     )
 
-    const handleCloseInlineAI = useCallback(() => setIsInlineAIOpen(false), [])
+    const handleOpenInlineAI = useCallback((rect?: DOMRect | null) => {
+      setInlineAIAnchorRect(
+        rect
+          ? {
+              top: rect.top,
+              bottom: rect.bottom,
+              left: rect.left,
+              right: rect.right,
+              width: rect.width,
+              height: rect.height
+            }
+          : null
+      )
+      setIsInlineAIOpen(true)
+    }, [])
+
+    const handleCloseInlineAI = useCallback(() => {
+      setIsInlineAIOpen(false)
+      setInlineAIAnchorRect(null)
+    }, [])
 
     return (
       <div
@@ -420,6 +466,7 @@ export const Editor: React.FC<EditorProps> = memo(
               onInsert={handleInlineAIInsert}
               cursorPosition={realViewRef.current?.state.selection.main.head}
               editorView={realViewRef.current}
+              anchorRect={inlineAIAnchorRect}
               title={title}
             />
           )}
@@ -448,7 +495,7 @@ export const Editor: React.FC<EditorProps> = memo(
             setIsDirty={setIsDirty}
             isDirty={isDirty}
             showToast={showToast}
-            onInlineAI={() => setIsInlineAIOpen(true)}
+            onInlineAI={handleOpenInlineAI}
             onOpenExportDialog={() => setIsExportDialogOpen(true)}
             onToggleInspector={onToggleInspector}
             editorMenu={
@@ -460,7 +507,7 @@ export const Editor: React.FC<EditorProps> = memo(
                 isSaving={isSaving}
                 onSave={handleSave}
                 onToggleInspector={onToggleInspector}
-                onInlineAI={() => setIsInlineAIOpen(true)}
+                onInlineAI={handleOpenInlineAI}
                 onOpenExportDialog={() => setIsExportDialogOpen(true)}
               />
             }

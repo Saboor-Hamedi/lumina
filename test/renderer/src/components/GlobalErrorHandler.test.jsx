@@ -1,16 +1,19 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, act } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import GlobalErrorHandler from '../../../../src/renderer/src/components/GlobalErrorHandler'
+import StatusBarErrorIndicator from '../../../../src/renderer/src/features/Layout/StatusBarErrorIndicator'
+import { useErrorStore } from '../../../../src/renderer/src/core/store/errorStore'
 
 const GoodChild = () => <div>All good</div>
 const BadChild = () => {
   throw new Error('Test error')
 }
 
-describe('GlobalErrorHandler', () => {
+describe('GlobalErrorHandler & StatusBarErrorIndicator', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useErrorStore.getState().clearErrors()
   })
 
   it('renders children when no error', () => {
@@ -22,24 +25,20 @@ describe('GlobalErrorHandler', () => {
     expect(screen.getByText('All good')).toBeInTheDocument()
   })
 
-  it('renders fallback UI on error', () => {
-    render(
-      <GlobalErrorHandler>
+  it('records error in errorStore and renders nothing inline (StatusBar is the sole error surface)', () => {
+    const { container } = render(
+      <GlobalErrorHandler source="Graph">
         <BadChild />
       </GlobalErrorHandler>
     )
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument()
-    expect(screen.getByText('Test error')).toBeInTheDocument()
-  })
 
-  it('renders Try Again and Reload App buttons on error', () => {
-    render(
-      <GlobalErrorHandler>
-        <BadChild />
-      </GlobalErrorHandler>
-    )
-    expect(screen.getByText('Try Again')).toBeInTheDocument()
-    expect(screen.getByText('Reload App')).toBeInTheDocument()
+    expect(container.firstChild).toBeNull()
+
+    const errors = useErrorStore.getState().errors
+    expect(errors).toHaveLength(1)
+    expect(errors[0].message).toBe('Test error')
+    expect(errors[0].source).toBe('Graph')
+    expect(errors[0].unread).toBe(true)
   })
 
   it('calls custom fallback when provided', () => {
@@ -55,35 +54,6 @@ describe('GlobalErrorHandler', () => {
     expect(fallback).toHaveBeenCalled()
   })
 
-  it('calls onReset when Try Again is clicked', async () => {
-    const onReset = vi.fn()
-    const user = userEvent.setup()
-
-    render(
-      <GlobalErrorHandler onReset={onReset}>
-        <BadChild />
-      </GlobalErrorHandler>
-    )
-
-    await user.click(screen.getByText('Try Again'))
-    await new Promise((r) => setTimeout(r, 200))
-    expect(onReset).toHaveBeenCalled()
-  })
-
-  it('renders error trace in textarea with copy button', () => {
-    render(
-      <GlobalErrorHandler>
-        <BadChild />
-      </GlobalErrorHandler>
-    )
-
-    const textarea = screen.getByLabelText('Error details log')
-    expect(textarea).toBeInTheDocument()
-    expect(textarea.value).toContain('Test error')
-
-    expect(screen.getByTitle('Copy error trace')).toBeInTheDocument()
-  })
-
   it('calls window.api.logError when available', () => {
     const logError = vi.fn().mockResolvedValue(true)
     global.window.api = { ...global.window.api, logError }
@@ -97,35 +67,38 @@ describe('GlobalErrorHandler', () => {
     expect(logError).toHaveBeenCalled()
   })
 
-  it('renders root crash screen when isRoot is true', () => {
-    render(
+  it('renders nothing inline even when isRoot is true', () => {
+    const { container } = render(
       <GlobalErrorHandler isRoot={true}>
         <BadChild />
       </GlobalErrorHandler>
     )
 
-    expect(screen.getByText('Lumina encountered a problem')).toBeInTheDocument()
-    expect(screen.getByText('Reload Application')).toBeInTheDocument()
+    expect(container.firstChild).toBeNull()
+    expect(useErrorStore.getState().errors).toHaveLength(1)
   })
 
-  it('detects crash loops and switches primary button to Reload App', () => {
-    const { rerender } = render(
-      <GlobalErrorHandler>
-        <BadChild />
-      </GlobalErrorHandler>
-    )
+  it('shows error count on StatusBarErrorIndicator and opens upward popover menu on click', async () => {
+    const user = userEvent.setup()
+    useErrorStore.getState().reportError({
+      name: 'TypeError',
+      message: 'E3 is not a function',
+      fileName: 'assets/vendor-graph.js:4:1661',
+      stack: 'TypeError: E3 is not a function\n    at b.graphData (assets/vendor-graph.js:4:1661)',
+      source: 'Graph'
+    })
 
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument()
+    render(<StatusBarErrorIndicator />)
 
-    // Simulate consecutive crash (retry failure)
-    rerender(
-      <GlobalErrorHandler>
-        <BadChild />
-      </GlobalErrorHandler>
-    )
+    const btn = screen.getByTestId('status-bar-error-btn')
+    expect(btn).toHaveClass('has-errors')
+    expect(btn).toHaveTextContent('1')
 
-    // Component caught error again
-    expect(screen.getByText('Reload App')).toBeInTheDocument()
+    await user.click(btn)
+
+    expect(screen.getByText('E3 is not a function')).toBeInTheDocument()
+    expect(screen.getByText('assets/vendor-graph.js:4:1661')).toBeInTheDocument()
+    expect(screen.getByTitle('Copy error')).toBeInTheDocument()
+    expect(screen.getByTitle('Dismiss')).toBeInTheDocument()
   })
 })
-

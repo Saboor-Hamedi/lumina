@@ -1,0 +1,148 @@
+/* ============================================================================
+ * LuminaSlider — Unified Design-System Range Slider
+ * Uses explicit DOM track/fill/thumb + transparent native <input type="range">
+ * for pixel-perfect alignment across Windows, macOS, and Linux with zero
+ * ::-webkit-slider-thumb/track collisions.
+ * ============================================================================ */
+
+.lumina-slider-root {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  user-select: none;
+  touch-action: none;
+}
+
+.lumina-slider-root.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Horizontal (default) */
+.lumina-slider-root.lumina-slider--horizontal {
+  width: 100%;
+  min-width: 72px;
+  height: 20px;
+}
+
+.range-wrap .lumina-slider-root.lumina-slider--horizontal {
+  width: 140px;
+  flex-shrink: 0;
+}
+
+.lumina-slider--horizontal .lumina-slider-track {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-main) 18%, var(--bg-panel, #27272a));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lumina-slider--horizontal .lumina-slider-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--accent-color, var(--text-accent, #6366f1));
+}
+
+.lumina-slider--horizontal .lumina-slider-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--bg-panel, #ffffff);
+  border: 2px solid var(--accent-color, var(--text-accent, #6366f1));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: transform 100ms ease, box-shadow 120ms ease;
+}
+
+.lumina-slider--horizontal:hover .lumina-slider-thumb {
+  transform: translate(-50%, -50%) scale(1.12);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--accent-color, var(--text-accent, #6366f1)) 22%, transparent),
+    0 1px 5px rgba(0, 0, 0, 0.38);
+}
+
+.lumina-slider--horizontal:focus-within .lumina-slider-thumb {
+  transform: translate(-50%, -50%) scale(1.14);
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--accent-color, var(--text-accent, #6366f1)) 28%, transparent),
+    0 1px 6px rgba(0, 0, 0, 0.42);
+}
+
+/* Vertical (used in AccentColor App Transparency rail) */
+.lumina-slider-root.lumina-slider--vertical {
+  width: 18px;
+  height: 110px;
+  flex-shrink: 0;
+}
+
+.lumina-slider--vertical .lumina-slider-track {
+  position: relative;
+  width: 4px;
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-main) 18%, var(--bg-panel, #27272a));
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lumina-slider--vertical .lumina-slider-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--accent-color, var(--text-accent, #6366f1));
+}
+
+.lumina-slider--vertical .lumina-slider-thumb {
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--bg-panel, #ffffff);
+  border: 2px solid var(--accent-color, var(--text-accent, #6366f1));
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, 50%);
+  pointer-events: none;
+  transition: transform 100ms ease, box-shadow 120ms ease;
+}
+
+.lumina-slider--vertical:hover .lumina-slider-thumb {
+  transform: translate(-50%, 50%) scale(1.14);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--accent-color, var(--text-accent, #6366f1)) 22%, transparent),
+    0 1px 5px rgba(0, 0, 0, 0.38);
+}
+
+/* Transparent native range input overlay (preserves full keyboard, drag, touch, and a11y) */
+.lumina-slider-native {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  cursor: pointer !important;
+  z-index: 2;
+  background: transparent !important;
+  border: none !important;
+}
+
+.lumina-slider--vertical .lumina-slider-native {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  -webkit-appearance: slider-vertical;
+}

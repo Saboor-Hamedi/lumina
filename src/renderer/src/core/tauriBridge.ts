@@ -46,10 +46,27 @@ export function markWindowResizing(): void {
   }, 120)
 }
 
+function normalizeHexColor(color: string): string | null {
+  const trimmed = color.trim()
+  if (/^#[0-9a-f]{6}$/i.test(trimmed)) return trimmed
+  const shortHex = trimmed.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i)
+  if (shortHex) {
+    return `#${shortHex[1]}${shortHex[1]}${shortHex[2]}${shortHex[2]}${shortHex[3]}${shortHex[3]}`
+  }
+  const rgb = trimmed.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i)
+  if (rgb) {
+    const toHex = (n: string) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0')
+    return `#${toHex(rgb[1])}${toHex(rgb[2])}${toHex(rgb[3])}`
+  }
+  return null
+}
+
 export async function setWindowBackgroundColor(color: string): Promise<void> {
-  if (!isTauriRuntime || !/^#[0-9a-f]{6}$/i.test(color)) return
-  await getCurrentWindow().setBackgroundColor(color).catch(() => {})
-  await getCurrentWebview().setBackgroundColor(color).catch(() => {})
+  if (!isTauriRuntime) return
+  const hex = normalizeHexColor(color)
+  if (!hex) return
+  await getCurrentWindow().setBackgroundColor(hex).catch(() => {})
+  await getCurrentWebview().setBackgroundColor(hex).catch(() => {})
 }
 
 export function normalizeBinaryAsset(raw: unknown): Uint8Array {
@@ -80,7 +97,14 @@ export async function minimizeWindow(): Promise<void> {
 export async function toggleMaximizeWindow(): Promise<void> {
   markWindowResizing()
   if (isTauriRuntime) {
-    await getCurrentWindow().toggleMaximize()
+    const win = getCurrentWindow()
+    await win.toggleMaximize()
+    try {
+      const max = await win.isMaximized()
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-window-maximized', String(max))
+      }
+    } catch {}
   } else {
     ;(window as any).api?.toggleMaximize?.()
   }
@@ -298,6 +322,8 @@ export function initTauriBridge(): void {
     })
   }
 
+  let lastIndexedWorkspaceKey: string | null = null
+
   const runWorkspaceIndexing = async (
     workspacePath?: string | null,
     options: { force?: boolean; onProgress?: ((p: number) => void) | null } = {}
@@ -307,8 +333,14 @@ export function initTauriBridge(): void {
     const scan = await invoke<any>('scan_workspace', { vaultPath: validPath })
     const notes: any[] = Array.isArray(scan?.notes) ? scan.notes : []
     const total = notes.length || Number(scan?.total_scanned) || 0
+    const workspaceKey = validPath || String(scan?.workspace_path || scan?.path || '__active__')
 
-    if (!options.force && lastIndexStats.lastIndexedAt > 0 && total === lastIndexStats.indexedFiles) {
+    if (
+      !options.force &&
+      lastIndexStats.lastIndexedAt > 0 &&
+      lastIndexedWorkspaceKey === workspaceKey &&
+      total === lastIndexStats.indexedFiles
+    ) {
       emitIndexProgress({ stage: 'up-to-date', indexed: total, total, progress: 100 })
       options.onProgress?.(100)
       return { success: true, indexed: true, totalFiles: total }
@@ -318,11 +350,24 @@ export function initTauriBridge(): void {
     emitIndexProgress({ stage: 'indexing', indexed: mid, total, progress: 50 })
     options.onProgress?.(50)
 
-    const totalChunks = notes.reduce((acc, n) => {
-      const len = typeof n?.content === 'string' ? n.content.length : 0
-      return acc + Math.max(1, Math.ceil(len / 1000))
-    }, 0)
+    // Brief yield so the indexing toast paints smooth progress before completing
+    await new Promise((resolve) => setTimeout(resolve, 140))
 
+    // Warm the built-in `/brain` documentation index alongside workspace notes
+    let brainChunkCount = 0
+    try {
+      const { getBrainIndexChunks } = await import('../features/AI/services/brainKnowledge')
+      const brainChunks = getBrainIndexChunks(Boolean(options.force))
+      brainChunkCount = brainChunks.length
+    } catch {}
+
+    const totalChunks =
+      notes.reduce((acc, n) => {
+        const len = typeof n?.content === 'string' ? n.content.length : 0
+        return acc + Math.max(1, Math.ceil(len / 1000))
+      }, 0) + brainChunkCount
+
+    lastIndexedWorkspaceKey = workspaceKey
     lastIndexStats = {
       totalChunks,
       indexedFiles: total,
@@ -429,6 +474,79 @@ export function initTauriBridge(): void {
         title: title || null
       }),
     closeInAppBrowser: () => invoke('close_in_app_browser'),
+    browserSyncTab: (
+      tabId: string,
+      url: string,
+      bounds: {
+        x: number
+        y: number
+        width: number
+        height: number
+        viewportWidth?: number
+        viewportHeight?: number
+        bottomRadius?: number
+      },
+      visible: boolean,
+      zoom?: number
+    ) => invoke('browser_sync_tab', { tabId, url, bounds, visible, zoom: zoom ?? null }),
+    browserSetBounds: (
+      tabId: string,
+      bounds: {
+        x: number
+        y: number
+        width: number
+        height: number
+        viewportWidth?: number
+        viewportHeight?: number
+        bottomRadius?: number
+      },
+      visible: boolean,
+      zoom?: number
+    ) => invoke('browser_set_bounds', { tabId, bounds, visible, zoom: zoom ?? null }),
+    browserSetZoom: (tabId: string, zoom: number) => invoke('browser_set_zoom', { tabId, zoom }),
+    browserNavigate: (tabId: string, url: string) => invoke('browser_navigate', { tabId, url }),
+    browserHistoryNav: (tabId: string, action: 'back' | 'forward' | 'reload') =>
+      invoke('browser_history_nav', { tabId, action }),
+    browserHideAll: () => invoke('browser_hide_all'),
+    browserCloseAll: () => invoke('browser_close_all'),
+    browserCloseTab: (tabId: string) => invoke('browser_close_tab', { tabId }),
+    browserSuspendInactive: (keepTabId?: string | null) =>
+      invoke<number>('browser_suspend_inactive', { keepTabId: keepTabId ?? null }),
+    browserFocusActive: () => invoke('browser_focus_active'),
+    browserFocusMain: () => invoke('browser_focus_main'),
+    browserAutofillLogin: (tabId: string, username: string, password: string) =>
+      invoke('browser_autofill_login', { tabId, username, password }),
+    browserHistoryRecord: (url: string, title?: string, searchQuery?: string) =>
+      invoke<{
+        id: number
+        url: string
+        title: string
+        domain: string
+        searchQuery?: string | null
+        visits: number
+        visitedAt: number
+      }>('browser_history_record', {
+        url,
+        title: title ?? null,
+        searchQuery: searchQuery ?? null
+      }),
+    browserHistoryUpdateTitle: (url: string, title: string) =>
+      invoke<boolean>('browser_history_update_title', { url, title }),
+    browserHistorySearch: (query?: string, limit?: number) =>
+      invoke<
+        Array<{
+          id: number
+          url: string
+          title: string
+          domain: string
+          searchQuery?: string | null
+          visits: number
+          visitedAt: number
+        }>
+      >('browser_history_search', { query: query ?? '', limit: limit ?? 100 }),
+    browserHistoryDelete: (id?: number | null, url?: string | null) =>
+      invoke<boolean>('browser_history_delete', { id: id ?? null, url: url ?? null }),
+    browserHistoryClear: () => invoke<void>('browser_history_clear'),
     saveDemoSite: (payload: {
       slug: string
       title: string
@@ -608,6 +726,7 @@ export function initTauriBridge(): void {
     bulkDelete: ({ folderIds, snippetIds }: { folderIds?: string[]; snippetIds?: string[] }) =>
       invoke('bulk_delete', { folderIds, snippetIds }),
     deleteChunks: async () => true,
+    pickImportFilesDialog: () => invoke<string[]>('pick_import_files_dialog'),
     importExternalPaths: (paths: string[], targetFolder = '') =>
       invoke('import_external_paths', { paths, targetFolder: targetFolder || '' }),
 
@@ -1019,9 +1138,71 @@ export function initTauriBridge(): void {
     buildGraphData: (notes: any[]) => invoke('build_graph_data', { notes }),
     getSearchStats: async () => ({ totalDocuments: 0 }),
     findSimilar: async () => [],
-    searchBrain: async () => [],
-    getBrainStats: async () => ({ totalDocuments: 0 }),
-    reindexBrain: async () => true,
+    // Brain Indexer — backed by cached `/brain` heading chunks + native Rust Rayon `search_notes`
+    searchBrain: async (query: string, opts?: { limit?: number }) => {
+      const clean = (query || '').trim()
+      if (!clean) return []
+      try {
+        const { getBrainIndexChunks } = await import('../features/AI/services/brainKnowledge')
+        const chunks = getBrainIndexChunks()
+        if (chunks.length === 0) return []
+        const items = chunks.map((c) => ({
+          id: c.id,
+          title: c.breadcrumb || c.title || c.name,
+          relative_path: c.path,
+          tags: c.folder ? [c.folder, c.name] : [c.name],
+          content: c.content
+        }))
+        const hits = await invoke<any[]>('search_notes', {
+          items,
+          query: clean,
+          limit: opts?.limit ?? 5
+        })
+        if (!Array.isArray(hits) || hits.length === 0) return []
+        const byId = new Map(chunks.map((c) => [c.id, c]))
+        return hits
+          .map((h: any) => {
+            const c = byId.get(h.id)
+            if (!c) return null
+            return {
+              id: c.id,
+              relPath: c.path,
+              filePath: c.path,
+              docTitle: c.name,
+              heading: c.heading || c.name,
+              breadcrumb: c.breadcrumb || c.name,
+              text: c.content,
+              score: h.score ?? 1,
+              finalScore: h.score ?? 1
+            }
+          })
+          .filter(Boolean)
+      } catch {
+        return []
+      }
+    },
+    getBrainStats: async () => {
+      try {
+        const { getBrainDocuments, getBrainIndexChunks } = await import(
+          '../features/AI/services/brainKnowledge'
+        )
+        return {
+          totalDocuments: getBrainDocuments().length,
+          totalChunks: getBrainIndexChunks().length
+        }
+      } catch {
+        return { totalDocuments: 0, totalChunks: 0 }
+      }
+    },
+    reindexBrain: async () => {
+      try {
+        const { getBrainIndexChunks } = await import('../features/AI/services/brainKnowledge')
+        getBrainIndexChunks(true)
+        return true
+      } catch {
+        return false
+      }
+    },
     logError: async () => {},
 
     // Terminal Engine (ConPTY via Tauri)
@@ -1138,13 +1319,37 @@ export function initTauriBridge(): void {
     getUnreadEmailCount,
     listEmailLabels,
     pickEmailAttachments,
-    showEmailNotification
+    showEmailNotification,
+
+    // Model Context Protocol (Lumina MCP Server)
+    mcpGetConfig: () => invoke<any>('mcp_get_config'),
+    mcpSaveConfig: (config: any) => invoke<any>('mcp_save_config', { config }),
+    mcpGetServerSnippet: (readOnly?: boolean) =>
+      invoke<any>('mcp_get_server_snippet', { readOnly: readOnly ?? null }),
+    mcpListHostApps: () => invoke<any[]>('mcp_list_host_apps'),
+    mcpInstallHostApp: (appId: string, readOnly?: boolean) =>
+      invoke<any>('mcp_install_host_app', { appId, readOnly: readOnly ?? null }),
+    mcpUninstallHostApp: (appId: string) =>
+      invoke<any>('mcp_uninstall_host_app', { appId }),
+    mcpOpenHostAppDir: (appId: string) =>
+      invoke<boolean>('mcp_open_host_app_dir', { appId }),
+
+    // OpenRouter OAuth 2.0 PKCE
+    openRouterOAuthLogin: () =>
+      invoke<{ ok: boolean; key?: string | null; cancelled: boolean; error?: string | null }>(
+        'openrouter_oauth_login'
+      ),
+    openRouterOAuthCancel: () => invoke<boolean>('openrouter_oauth_cancel')
   }
 
   ;(window as any).api = tauriApi
 
   // Silently check and auto-download updates in the background shortly after desktop boot
   if (isTauriRuntime) {
+    void invoke('browser_close_all').catch(() => {})
+    window.addEventListener('beforeunload', () => {
+      void invoke('browser_close_all').catch(() => {})
+    })
     setTimeout(() => {
       void tauriApi.checkForUpdates()
     }, 3500)

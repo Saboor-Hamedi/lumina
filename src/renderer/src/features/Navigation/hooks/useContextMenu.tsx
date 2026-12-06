@@ -158,22 +158,46 @@ export function useContextMenu({ item, type, callbacks }: UseContextMenuProps) {
   const handleDefaultImport = useCallback(async () => {
     const targetFolderId =
       effectiveType === 'folder' ? item : effectiveType === 'file' ? item?.folderId : null
+    callbacks.onClose?.()
+
+    const api = (window as any).api
+    // Fast native path: multi-select OS dialog + zero-copy Rust fs::copy for .md, .pdf, and images
+    if (api?.pickImportFilesDialog && api?.importExternalPaths) {
+      try {
+        const pickedPaths: string[] = (await api.pickImportFilesDialog()) || []
+        if (!Array.isArray(pickedPaths) || pickedPaths.length === 0) return
+
+        await api.importExternalPaths(pickedPaths, targetFolderId || '')
+        await loadWorkspace?.()
+      } catch (err) {
+        console.error('Import failed:', err)
+      }
+      return
+    }
+
+    // Browser / non-Tauri fallback
     const input = document.createElement('input')
     input.type = 'file'
     input.multiple = true
+    input.accept = '.md,.markdown,.txt,.canvas,.pdf,image/*'
     input.style.display = 'none'
     input.onchange = async (e: any) => {
       const files: File[] = Array.from(e.target?.files || [])
+      input.remove()
       if (files.length === 0) return
       try {
-        const api = (window as any).api
         const paths = files
           .map((f: any) => api?.getPathForFile?.(f) || (f as any).path)
           .filter(Boolean)
         if (paths.length > 0 && api?.importExternalPaths) {
-          await api.importExternalPaths(paths, targetFolderId || null)
+          await api.importExternalPaths(paths, targetFolderId || '')
         } else {
           for (const file of files) {
+            const isBinary =
+              file.type.startsWith('image/') ||
+              file.type === 'application/pdf' ||
+              /\.(?:png|jpe?g|gif|webp|bmp|avif|svg|pdf)$/i.test(file.name)
+            if (isBinary) continue
             const text = await file.text()
             const title = file.name.replace(/\.[^/.]+$/, '')
             await saveSnippet({
@@ -196,8 +220,6 @@ export function useContextMenu({ item, type, callbacks }: UseContextMenuProps) {
     }
     document.body.appendChild(input)
     input.click()
-    setTimeout(() => input.remove(), 1000)
-    callbacks.onClose?.()
   }, [effectiveType, item, saveSnippet, loadWorkspace, callbacks])
 
   const colorPickerOption = useMemo(() => {

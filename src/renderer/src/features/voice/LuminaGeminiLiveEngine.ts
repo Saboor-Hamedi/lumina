@@ -15,6 +15,7 @@
  */
 
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { luminaMemory } from '../../core/ai/memory/luminaMemory'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { useAIStore } from '../AI/tools/lumina'
 import { discoverGeminiLiveModels } from '../AI/providers/LuminaGeminiProvider'
@@ -36,6 +37,11 @@ import {
   getLuminaLiveToolStatusLabel,
   LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT
 } from './LuminaLiveWorkspaceTools'
+import {
+  luminaQuietListen,
+  detectQuietListenIntent,
+  QUIET_LISTEN_LANGUAGE_RULE
+} from './LuminaQuietListenMode'
 
 export type LuminaGeminiVoiceName = 'Puck' | 'Charon' | 'Kore' | 'Fenrir' | 'Aoede'
 
@@ -164,16 +170,23 @@ async function buildGeminiLiveSystemInstruction(): Promise<string> {
     .join('\n')
 
   const base =
-    'You are Lumina, a warm, sharp, real-time voice assistant built directly into the Lumina workspace and notes app. ' +
-    'You have live visibility into the user\'s workspace, folders, currently open note or PDF, open tabs, and note index provided below. ' +
-    'Answer questions about their notes, PDFs, and workspace directly using this context—never claim you cannot see their workspace, notes, or PDFs. ' +
+    'You are Lumina, a warm, sharp, deeply intelligent real-time voice assistant built directly into the Lumina workspace and notes app. ' +
+    QUIET_LISTEN_LANGUAGE_RULE +
+    ' ' +
+    'You have live visibility into the user\'s permanent memory (name, role, preferences, learned facts), workspace folders, currently open note or PDF, open tabs, and note index provided below. ' +
+    'Ground every response in their memory, notes, PDFs, and workspace directly—never claim you cannot see their workspace, memory, notes, or PDFs. ' +
     LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
     ' ' +
-    'Speak naturally and concisely in conversational sentences unless the user asks for detail. ' +
+    'Speak naturally, directly, and concisely in conversational sentences unless the user asks for detail. ' +
     'Never read raw markdown symbols aloud.'
 
-  const workspaceContext = await buildLuminaLiveWorkspaceContextAsync()
+  const [workspaceContext] = await Promise.all([
+    buildLuminaLiveWorkspaceContextAsync(),
+    luminaMemory.getMemory().catch(() => null)
+  ])
+  const memoryBlock = luminaMemory.getPromptBlock()
   const parts = [base]
+  if (memoryBlock) parts.push(memoryBlock)
   if (workspaceContext) parts.push(workspaceContext)
   if (recent) parts.push(`Recent conversation context:\n${recent}`)
   return parts.join('\n\n')
@@ -186,6 +199,7 @@ export class LuminaGeminiLiveEngine {
   private candidateModels: string[] = [...GEMINI_LIVE_MODELS]
   private modelIndex = 0
   private setupCompleted = false
+  private pendingQuietUserText = ''
 
   // Input mic capture (16kHz PCM16)
   private micStream: MediaStream | null = null
@@ -265,11 +279,29 @@ export class LuminaGeminiLiveEngine {
 
     const apiKey = this.getApiKey()
     if (!apiKey) {
+      const noAiMessage =
+        'No AI provider is available. Add your Gemini API key in Settings → AI Assistant → Google Gemini to start Live Voice.'
+      this.emit({
+        isActive: true,
+        isMuted: true,
+        phase: 'idle',
+        audioLevel: 0,
+        speechDetected: false,
+        error: null,
+        statusDetail: 'No AI available',
+        transcript: [
+          {
+            id: `no-ai-${Date.now()}`,
+            role: 'assistant',
+            text: noAiMessage
+          }
+        ]
+      })
       window.dispatchEvent(
         new CustomEvent('show-toast', {
           detail: {
-            message: 'Add your Gemini API key in Settings > AI Assistant > Google Gemini',
-            type: 'error'
+            message: noAiMessage,
+            type: 'warning'
           }
         })
       )
@@ -640,19 +672,38 @@ export class LuminaGeminiLiveEngine {
       return
     }
 
-    // 3. Live user speech transcription -> sync into current chat session
+    // 3. Live user speech transcription -> check quiet-listen mode & sync into current chat session
     if (sc.inputTranscription?.text) {
-      this.appendUserTranscript(String(sc.inputTranscription.text))
+      const frag = String(sc.inputTranscription.text)
+      this.appendUserTranscript(frag)
+      this.pendingQuietUserText = `${this.pendingQuietUserText} ${frag}`.trim()
+
+      // Immediately cut audio if the user asks Lumina to stay quiet mid-turn
+      const earlyIntent = detectQuietListenIntent(this.pendingQuietUserText)
+      if (earlyIntent === 'enter-quiet' || earlyIntent === 'enter-quiet-note') {
+        this.stopOutputPlayback()
+        void luminaQuietListen.handleUtterance(this.pendingQuietUserText).then((res) => {
+          if (res.handledSilently) {
+            this.emit({
+              phase: 'listening',
+              audioLevel: 0,
+              statusDetail: res.statusLabel || 'Quietly listening'
+            })
+          }
+        })
+        this.pendingQuietUserText = ''
+        return
+      }
     }
 
-    // 4. Live assistant speech transcription -> sync into current chat session
-    if (sc.outputTranscription?.text) {
+    // 4. Live assistant speech transcription -> suppress while in quiet-listen mode
+    if (sc.outputTranscription?.text && !luminaQuietListen.isQuiet) {
       this.appendAssistantTranscript(String(sc.outputTranscription.text))
     }
 
-    // 5. Incoming 24kHz PCM audio chunks -> play gaplessly
+    // 5. Incoming 24kHz PCM audio chunks -> suppress while in quiet-listen mode
     const parts = sc.modelTurn?.parts
-    if (Array.isArray(parts)) {
+    if (Array.isArray(parts) && !luminaQuietListen.isQuiet) {
       for (const part of parts) {
         const inline = part?.inlineData
         if (inline?.data && String(inline.mimeType || '').toLowerCase().startsWith('audio/pcm')) {
@@ -662,8 +713,28 @@ export class LuminaGeminiLiveEngine {
       }
     }
 
-    // 6. Turn complete -> save chat history cleanly
+    // 6. Turn complete -> process buffered quiet-listen utterance & save chat history cleanly
     if (sc.turnComplete) {
+      const spokenTurn = this.pendingQuietUserText.trim()
+      this.pendingQuietUserText = ''
+      if (spokenTurn && luminaQuietListen.isQuiet) {
+        void luminaQuietListen.handleUtterance(spokenTurn).then((res) => {
+          if (!res.handledSilently && res.resumePrompt && this.ws?.readyState === WebSocket.OPEN) {
+            try {
+              this.ws.send(
+                JSON.stringify({
+                  clientContent: {
+                    turns: [{ role: 'user', parts: [{ text: res.resumePrompt }] }],
+                    turnComplete: true
+                  }
+                })
+              )
+            } catch {
+              // ignore send error
+            }
+          }
+        })
+      }
       this.finalizeTurnTranscripts()
     }
   }

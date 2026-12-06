@@ -129,19 +129,42 @@ export const VirtuosoFooter: React.FC<{ context?: any }> = ({ context }) => (
 )
 
 const VIRTUOSO_COMPONENTS = { Footer: VirtuosoFooter } as const
-const VIRTUOSO_INCREASE_VIEWPORT = { top: 800, bottom: 600 } as const
-const VIRTUOSO_OVERSCAN = { main: 400, reverse: 600 } as const
+const VIRTUOSO_INCREASE_VIEWPORT = { top: 300, bottom: 300 } as const
+const VIRTUOSO_OVERSCAN = { main: 200, reverse: 200 } as const
 const computeVirtuosoItemKey = (index: number, item: any) => {
-  if (item.type === 'file') return item.snippet.id
-  if (item.type === 'folder') return item.id
-  if (item.type === 'input') return `input-${item.parentId}`
+  if (item.type === 'file') {
+    const id = item.snippet?.id ?? index
+    const pathKey = item.snippet?.relativePath || item.snippet?.fileName || ''
+    return pathKey ? `file:${id}:${pathKey}` : `file:${id}:${index}`
+  }
+  if (item.type === 'folder') return `folder:${item.id}`
+  if (item.type === 'input') return `input-${item.parentId}-${item.kind || 'item'}`
   if (item.type === 'root-drop') return 'root-drop-zone'
-  return index
+  return `row-${index}`
+}
+
+function isRowInTargetFolder(item: any, targetFolderId: string | null): boolean {
+  if (!targetFolderId || !item) return false
+  const normTarget = targetFolderId.replace(/\\/g, '/')
+  if (item.type === 'folder') {
+    const id = String(item.id || '').replace(/\\/g, '/')
+    return id === normTarget || id.startsWith(`${normTarget}/`)
+  }
+  if (item.type === 'file') {
+    const folderId = String(item.snippet?.folderId || '').replace(/\\/g, '/')
+    return folderId === normTarget || folderId.startsWith(`${normTarget}/`)
+  }
+  if (item.type === 'input') {
+    const parentId = String(item.parentId || '').replace(/\\/g, '/')
+    return parentId === normTarget || parentId.startsWith(`${normTarget}/`)
+  }
+  return false
 }
 
 export interface ExplorerVirtuosoListProps {
   virtuosoRef: React.RefObject<any>
   flatTree: any[]
+  isLoading?: boolean
   virtuosoContext: any
   isDragging: boolean
   activeListDragItem?: any
@@ -189,6 +212,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
   virtuosoRef,
   flatTree,
   virtuosoContext,
+  isLoading = false,
   isDragging,
   activeListDragItem,
   isOverRootExplicit = false,
@@ -279,13 +303,62 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
   const renderItemContent = useCallback(
     (index: number, item: any, context: any) => {
       const depth = item.depth || 0
+      const inTargetFolder = isRowInTargetFolder(item, hoveredFolderId)
+      const isTargetHead =
+        inTargetFolder &&
+        item.type === 'folder' &&
+        String(item.id || '').replace(/\\/g, '/') === String(hoveredFolderId || '').replace(/\\/g, '/')
+      const isTargetTail =
+        inTargetFolder && !isRowInTargetFolder(flatTree[index + 1], hoveredFolderId)
+
+      const draggedFolderId =
+        activeListDragItem?.type === 'folder'
+          ? String(activeListDragItem.id || '').replace('drag-folder-', '')
+          : null
+      const inDraggedFolder = isRowInTargetFolder(item, draggedFolderId)
+      const isDraggedHead =
+        inDraggedFolder &&
+        item.type === 'folder' &&
+        String(item.id || '').replace(/\\/g, '/') === String(draggedFolderId || '').replace(/\\/g, '/')
+      const isDraggedTail =
+        inDraggedFolder && !isRowInTargetFolder(flatTree[index + 1], draggedFolderId)
+
+      const scopeClasses: string[] = []
+      if (inTargetFolder) {
+        scopeClasses.push('folder-drop-scope')
+        if (isTargetHead) scopeClasses.push('folder-drop-scope-head')
+        if (isTargetTail) scopeClasses.push('folder-drop-scope-tail')
+      }
+      if (inDraggedFolder) {
+        scopeClasses.push('folder-drag-source')
+        if (isDraggedHead) scopeClasses.push('folder-drag-source-head')
+        if (isDraggedTail) scopeClasses.push('folder-drag-source-tail')
+      }
+      const folderScopeClass = scopeClasses.join(' ')
+
+      const scopeDepth =
+        inTargetFolder && hoveredFolderId
+          ? hoveredFolderId.replace(/\\/g, '/').split('/').length - 1
+          : 0
+      const dragSourceDepth =
+        inDraggedFolder && draggedFolderId
+          ? draggedFolderId.replace(/\\/g, '/').split('/').length - 1
+          : 0
+      const scopeStyle =
+        inTargetFolder || inDraggedFolder
+          ? ({
+              ...(inTargetFolder ? { '--scope-left': `${scopeDepth * INDENT_STEP + 6}px` } : {}),
+              ...(inDraggedFolder ? { '--drag-source-left': `${dragSourceDepth * INDENT_STEP + 6}px` } : {})
+            } as React.CSSProperties)
+          : undefined
 
       // 1. Inline creation input row (New Folder, New Canvas, or New Markdown Note)
       if (item.type === 'input') {
         return (
           <div
-            className="folder-tree-item"
+            className={folderScopeClass ? `folder-tree-item ${folderScopeClass}` : 'folder-tree-item'}
             style={{
+              ...scopeStyle,
               position: 'relative',
               paddingLeft: `${depth * INDENT_STEP}px`,
               minHeight: '28px',
@@ -356,7 +429,9 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
 
         return (
           <div
+            className={folderScopeClass || undefined}
             style={{
+              ...scopeStyle,
               position: 'relative',
               paddingLeft: `${depth * INDENT_STEP}px`,
               minHeight: '28px',
@@ -425,7 +500,9 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
 
         return (
           <div
+            className={folderScopeClass || undefined}
             style={{
+              ...scopeStyle,
               position: 'relative',
               paddingLeft: `${depth * INDENT_STEP}px`,
               minHeight: '28px',
@@ -476,6 +553,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
       selectedFolderIds,
       selectedIndex,
       hoveredFolderId,
+      flatTree,
       activeListDragItem,
       query,
       matchMetaMap,
@@ -527,6 +605,9 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
               />
             )}
             {flatTree.length === 0 ? (
+            isLoading ? (
+              <div style={{ flex: 1 }} aria-busy="true" />
+            ) : (
             <div
               className="empty-state"
               style={{
@@ -538,6 +619,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
             >
               No notes or folders found
             </div>
+            )
           ) : (
             <Virtuoso
               ref={virtuosoRef}
@@ -548,9 +630,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
               style={{
                 flex: 1,
                 height: '100%',
-                contain: 'layout style',
-                transform: 'translateZ(0)',
-                willChange: 'scroll-position'
+                contain: 'layout style'
               }}
               data={flatTree}
               defaultItemHeight={28}

@@ -4,6 +4,12 @@ import { useSettingsStore } from '../../core/store/SettingStore'
 import { resolveLinkCardSettings } from '../links/linkCardConfig'
 import Toggle from '../../components/toggle'
 import SettingSelect, { type SettingSelectOption } from './components/SettingSelect'
+import {
+  BROWSER_SEARCH_ENGINES,
+  useBrowserStore,
+  type BrowserSearchEngine
+} from '../browser'
+import { useWorkspaceStore } from '../../core/store/workspaceStore'
 
 const LINK_STYLE_OPTIONS: SettingSelectOption[] = [
   { value: 'strip', label: 'Smart Strip (Default)' },
@@ -35,6 +41,11 @@ const THUMBNAIL_POSITION_OPTIONS: SettingSelectOption[] = [
   { value: 'hidden', label: 'Hidden' }
 ]
 
+const SEARCH_ENGINE_OPTIONS: SettingSelectOption[] = BROWSER_SEARCH_ENGINES.map((engine) => ({
+  value: engine.id,
+  label: engine.label
+}))
+
 /**
  * SettingMedia Component
  * Controls rich link preview cards, YouTube borderless cinema modal,
@@ -42,6 +53,9 @@ const THUMBNAIL_POSITION_OPTIONS: SettingSelectOption[] = [
  * so changes apply instantaneously without reloading unrelated panes.
  */
 export const SettingMedia: React.FC = () => {
+  const browserSearchEngine = useBrowserStore((s) => s.searchEngine)
+  const setBrowserSearchEngine = useBrowserStore((s) => s.setSearchEngine)
+  const openBrowserTab = useWorkspaceStore((s) => s.openBrowserTab)
   const {
     linkCardsEnabled,
     linkCardStyle,
@@ -233,14 +247,46 @@ export const SettingMedia: React.FC = () => {
           <div className="row-info">
             <div className="row-label">Open Websites in Lumina Browser</div>
             <div className="row-hint">
-              Open external links inside Lumina&apos;s built-in sandboxed browser window instead of
-              leaving the app.
+              Open links from Notes and Lumina Chat as borderless tabs inside Lumina Browser.
             </div>
           </div>
           <Toggle
             checked={linkCardCfg.openLinksInApp}
             onChange={(e) => updateSetting('openLinksInApp', e.target.checked)}
           />
+        </div>
+
+        <div className="settings-row">
+          <div className="row-info">
+            <div className="row-label">Lumina Browser Search Engine</div>
+            <div className="row-hint">
+              Default search engine used when typing queries in the Lumina Browser omnibox.
+            </div>
+          </div>
+          <SettingSelect
+            value={browserSearchEngine}
+            options={SEARCH_ENGINE_OPTIONS}
+            onChange={(val) => setBrowserSearchEngine(val as BrowserSearchEngine)}
+          />
+        </div>
+
+        <div className="settings-row">
+          <div className="row-info">
+            <div className="row-label">Launch Lumina Browser</div>
+            <div className="row-hint">
+              Open the multi-tab Lumina Browser workspace tab directly.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="settings-action-btn"
+            onClick={() => {
+              openBrowserTab()
+              window.dispatchEvent(new CustomEvent('close-settings-modal'))
+            }}
+          >
+            Open Browser
+          </button>
         </div>
       </section>
     </div>

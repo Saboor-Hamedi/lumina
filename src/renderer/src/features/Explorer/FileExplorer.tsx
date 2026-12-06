@@ -330,10 +330,13 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   // Internal Drag and Drop (reordering notes & dropping files into folders)
   const {
     sensors,
+    autoScrollConfig,
     activeListDragItem,
     currentOverId,
+    dragOverFolderId,
     handleListDragStart,
     handleListDragOver,
+    handleListDragCancel,
     handleListDragEnd
   } = useExplorerDnd({
     allSnippets,
@@ -685,6 +688,37 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             setLastClickedFolder('')
             setSidebarFocus('root')
           }}
+          onDoubleClick={(e) => {
+            if (activeTab !== 'all' || creating) return
+            const target = e.target as HTMLElement
+            if (
+              target.closest('.tree-item') ||
+              target.closest('.folder-tree-main') ||
+              target.closest('.folder-tree-item') ||
+              target.closest('[data-item-index]') ||
+              target.closest('[data-index]') ||
+              target.closest('.header-actions') ||
+              target.closest('.explorer-action-btn') ||
+              target.closest('.inline-create-input') ||
+              target.closest('.inline-rename-input') ||
+              target.closest('.context-menu') ||
+              target.closest('[role="menu"]') ||
+              target.closest('[role="dialog"]') ||
+              target.closest('.modal-overlay') ||
+              target.closest('button') ||
+              target.closest('input')
+            ) {
+              return
+            }
+            e.preventDefault()
+            e.stopPropagation()
+            clearSelection()
+            setSelectedIndex(-1)
+            setLastClickedFolder('')
+            setSidebarFocus('root')
+            setCreatingValue('')
+            setCreating({ type: 'file', parentId: null, openOnCreate: false })
+          }}
           onContextMenu={(e) => {
             const target = e.target as HTMLElement
             if (
@@ -718,21 +752,24 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             <div className="start-section" onClick={handleBackgroundClick}>
               <DndContext
                 sensors={sensors}
+                autoScroll={autoScrollConfig}
                 collisionDetection={explorerCollisionDetection}
                 onDragStart={handleListDragStart}
                 onDragOver={handleListDragOver}
+                onDragCancel={handleListDragCancel}
                 onDragEnd={handleListDragEnd}
               >
                 <React.Profiler id="ExplorerVirtuosoList" onRender={handleExplorerProfiler}>
                   <ExplorerVirtuosoList
                     virtuosoRef={virtuosoRef}
                     flatTree={flatTree}
+                    isLoading={isLoading}
                     virtuosoContext={virtuosoContext}
                     isDragging={!!activeListDragItem}
                     activeListDragItem={activeListDragItem}
                     isOverRootExplicit={Boolean(!hoveredFolderId && currentOverId === 'root-drop-zone')}
                     isDraggingExternal={isDraggingExternal}
-                    hoveredFolderId={hoveredFolderId}
+                    hoveredFolderId={dragOverFolderId || hoveredFolderId}
                     selectedNoteIds={selectedNoteIds}
                     selectedNoteIdsRef={selectedNoteIdsRef}
                     setSelectedNoteIds={setSelectedNoteIds}

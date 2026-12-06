@@ -3,21 +3,60 @@ import ForceGraph2D from 'react-force-graph-2d'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { usePerformanceStore } from '../usePerformanceStore'
+import {
+  drawClusterHulls,
+  drawLayoutGuides,
+  getCanvasThemePalette,
+  type LabelRect,
+  type TimelineGuideBounds,
+  type ViewportBounds
+} from '../graphs'
+import {
+  computeClusterHulls,
+  getLinkEndpointId,
+  makeUndirectedEdgeKey,
+  type ClusterHull,
+  type ClusterInfo,
+  type GraphLayoutMode
+} from '../utils/graphAnalytics'
+
+export interface Graph2DFrameContext {
+  viewportBounds: ViewportBounds | null
+  placedLabels: LabelRect[]
+}
+
+export interface TimelapseRefState {
+  active: boolean
+  progress: number
+}
 
 export interface Graph2DInnerProps {
+  isOpen?: boolean
   dimensions: { width: number; height: number }
   graphData: { nodes: any[]; links: any[] }
   paintNode: (node: any, ctx: CanvasRenderingContext2D, globalScale: number) => void
   hoverNode: any
   setHoverNode: (node: any) => void
   defaultLineColor: string
+  accentRgb?: string
   onNavigate?: (snippet: any) => void
+  onNodeClick?: (node: any, event?: MouseEvent) => void
   setIsEngineReady: (ready: boolean) => void
   isCentralNode?: (node: any) => boolean
   onWorkerDragStart?: () => void
   onWorkerDrag?: (node: any) => void
   onWorkerDragEnd?: (node: any, isCentral?: boolean) => void
   onNodePositionChanged?: (node: any) => void
+  layoutMode?: GraphLayoutMode
+  showClusters?: boolean
+  clusters?: Map<number, ClusterInfo>
+  enablePulses?: boolean
+  shortestPathEdgeKeys?: Set<string> | null
+  focusNodeSet?: Map<string, number> | null
+  frameContextRef?: React.MutableRefObject<Graph2DFrameContext>
+  timelapseRef?: React.MutableRefObject<TimelapseRefState>
+  isTimelapsePlaying?: boolean
+  timelineBounds?: TimelineGuideBounds | null
 }
 
 const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
@@ -29,17 +68,46 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
       hoverNode,
       setHoverNode,
       defaultLineColor,
+      accentRgb,
       onNavigate,
+      onNodeClick,
       setIsEngineReady,
       isCentralNode,
       onWorkerDragStart,
       onWorkerDrag,
-      onWorkerDragEnd
+      onWorkerDragEnd,
+      layoutMode = 'force',
+      showClusters = false,
+      clusters,
+      enablePulses = true,
+      shortestPathEdgeKeys,
+      focusNodeSet,
+      frameContextRef,
+      timelapseRef,
+      isTimelapsePlaying = false,
+      timelineBounds = null
     },
     ref
   ) => {
-    const snippets = useWorkspaceStore((s) => s.notes) || []
     const selectedSnippet = useWorkspaceStore((s) => s.selectedNote)
+
+    // Cached per-frame settings & theme RGB to avoid 60,000/sec getComputedStyle & store reads
+    const cachedRgbRef = useRef<string>(accentRgb || '167, 139, 250')
+    useEffect(() => {
+      if (accentRgb) {
+        cachedRgbRef.current = accentRgb
+        return
+      }
+      if (typeof document !== 'undefined') {
+        const rootRgb = getComputedStyle(document.documentElement)
+          .getPropertyValue('--text-accent-rgb')
+          .trim()
+        if (rootRgb) cachedRgbRef.current = rootRgb
+      }
+    }, [accentRgb])
+
+    const frameSettingsRef = useRef(useSettingsStore.getState().settings)
+    const cachedHullsRef = useRef<{ ts: number; hulls: ClusterHull[] }>({ ts: 0, hulls: [] })
 
     return (
       <ForceGraph2D
@@ -53,7 +121,11 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           setHoverNode(node)
         }}
         nodePointerAreaPaint={(node: any, color: string, ctx: CanvasRenderingContext2D) => {
-          const sizeMult = useSettingsStore.getState().settings.graphNodeSize || 1.5
+          if (timelapseRef?.current.active) {
+            const order = typeof node.timelapseOrder === 'number' ? node.timelapseOrder : 0
+            if (order > timelapseRef.current.progress) return
+          }
+          const sizeMult = frameSettingsRef.current.graphNodeSize || 1.5
           const baseR = node.val ? Math.min(20, Math.max(4, Math.sqrt(node.val) * 3)) : 4
           const r = baseR * sizeMult + 5
           const hitRadius = (window as any)._luminaIsDragging ? Math.max(r + 20, 25) : r
@@ -64,6 +136,21 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           ctx.fill()
         }}
         linkVisibility={(link: any) => {
+          if (timelapseRef?.current.active) {
+            const prog = timelapseRef.current.progress
+            const srcOrder = typeof link.source?.timelapseOrder === 'number' ? link.source.timelapseOrder : 0
+            const tgtOrder = typeof link.target?.timelapseOrder === 'number' ? link.target.timelapseOrder : 0
+            if (srcOrder > prog || tgtOrder > prog) return false
+          }
+
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+
+          // Shortest path edges are always visible
+          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return true
+          }
+
           if ((window as any)._luminaIsDragging || (window as any)._luminaIsPanning) {
             if (hoverNode) {
               return link.source === hoverNode || link.target === hoverNode
@@ -73,19 +160,19 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
               return weight > 3
             }
           }
+
           const isSelected =
             selectedSnippet &&
             (link.source.snippetId === selectedSnippet.id || link.target.snippetId === selectedSnippet.id)
           const isHovered =
-            hoverNode && (link.source.id === hoverNode?.id || link.target.id === hoverNode?.id)
+            hoverNode && (srcId === hoverNode?.id || tgtId === hoverNode?.id)
           if (isSelected || isHovered) return true
 
           const isGhost = link.source.group === 'ghost' || link.target.group === 'ghost'
 
           if (isGhost) {
             const scale = (window as any)._luminaGlobalScale || 1
-            const visibilitySlider =
-              useSettingsStore.getState().settings.graphGhostLinkOpacity ?? 0.3
+            const visibilitySlider = frameSettingsRef.current.graphGhostLinkOpacity ?? 0.3
             if (visibilitySlider <= 0) return false
             if (scale < 1.2 && visibilitySlider < 0.5) return false
           } else {
@@ -99,24 +186,28 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           return true
         }}
         linkColor={(link: any) => {
-          const isHoverConnected =
-            hoverNode && (link.source.id === hoverNode.id || link.target.id === hoverNode.id)
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+
+          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return 'rgba(251, 191, 36, 0.95)'
+          }
+
+          const settings = frameSettingsRef.current
+          const rgb = cachedRgbRef.current
+
+          if (focusNodeSet && (!focusNodeSet.has(srcId) || !focusNodeSet.has(tgtId))) {
+            return `rgba(${rgb}, 0.025)`
+          }
+
+          const isHoverConnected = hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)
           const isSelectedConnected =
             selectedSnippet &&
             (link.source.snippetId === selectedSnippet.id ||
               link.target.snippetId === selectedSnippet.id)
           const isActive = isHoverConnected || isSelectedConnected
 
-          const settings = useSettingsStore.getState().settings
           const isGhost = link.source.group === 'ghost' || link.target.group === 'ghost'
-
-          let rgb = '167, 139, 250'
-          if (typeof document !== 'undefined') {
-            const rootRgb = getComputedStyle(document.documentElement)
-              .getPropertyValue('--text-accent-rgb')
-              .trim()
-            if (rootRgb) rgb = rootRgb
-          }
 
           if (isActive) {
             const highlightOpacity = settings.graphLinkHighlightOpacity ?? 0.85
@@ -128,7 +219,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             return `rgba(${rgb}, ${ghostOpacity * 0.35})`
           }
 
-          if (hoverNode || selectedSnippet) {
+          if (hoverNode || selectedSnippet || shortestPathEdgeKeys) {
             const dimOpacity = settings.graphLinkDimOpacity ?? 0.04
             return `rgba(${rgb}, ${dimOpacity})`
           }
@@ -136,27 +227,76 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           return defaultLineColor || `rgba(${rgb}, 0.25)`
         }}
         linkWidth={(link: any) => {
-          const isHoverConnected =
-            hoverNode && (link.source.id === hoverNode.id || link.target.id === hoverNode.id)
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+
+          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return 1.6
+          }
+
+          const isHoverConnected = hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)
           const isSelectedConnected =
             selectedSnippet &&
             (link.source.snippetId === selectedSnippet.id ||
               link.target.snippetId === selectedSnippet.id)
-          const isActive = isHoverConnected || isSelectedConnected
-
-          if (isActive) return 0.4
+          if (isHoverConnected || isSelectedConnected) return 0.55
 
           const isGhost = link.source.group === 'ghost' || link.target.group === 'ghost'
-          return isGhost ? 0.1 : 0.2
+          return isGhost ? 0.1 : 0.22
         }}
-        linkDirectionalParticles={0}
-        onNodeClick={(node: any) => {
+        linkDirectionalArrowLength={(link: any) => {
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return 4.5
+          }
+          if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
+            return 3.2
+          }
+          return 0
+        }}
+        linkDirectionalArrowRelPos={0.85}
+        linkDirectionalParticles={(link: any) => {
+          if (!enablePulses || (window as any)._luminaIsDragging) return 0
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return 3
+          }
+          if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
+            return 2
+          }
+          return 0
+        }}
+        linkDirectionalParticleWidth={(link: any) => {
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return 2.4
+          }
+          return 1.6
+        }}
+        linkDirectionalParticleSpeed={0.008}
+        linkDirectionalParticleColor={(link: any) => {
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return '#fbbf24'
+          }
+          return `rgba(${cachedRgbRef.current}, 0.95)`
+        }}
+        onNodeClick={(node: any, event?: MouseEvent) => {
+          if (onNodeClick) {
+            onNodeClick(node, event)
+            return
+          }
           if (node.snippetId) {
-            const s = snippets.find((sn) => sn.id === node.snippetId)
+            const currentNotes = useWorkspaceStore.getState().notes || []
+            const s = currentNotes.find((sn) => sn.id === node.snippetId)
             if (s && onNavigate) onNavigate(s)
           }
         }}
-        onRenderFramePre={(_ctx: CanvasRenderingContext2D, globalScale: number) => {
+        onRenderFramePre={(ctx: CanvasRenderingContext2D, globalScale: number) => {
           const TARGET_FPS = 60
           const FRAME_MIN_TIME = 1000 / TARGET_FPS
           const now = performance.now()
@@ -168,6 +308,66 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           ;(window as any)._luminaGlobalScale = globalScale
           ;(window as any)._luminaFrameStart = now
           ;(window as any)._luminaNodesRenderTime = 0
+
+          // Snapshot settings once per frame
+          frameSettingsRef.current = useSettingsStore.getState().settings
+
+          // Reset label collision rects & compute viewport world bounds once per frame
+          if (frameContextRef) {
+            frameContextRef.current.placedLabels.length = 0
+            const fg = (ref as React.MutableRefObject<any>)?.current
+            if (fg && typeof fg.screen2GraphCoords === 'function' && dimensions.width > 0 && dimensions.height > 0) {
+              try {
+                const topLeft = fg.screen2GraphCoords(0, 0)
+                const bottomRight = fg.screen2GraphCoords(dimensions.width, dimensions.height)
+                if (
+                  topLeft &&
+                  bottomRight &&
+                  Number.isFinite(topLeft.x) &&
+                  Number.isFinite(bottomRight.x)
+                ) {
+                  frameContextRef.current.viewportBounds = {
+                    minX: Math.min(topLeft.x, bottomRight.x),
+                    maxX: Math.max(topLeft.x, bottomRight.x),
+                    minY: Math.min(topLeft.y, bottomRight.y),
+                    maxY: Math.max(topLeft.y, bottomRight.y)
+                  }
+                }
+              } catch {
+                frameContextRef.current.viewportBounds = null
+              }
+            }
+          }
+
+          const palette = getCanvasThemePalette()
+
+          // Render lightweight geometric layout guides (Radial rings / Timeline axis)
+          drawLayoutGuides(
+            ctx,
+            layoutMode,
+            graphData.nodes.length,
+            globalScale,
+            palette.isLight,
+            cachedRgbRef.current,
+            timelineBounds
+          )
+
+          // Render translucent Semantic Cluster Territories behind edges & nodes.
+          // Always draw cached hulls (even during pan/zoom) so backgrounds never disappear or flicker.
+          if (showClusters && clusters && clusters.size > 0) {
+            if (
+              !(window as any)._luminaIsPanning &&
+              (now - cachedHullsRef.current.ts > 160 || cachedHullsRef.current.hulls.length === 0)
+            ) {
+              cachedHullsRef.current = {
+                ts: now,
+                hulls: computeClusterHulls(graphData.nodes, clusters, 26)
+              }
+            }
+            if (cachedHullsRef.current.hulls.length > 0) {
+              drawClusterHulls(ctx, cachedHullsRef.current.hulls, globalScale, palette.isLight)
+            }
+          }
         }}
         onRenderFramePost={() => {
           const now = performance.now()
@@ -196,6 +396,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           }
         }}
         backgroundColor="transparent"
+        autoPauseRedraw={!isTimelapsePlaying}
         enableNodeDrag={true}
         enableZoomInteraction={true}
         enablePanInteraction={true}
@@ -239,7 +440,8 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 Graph2DInner.displayName = 'Graph2DInner'
 const SafeGraph2DInner = Graph2DInner as any
 
-export interface Graph2DProps extends Omit<Graph2DInnerProps, 'onWorkerDragStart' | 'onWorkerDrag' | 'onWorkerDragEnd'> {
+export interface Graph2DProps
+  extends Omit<Graph2DInnerProps, 'onWorkerDragStart' | 'onWorkerDrag' | 'onWorkerDragEnd'> {
   dimensions: { width: number; height: number }
   graphData: { nodes: any[]; links: any[] }
   paintNode: (node: any, ctx: CanvasRenderingContext2D, globalScale: number) => void
@@ -265,7 +467,19 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       d3ReheatSimulation: (...args: any[]) => fgRef.current?.d3ReheatSimulation?.(...args),
       getGraphBbox: (...args: any[]) => fgRef.current?.getGraphBbox?.(...args),
       screen2GraphCoords: (...args: any[]) => fgRef.current?.screen2GraphCoords?.(...args),
-      graph2ScreenCoords: (...args: any[]) => fgRef.current?.graph2ScreenCoords?.(...args)
+      graph2ScreenCoords: (...args: any[]) => fgRef.current?.graph2ScreenCoords?.(...args),
+      refreshCanvas: () => {
+        // Trigger a single zero-physics canvas repaint when scrubbing Timelapse while paused
+        const fg = fgRef.current
+        if (!fg) return
+        if (typeof fg.resumeAnimation === 'function') {
+          fg.resumeAnimation()
+        }
+        if (typeof fg.zoom === 'function') {
+          const z = fg.zoom()
+          if (typeof z === 'number' && Number.isFinite(z)) fg.zoom(z)
+        }
+      }
     }),
     []
   )
@@ -291,6 +505,9 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
     const safeNodes = props.graphData.nodes.map((n: any) => ({
       id: n.id,
       val: n.val,
+      clusterId: n.clusterId ?? 0,
+      pageRank: n.pageRank ?? 0,
+      timeNorm: n.timeNorm ?? 0.5,
       x: n.x,
       y: n.y,
       fx: n.fx,
@@ -306,6 +523,7 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       payload: {
         nodes: safeNodes,
         links: safeLinks,
+        layoutMode: props.layoutMode || 'force',
         settings: { repelForce, linkForce, centerForce }
       }
     })
@@ -318,7 +536,13 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
           props.graphData.nodes[i].x = positions[i * 2]
           props.graphData.nodes[i].y = positions[i * 2 + 1]
         }
-        fgRef.current.d3ReheatSimulation()
+        // Skip heavy canvas reheat while tab is hidden or OS window is actively resizing
+        const isResizing =
+          typeof document !== 'undefined' &&
+          document.documentElement.classList.contains('is-window-resizing')
+        if (props.isOpen !== false && !isResizing) {
+          fgRef.current.d3ReheatSimulation()
+        }
         if (!hasFittedInitialTick && props.graphData.nodes.length > 0) {
           hasFittedInitialTick = true
           props.setIsEngineReady(true)
@@ -341,6 +565,26 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
     }
   }, [props.graphData])
 
+  // Switch layout mode smoothly without re-creating the worker & auto-fit camera cleanly
+  const prevLayoutModeRef = useRef<GraphLayoutMode | undefined>(props.layoutMode)
+  useEffect(() => {
+    if (workerRef.current && props.layoutMode) {
+      workerRef.current.postMessage({
+        type: 'SET_LAYOUT',
+        payload: { layoutMode: props.layoutMode }
+      })
+      if (prevLayoutModeRef.current !== props.layoutMode) {
+        prevLayoutModeRef.current = props.layoutMode
+        const fitTimer = setTimeout(() => {
+          fgRef.current?.zoomToFit?.(420, 72)
+        }, 380)
+        return () => clearTimeout(fitTimer)
+      }
+    }
+    prevLayoutModeRef.current = props.layoutMode
+    return undefined
+  }, [props.layoutMode])
+
   useEffect(() => {
     return useSettingsStore.subscribe((state) => {
       if (workerRef.current) {
@@ -357,6 +601,16 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       }
     })
   }, [])
+
+  useEffect(() => {
+    const fg = fgRef.current
+    if (!fg) return
+    if (props.isOpen === false) {
+      fg.pauseAnimation?.()
+    } else {
+      fg.resumeAnimation?.()
+    }
+  }, [props.isOpen])
 
   useEffect(() => {
     const handleReset = () => {

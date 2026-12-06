@@ -27,6 +27,7 @@ import Indexing from '../../components/Indexing'
 import { VoiceCapsule } from '../voice'
 
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
+import { useLuminaDockStore } from '../AI/store/luminaDockStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { renameNote } from '../../core/hooks/renameNote'
 import { openSidebarView, clearModalActivityItem } from '../Navigation/sidebarViewStore'
@@ -196,7 +197,7 @@ export const AppModals: React.FC<AppModalsProps> = ({
             setShowSettings(true)
           }}
           onToggleGraph={() => useWorkspaceStore.getState().openGraphTab()}
-          onToggleChat={() => setShowAIChatModal(true)}
+          onToggleChat={() => useLuminaDockStore.getState().toggle()}
           onToggleDocs={() => setShowDocsModal(true)}
           onRename={() => {
             if (selectedSnippet) {

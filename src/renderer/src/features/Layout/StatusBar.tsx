@@ -21,32 +21,27 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import {
+  AlertCircle,
   FileText,
   Hash,
   Heart,
   Navigation,
-  Settings,
   Type,
   FileCode,
   TextSelect
 } from 'lucide-react'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
-import { useCurrentUser } from '../../core/hooks/useCurrentUser'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import Version from '../../components/Version'
-import SettingDropdown from '../Navigation/components/SettingDropdown'
 import ToolTip from '../../components/atoms/ToolTip'
 import CapsLock from '../../components/capsLock'
 import StatusbarMenu from './StatusbarMenu'
+import StatusBarErrorIndicator from './StatusBarErrorIndicator'
 import { DonateButton } from '../donate'
 
 export interface StatusBarProps {
   /** Toggle right inspector sidebar */
   onToggleInspector?: () => void
-  /** Open application settings dialog */
-  onSettingsClick?: () => void
-  /** Open theme picker */
-  onThemeClick?: () => void
   /** Smoothly hide status bar during Zen Mode */
   isZenHidden?: boolean
 }
@@ -83,14 +78,6 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
     defaultVisible: true
   },
   {
-    id: 'account',
-    label: 'Settings',
-    group: 'left',
-    menuGroup: 'Settings',
-    icon: <Settings size={14} />,
-    defaultVisible: true
-  },
-  {
     id: 'version',
     label: "Version & What's New",
     group: 'left',
@@ -104,6 +91,14 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
     group: 'left',
     menuGroup: 'Settings',
     icon: <Heart size={14} />,
+    defaultVisible: true
+  },
+  {
+    id: 'errors',
+    label: 'Errors',
+    group: 'left',
+    menuGroup: 'Settings',
+    icon: <AlertCircle size={14} />,
     defaultVisible: true
   },
   {
@@ -152,8 +147,6 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
 
 export const StatusBar: React.FC<StatusBarProps> = ({
   onToggleInspector,
-  onSettingsClick,
-  onThemeClick,
   isZenHidden = false
 }) => {
   const selectedSnippet = useWorkspaceStore((s) => {
@@ -165,12 +158,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   })
   const openReleaseNotesTab = useWorkspaceStore((s) => s.openReleaseNotesTab)
   const [cursorPos, setCursorPos] = useState<CursorPosition>({ line: 1, col: 1, selectedChars: 0 })
-  const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false)
-  const [imgError, setImgError] = useState<boolean>(false)
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
-  const settingsBtnRef = useRef<HTMLButtonElement | null>(null)
-  const { user, isLoggedIn } = useCurrentUser()
-  const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform)
   const statusBarItems = useSettingsStore((s) => s.settings.statusBarItems) as
     | Record<string, boolean>
     | null
@@ -198,18 +186,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     [statusBarItems, isVisible, updateSetting]
   )
 
-  const shortcutFor = useCallback(
-    (id: string): string | undefined => {
-      if (id === 'account') return isMac ? '⌘,' : 'Ctrl + ,'
-      return undefined
-    },
-    [isMac]
-  )
-
-  const toggleDropdown = useCallback((e?: React.MouseEvent) => {
-    if (e) e.stopPropagation()
-    setIsDropdownOpen((prev) => !prev)
-  }, [])
+  const shortcutFor = useCallback((): string | undefined => undefined, [])
 
   // Listen for active editor cursor movements and selection changes
   useEffect(() => {
@@ -278,53 +255,6 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
   const renderLeftItem = (id: string): React.ReactNode => {
     switch (id) {
-      case 'account':
-        return (
-          <>
-            <ToolTip
-              text={
-                isLoggedIn && user
-                  ? user.name || user.email || 'Settings & Account'
-                  : 'Settings & Account (Ctrl + ,)'
-              }
-              position="top"
-            >
-              <button
-                ref={settingsBtnRef}
-                type="button"
-                className={`status-bar-btn status-bar-profile-btn ${isDropdownOpen ? 'active' : ''}`}
-                onClick={toggleDropdown}
-                data-testid="status-bar-settings-btn"
-              >
-                {isLoggedIn && user?.picture && !imgError ? (
-                  <img
-                    src={user.picture}
-                    alt=""
-                    onError={() => setImgError(true)}
-                    style={{
-                      width: '13px',
-                      height: '13px',
-                      borderRadius: '50%',
-                      objectFit: 'cover',
-                      flexShrink: 0
-                    }}
-                  />
-                ) : (
-                  <Settings size={12} />
-                )}
-                <span>{isLoggedIn && user?.name ? user.name.split(' ')[0] : 'Settings'}</span>
-              </button>
-            </ToolTip>
-
-            <SettingDropdown
-              isOpen={isDropdownOpen}
-              onClose={() => setIsDropdownOpen(false)}
-              onSettingsClick={onSettingsClick}
-              onThemeClick={onThemeClick}
-              anchorRef={settingsBtnRef}
-            />
-          </>
-        )
       case 'version':
         return (
           <ToolTip text="What's New — Open Release Notes" position="top">
@@ -340,6 +270,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         )
       case 'donate':
         return <DonateButton />
+      case 'errors':
+        return <StatusBarErrorIndicator />
       default:
         return null
     }

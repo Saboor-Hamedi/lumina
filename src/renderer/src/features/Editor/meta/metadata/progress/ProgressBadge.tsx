@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react'
 import { Check } from 'lucide-react'
 import ToolTip from '../../../../../components/atoms/ToolTip'
+import Toggle from '../../../../../components/toggle'
 import { useWorkspaceStore } from '../../../../../core/store/workspaceStore'
 import './progress.css'
 
@@ -13,6 +14,7 @@ export interface LearnedNoteLike {
 export interface LearnedButtonProps {
   snippet?: LearnedNoteLike | null
   note?: LearnedNoteLike | null
+  variant?: 'button' | 'toggle'
 }
 
 export interface LearningTrackBadgeProps {
@@ -22,7 +24,8 @@ export interface LearningTrackBadgeProps {
 
 export function LearnedButton({
   snippet,
-  note: propNote
+  note: propNote,
+  variant = 'button'
 }: LearnedButtonProps): React.ReactElement | null {
   const note = propNote || snippet
   const saveNote = useWorkspaceStore((state) => state.saveNote || state.saveSnippet)
@@ -38,14 +41,11 @@ export function LearnedButton({
     setLocalLearned(isStoreLearned)
   }, [isStoreLearned])
 
-  const toggleLearned = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement>) => {
-      e.preventDefault()
-      e.stopPropagation()
+  const commitLearned = useCallback(
+    (nextLearnedState: boolean) => {
       if (!note?.id) return
       const noteId = note.id
 
-      const nextLearnedState = !localLearned
       setLocalLearned(nextLearnedState)
 
       requestAnimationFrame(() => {
@@ -74,12 +74,34 @@ export function LearnedButton({
         }
       })
     },
-    [note, localLearned, saveNote]
+    [note, saveNote]
+  )
+
+  const toggleLearned = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.preventDefault()
+      e.stopPropagation()
+      commitLearned(!localLearned)
+    },
+    [commitLearned, localLearned]
   )
 
   if (!note?.id) return null
 
   const isLearned = localLearned
+
+  if (variant === 'toggle') {
+    return (
+      <ToolTip text={isLearned ? 'Mark as Not Learned' : 'Mark as Learned'} position="top">
+        <Toggle
+          checked={isLearned}
+          onCheckedChange={commitLearned}
+          ariaLabel={isLearned ? 'Mark as Not Learned' : 'Mark as Learned'}
+          className="meta-learned-toggle"
+        />
+      </ToolTip>
+    )
+  }
 
   return (
     <ToolTip text={isLearned ? 'Mark as Not Learned' : 'Mark as Learned'} position="bottom">

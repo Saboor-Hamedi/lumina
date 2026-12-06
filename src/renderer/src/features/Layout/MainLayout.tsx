@@ -12,7 +12,7 @@
  * - `TerminalDockSection`: Collapsible/resizable bottom terminal panel view
  */
 
-import React, { useState, useCallback, useMemo, useRef } from 'react'
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import Sidebar from '../Navigation/Sidebar'
 import ActivityBar from '../Navigation/ActivityBar'
 import RightActivityBar from '../Navigation/RightActivityBar'
@@ -27,9 +27,11 @@ import {
   useWorkspaceStore,
   GRAPH_TAB_ID,
   LUMINA_TAB_ID,
+  BROWSER_TAB_ID,
   RELEASE_NOTES_TAB_ID
 } from '../../core/store/workspaceStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { useBrowserStore } from '../browser/utils/browserStore'
 import { useToast } from '../../core/notification'
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 import '../../assets/mainlayout.css'
@@ -89,6 +91,28 @@ export const MainLayout: React.FC = () => {
   const { toast, showToast, clearToast } = useToast()
   const { workspaceDrop, workspaceDropProps } = useWorkspaceDrop()
   useTypingSound()
+
+  // Trigger native Rust workspace indexing on startup & workspace switches.
+  // Set the guard inside the timeout callback so React StrictMode double-mount
+  // cleanup does not permanently cancel initial indexing.
+  const hasTriggeredInitialIndexRef = useRef(false)
+  useEffect(() => {
+    if (isLoading || hasTriggeredInitialIndexRef.current) return
+    const timer = setTimeout(() => {
+      if (hasTriggeredInitialIndexRef.current) return
+      hasTriggeredInitialIndexRef.current = true
+      void (window as any).api?.indexWorkspace?.(null)
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [isLoading])
+
+  useEffect(() => {
+    const handleWorkspaceSwitched = () => {
+      void (window as any).api?.indexWorkspace?.(null, { force: true })
+    }
+    window.addEventListener('workspace-switched', handleWorkspaceSwitched)
+    return () => window.removeEventListener('workspace-switched', handleWorkspaceSwitched)
+  }, [])
 
   const [settingsInitialTab, setSettingsInitialTab] = useState('workspace')
   const [activeTab, setActiveTab] = useState('files')
@@ -277,7 +301,7 @@ export const MainLayout: React.FC = () => {
       openTabs.some(
         (id: string) =>
           id === GRAPH_TAB_ID ||
-          id === LUMINA_TAB_ID ||
+          id === BROWSER_TAB_ID ||
           id === RELEASE_NOTES_TAB_ID ||
           snippetMap.has(id)
       ),
@@ -336,6 +360,8 @@ export const MainLayout: React.FC = () => {
     ]
   )
 
+  const isBrowserDockOpen = useBrowserStore((s) => s.isDockOpen)
+
   return (
     <div
       ref={appShellRef}
@@ -351,12 +377,26 @@ export const MainLayout: React.FC = () => {
     >
       <div className="shell-body">
         <ActivityBar
+          onToggleAIChat={handleToggleAIChat}
           onToggleGraph={handleToggleGraph}
+          isGraphActive={activeTabId === GRAPH_TAB_ID}
+          onToggleCanvas={handleOpenOrCreateCanvasTab}
+          isCanvasActive={
+            activeTabId !== GRAPH_TAB_ID &&
+            activeTabId !== BROWSER_TAB_ID &&
+            isCanvasNote(selectedSnippet)
+          }
+          onToggleBrowser={() => useWorkspaceStore.getState().openBrowserTab()}
+          isBrowserActive={isBrowserDockOpen}
           onToggleTerminal={handleToggleTerminal}
           isTerminalOpen={isTerminalOpen}
+          onOpenSettings={handleOpenSettings}
           onOpenTheme={handleOpenTheme}
           onOpenDocs={handleOpenDocs}
           onOpenGuide={() => setShowGuideModal(true)}
+          isRightSidebarOpen={isRightSidebarOpen}
+          rightActiveTab={rightSidebarTab}
+          onSelectRightTab={handleSelectRightSidebarTab}
           isZenHidden={!isActivityBarVisible || (isZenModeEnabled && hideActivityBarInZen)}
         />
 
@@ -396,6 +436,8 @@ export const MainLayout: React.FC = () => {
                     display: isTerminalMaximized && isTerminalVisible ? 'none' : 'flex',
                     flexDirection: 'column',
                     minHeight: 0,
+                    minWidth: 0,
+                    width: '100%',
                     position: 'relative',
                     overflow: 'hidden'
                   }}
@@ -491,8 +533,6 @@ export const MainLayout: React.FC = () => {
 
           <StatusBar
             onToggleInspector={handleToggleInspector}
-            onSettingsClick={handleOpenSettings}
-            onThemeClick={handleOpenTheme}
             isZenHidden={!isStatusBarVisible || (isZenModeEnabled && hideStatusBarInZen)}
           />
         </div>
@@ -504,7 +544,18 @@ export const MainLayout: React.FC = () => {
           onToggleGraph={handleToggleGraph}
           isGraphActive={activeTabId === GRAPH_TAB_ID}
           onToggleCanvas={handleOpenOrCreateCanvasTab}
-          isCanvasActive={activeTabId !== GRAPH_TAB_ID && isCanvasNote(selectedSnippet)}
+          isCanvasActive={
+            activeTabId !== GRAPH_TAB_ID &&
+            activeTabId !== BROWSER_TAB_ID &&
+            isCanvasNote(selectedSnippet)
+          }
+          onToggleBrowser={() => useWorkspaceStore.getState().openBrowserTab()}
+          isBrowserActive={isBrowserDockOpen}
+          onToggleTerminal={handleToggleTerminal}
+          isTerminalOpen={isTerminalOpen}
+          onOpenSettings={handleOpenSettings}
+          onOpenTheme={handleOpenTheme}
+          onOpenDocs={handleOpenDocs}
           isZenHidden={
             !isRightActivityBarVisible || (isZenModeEnabled && hideRightActivityBarInZen)
           }

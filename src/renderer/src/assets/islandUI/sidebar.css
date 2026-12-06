@@ -13,8 +13,8 @@
 
 .app-shell.left-open .shell-sidebar-left {
   background: var(--bg-editor, var(--bg-surface)) !important;
-  border-width: 0 1px 0 0 !important;
-  border-color: var(--border-dim, var(--border-color)) !important;
+  border-width: 0 !important;
+  border-color: transparent !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   overflow: hidden !important;
@@ -51,16 +51,16 @@
   gap: 0 !important;
 }
 
-/* Sidebar Header Section — exact 33px alignment with TabBar & Inspector header */
+/* Sidebar Header Section — exact 28px & --bg-shell match with TitleBar */
 .shell-sidebar-left .sidebar-header-section,
 [data-modern-ui='true'] .shell-sidebar-left .sidebar-header-section {
-  height: 33px !important;
-  min-height: 33px !important;
-  max-height: 33px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
   border-radius: 0 !important;
   border: none !important;
   border-bottom: 1px solid var(--border-dim) !important;
-  background: var(--bg-editor, var(--bg-app)) !important;
+  background: var(--bg-shell) !important;
   box-shadow: none !important;
   box-sizing: border-box;
   min-width: 0;

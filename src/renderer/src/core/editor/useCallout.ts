@@ -638,9 +638,11 @@ export const calloutDecorationsField = StateField.define<DecorationSet>({
   update(decorations, tr) {
     if (
       tr.docChanged ||
-      tr.selection ||
       tr.effects.some((effect) => effect.is(toggleCalloutFoldEffect))
     ) {
+      return buildCalloutDecorations(tr.state)
+    }
+    if (tr.selection && decorations.size > 0) {
       return buildCalloutDecorations(tr.state)
     }
     return decorations

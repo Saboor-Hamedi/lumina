@@ -55,5 +55,5 @@ fn main() {
         println!("cargo:rustc-env=LUMINA_GOOGLE_CLIENT_SECRET={}", secret);
     }
 
-    tauri_build::build()
+    tauri_build::build();
 }

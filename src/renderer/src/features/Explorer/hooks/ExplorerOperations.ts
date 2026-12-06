@@ -29,6 +29,7 @@ interface FlatTreeItem {
 interface CreatingState {
   type: string
   parentId: string | null
+  openOnCreate?: boolean
 }
 
 interface UseExplorerOperationsParams {
@@ -372,6 +373,21 @@ export function useExplorerOperations({
           const folderPath = currentCreating.parentId
             ? `${currentCreating.parentId}/${sanitizedName}`
             : sanitizedName
+          const normalizedTarget = folderPath.toLowerCase()
+          const duplicateFolder = (visibleFolders || []).some(
+            (f) => String(f || '').replace(/\\/g, '/').toLowerCase() === normalizedTarget
+          )
+          if (duplicateFolder) {
+            window.dispatchEvent(
+              new CustomEvent('show-toast', {
+                detail: {
+                  message: `Duplicate folder name "${sanitizedName}" already exists.`,
+                  type: 'warning'
+                }
+              })
+            )
+            return
+          }
           await (window as any).api.createFolder(folderPath)
           setExpandedFolders((prev) => new Set(prev).add(folderPath))
           useWorkspaceStore.setState((state: any) => ({
@@ -381,10 +397,28 @@ export function useExplorerOperations({
           }))
         } else if (currentCreating.type === 'canvas') {
           const cleanCanvasName = sanitizedName.replace(/\.canvas$/i, '') || sanitizedName
+          const folderId = currentCreating.parentId || ''
+          const targetFileName = `${cleanCanvasName}.canvas`.toLowerCase()
+          const duplicateCanvas = (snippets || []).some(
+            (s) =>
+              (s.folderId || '') === folderId &&
+              (String(s.fileName || '').toLowerCase() === targetFileName ||
+                String(s.title || '').toLowerCase() === cleanCanvasName.toLowerCase())
+          )
+          if (duplicateCanvas) {
+            window.dispatchEvent(
+              new CustomEvent('show-toast', {
+                detail: {
+                  message: `Duplicate file name "${cleanCanvasName}" already exists.`,
+                  type: 'warning'
+                }
+              })
+            )
+            return
+          }
           const newId = crypto.randomUUID
             ? crypto.randomUUID()
             : Math.random().toString(36).substring(2, 15)
-          const folderId = currentCreating.parentId || ''
           const defaultCanvasData = {
             nodes: [
               {
@@ -417,13 +451,33 @@ export function useExplorerOperations({
           }
           if (saveNote) await saveNote(newSnippet)
           if (folderId) setExpandedFolders((prev) => new Set(prev).add(folderId))
-          handleSelect(newSnippet)
+          if (currentCreating.openOnCreate !== false) {
+            handleSelect(newSnippet)
+          }
         } else {
           const cleanTitle = sanitizedName.replace(/\.md$/i, '') || sanitizedName
+          const folderId = currentCreating.parentId || ''
+          const targetFileName = `${cleanTitle}.md`.toLowerCase()
+          const duplicateNote = (snippets || []).some(
+            (s) =>
+              (s.folderId || '') === folderId &&
+              (String(s.fileName || '').toLowerCase() === targetFileName ||
+                String(s.title || '').toLowerCase() === cleanTitle.toLowerCase())
+          )
+          if (duplicateNote) {
+            window.dispatchEvent(
+              new CustomEvent('show-toast', {
+                detail: {
+                  message: `Duplicate file name "${cleanTitle}" already exists.`,
+                  type: 'warning'
+                }
+              })
+            )
+            return
+          }
           const newId = crypto.randomUUID
             ? crypto.randomUUID()
             : Math.random().toString(36).substring(2, 15)
-          const folderId = currentCreating.parentId || ''
           const newSnippet: Snippet = {
             id: newId,
             title: cleanTitle,
@@ -438,7 +492,9 @@ export function useExplorerOperations({
           }
           if (saveNote) await saveNote(newSnippet)
           if (folderId) setExpandedFolders((prev) => new Set(prev).add(folderId))
-          handleSelect(newSnippet)
+          if (currentCreating.openOnCreate !== false) {
+            handleSelect(newSnippet)
+          }
         }
       } catch (err) {
         console.error('Failed to create item:', err)
@@ -449,7 +505,7 @@ export function useExplorerOperations({
         }, 150)
       }
     },
-    [creating, creatingValue, folderOrder, updateSetting, loadWorkspace, saveNote, handleSelect, setSidebarFocus, setExpandedFolders]
+    [creating, creatingValue, snippets, visibleFolders, folderOrder, updateSetting, loadWorkspace, saveNote, handleSelect, setSidebarFocus, setExpandedFolders]
   )
 
   const submitRename = useCallback(

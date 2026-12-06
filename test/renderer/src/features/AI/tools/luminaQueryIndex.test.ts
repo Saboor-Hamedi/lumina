@@ -216,7 +216,7 @@ Body text.`
 
   describe('Leaked XML Tool Parsing & Execution (DSML / Pseudo-Tags)', () => {
     it('thoroughly cleans raw leaked XML and dangling tag artifacts', async () => {
-      const { cleanRawToolLeaks } = await import('../../../../../../src/renderer/src/features/AI/services/aiStreamRunner')
+      const { cleanRawToolLeaks } = await import('../../../../../../src/renderer/src/features/AI/services/streaming/toolCallInterceptor')
       const leaked = `I'll run a structured index query across your workspace to give you a full picture of shape.\n\nluminaQueryIndex"> <query></query> <sortBy>modified</sortBy> limit>100</limit> </luminaQueryIndex>`
       const cleaned = cleanRawToolLeaks(leaked)
       expect(cleaned).not.toContain('luminaQueryIndex')
@@ -227,7 +227,7 @@ Body text.`
     })
 
     it('intercepts, executes, and cleans leaked luminaQueryIndex pseudo-XML', async () => {
-      const { parseAndExecuteDSML } = await import('../../../../../../src/renderer/src/features/AI/services/aiStreamRunner')
+      const { parseAndExecuteDSML } = await import('../../../../../../src/renderer/src/features/AI/services/streaming/toolCallInterceptor')
       const leaked = `I will inspect your workspace notes.\n\nluminaQueryIndex"> <query>physics</query> <sortBy>modified</sortBy> limit>100</limit> </luminaQueryIndex>`
       const sdkTools = {
         luminaQueryIndex: luminaQueryIndexTool

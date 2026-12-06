@@ -319,6 +319,63 @@ fn parse_yaml_line(line: &str, fm: &mut ParsedFrontmatter) -> bool {
     false
 }
 
+fn is_likely_yaml_block(block: &str) -> bool {
+    let mut has_kv = false;
+    for raw_line in block.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") || trimmed.starts_with('>') {
+            return false;
+        }
+        // Allow indented YAML list items or multiline continuations after a valid key
+        if (raw_line.starts_with(' ') || raw_line.starts_with('\t')) && has_kv {
+            continue;
+        }
+        if let Some((k, _)) = trimmed.split_once(':') {
+            let k_trimmed = k.trim().trim_matches('"').trim_matches('\'').trim();
+            if !k_trimmed.is_empty()
+                && k_trimmed.len() <= 64
+                && k_trimmed
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.' || c == ' ')
+            {
+                has_kv = true;
+                continue;
+            }
+        }
+        return false;
+    }
+    has_kv
+}
+
+fn is_likely_toml_block(block: &str) -> bool {
+    let mut has_kv = false;
+    for raw_line in block.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            continue;
+        }
+        if let Some((k, _)) = trimmed.split_once('=') {
+            let k_trimmed = k.trim();
+            if !k_trimmed.is_empty()
+                && k_trimmed
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.')
+            {
+                has_kv = true;
+                continue;
+            }
+        }
+        return false;
+    }
+    has_kv
+}
+
 /// Robust frontmatter extractor:
 /// 1. Strips UTF-8 BOM
 /// 2. Handles standard `---...---` blocks (including CRLF, whitespace, repeated blocks)
@@ -368,8 +425,18 @@ pub fn extract_and_strip_frontmatter(raw: &str) -> (ParsedFrontmatter, &str) {
 
         if let Some((block_end, next_content_start)) = closing_found {
             let _ = delim;
-            has_yaml_frontmatter = true;
             let fm_block = &inner_and_rest[..block_end];
+            // Guard: a markdown horizontal rule (`---`) followed later by another `---`
+            // must NEVER be mistaken for a YAML/TOML frontmatter block.
+            let valid_block = if is_toml {
+                is_likely_toml_block(fm_block)
+            } else {
+                is_likely_yaml_block(fm_block)
+            };
+            if !valid_block {
+                break;
+            }
+            has_yaml_frontmatter = true;
             if is_toml {
                 parse_toml_block(fm_block, &mut fm);
             } else {

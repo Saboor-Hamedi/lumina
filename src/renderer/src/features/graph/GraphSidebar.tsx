@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 import {
   RefreshCw,
   Layers,
@@ -18,6 +19,7 @@ import './css/GraphSidebar.css'
 import '../../assets/toggle-theme.css'
 import Toggle from '../../components/toggle'
 import PerformancePanel from './PerformancePanel'
+import type { GraphColorMode, GraphLayoutMode } from './utils/graphAnalytics'
 
 export interface GraphSidebarProps {
   isOpen?: boolean
@@ -32,6 +34,18 @@ export interface GraphSidebarProps {
   onExportPNG?: () => void
   onExportSVG?: () => void
   onResetLayout?: () => void
+  layoutMode?: GraphLayoutMode
+  onChangeLayoutMode?: (mode: GraphLayoutMode) => void
+  colorMode?: GraphColorMode
+  onChangeColorMode?: (mode: GraphColorMode) => void
+  showClusters?: boolean
+  onToggleClusters?: (show: boolean) => void
+  enablePulses?: boolean
+  onTogglePulses?: (enable: boolean) => void
+  isTimeTravelOpen?: boolean
+  onToggleTimeTravel?: (open: boolean) => void
+  spotlightFilter?: 'all' | 'hubs' | 'orphans'
+  onChangeSpotlightFilter?: (filter: 'all' | 'hubs' | 'orphans') => void
 }
 
 const GraphSidebar: React.FC<GraphSidebarProps> = ({
@@ -46,7 +60,19 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   onToggle3D,
   onExportPNG,
   onExportSVG,
-  onResetLayout
+  onResetLayout,
+  layoutMode = 'force',
+  onChangeLayoutMode,
+  colorMode = 'default',
+  onChangeColorMode,
+  showClusters = false,
+  onToggleClusters,
+  enablePulses = true,
+  onTogglePulses,
+  isTimeTravelOpen = false,
+  onToggleTimeTravel,
+  spotlightFilter = 'all',
+  onChangeSpotlightFilter
 }) => {
   const toggleHandler = onToggleExpand || onClose
   const { settings, updateSetting } = useSettingsStore()
@@ -277,8 +303,114 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 }}
               />
             </div>
+            {onToggleClusters && !is3DMode && (
+              <div className="nexus-toggle-row">
+                <span>Cluster Islands</span>
+                <Toggle
+                  checked={showClusters}
+                  onChange={(e: any) => onToggleClusters(e.target.checked)}
+                />
+              </div>
+            )}
+            {onTogglePulses && (
+              <div className="nexus-toggle-row">
+                <span>Energy Pulses</span>
+                <Toggle
+                  checked={enablePulses}
+                  onChange={(e: any) => onTogglePulses(e.target.checked)}
+                />
+              </div>
+            )}
+            {onToggleTimeTravel && !is3DMode && (
+              <div className="nexus-toggle-row">
+                <span>Timelapse</span>
+                <Toggle
+                  checked={isTimeTravelOpen}
+                  onChange={(e: any) => onToggleTimeTravel(e.target.checked)}
+                />
+              </div>
+            )}
           </div>
         </div>
+
+        {/* Layout & Color Modes Card */}
+        {(onChangeLayoutMode || onChangeColorMode) && (
+          <div className="nexus-card-section">
+            <div className="nexus-section-title">View &amp; Intelligence</div>
+            {onChangeLayoutMode && (
+              <div className="nexus-mode-group">
+                <span className="nexus-mode-label">Layout</span>
+                <div className="nexus-chip-grid">
+                  {(
+                    [
+                      ['force', 'Galaxy'],
+                      ['cluster', 'Islands'],
+                      ['radial', 'Radial'],
+                      ['timeline', 'Timeline']
+                    ] as Array<[GraphLayoutMode, string]>
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`nexus-mode-chip ${layoutMode === id ? 'active' : ''}`}
+                      onClick={() => onChangeLayoutMode(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {onChangeSpotlightFilter && (
+              <div className="nexus-mode-group">
+                <span className="nexus-mode-label">Spotlight</span>
+                <div className="nexus-chip-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  {(
+                    [
+                      ['all', 'All'],
+                      ['hubs', 'Hubs'],
+                      ['orphans', 'Orphans']
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`nexus-mode-chip ${spotlightFilter === id ? 'active' : ''}`}
+                      onClick={() => onChangeSpotlightFilter(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {onChangeColorMode && (
+              <div className="nexus-mode-group">
+                <span className="nexus-mode-label">Color By</span>
+                <div className="nexus-chip-grid">
+                  {(
+                    [
+                      ['default', 'Default'],
+                      ['cluster', 'Cluster'],
+                      ['folder', 'Folder'],
+                      ['recency', 'Recency'],
+                      ['centrality', 'Hubs']
+                    ] as Array<[GraphColorMode, string]>
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`nexus-mode-chip ${colorMode === id ? 'active' : ''}`}
+                      onClick={() => onChangeColorMode(id)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Display & Physics Forces Card */}
         <div className="nexus-card-section">
@@ -305,12 +437,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>Node Size</span>
                 <span className="nexus-slider-value">{(settings.graphNodeSize || 1.5).toFixed(1)}×</span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.5"
-                max="2.0"
-                step="0.1"
+              <LuminaSlider
+                min={0.5}
+                max={2.0}
+                step={0.1}
                 value={settings.graphNodeSize || 1.5}
                 onChange={(e) => fastUpdate('graphNodeSize', parseFloat(e.target.value))}
                 onMouseUp={(e: any) => updateSetting('graphNodeSize', parseFloat(e.target.value))}
@@ -322,12 +452,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>Center Force</span>
                 <span className="nexus-slider-value">{(settings.graphCenterForce ?? 0.05).toFixed(2)}</span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.0"
-                max="1.0"
-                step="0.01"
+              <LuminaSlider
+                min={0.0}
+                max={1.0}
+                step={0.01}
                 value={settings.graphCenterForce ?? 0.05}
                 onChange={(e) => fastUpdate('graphCenterForce', parseFloat(e.target.value))}
                 onMouseUp={(e: any) => updateSetting('graphCenterForce', parseFloat(e.target.value))}
@@ -339,12 +467,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>Repel Force</span>
                 <span className="nexus-slider-value">{(settings.graphRepelForce ?? 0.3).toFixed(2)}</span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.0"
-                max="1.0"
-                step="0.01"
+              <LuminaSlider
+                min={0.0}
+                max={1.0}
+                step={0.01}
                 value={settings.graphRepelForce ?? 0.3}
                 onChange={(e) => fastUpdate('graphRepelForce', parseFloat(e.target.value))}
                 onMouseUp={(e: any) => updateSetting('graphRepelForce', parseFloat(e.target.value))}
@@ -356,12 +482,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>Link Force</span>
                 <span className="nexus-slider-value">{(settings.graphLinkForce ?? 0.05).toFixed(2)}</span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.0"
-                max="1.0"
-                step="0.01"
+              <LuminaSlider
+                min={0.0}
+                max={1.0}
+                step={0.01}
                 value={settings.graphLinkForce ?? 0.05}
                 onChange={(e) => fastUpdate('graphLinkForce', parseFloat(e.target.value))}
                 onMouseUp={(e: any) => updateSetting('graphLinkForce', parseFloat(e.target.value))}
@@ -375,12 +499,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                   {Math.round((settings.graphLinkHighlightOpacity ?? 0.6) * 100)}%
                 </span>
               </div>
-              <input
-                type="range"
-                className="graph-slider"
-                min="0.1"
-                max="1.0"
-                step="0.05"
+              <LuminaSlider
+                min={0.1}
+                max={1.0}
+                step={0.05}
                 value={settings.graphLinkHighlightOpacity ?? 0.6}
                 onChange={(e) => fastUpdate('graphLinkHighlightOpacity', parseFloat(e.target.value))}
                 onMouseUp={(e: any) =>

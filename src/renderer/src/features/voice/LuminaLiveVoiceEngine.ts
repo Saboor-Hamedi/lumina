@@ -20,8 +20,11 @@ import {
   stopDeepSeekSpeech,
   type DeepSeekVoiceId
 } from './hooks/deepseekVoice'
+import { streamOpenRouterSpeechPcm } from './hooks/openrouterVoice'
 import { voiceService } from './hooks/Services'
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { extractMemoryCapture, luminaMemory } from '../../core/ai/memory/luminaMemory'
+import { useAIStore } from '../AI/tools/lumina'
 import { AIProviderFactory, resolveProviderConfig } from '../AI/providers'
 import type { ChatMessageParam } from '../AI/providers/BaseProvider'
 import type { LuminaLiveTranscriptEntry } from './LuminaGeminiLiveEngine'
@@ -34,12 +37,17 @@ import { buildLuminaLiveWorkspaceContextAsync } from './LuminaLiveWorkspaceConte
 import {
   getLuminaLiveWorkspaceTools,
   getLuminaLiveToolStatusLabel,
+  publishLiveToolResultToChat,
   LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT
 } from './LuminaLiveWorkspaceTools'
 import {
   cleanRawToolLeaks,
   parseAndExecuteDSML
 } from '../AI/services/streaming/toolCallInterceptor'
+import {
+  luminaQuietListen,
+  QUIET_LISTEN_LANGUAGE_RULE
+} from './LuminaQuietListenMode'
 
 export type LuminaLivePhase = 'idle' | 'listening' | 'transcribing' | 'thinking' | 'speaking'
 
@@ -87,16 +95,34 @@ const MAX_UTTERANCE_MS = 15_000
 const POST_SPEECH_ECHO_GUARD_MS = 160
 const DEEPSEEK_PCM_SAMPLE_RATE = 24000
 
+// Common Whisper/ASR silence hallucinations (often stray Chinese subtitle phrases on quiet mic noise)
+const STT_HALLUCINATION_RE =
+  /^(?:谢谢观看|感谢观看|感谢收看|请不吝点赞|订阅|字幕由|中文字幕|谢谢大家|拜拜|thank you for watching|thanks for watching|subtitles by|amara\.org|\.{2,}|[。\s,，!?！？]+)$/i
+
+function isLikelySttHallucination(text: string): boolean {
+  const trimmed = text.trim()
+  if (!trimmed) return true
+  if (STT_HALLUCINATION_RE.test(trimmed)) return true
+  // Filter stray short CJK-only bursts (<= 6 chars) when browser locale is non-Chinese
+  const lang = typeof navigator !== 'undefined' ? (navigator.language || '').toLowerCase() : 'en'
+  if (!lang.startsWith('zh') && /^[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef\s]{1,8}$/.test(trimmed)) {
+    return true
+  }
+  return false
+}
+
 const LIVE_VOICE_SYSTEM_PROMPT =
-  'You are Lumina, a calm, sharp, real-time voice assistant built directly into the Lumina workspace and notes app. ' +
-  'You have live visibility into the user\'s workspace, folders, currently open note or PDF (including unsaved edits), open tabs, and relevant notes provided below. ' +
-  'Use that workspace context directly whenever the user asks about their notes, PDFs, current file, or workspace—never claim you cannot see them. ' +
+  'You are Lumina, a calm, sharp, deeply intelligent real-time voice assistant built directly into the Lumina workspace and notes app. ' +
+  QUIET_LISTEN_LANGUAGE_RULE +
+  ' ' +
+  'You have live visibility into the user\'s permanent memory (name, role, preferences, learned facts), workspace folders, currently open note or PDF (including unsaved edits), open tabs, and relevant notes provided below. ' +
+  'Ground your answers directly in that memory and workspace context—never claim you cannot see their notes, PDFs, memory, or workspace. ' +
   LUMINA_LIVE_WORKSPACE_CAPABILITIES_PROMPT +
   ' ' +
-  'Always reply strictly in the same language the user spoke (pure English when spoken to in English — never output Chinese characters, full-width punctuation, or raw XML/tool tags like <searchPdf> or </searchPdf>). ' +
+  'Never output raw XML/tool tags like <searchPdf> or </searchPdf>. ' +
   'Spell out page and section numbers naturally in words (e.g. "page four", "section two"). ' +
-  'Respond naturally in 1–3 concise spoken sentences unless the user asks for a deeper explanation. ' +
-  'Avoid markdown tables, bullet lists, code fences, or filler preambles so your answer sounds immediate and conversational.'
+  'Be direct, insightful, and conversational in 1–3 concise spoken sentences unless the user asks for depth. ' +
+  'Avoid markdown tables, bullet lists, code fences, or filler preambles so your answer sounds immediate and natural.'
 
 function pickBestSystemVoice(): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null
@@ -206,10 +232,25 @@ export class LuminaLiveVoiceEngine {
     return normalizeApiKey(useSettingsStore.getState().settings?.deepSeekKey)
   }
 
+  private getOpenRouterKey(): string {
+    return normalizeApiKey(useSettingsStore.getState().settings?.openrouterKey)
+  }
+
+  private isOpenRouterActive(): boolean {
+    return useSettingsStore.getState().settings?.activeProvider === 'openrouter'
+  }
+
+  private hasNeuralTtsKey(): boolean {
+    if (this.isOpenRouterActive()) {
+      return Boolean(this.getOpenRouterKey() || this.getDeepSeekKey())
+    }
+    return Boolean(this.getDeepSeekKey())
+  }
+
   setVoiceId(voiceId: LuminaLiveVoiceId): void {
-    // Only allow DeepSeek cloud voices when a DeepSeek key is configured
+    // Allow cloud neural voices when DeepSeek or OpenRouter (when active) has a key configured
     const effective: LuminaLiveVoiceId =
-      voiceId !== 'fast' && !this.getDeepSeekKey() ? 'fast' : voiceId
+      voiceId !== 'fast' && !this.hasNeuralTtsKey() ? 'fast' : voiceId
     try {
       localStorage.setItem(VOICE_STORAGE_KEY, effective)
     } catch {
@@ -232,11 +273,29 @@ export class LuminaLiveVoiceEngine {
     const settings = useSettingsStore.getState().settings || {}
     const resolved = resolveProviderConfig(settings)
     if (resolved.providerType !== 'ollama' && !normalizeApiKey(resolved.apiKey)) {
+      const noAiMessage =
+        'No AI provider is available. Add an API key in Settings → AI Assistant to start Live Voice.'
+      this.emit({
+        isActive: true,
+        isMuted: true,
+        phase: 'idle',
+        audioLevel: 0,
+        speechDetected: false,
+        error: null,
+        statusDetail: 'No AI available',
+        transcript: [
+          {
+            id: `no-ai-${Date.now()}`,
+            role: 'assistant',
+            text: noAiMessage
+          }
+        ]
+      })
       window.dispatchEvent(
         new CustomEvent('show-toast', {
           detail: {
-            message: 'Add your API key in Settings > AI Assistant to use Live Voice',
-            type: 'error'
+            message: noAiMessage,
+            type: 'warning'
           }
         })
       )
@@ -256,9 +315,9 @@ export class LuminaLiveVoiceEngine {
       }
     }
 
-    // Always prefer real DeepSeek neural voices (Stella / Tide) when a DeepSeek key is configured
-    const hasDsKey = Boolean(this.getDeepSeekKey())
-    const effectiveVoice: LuminaLiveVoiceId = hasDsKey
+    // Prefer real cloud neural voices (OpenRouter TTS when OpenRouter is active, DeepSeek TTS otherwise)
+    const hasNeuralVoice = this.hasNeuralTtsKey()
+    const effectiveVoice: LuminaLiveVoiceId = hasNeuralVoice
       ? this.state.voiceId === 'tide'
         ? 'tide'
         : 'stella'
@@ -391,6 +450,31 @@ export class LuminaLiveVoiceEngine {
     const assistantEntryId = crypto.randomUUID()
     this.upsertTranscriptEntry(userEntryId, 'user', cleanPrompt)
 
+    // Quiet / Silent-Listening Mode check (isolated controller)
+    const quietResult = await luminaQuietListen.handleUtterance(cleanPrompt)
+    if (!this.state.isActive || epoch !== this.turnEpoch) return
+    if (quietResult.handledSilently) {
+      this.audioQueue = []
+      stopDeepSeekSpeech()
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel()
+        } catch {
+          // ignore
+        }
+      }
+      this.emit({
+        phase: 'listening',
+        audioLevel: 0,
+        speechDetected: false,
+        error: null,
+        statusDetail: quietResult.statusLabel || 'Quietly listening'
+      })
+      this.scheduleResumeListening(epoch, 80)
+      return
+    }
+    const effectivePrompt = quietResult.resumePrompt || cleanPrompt
+
     this.spokenCursor = 0
     this.streamFinished = false
     this.audioQueue = []
@@ -412,28 +496,47 @@ export class LuminaLiveVoiceEngine {
       })
 
       this.abortController = new AbortController()
-      const workspaceContext = await buildLuminaLiveWorkspaceContextAsync(cleanPrompt)
-      const systemContent = workspaceContext
-        ? `${LIVE_VOICE_SYSTEM_PROMPT}\n\n${workspaceContext}`
-        : LIVE_VOICE_SYSTEM_PROMPT
+      // Load permanent memory & workspace context in parallel and auto-capture memorable facts
+      const memoryCapture = extractMemoryCapture(effectivePrompt)
+      const [workspaceContext] = await Promise.all([
+        buildLuminaLiveWorkspaceContextAsync(effectivePrompt),
+        luminaMemory.getMemory().catch(() => null),
+        memoryCapture
+          ? luminaMemory
+              .saveFact({
+                fact: memoryCapture.fact,
+                category: memoryCapture.category,
+                key: memoryCapture.key
+              })
+              .catch(() => null)
+          : Promise.resolve(null)
+      ])
+      const memoryBlock = luminaMemory.getPromptBlock()
+      const systemSections = [LIVE_VOICE_SYSTEM_PROMPT]
+      if (memoryBlock) systemSections.push(memoryBlock)
+      if (workspaceContext) systemSections.push(workspaceContext)
+      const systemContent = systemSections.join('\n\n')
       const messages: ChatMessageParam[] = [
         { role: 'system', content: systemContent },
         ...this.history,
-        { role: 'user', content: cleanPrompt }
+        { role: 'user', content: effectivePrompt }
       ]
 
-      const needsWorkspaceTools = !PURE_GREETING_RE.test(cleanPrompt)
+      const needsWorkspaceTools = !PURE_GREETING_RE.test(effectivePrompt)
       const liveTools = needsWorkspaceTools ? getLuminaLiveWorkspaceTools() : undefined
       const executedSummaries: string[] = []
       let fullReply = ''
       for await (const delta of provider.chatStream(messages, {
         model: resolved.activeModel || undefined,
-        temperature: 0.7,
-        max_tokens: needsWorkspaceTools ? 2048 : 256,
+        temperature: 0.45,
+        max_tokens: needsWorkspaceTools ? 2048 : 320,
         signal: this.abortController.signal,
         tools: liveTools,
         onToolActivity: (toolName: string, args: Record<string, any>, result: any) => {
           if (!this.state.isActive || epoch !== this.turnEpoch) return
+          if (result) {
+            publishLiveToolResultToChat(toolName, args || {}, result)
+          }
           if (!result) {
             this.emit({
               phase: 'thinking',
@@ -515,6 +618,26 @@ export class LuminaLiveVoiceEngine {
     this.emit({
       transcript: list.length > MAX_TRANSCRIPT_ENTRIES ? list.slice(-MAX_TRANSCRIPT_ENTRIES) : list
     })
+
+    // Mirror live turns directly into Lumina Chat so replies, badges, and search results appear in-chat
+    try {
+      const ai = useAIStore.getState()
+      const current = [...(ai.chatMessages || [])]
+      const msgIdx = current.findIndex((m: any) => m.id === id)
+      if (msgIdx !== -1) {
+        current[msgIdx] = { ...current[msgIdx], content: clean }
+      } else {
+        current.push({
+          id,
+          role,
+          content: clean,
+          timestamp: Date.now()
+        })
+      }
+      useAIStore.setState({ chatMessages: current })
+    } catch {
+      // ignore store sync errors
+    }
   }
 
   private feedAssistantStream(rawContent: string, isFinal: boolean, epoch: number): void {
@@ -533,8 +656,8 @@ export class LuminaLiveVoiceEngine {
 
       if (chunks.length > 0) {
         const mode = this.state.voiceId
-        const dsKey = this.getDeepSeekKey()
-        const effectiveMode: LuminaLiveVoiceId = mode !== 'fast' && dsKey ? mode : 'fast'
+        const effectiveMode: LuminaLiveVoiceId =
+          mode !== 'fast' && this.hasNeuralTtsKey() ? mode : 'fast'
 
         for (const chunk of chunks) {
           this.audioQueue.push({ epoch, text: chunk, mode: effectiveMode })
@@ -816,7 +939,7 @@ export class LuminaLiveVoiceEngine {
       if (!this.state.isActive || epoch !== this.turnEpoch) return
 
       const cleanPrompt = transcript.trim()
-      if (!cleanPrompt) {
+      if (!cleanPrompt || isLikelySttHallucination(cleanPrompt)) {
         await this.beginListening(epoch)
         return
       }
@@ -852,6 +975,20 @@ export class LuminaLiveVoiceEngine {
           this.emit({ phase: 'speaking', statusDetail: 'Speaking' })
           await this.speakWithSystemVoice(item.text, epoch)
           continue
+        }
+
+        if (this.isOpenRouterActive()) {
+          const orKey = this.getOpenRouterKey()
+          if (orKey) {
+            try {
+              await this.streamAndPlayOpenRouterPcm(item.text, orKey, item.mode, epoch)
+              continue
+            } catch (err) {
+              if (!this.state.isActive || epoch !== this.turnEpoch) return
+              if (err instanceof Error && err.name === 'AbortError') return
+              console.warn('[LuminaLiveVoice] OpenRouter PCM TTS failed, falling back:', err)
+            }
+          }
         }
 
         const dsKey = this.getDeepSeekKey()
@@ -897,6 +1034,67 @@ export class LuminaLiveVoiceEngine {
       await this.playbackCtx.resume().catch(() => {})
     }
     return this.playbackCtx
+  }
+
+  /**
+   * Streams raw 24kHz PCM from OpenRouter's native TTS endpoint (`/api/v1/audio/speech`)
+   * and schedules each chunk gaplessly on Web Audio with real RMS lip-sync.
+   */
+  private async streamAndPlayOpenRouterPcm(
+    text: string,
+    apiKey: string,
+    voiceId: DeepSeekVoiceId,
+    epoch: number
+  ): Promise<void> {
+    const ctx = await this.ensurePlaybackContext()
+    if (!ctx || !this.state.isActive || epoch !== this.turnEpoch) return
+
+    let smoothLevel = 0.3
+    let lastEmitAt = 0
+
+    await streamOpenRouterSpeechPcm(
+      text,
+      apiKey,
+      voiceId,
+      (floats) => {
+        if (!this.state.isActive || epoch !== this.turnEpoch || !this.playbackCtx) return
+        if (floats.length === 0) return
+
+        let sumSq = 0
+        const step = Math.max(1, Math.floor(floats.length / 128))
+        let count = 0
+        for (let i = 0; i < floats.length; i += step) {
+          sumSq += floats[i] * floats[i]
+          count += 1
+        }
+        const target = Math.min(1, Math.sqrt(sumSq / Math.max(1, count)) * 3.8)
+        smoothLevel = smoothLevel * 0.5 + target * 0.5
+
+        const nowMs = performance.now()
+        if (this.state.phase !== 'speaking' || nowMs - lastEmitAt >= 60) {
+          lastEmitAt = nowMs
+          this.emit({ phase: 'speaking', statusDetail: 'Speaking', audioLevel: smoothLevel })
+        }
+
+        const buffer = this.playbackCtx.createBuffer(1, floats.length, DEEPSEEK_PCM_SAMPLE_RATE)
+        buffer.copyToChannel(floats, 0)
+
+        const source = this.playbackCtx.createBufferSource()
+        source.buffer = buffer
+        source.connect(this.playbackCtx.destination)
+
+        const now = this.playbackCtx.currentTime
+        const startAt = Math.max(now + 0.015, this.nextPcmPlayTime)
+        this.nextPcmPlayTime = startAt + buffer.duration
+
+        this.activePcmSources.add(source)
+        source.onended = () => {
+          this.activePcmSources.delete(source)
+        }
+        source.start(startAt)
+      },
+      this.abortController?.signal
+    )
   }
 
   /**

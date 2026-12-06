@@ -302,42 +302,57 @@
   margin-top: 2px;
 }
 
-/* Compact Single-Row Local File Badge (<lumina-file>) */
+/* Compact Single-Row Local File Badge (<lumina-file>) — Standard Lumina Badge UI */
 .lumina-local-file-list {
   display: flex;
   flex-direction: column;
   gap: 5px;
   margin: 6px 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  container-type: inline-size;
 }
 
 .lumina-local-file-row {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 38px;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 34px;
   padding: 5px 8px;
-  border-radius: 7px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-subtle);
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: var(--bg-card, rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
   cursor: pointer;
   transition: border-color 0.12s ease, background 0.12s ease;
   font-family: var(--font-editor, 'Inter', sans-serif);
 }
 
+[data-theme='light'] .lumina-local-file-row,
+[data-theme='porcelain'] .lumina-local-file-row {
+  background: var(--bg-card, #eae6dd);
+  border-color: var(--border-card, #e0dcd4);
+}
+
 .lumina-local-file-row:hover {
-  border-color: color-mix(in srgb, var(--text-accent) 42%, var(--border-subtle));
-  background: var(--bg-hover, color-mix(in srgb, var(--text-primary) 4%, var(--bg-panel)));
+  border-color: color-mix(in srgb, var(--text-accent) 36%, var(--border-subtle));
+  background: var(--bg-hover, rgba(255, 255, 255, 0.04));
 }
 
 .lumina-local-file-ext {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 34px;
-  height: 20px;
+  min-width: 30px;
+  height: 19px;
   padding: 0 5px;
   border-radius: 4px;
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.03em;
   flex-shrink: 0;
@@ -437,4 +452,27 @@
   font-size: 11px;
   color: #ef4444;
   padding: 2px 4px;
+}
+
+/* Keep file names spacious and readable on narrow Lumina sidebars */
+@container (max-width: 340px) {
+  .lumina-local-file-row {
+    gap: 6px;
+    padding: 5px 6px;
+  }
+
+  .lumina-local-file-ext {
+    min-width: 26px;
+    padding: 0 4px;
+    font-size: 8.5px;
+  }
+
+  .lumina-local-file-name {
+    font-size: 11.5px;
+  }
+
+  .lumina-local-file-btn {
+    width: 21px;
+    height: 21px;
+  }
 }

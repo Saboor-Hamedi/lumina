@@ -1,4 +1,13 @@
-import { useState, useEffect, useRef, useCallback, useMemo, RefObject, CSSProperties, MouseEvent } from 'react'
+import { useState, useLayoutEffect, useRef, useCallback, useMemo, RefObject, CSSProperties, MouseEvent } from 'react'
+
+export interface InlineAnchorRect {
+  top: number
+  bottom: number
+  left: number
+  right: number
+  width: number
+  height: number
+}
 
 export interface ModalPosition {
   top: string | number
@@ -9,6 +18,8 @@ export interface ModalPosition {
 export interface UseInlineDragAndPositionProps {
   editorView: any
   isOpen: boolean
+  cursorPosition?: number | null
+  anchorRect?: InlineAnchorRect | null
 }
 
 export interface UseInlineDragAndPositionReturn {
@@ -19,66 +30,104 @@ export interface UseInlineDragAndPositionReturn {
   modalStyle: CSSProperties
 }
 
+function placeBelowRect(
+  rect: { top: number; bottom: number; left: number; right?: number },
+  alignRightEdge = false
+): ModalPosition {
+  const modalWidth = Math.min(440, Math.max(260, window.innerWidth - 24))
+  const estimatedHeight = 96
+  const margin = 12
+
+  let top = rect.bottom + 8
+  if (top + estimatedHeight > window.innerHeight - margin) {
+    top = Math.max(margin, rect.top - estimatedHeight - 8)
+  }
+  top = Math.max(margin, Math.min(window.innerHeight - estimatedHeight - margin, top))
+
+  let left =
+    alignRightEdge && typeof rect.right === 'number' ? rect.right - modalWidth : rect.left
+  if (left + modalWidth > window.innerWidth - margin) {
+    left = window.innerWidth - modalWidth - margin
+  }
+  if (left < margin) left = margin
+
+  return {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+    transform: 'none'
+  }
+}
+
 /**
  * Custom hook for silky-smooth dragging and viewport-aware positioning of InlineLumina modal.
- * Automatically aligns modal next to active editor selection or defaults to upper center.
+ * - Button trigger (`anchorRect`): opens directly underneath the clicked button.
+ * - Keyboard trigger (`Ctrl+K` / slash): opens directly underneath the active editor cursor.
  */
 export const useInlineDragAndPosition = ({
   editorView,
-  isOpen
+  isOpen,
+  cursorPosition,
+  anchorRect
 }: UseInlineDragAndPositionProps): UseInlineDragAndPositionReturn => {
   const modalRef = useRef<HTMLDivElement | null>(null)
   const [isDragging, setIsDragging] = useState<boolean>(false)
 
   const getInitialPosition = useCallback((): ModalPosition => {
-    const modalWidth = 440
-    const defaultLeft = Math.round((window.innerWidth - modalWidth) / 2)
-    const defaultTop = 120
+    // 1. Opened via clicking an icon/button -> open directly under that button
+    if (anchorRect && (anchorRect.width > 0 || anchorRect.height > 0)) {
+      const preferRightAlign = anchorRect.left > window.innerWidth * 0.55
+      return placeBelowRect(anchorRect, preferRightAlign)
+    }
 
-    if (editorView?.hasFocus) {
+    // 2. Opened via Ctrl+K / editor shortcut -> open directly under the editor cursor
+    //    (do NOT require editorView.hasFocus, which can already be false when a toolbar/menu triggered it)
+    if (editorView?.state?.selection?.main) {
       try {
-        const selection = editorView.state.selection.main
-        const pos = selection.head || selection.from
-        const coords = editorView.coordsAtPos(pos)
-        if (coords && coords.top >= 40 && coords.top <= window.innerHeight - 100) {
-          let top = coords.bottom + 10
-          let left = coords.left
-
-          if (left + modalWidth > window.innerWidth - 20) {
-            left = window.innerWidth - modalWidth - 20
-          }
-          if (left < 20) left = 20
-
-          if (top + 50 > window.innerHeight - 20) {
-            top = Math.max(20, coords.top - 60)
-          }
-
-          return {
-            top: `${Math.round(top)}px`,
-            left: `${Math.round(left)}px`,
-            transform: 'none'
-          }
+        const docLen = editorView.state.doc?.length ?? 0
+        const sel = editorView.state.selection.main
+        const rawPos = typeof cursorPosition === 'number' ? cursorPosition : sel.head ?? sel.from
+        const safePos = Math.max(0, Math.min(rawPos, docLen))
+        const coords = editorView.coordsAtPos(safePos)
+        if (coords && Number.isFinite(coords.bottom) && Number.isFinite(coords.left)) {
+          return placeBelowRect(coords, false)
         }
       } catch {
-        // Fallback to upper center
+        // Fall through to DOM selection / center fallback
       }
     }
 
+    // 3. Fallback to native DOM selection rect if available
+    if (typeof window !== 'undefined' && window.getSelection) {
+      try {
+        const domSel = window.getSelection()
+        if (domSel && domSel.rangeCount > 0) {
+          const domRect = domSel.getRangeAt(0).getBoundingClientRect()
+          if (domRect && (domRect.top > 0 || domRect.left > 0)) {
+            return placeBelowRect(domRect, false)
+          }
+        }
+      } catch {
+        // Fall through
+      }
+    }
+
+    // 4. Last-resort upper-center fallback
+    const modalWidth = Math.min(440, Math.max(260, window.innerWidth - 24))
     return {
-      top: `${defaultTop}px`,
-      left: `${Math.max(20, defaultLeft)}px`,
+      top: '120px',
+      left: `${Math.max(12, Math.round((window.innerWidth - modalWidth) / 2))}px`,
       transform: 'none'
     }
-  }, [editorView])
+  }, [editorView, cursorPosition, anchorRect])
 
   const [modalPosition, setModalPosition] = useState<ModalPosition>(getInitialPosition)
 
-  // Reset position when opened
-  useEffect(() => {
+  // Recompute synchronously before paint whenever opened or anchor changes (zero top-jump flash)
+  useLayoutEffect(() => {
     if (isOpen && !isDragging) {
       setModalPosition(getInitialPosition())
     }
-  }, [isOpen, getInitialPosition])
+  }, [isOpen, isDragging, getInitialPosition])
 
   // Drag handler
   const handleDragStart = useCallback((e: MouseEvent<HTMLDivElement>) => {

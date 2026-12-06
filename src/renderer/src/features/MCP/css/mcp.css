@@ -1,0 +1,262 @@
+/* Lumina MCP Settings Styles — aligned with Lumina's native Settings UI */
+
+.mcp-server-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mcp-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-dim);
+  color: var(--text-muted);
+}
+
+.mcp-connect-btn {
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 9px !important;
+  font-size: 11px !important;
+  gap: 4px !important;
+  border-radius: 6px !important;
+}
+
+.mcp-connect-btn.connected {
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.mcp-connect-btn.connected:hover {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.mcp-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid var(--border-dim);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.mcp-icon-btn:hover {
+  color: var(--text-main);
+  border-color: var(--border-strong);
+}
+
+.mcp-tools-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.mcp-tools-toggle:hover {
+  color: var(--text-main);
+}
+
+/* AI Apps Rows */
+.mcp-host-row {
+  gap: 10px;
+}
+
+.mcp-host-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mcp-app-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-shell);
+  color: var(--text-main);
+}
+
+.mcp-app-claude {
+  color: #d97757;
+  background: rgba(217, 119, 87, 0.12);
+  border-color: rgba(217, 119, 87, 0.28);
+}
+
+.mcp-app-antigravity {
+  color: #4f8cff;
+  background: rgba(79, 140, 255, 0.12);
+  border-color: rgba(79, 140, 255, 0.28);
+}
+
+.mcp-app-codex {
+  color: #10a37f;
+  background: rgba(16, 163, 127, 0.12);
+  border-color: rgba(16, 163, 127, 0.28);
+}
+
+.mcp-host-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mcp-help-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.mcp-help-btn:hover {
+  color: var(--text-main);
+  background: var(--bg-shell);
+  border-color: var(--border-dim);
+}
+
+/* Rich Info Tooltip for AI Apps */
+.mcp-info-tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.4;
+  padding: 2px 1px;
+}
+
+.mcp-info-tooltip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-main);
+}
+
+.mcp-info-tooltip-status {
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-dim);
+  color: var(--text-muted);
+}
+
+.mcp-info-tooltip-status.is-connected {
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.1);
+}
+
+.mcp-info-tooltip-status.is-detected {
+  color: var(--text-accent, #4f8cff);
+  border-color: color-mix(in srgb, var(--text-accent, #4f8cff) 32%, transparent);
+  background: color-mix(in srgb, var(--text-accent, #4f8cff) 10%, transparent);
+}
+
+.mcp-info-tooltip-desc {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-main);
+  opacity: 0.9;
+}
+
+.mcp-info-tooltip-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.mcp-info-tooltip-path {
+  display: block;
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--bg-shell);
+  border: 1px solid var(--border-dim);
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.mcp-info-tooltip-tip {
+  margin: 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.mcp-snippet-card {
+  margin-top: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.mcp-snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-dim);
+}
+
+.mcp-snippet-code {
+  margin: 0;
+  padding: 10px 12px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-main);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.mcp-spin {
+  animation: mcp-rotate 1s linear infinite;
+}
+
+@keyframes mcp-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

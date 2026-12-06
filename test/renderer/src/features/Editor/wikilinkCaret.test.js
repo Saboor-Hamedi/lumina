@@ -126,4 +126,26 @@ describe('wikilinkCaretFix', () => {
     expect(result).toBe(true)
     expect(dispatch).toHaveBeenCalled()
   })
+
+  it('does not hijack mousedown in empty trailing space far from a wikilink on the same line', () => {
+    const docText = '  - [[nested-nav]]'
+    const linkEl = {
+      className: 'cm-atomic-wiki-link',
+      classList: { contains: () => false },
+      getBoundingClientRect: () => ({ left: 20, right: 120, width: 100, top: 10, bottom: 28 }),
+      closest: () => null
+    }
+    const lineEl = {
+      querySelectorAll: () => [linkEl]
+    }
+    const target = {
+      closest: (sel) => (sel === '.cm-line' ? lineEl : null)
+    }
+    const e = { target, clientX: 250, clientY: 18, button: 0, detail: 1, preventDefault: vi.fn(), stopPropagation: vi.fn() }
+    const { view, dispatch } = makeView(docText, 4)
+    const result = handler(e, view)
+
+    expect(result).toBe(false)
+    expect(dispatch).not.toHaveBeenCalled()
+  })
 })

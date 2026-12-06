@@ -172,6 +172,11 @@ export function useLayoutEvents({
     }
     window.addEventListener('open-ai-settings', handleOpenAISettings)
 
+    const handleCloseSettings = () => {
+      setShowSettings(false)
+    }
+    window.addEventListener('close-settings-modal', handleCloseSettings)
+
     const handleOpenGuide = () => {
       setShowGuideModal(true)
     }
@@ -193,6 +198,7 @@ export function useLayoutEvents({
     return () => {
       unsub && unsub()
       window.removeEventListener('open-details-modal', handleOpenDetailsModal)
+      window.removeEventListener('close-settings-modal', handleCloseSettings)
       window.removeEventListener('open-ai-settings', handleOpenAISettings)
       window.removeEventListener('open-guide', handleOpenGuide)
       window.removeEventListener('toggle-inspector', handleToggleInspector)

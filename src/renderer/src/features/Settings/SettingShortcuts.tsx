@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X, Pencil, Check, RotateCcw, Lock } from 'lucide-react'
 import { useShortcutManager, formatDisplayCombo } from './hook/useShortcutManager'
 import { useSettingsStore } from '../../core/store/SettingStore'
@@ -41,9 +41,26 @@ export const SettingShortcuts: React.FC = () => {
   } = useShortcutManager()
 
   const [activeCategory, setActiveCategory] = useState<string>('All')
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
   const customShortcuts = useSettingsStore((s) => s.settings.shortcuts) || {}
   const updateSetting = useSettingsStore((s) => s.updateSetting)
   const hasAnyCustom = Object.keys(customShortcuts).length > 0
+
+  useEffect(() => {
+    const focusSearch = () => {
+      const input = searchInputRef.current
+      if (!input) return
+      input.focus()
+      input.select()
+    }
+
+    const rafId = requestAnimationFrame(focusSearch)
+    window.addEventListener('focus-shortcuts-search', focusSearch)
+    return () => {
+      cancelAnimationFrame(rafId)
+      window.removeEventListener('focus-shortcuts-search', focusSearch)
+    }
+  }, [])
 
   const categories = ['All', 'General', 'File', 'Navigation', 'Editor', 'Formatting']
 
@@ -103,6 +120,7 @@ export const SettingShortcuts: React.FC = () => {
         <div className="shortcuts-search-wrap">
           <Search size={13} className="shortcuts-search-icon" />
           <input
+            ref={searchInputRef}
             type="text"
             className="shortcuts-search-input"
             placeholder="Find a shortcut by name or key combination..."

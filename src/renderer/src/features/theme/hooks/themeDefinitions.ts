@@ -253,9 +253,15 @@ export const applyTheme = (
 
   const runSideEffects = () => {
     localStorage.setItem('lumina_active_theme_colors', JSON.stringify(computedColors))
-    const bgWindow = computedColors['--bg-activitybar'] || computedColors['--bg-app'] || theme.colors['--bg-app']
+    // Match the primary workspace surface (--bg-editor / --bg-app) so WebView2's 1-frame
+    // resize/maximize paint buffer blends seamlessly instead of flashing a darker outer layer.
+    const bgWindow =
+      computedColors['--bg-editor'] ||
+      computedColors['--bg-app'] ||
+      theme.colors['--bg-app'] ||
+      computedColors['--bg-activitybar']
     const isTransparentLiveWindow = document.documentElement.classList.contains('lumina-live-window-mode')
-    if (!isTransparentLiveWindow && bgWindow && /^#[0-9a-f]{6}$/i.test(bgWindow)) {
+    if (!isTransparentLiveWindow && bgWindow) {
       ;(window as any).api?.setWindowBackgroundColor?.(bgWindow)
     }
     if (typeof window !== 'undefined') {

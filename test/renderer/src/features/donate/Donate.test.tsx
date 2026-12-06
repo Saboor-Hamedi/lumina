@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import {
   DonateButton,
   DonateModal,
@@ -128,15 +128,21 @@ describe('Donate feature', () => {
       fireEvent.click(screen.getByTestId('donate-copy-paypal'))
 
       expect(writeText).toHaveBeenCalledWith('https://paypal.me/saboor10/25USD')
-      expect(await screen.findByTestId('donate-copied-status')).toHaveTextContent(/PayPal \(\$25\)/)
+      await waitFor(() => {
+        expect(screen.getByTestId('donate-copied-status')).toHaveTextContent(/PayPal \(\$25\)/)
+      })
 
       fireEvent.click(screen.getByTestId('donate-copy-bmc'))
       expect(writeText).toHaveBeenCalledWith('https://buymeacoffee.com/saboorhamedi')
-      expect(await screen.findByTestId('donate-copied-status')).toHaveTextContent(/Buy Me a Coffee/)
+      await waitFor(() => {
+        expect(screen.getByTestId('donate-copied-status')).toHaveTextContent(/Buy Me a Coffee/)
+      })
 
       fireEvent.click(screen.getByTestId('donate-copy-saweria'))
       expect(writeText).toHaveBeenCalledWith('https://saweria.co/saboorhamedi')
-      expect(await screen.findByTestId('donate-copied-status')).toHaveTextContent(/Saweria \(QRIS\)/)
+      await waitFor(() => {
+        expect(screen.getByTestId('donate-copied-status')).toHaveTextContent(/Saweria \(QRIS\)/)
+      })
     })
 
     it('renders the QR code prominently at the top and switches between PayPal, Buy Me a Coffee, and Saweria', () => {

@@ -17,8 +17,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const LIVE_VOICE_WINDOW_LABEL: &str = "live-voice";
-const LIVE_VOICE_WIDTH: f64 = 340.0;
-const LIVE_VOICE_HEIGHT: f64 = 450.0;
+const LIVE_VOICE_WIDTH: f64 = 316.0;
+const LIVE_VOICE_HEIGHT: f64 = 460.0;
 const TOGGLE_DEBOUNCE_MS: u64 = 380;
 
 static IS_TOGGLING: AtomicBool = AtomicBool::new(false);
@@ -202,13 +202,13 @@ fn show_or_create_live_voice_window(
     .shadow(false)
     .focused(true);
 
-    // Position near the top-right of the primary monitor so it floats cleanly out of the way
+    // Position compactly near top-center so it never opens off on the far right
     if let Ok(Some(monitor)) = app.primary_monitor() {
         let size = monitor.size();
         let scale = monitor.scale_factor();
         let logical_w = (size.width as f64) / scale.max(1.0);
-        let x = (logical_w - LIVE_VOICE_WIDTH - 24.0).max(24.0);
-        builder = builder.position(x, 56.0);
+        let x = ((logical_w - LIVE_VOICE_WIDTH) / 2.0).max(24.0);
+        builder = builder.position(x, 60.0);
     }
 
     let win = builder
@@ -244,6 +244,22 @@ pub async fn hide_live_voice_window(app: AppHandle) -> Result<(), String> {
         let _ = win.hide();
     }
     Ok(())
+}
+
+/// Global Spacebar handler from the main Lumina window:
+/// - If Live Voice is currently visible, interrupts speech without closing the window.
+/// - If Live Voice is closed/hidden, opens it cleanly.
+#[tauri::command]
+pub async fn handle_live_voice_space(app: AppHandle) -> Result<bool, String> {
+    if let Some(win) = app.get_webview_window(LIVE_VOICE_WINDOW_LABEL) {
+        if win.is_visible().unwrap_or(false) {
+            let _ = win.emit("live-voice-space-action", ());
+            return Ok(true);
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || show_or_create_live_voice_window(&app, false))
+        .await
+        .map_err(|e| format!("Live Voice space action failed: {e}"))?
 }
 
 /// Temporarily unregisters OS global hotkeys while the user records a new shortcut in Settings.

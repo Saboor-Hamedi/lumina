@@ -1,0 +1,1271 @@
+/* ============================================================================
+ * Lumina Studio Screen Recorder HUD, Setup Popover & Keystroke Overlay
+ * ============================================================================ */
+
+.lumina-recorder-dock {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  z-index: 9500;
+  max-height: calc(100vh - 56px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.lumina-recorder-dock.is-dragging {
+  user-select: none;
+}
+
+.lumina-recorder-draggable {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.lumina-recorder-dock.is-dragging .lumina-recorder-draggable {
+  cursor: grabbing;
+}
+
+.lumina-recorder-grip {
+  color: var(--text-muted);
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.lumina-recorder-panel,
+.lumina-recorder-live-bar,
+.lumina-recorder-preview {
+  pointer-events: auto;
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--bg-panel) 96%, transparent);
+  border: 1px solid var(--border-dim);
+  border-radius: 13px;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.34),
+    0 2px 8px rgba(0, 0, 0, 0.2);
+  color: var(--text-main);
+  animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-recorder-panel {
+  width: 288px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lumina-recorder-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lumina-recorder-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lumina-recorder-badge {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+  color: var(--text-accent);
+}
+
+.lumina-recorder-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.lumina-recorder-icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.lumina-recorder-icon-btn.is-accent {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
+}
+
+.lumina-recorder-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.lumina-recorder-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-dim);
+  background: color-mix(in srgb, var(--bg-app) 55%, transparent);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.lumina-recorder-chip:hover {
+  border-color: color-mix(in srgb, var(--text-accent) 55%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-recorder-chip.is-active {
+  border-color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 14%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-recorder-quality-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.lumina-recorder-quality-pills {
+  display: inline-flex;
+  gap: 4px;
+  background: color-mix(in srgb, var(--bg-app) 70%, transparent);
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--border-dim);
+}
+
+.lumina-recorder-quality-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.lumina-recorder-quality-btn.is-active {
+  background: var(--text-accent);
+  color: #ffffff;
+}
+
+.lumina-recorder-start-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 32px;
+  border-radius: 9px;
+  border: none;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.lumina-recorder-start-btn:hover {
+  filter: brightness(1.08);
+}
+
+.lumina-recorder-start-btn:active {
+  transform: scale(0.99);
+}
+
+.lumina-recorder-error {
+  font-size: 11.5px;
+  color: #ef4444;
+  background: color-mix(in srgb, #ef4444 12%, transparent);
+  border: 1px solid color-mix(in srgb, #ef4444 32%, transparent);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+/* Live Recording Bar */
+.lumina-recorder-live-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 999px;
+}
+
+.lumina-recorder-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #ef4444;
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+  animation: recorderPulse 1.5s infinite;
+}
+
+.lumina-recorder-dot.is-paused {
+  background: #f59e0b;
+  animation: none;
+}
+
+.lumina-recorder-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  font-weight: 600;
+  min-width: 44px;
+}
+
+.lumina-recorder-meter {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.lumina-recorder-meter-bar {
+  width: 3px;
+  border-radius: 2px;
+  background: var(--text-accent);
+  transition: height 80ms ease;
+}
+
+.lumina-recorder-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-dim);
+}
+
+.lumina-recorder-stop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: none;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lumina-recorder-stop-btn:hover {
+  filter: brightness(1.08);
+}
+
+/* Preview Card */
+.lumina-recorder-preview {
+  width: 380px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lumina-recorder-video {
+  width: 100%;
+  max-height: 200px;
+  border-radius: 9px;
+  background: #000000;
+  outline: none;
+}
+
+.lumina-recorder-preview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.lumina-recorder-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lumina-recorder-save-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: var(--text-accent);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lumina-recorder-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.lumina-recorder-secondary-btn:hover {
+  background: var(--bg-hover);
+}
+
+/* Countdown Overlay — fully transparent, zero backdrop blur */
+.lumina-recorder-countdown {
+  position: fixed;
+  inset: 0;
+  z-index: 9600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.lumina-recorder-countdown-num {
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-panel) 72%, transparent);
+  border: 2px solid var(--text-accent);
+  color: var(--text-main);
+  font-size: 44px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+.lumina-recorder-countdown-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--bg-panel) 78%, transparent);
+  border: 1px solid var(--border-dim);
+  border-radius: 999px;
+  padding: 4px 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+.lumina-recorder-recovery-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-accent) 36%, transparent);
+}
+
+.lumina-recorder-recovery-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-accent);
+}
+
+.lumina-recorder-recovery-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lumina-recorder-recovery-info strong {
+  font-size: 11.5px;
+  color: var(--text-main);
+}
+
+.lumina-recorder-recovery-info span {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lumina-recorder-recovery-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.lumina-recorder-disk-placeholder {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-app) 68%, transparent);
+  border: 1px solid var(--border-dim);
+  color: var(--text-accent);
+}
+
+.lumina-recorder-disk-placeholder strong {
+  display: block;
+  font-size: 12px;
+  color: var(--text-main);
+  margin-bottom: 3px;
+}
+
+.lumina-recorder-disk-placeholder p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.lumina-recorder-confirm-card {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  padding: 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-panel) 96%, transparent);
+  border: 1px solid var(--border-dim);
+  box-shadow:
+    0 20px 56px rgba(0, 0, 0, 0.48),
+    0 4px 16px rgba(0, 0, 0, 0.24);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lumina-recorder-confirm-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.lumina-recorder-progress-pct {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-accent);
+}
+
+.lumina-recorder-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-main) 12%, transparent);
+  overflow: hidden;
+}
+
+.lumina-recorder-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--text-accent);
+  transition: width 160ms ease-out;
+}
+
+.lumina-recorder-save-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Live Keystroke Overlay (shown during recording when enabled) */
+.lumina-keystroke-overlay {
+  position: fixed;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9400;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: rgba(15, 17, 23, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  pointer-events: none;
+  animation: recorderSlideUp 120ms ease-out;
+}
+
+/* ActivityBar live recording indicator */
+.activity-bar-btn.is-recording {
+  color: #ef4444 !important;
+  position: relative;
+}
+
+.activity-bar-recording-dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #ef4444;
+  animation: recorderPulse 1.5s infinite;
+}
+
+@keyframes recorderPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes recorderSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================================
+ * Lumina Shorts Studio Modal (Titlebar-Safe, Zero Blur, Smart Minimal Chrome)
+ * ============================================================================ */
+
+.lumina-shorts-backdrop {
+  position: fixed;
+  top: 36px; /* Docks strictly below the 36px TitleBar so window controls & shadow never collide */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  padding: 12px 16px;
+}
+
+.lumina-shorts-modal {
+  width: 560px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 56px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--bg-panel);
+  border: 1px solid color-mix(in srgb, var(--border-dim) 88%, var(--text-main) 7%);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+  color: var(--text-main);
+  overflow: hidden;
+  animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-shorts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-dim);
+  flex-shrink: 0;
+}
+
+.lumina-shorts-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lumina-shorts-body {
+  display: grid;
+  grid-template-columns: 204px 1fr;
+  gap: 16px;
+  padding: 14px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.lumina-shorts-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.lumina-shorts-phone-frame {
+  position: relative;
+  width: 196px;
+  max-height: calc(100vh - 130px);
+  aspect-ratio: 9 / 16;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border-dim);
+  background: #08090e;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+}
+
+.lumina-shorts-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.lumina-shorts-canvas.is-pannable {
+  cursor: grab;
+}
+
+.lumina-shorts-canvas.is-pannable:active {
+  cursor: grabbing;
+}
+
+.lumina-shorts-play-fab {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 14, 20, 0.72);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.lumina-shorts-play-fab:hover {
+  transform: scale(1.06);
+  background: rgba(12, 14, 20, 0.9);
+}
+
+.lumina-shorts-zoom-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(12, 14, 20, 0.72);
+  color: #ffffff;
+}
+
+.lumina-shorts-zoom-btn {
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.lumina-shorts-zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.lumina-shorts-zoom-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.lumina-shorts-zoom-val {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: center;
+}
+
+.lumina-shorts-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lumina-shorts-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lumina-shorts-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.lumina-shorts-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.lumina-shorts-micro-hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  opacity: 0.85;
+}
+
+.lumina-shorts-preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-app) 70%, transparent);
+  border: 1px solid var(--border-dim);
+}
+
+.lumina-shorts-preset-pill {
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.lumina-shorts-preset-pill:hover {
+  color: var(--text-main);
+}
+
+.lumina-shorts-preset-pill.is-active {
+  background: var(--text-accent);
+  color: #ffffff;
+}
+
+.lumina-shorts-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lumina-shorts-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+
+.lumina-shorts-swatch:hover {
+  transform: scale(1.1);
+}
+
+.lumina-shorts-swatch.is-active {
+  border-color: var(--text-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 28%, transparent);
+}
+
+.lumina-shorts-title-slot {
+  display: flex;
+  align-items: center;
+}
+
+.lumina-shorts-add-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px dashed var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.lumina-shorts-add-title-btn:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--text-accent) 50%, transparent);
+  background: color-mix(in srgb, var(--bg-hover) 65%, transparent);
+}
+
+.lumina-shorts-title-field {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px 0 9px;
+  height: 29px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--text-accent) 55%, var(--border-dim));
+  background: color-mix(in srgb, var(--bg-app) 55%, transparent);
+}
+
+.lumina-shorts-title-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 12px;
+  outline: none;
+}
+
+.lumina-shorts-title-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.lumina-shorts-title-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.lumina-shorts-trim-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lumina-shorts-snap-btn {
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.lumina-shorts-snap-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.lumina-shorts-dur-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.lumina-shorts-dur-pill.is-ok {
+  background: color-mix(in srgb, #10b981 16%, transparent);
+  color: #34d399;
+}
+
+.lumina-shorts-dur-pill.is-warn {
+  background: color-mix(in srgb, #f59e0b 16%, transparent);
+  color: #fbbf24;
+}
+
+.lumina-shorts-trim-track {
+  position: relative;
+  height: 24px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-app) 78%, transparent);
+  border: 1px solid var(--border-dim);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.lumina-shorts-trim-range {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text-accent) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-accent) 65%, transparent);
+  pointer-events: none;
+}
+
+.lumina-shorts-trim-playhead {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 2px;
+  background: #ffffff;
+  border-radius: 1px;
+  transform: translateX(-1px);
+  pointer-events: none;
+}
+
+.lumina-shorts-trim-handle {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--text-accent);
+  transform: translate(-50%, -50%);
+  cursor: ew-resize;
+  padding: 0;
+}
+
+.lumina-shorts-audio-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-app) 58%, var(--bg-panel));
+  border: 1px solid var(--border-dim);
+}
+
+.lumina-shorts-audio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.lumina-shorts-audio-pill:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--text-accent) 45%, transparent);
+}
+
+.lumina-shorts-audio-pill.is-active {
+  border-color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-shorts-audio-vol {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lumina-shorts-audio-vol input[type='range'] {
+  width: 62px;
+  accent-color: var(--text-accent);
+  cursor: pointer;
+}
+
+.lumina-shorts-footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-dim);
+}
+
+.lumina-shorts-export-btn {
+  width: 100%;
+  height: 35px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--text-accent) 70%, #ffffff 18%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--text-accent) 92%, #ffffff 8%),
+    var(--text-accent)
+  );
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 14px color-mix(in srgb, var(--text-accent) 26%, transparent);
+  transition: filter 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+
+.lumina-shorts-export-btn:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 6px 18px color-mix(in srgb, var(--text-accent) 34%, transparent);
+}
+
+.lumina-shorts-export-btn:active {
+  transform: scale(0.99);
+}
+
+.lumina-shorts-export-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.lumina-shorts-export-spec {
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.86;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 560px) {
+  .lumina-shorts-body {
+    grid-template-columns: 1fr;
+  }
+  .lumina-shorts-phone-frame {
+    width: 150px;
+  }
+}
+
+@media (max-height: 500px) {
+  .lumina-shorts-phone-frame {
+    width: auto;
+    height: calc(100vh - 132px);
+  }
+}
+
+/* ============================================================================
+ * Custom Recording Review Modal (In-Modal Player + Audio Enhancement Strip)
+ * ============================================================================ */
+
+.lumina-review-modal {
+  width: 640px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 56px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: var(--bg-panel);
+  border: 1px solid color-mix(in srgb, var(--border-dim) 88%, var(--text-main) 7%);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+  color: var(--text-main);
+  overflow: hidden;
+  animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-review-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.lumina-review-player {
+  display: flex;
+  flex-direction: column;
+  margin: -14px -14px 0 -14px;
+  border-radius: 0;
+  overflow: hidden;
+  border: none;
+  border-bottom: 1px solid var(--border-dim);
+  background: #07080d;
+}
+
+.lumina-review-video {
+  width: 100%;
+  height: auto;
+  max-height: min(420px, calc(100vh - 220px));
+  min-height: 150px;
+  object-fit: contain;
+  background: #07080d;
+  cursor: pointer;
+  display: block;
+}
+
+.lumina-review-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: color-mix(in srgb, var(--bg-panel) 94%, #000000);
+  border-top: 1px solid var(--border-dim);
+}
+
+.lumina-review-time {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  min-width: 34px;
+}
+
+.lumina-review-scrubber {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  accent-color: var(--text-accent);
+  cursor: pointer;
+}
+
+.lumina-review-speed-btn {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.lumina-review-speed-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.lumina-review-audio-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-app) 62%, transparent);
+  border: 1px solid var(--border-dim);
+}
+
+.lumina-review-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.lumina-review-pill:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--text-accent) 50%, transparent);
+}
+
+.lumina-review-pill.is-active {
+  border-color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 16%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-review-volume {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lumina-review-volume input[type='range'] {
+  width: 86px;
+  accent-color: var(--text-accent);
+  cursor: pointer;
+}
+
+.lumina-review-vol-pct {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  min-width: 34px;
+  text-align: right;
+}
+
+.lumina-review-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-dim);
+}
+
+.lumina-review-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

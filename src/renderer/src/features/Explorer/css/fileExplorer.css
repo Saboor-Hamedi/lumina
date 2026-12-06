@@ -111,7 +111,9 @@
 
 /* Body */
 .start-menu-body {
+  position: relative;
   flex: 1;
+  width: 100%;
   overflow-y: hidden; /* Let Virtuoso handle scroll */
   overflow-x: hidden !important;
   padding: 0;
@@ -131,7 +133,8 @@
 }
 
 .explorer-embedded-container .start-menu-body {
-  padding: 0 0.5px 0 0;
+  padding: 0;
+  width: 100%;
   overflow-x: hidden !important;
   box-sizing: border-box;
 }
@@ -993,14 +996,121 @@
   color: var(--text-main);
 }
 
-.folder-tree-main.folder-over {
-  background: color-mix(in srgb, var(--text-accent, #40bafa) 10%, transparent) !important;
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--text-accent, #40bafa) 50%, transparent),
-    0 0 8px color-mix(in srgb, var(--text-accent, #40bafa) 12%, transparent) !important;
-  border-radius: 4px !important;
+/* Soft, lightweight whole-folder inner shadow covering the target folder header + visible children during drag */
+.folder-drop-scope {
   position: relative;
-  transition: all 0.12s ease-out;
+}
+
+.folder-drop-scope::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--scope-left, 6px);
+  right: 6px;
+  background: color-mix(in srgb, var(--text-accent, #40bafa) 6%, transparent);
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--text-accent, #40bafa) 18%, transparent),
+    inset -1px 0 0 color-mix(in srgb, var(--text-accent, #40bafa) 18%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--text-accent, #40bafa) 5%, transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Lightweight placeholder covering the dragged folder + all its nested visible children while moving */
+.folder-drag-source {
+  position: relative;
+}
+
+.folder-drag-source > .folder-tree-item,
+.folder-drag-source > .tree-item {
+  opacity: 0.48;
+}
+
+.folder-drag-source::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--drag-source-left, 6px);
+  right: 6px;
+  background: color-mix(in srgb, var(--text-muted, #94a3b8) 5%, transparent);
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--text-muted, #94a3b8) 22%, transparent),
+    inset -1px 0 0 color-mix(in srgb, var(--text-muted, #94a3b8) 22%, transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.folder-drag-source-head::after {
+  top: 1px;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--text-muted, #94a3b8) 22%, transparent),
+    inset -1px 0 0 color-mix(in srgb, var(--text-muted, #94a3b8) 22%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--text-muted, #94a3b8) 26%, transparent);
+}
+
+.folder-drag-source-tail::after {
+  bottom: 1px;
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--text-muted, #94a3b8) 22%, transparent),
+    inset -1px 0 0 color-mix(in srgb, var(--text-muted, #94a3b8) 22%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--text-muted, #94a3b8) 26%, transparent);
+}
+
+.folder-drag-source-head.folder-drag-source-tail::after {
+  top: 1px;
+  bottom: 1px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-muted, #94a3b8) 26%, transparent);
+}
+
+.folder-drag-source .folder-tree-main.active {
+  background: transparent !important;
+}
+
+.folder-drop-scope-head::before {
+  top: 1px;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--text-accent, #40bafa) 18%, transparent),
+    inset -1px 0 0 color-mix(in srgb, var(--text-accent, #40bafa) 18%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--text-accent, #40bafa) 22%, transparent),
+    inset 0 6px 10px -6px color-mix(in srgb, var(--text-accent, #40bafa) 14%, transparent);
+}
+
+.folder-drop-scope-tail::before {
+  bottom: 1px;
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+  box-shadow:
+    inset 1px 0 0 color-mix(in srgb, var(--text-accent, #40bafa) 18%, transparent),
+    inset -1px 0 0 color-mix(in srgb, var(--text-accent, #40bafa) 18%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--text-accent, #40bafa) 22%, transparent),
+    inset 0 -6px 10px -6px color-mix(in srgb, var(--text-accent, #40bafa) 14%, transparent);
+}
+
+.folder-drop-scope-head.folder-drop-scope-tail::before {
+  top: 1px;
+  bottom: 1px;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--text-accent, #40bafa) 22%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--text-accent, #40bafa) 9%, transparent);
+}
+
+.folder-tree-main.folder-over,
+.folder-drop-scope .folder-tree-main.active,
+.folder-drop-scope .folder-tree-main:hover,
+.folder-drop-scope .tree-item.active,
+.folder-drop-scope .tree-item:hover {
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .folder-chevron-btn {
@@ -1041,32 +1151,44 @@
   color: var(--text-accent, #40bafa) !important;
 }
 
+/* Lightweight top insertion hairline matching exact drop position above the hovered note */
 .tree-item.drop-over {
-  background: color-mix(in srgb, var(--text-accent, #40bafa) 8%, transparent) !important;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-accent, #40bafa) 50%, transparent) !important;
-  border-radius: 2px;
+  background: transparent !important;
+  border-top: none !important;
+  border-bottom: none !important;
   position: relative;
 }
 
 .tree-item.drop-over::after {
   content: '';
   position: absolute;
-  left: 2px;
-  right: 2px;
-  bottom: 0;
-  height: 1px;
-  background: var(--text-accent, #40bafa);
-  opacity: 0.8;
+  left: 8px;
+  right: 8px;
+  top: 0;
+  height: 1.5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-accent, #40bafa) 85%, transparent);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--text-accent, #40bafa) 30%, transparent);
   pointer-events: none;
   z-index: 10;
 }
 
 .start-menu-body.root-body-focused {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--text-accent, #40bafa) 40%, transparent),
-    inset 0 0 10px color-mix(in srgb, var(--text-accent, #40bafa) 6%, transparent) !important;
+  position: relative;
+  box-shadow: inset 0 0 10px color-mix(in srgb, var(--text-accent, #40bafa) 6%, transparent) !important;
   border-radius: 6px;
   transition: box-shadow 0.15s ease-out;
+}
+
+.start-menu-body.root-body-focused::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--text-accent, #40bafa) 45%, transparent);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 30;
+  box-sizing: border-box;
 }
 
 .recommended-list.root-body-focused {

@@ -9,6 +9,11 @@ import {
 } from '../../../../../src/renderer/src/features/AI/tools/createDemoWebsite'
 import { buildSiteSrcDoc } from '../../../../../src/renderer/src/features/AI/services/siteBundler'
 import { LuminaSiteBadge } from '../../../../../src/renderer/src/features/AI/components/LuminaSiteBadge'
+import { useBrowserStore } from '../../../../../src/renderer/src/features/browser/utils/browserStore'
+import {
+  useWorkspaceStore,
+  BROWSER_TAB_ID
+} from '../../../../../src/renderer/src/core/store/workspaceStore'
 
 describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
   let siteFiles: Array<{ name: string; text: string }>
@@ -19,6 +24,19 @@ describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    // Start from a clean Lumina Browser / workspace state (same reset as browser.test.ts)
+    useBrowserStore.setState({
+      tabs: [{ id: 'btab-home', url: '', title: 'New Tab', createdAt: 1 }],
+      activeTabId: 'btab-home',
+      searchEngine: 'google',
+      history: [],
+      savedAccounts: [],
+      hydrated: true
+    })
+    useWorkspaceStore.setState({
+      openTabs: [],
+      activeTabId: null
+    })
     siteFiles = [
       {
         name: 'index.html',
@@ -177,14 +195,21 @@ describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
       // No redundant second header/Expand bar inside the inline Canvas
       expect(screen.queryByText(/Click to open in Lumina Browser/i)).not.toBeInTheDocument()
 
-      // Clicking Run opens the existing Lumina Browser with exact URL
+      // Clicking Run opens the site in the isolated Lumina Browser side dock
+      // (openInLuminaBrowser -> openUrlInBrowserTab -> useBrowserStore.openDock),
+      // not the legacy modal native WebView (window.api.openInAppBrowser).
       fireEvent.click(screen.getByTestId('lumina-site-run-btn'))
       await waitFor(() => {
-        expect(openInAppBrowserMock).toHaveBeenCalledWith(
-          'http://127.0.0.1:4321/demo-site/index.html',
-          'Demo Site'
+        const browserState = useBrowserStore.getState()
+        const openedTab = browserState.tabs.find(
+          (t) => t.url === 'http://127.0.0.1:4321/demo-site/index.html'
         )
+        expect(openedTab).toBeDefined()
+        expect(openedTab?.title).toBe('Demo Site')
+        expect(browserState.activeTabId).toBe(openedTab?.id)
+        expect(browserState.isDockOpen).toBe(true)
       })
+      expect(openInAppBrowserMock).not.toHaveBeenCalled()
 
       // Code drawer still opens cleanly
       fireEvent.click(screen.getByTestId('lumina-site-code-btn'))

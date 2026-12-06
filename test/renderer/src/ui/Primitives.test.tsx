@@ -159,7 +159,7 @@ describe('UI Primitives & TitleBar Chrome', () => {
 
     const { container } = render(<TitleBar />)
     expect(container.querySelector('.app-logo')).toBeNull()
-    expect(screen.getByText('Ask anything or Search...')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Appearance and quick controls' })).toBeInTheDocument()
 
     const maxBtn = screen.getByRole('button', { name: 'Maximize' })
     fireEvent.click(maxBtn)

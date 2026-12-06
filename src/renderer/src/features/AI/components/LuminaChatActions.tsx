@@ -6,7 +6,7 @@ import {
   ThumbsDown,
   ChevronDown,
   ChevronRight,
-  FolderTree,
+  Layers,
   Folder,
   RotateCcw
 } from 'lucide-react'
@@ -33,7 +33,8 @@ export const ChatActions: React.FC<ChatActionsProps> = ({
   onRate
 }) => {
   const [copied, setCopied] = useState<boolean>(false)
-  const [isReviewExpanded, setIsReviewExpanded] = useState<boolean>(true)
+  const initialReviewCount = Array.isArray(msg.reviewChanges) ? msg.reviewChanges.length : 0
+  const [isReviewExpanded, setIsReviewExpanded] = useState<boolean>(initialReviewCount > 0 && initialReviewCount <= 5)
   const [revertedPaths, setRevertedPaths] = useState<Record<string, boolean>>({})
   const precedingUserTimestamp = useAIStore((state) => {
     const preceding = state.chatMessages[index - 1]
@@ -131,19 +132,27 @@ export const ChatActions: React.FC<ChatActionsProps> = ({
       : undefined
   const addedWords = reviewChanges.reduce((total, change) => total + (Number(change.addedWords) || 0), 0)
   const removedWords = reviewChanges.reduce((total, change) => total + (Number(change.removedWords) || 0), 0)
+  const formatCompactCount = (count: number) => {
+    if (count >= 1000) {
+      const k = count / 1000
+      return `${k >= 10 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}k`
+    }
+    return String(count)
+  }
+
   const formatDuration = (duration?: number) => {
     if (!Number.isFinite(duration) || duration! < 0) return ''
     if (duration! < 1000) return `${Math.round(duration!)}ms`
     if (duration! < 60_000) return `${(duration! / 1000).toFixed(duration! < 10_000 ? 1 : 0)}s`
     const minutes = Math.floor(duration! / 60_000)
     const seconds = Math.floor((duration! % 60_000) / 1000)
-    return `${minutes}m ${seconds}s`
+    return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`
   }
 
   const actionLabel: Record<string, string> = {
-    created: 'Created',
-    updated: 'Updated',
-    deleted: 'Deleted',
+    created: 'New',
+    updated: 'Edited',
+    deleted: 'Removed',
     renamed: 'Renamed',
     moved: 'Moved',
     folder: 'Folder'
@@ -198,48 +207,61 @@ export const ChatActions: React.FC<ChatActionsProps> = ({
   const fileCount =
     reviewTree.rootFiles.length +
     reviewTree.folderGroups.reduce((sum, g) => sum + g.files.length, 0)
-  const totalTopLevel = reviewTree.folderGroups.length + reviewTree.rootFiles.length
 
   const renderFileActionMeta = (change: WorkspaceReviewChange) => {
     const canUndo =
       change.previousContent !== undefined ||
       (change.action === 'created' && Boolean(change.noteId || change.title || change.path))
     const isReverted = Boolean(revertedPaths[change.path])
+    const diffTooltip = [
+      change.addedWords > 0 ? `+${change.addedWords} words` : '',
+      change.removedWords > 0 ? `−${change.removedWords} words` : ''
+    ]
+      .filter(Boolean)
+      .join(', ')
 
     return (
       <span className="lumina-folder-tree-line-meta">
-        <span className={`lumina-folder-tree-action-badge action-${change.action}`}>
-          {isReverted ? 'Reverted' : actionLabel[change.action] || 'Changed'}
-        </span>
         {(change.addedWords > 0 || change.removedWords > 0) && (
-          <span className="lumina-folder-tree-diff">
+          <span className="lumina-folder-tree-diff" title={diffTooltip}>
             {change.addedWords > 0 && (
-              <span className="lumina-folder-tree-diff-added">+{change.addedWords}w</span>
+              <span className="lumina-folder-tree-diff-added">+{formatCompactCount(change.addedWords)}</span>
             )}
             {change.removedWords > 0 && (
-              <span className="lumina-folder-tree-diff-removed">−{change.removedWords}w</span>
+              <span className="lumina-folder-tree-diff-removed">−{formatCompactCount(change.removedWords)}</span>
             )}
           </span>
         )}
+        <span className={`lumina-folder-tree-action-badge action-${isReverted ? 'reverted' : change.action}`}>
+          {isReverted ? 'Undone' : actionLabel[change.action] || 'Edited'}
+        </span>
         {canUndo && (
           <button
             type="button"
             className="lumina-folder-tree-undo-btn"
             onClick={(e) => handleUndoChange(e, change)}
             disabled={isReverted}
+            aria-label={isReverted ? 'Change reverted' : `Undo ${change.title || change.path}`}
             title={
               isReverted
                 ? 'Change reverted'
-                : `Undo ${actionLabel[change.action]?.toLowerCase() || 'change'}`
+                : `Undo ${(actionLabel[change.action] || 'change').toLowerCase()}`
             }
           >
             <RotateCcw size={10} />
-            <span>{isReverted ? 'Undone' : 'Undo'}</span>
+            <span className="lumina-folder-tree-undo-label">{isReverted ? 'Undone' : 'Undo'}</span>
           </button>
         )}
       </span>
     )
   }
+
+  const diffSummaryTooltip = [
+    addedWords > 0 ? `${addedWords.toLocaleString()} words added` : '',
+    removedWords > 0 ? `${removedWords.toLocaleString()} words removed` : ''
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <div className="chat-response-actions">
@@ -249,120 +271,128 @@ export const ChatActions: React.FC<ChatActionsProps> = ({
             isReviewExpanded ? 'is-expanded' : 'is-collapsed'
           }`}
         >
-          <div
+          <button
+            type="button"
             className="lumina-folder-tree-header"
             onClick={() => setIsReviewExpanded((prev) => !prev)}
+            aria-expanded={isReviewExpanded}
           >
             <div className="lumina-folder-tree-title-group">
-              <FolderTree size={12} className="lumina-folder-tree-icon" />
-              <span className="lumina-folder-tree-main-title">Workspace Changes</span>
+              <Layers size={12} className="lumina-folder-tree-icon" />
+              <span className="lumina-folder-tree-main-title">Changes</span>
               <span className="lumina-folder-tree-stats">
-                {folderCount > 0 && `${folderCount} ${folderCount === 1 ? 'folder' : 'folders'}`}
-                {folderCount > 0 && fileCount > 0 && ' · '}
-                {fileCount > 0 && `${fileCount} ${fileCount === 1 ? 'file' : 'files'}`}
-                {addedWords > 0 && (
-                  <span className="lumina-folder-tree-diff-added" style={{ marginLeft: 6 }}>
-                    +{addedWords}w
+                {folderCount > 0 && (
+                  <span className="lumina-folder-tree-stat-folders">
+                    {folderCount} {folderCount === 1 ? 'folder' : 'folders'}
+                    {fileCount > 0 && <span className="lumina-folder-tree-sep">·</span>}
                   </span>
                 )}
-                {removedWords > 0 && (
-                  <span className="lumina-folder-tree-diff-removed" style={{ marginLeft: 4 }}>
-                    −{removedWords}w
+                {fileCount > 0 && (
+                  <span className="lumina-folder-tree-stat-files">
+                    {fileCount} {fileCount === 1 ? 'file' : 'files'}
                   </span>
                 )}
-                {hasDuration && ` · ${formatDuration(responseDuration)}`}
               </span>
             </div>
 
             <div className="lumina-folder-tree-controls">
-              <span className="lumina-folder-tree-chevron">
+              {(addedWords > 0 || removedWords > 0) && (
+                <span className="lumina-folder-tree-header-diff" title={diffSummaryTooltip}>
+                  {addedWords > 0 && (
+                    <span className="lumina-folder-tree-diff-added">+{formatCompactCount(addedWords)}</span>
+                  )}
+                  {removedWords > 0 && (
+                    <span className="lumina-folder-tree-diff-removed">−{formatCompactCount(removedWords)}</span>
+                  )}
+                </span>
+              )}
+              {hasDuration && (
+                <span className="lumina-folder-tree-duration">{formatDuration(responseDuration)}</span>
+              )}
+              <span className="lumina-folder-tree-chevron" aria-hidden="true">
                 {isReviewExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
               </span>
             </div>
-          </div>
+          </button>
 
           {isReviewExpanded && (
             <div className="lumina-folder-tree-body seamless-scrollbar">
-              {reviewTree.folderGroups.map((group, gIdx) => {
-                const isLastTop = gIdx === totalTopLevel - 1
-                const folderBranch = isLastTop ? '└── ' : '├── '
-                const childIndentGuide = isLastTop ? '    ' : '│   '
-
-                return (
-                  <React.Fragment key={`rev-folder-${group.folderPath}-${gIdx}`}>
-                    <div className="lumina-folder-tree-line is-interactive">
-                      <span className="lumina-folder-tree-line-left">
-                        <span className="lumina-folder-tree-branch">{folderBranch}</span>
-                        <span className="lumina-folder-tree-node-item">
-                          <Folder size={11} className="lumina-folder-tree-folder-icon" />
-                          <span className="lumina-folder-tree-label is-folder">
-                            {group.folderPath}/
-                          </span>
+              {reviewTree.folderGroups.map((group, gIdx) => (
+                <div
+                  key={`rev-folder-${group.folderPath}-${gIdx}`}
+                  className="lumina-folder-tree-group"
+                >
+                  <div className="lumina-folder-tree-line is-folder-row">
+                    <span className="lumina-folder-tree-line-left">
+                      <span className="lumina-folder-tree-node-item is-folder-item">
+                        <Folder size={11} className="lumina-folder-tree-folder-icon" />
+                        <span className="lumina-folder-tree-label is-folder" title={group.folderPath}>
+                          {group.folderPath}
                         </span>
                       </span>
-                      {group.folderChange && (
-                        <span className="lumina-folder-tree-line-meta">
-                          <span className="lumina-folder-tree-action-badge action-created">
-                            Folder
-                          </span>
-                        </span>
+                    </span>
+                    <span className="lumina-folder-tree-line-meta">
+                      {group.files.length > 0 && (
+                        <span className="lumina-folder-tree-folder-count">{group.files.length}</span>
                       )}
-                    </div>
+                      {group.folderChange && group.files.length === 0 && (
+                        <span className="lumina-folder-tree-action-badge action-created">New</span>
+                      )}
+                    </span>
+                  </div>
 
-                    {group.files.map((change, fIdx) => {
-                      const isLastChild = fIdx === group.files.length - 1
-                      const childBranch = `${childIndentGuide}${isLastChild ? '└── ' : '├── '}`
-                      const canOpen = change.action !== 'deleted'
-                      const fileLabel =
-                        change.title || change.path.split('/').pop() || change.path
+                  {group.files.length > 0 && (
+                    <div className="lumina-folder-tree-children">
+                      {group.files.map((change, fIdx) => {
+                        const canOpen = change.action !== 'deleted'
+                        const fileLabel =
+                          change.title || change.path.split('/').pop() || change.path
 
-                      return (
-                        <div
-                          key={`rev-file-${change.path}-${fIdx}`}
-                          className="lumina-folder-tree-line is-interactive"
-                          onClick={() => canOpen && handleOpenChange(change)}
-                          style={canOpen ? { cursor: 'pointer' } : undefined}
-                        >
-                          <span className="lumina-folder-tree-line-left">
-                            <span className="lumina-folder-tree-branch">{childBranch}</span>
-                            <span className="lumina-folder-tree-node-item">
-                              <span className="lumina-folder-tree-file-icon-wrap">
-                                {getEntityIconForTarget(change.path, 11)}
-                              </span>
-                              <span
-                                className={`lumina-folder-tree-label is-file ${
-                                  canOpen ? 'is-clickable' : ''
-                                }`}
-                                title={canOpen ? `Open ${change.path}` : change.path}
-                              >
-                                {fileLabel}
+                        return (
+                          <div
+                            key={`rev-file-${change.path}-${fIdx}`}
+                            className={`lumina-folder-tree-line is-interactive is-child-row${
+                              canOpen ? ' is-clickable-row' : ''
+                            }`}
+                            onClick={() => canOpen && handleOpenChange(change)}
+                          >
+                            <span className="lumina-folder-tree-line-left">
+                              <span className="lumina-folder-tree-node-item">
+                                <span className="lumina-folder-tree-file-icon-wrap">
+                                  {getEntityIconForTarget(change.path, 11)}
+                                </span>
+                                <span
+                                  className={`lumina-folder-tree-label is-file ${
+                                    canOpen ? 'is-clickable' : ''
+                                  }`}
+                                  title={canOpen ? `Open ${change.path}` : change.path}
+                                >
+                                  {fileLabel}
+                                </span>
                               </span>
                             </span>
-                          </span>
-                          {renderFileActionMeta(change)}
-                        </div>
-                      )
-                    })}
-                  </React.Fragment>
-                )
-              })}
+                            {renderFileActionMeta(change)}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
 
               {reviewTree.rootFiles.map((change, rIdx) => {
-                const topIdx = reviewTree.folderGroups.length + rIdx
-                const isLastRoot = topIdx === totalTopLevel - 1
-                const branch = isLastRoot ? '└── ' : '├── '
                 const canOpen = change.action !== 'deleted'
                 const fileLabel = change.title || change.path
 
                 return (
                   <div
                     key={`rev-root-${change.path}-${rIdx}`}
-                    className="lumina-folder-tree-line is-interactive"
+                    className={`lumina-folder-tree-line is-interactive${
+                      canOpen ? ' is-clickable-row' : ''
+                    }`}
                     onClick={() => canOpen && handleOpenChange(change)}
-                    style={canOpen ? { cursor: 'pointer' } : undefined}
                   >
                     <span className="lumina-folder-tree-line-left">
-                      <span className="lumina-folder-tree-branch">{branch}</span>
                       <span className="lumina-folder-tree-node-item">
                         <span className="lumina-folder-tree-file-icon-wrap">
                           {getEntityIconForTarget(change.path, 11)}

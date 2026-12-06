@@ -14,11 +14,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@
   <a href="#support-lumina"><b>Donate</b></a>
 </p>
 
-https://github.com/user-attachments/assets/401b0c3b-976c-4578-bc70-2fd9216b0747
+https://github.com/user-attachments/assets/50015363-b006-4625-9a17-5aaf11207f27
 
 > [!NOTE]
 > Lumina is actively developed and open source under MIT. If you hit a bug or want to help build a feature, please [open an issue](https://github.com/Saboor-Hamedi/lumina/issues) or read [CONTRIBUTING.md](CONTRIBUTING.md) to submit a pull request.
@@ -51,7 +51,7 @@ https://github.com/user-attachments/assets/401b0c3b-976c-4578-bc70-2fd9216b0747
 - **100% Local-First Markdown** — Notes live as standard `.md` files on your filesystem with instant disk sync and rich cover headers.
 - **Native Rust Core (`crates/lumina_core`)** — Multithreaded Rayon disk scanning, sub-millisecond fuzzy search, and knowledge graph construction compiled directly into the Tauri binary.
 - **Integrated ConPTY / PTY Terminal (`Ctrl + J`)** — Real native pseudoterminal powered by `portable-pty` in Rust. Run **Git Bash**, **PowerShell**, **CMD**, **Zsh**, `vim`, `ssh`, `python`, and interactive CLIs with full `Tab` completion, `Ctrl+C`, and resizing right inside your workspace.
-- **Multi-Pane Split Views** — Drag tabs to split horizontally or vertically (`Ctrl + \` / `Ctrl + Alt + \`) with persistent pane layouts.
+- **Multi-Pane Split Views & Draggable Activity Rails** — Drag tabs to split horizontally or vertically (`Ctrl + \` / `Ctrl + Alt + \`), and drag & drop icons freely across both Left and Right Activity Bars (or right-click to toggle/reset) to match your personal workflow.
 - **AI Copilot with Safety Controls** — Works offline with **Ollama** or with cloud providers (DeepSeek, OpenAI, Claude) across 3 focused modes (*Planning & Strategy*, *Execution & Action*, *Research & Analysis*), plus voice transcription, inline **Approve / Reject** diff cards, and **multi-file Undo**.
 - **Spatial Infinite Canvas (`.canvas`)** — Freeform 2D whiteboard with shapes, magnetic ports, and orthogonal routing.
 - **2D & 3D Knowledge Graph** — Interactive force-directed 2D Canvas and 3D WebGL graph views with cluster physics and persistent node positions.
@@ -60,26 +60,44 @@ https://github.com/user-attachments/assets/401b0c3b-976c-4578-bc70-2fd9216b0747
 - **18 Curated Studio Themes & Theme-Accurate Exports** — Switch between 14 dark and 4 light themes with live UI previews, and export notes to self-contained **HTML**, **Markdown**, **Plain Text**, print-ready **PDF** (with auto-generated TOC), **Word (`.doc`)**, or **ZIP** archives.
 - **Direct Google Drive Push** — Push a **Single note**, **Bulk folder mirror**, or compressed **ZIP** workspace backup directly to Google Drive.
 
+### 3-Column Thinking Workspace — Jump & Resize with Keyboard
+
+Keep **Notes (Editor)**, **Lumina AI**, and the **Native Embedded Browser** side by side. Jump focus across columns while preserving your cursor (`Alt + ← / →`) and resize any docked panel smoothly (`Alt + Shift + ← / →`):
+
+https://github.com/user-attachments/assets/6fe7e3b2-79f2-449e-95fe-7fec76b085bb
+
+### Customize Your Workspace — Drag & Drop Activity Rails
+
+Rearrange tools across the left and right Activity Bars, swap icons in place, or right-click to hide and reset your layout anytime:
+
+https://github.com/user-attachments/assets/d705c3a5-9e7e-4e14-97e8-a07d0e14ca7e
+
+### Note Metadata, Covers & Properties
+
+Customize every note with offline studio covers, icons, tags, status/priority/due-date properties, and pinnable quick actions:
+
+https://github.com/user-attachments/assets/297c2621-7f88-49aa-bc24-e190fd62955e
+
 ---
 
 ## Download
 
 <p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
 </p>
 
 Download the installer for your platform from the [Latest GitHub Release](https://github.com/Saboor-Hamedi/lumina/releases/latest):
 
 | Platform | Installer | Notes |
 | --- | --- | --- |
-| **macOS** (Apple Silicon & Intel) | [Lumina_2.4.0_universal.dmg](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_universal.dmg) | Drag **Lumina.app** to **Applications**. Because builds are not yet Apple-notarized, run `xattr -cr /Applications/Lumina.app` once in Terminal if Gatekeeper blocks opening. |
-| **Windows** (x64) | [Lumina_2.4.0_x64-setup.exe](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_x64-setup.exe) | If Windows SmartScreen appears on first launch, click **More info → Run anyway**. (`.msi` also available on Releases.) |
-| **Linux** (Portable) | [Lumina_2.4.0_amd64.AppImage](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_amd64.AppImage) | Make executable via `chmod +x Lumina_*_amd64.AppImage` and run. |
-| **Linux** (Debian / Ubuntu) | [Lumina_2.4.0_amd64.deb](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_amd64.deb) | Install via `sudo apt install ./Lumina_*_amd64.deb` |
+| **macOS** (Apple Silicon & Intel) | [Lumina-macos-universal.dmg](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg) | Drag **Lumina.app** to **Applications**. Because builds are not yet Apple-notarized, run `xattr -cr /Applications/Lumina.app` once in Terminal if Gatekeeper blocks opening. |
+| **Windows** (x64) | [Lumina-windows-x64-setup.exe](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe) | If Windows SmartScreen appears on first launch, click **More info → Run anyway**. (`.msi` also available on Releases.) |
+| **Linux** (Portable) | [Lumina-linux-amd64.AppImage](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage) | Make executable via `chmod +x Lumina-linux-amd64.AppImage` and run. |
+| **Linux** (Debian / Ubuntu) | [Lumina-linux-amd64.deb](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.deb) | Install via `sudo apt install ./Lumina-linux-amd64.deb` |
 
 Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releases](https://github.com/Saboor-Hamedi/lumina/releases).
 
@@ -98,6 +116,8 @@ Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releas
 | `Ctrl + B` | Toggle Left Sidebar |
 | `Ctrl + \` | Split editor right |
 | `Ctrl + Alt + \` | Split editor down |
+| `Alt + ← / →` | Switch focus across Editor, Lumina AI, and Browser (preserves cursor) |
+| `Alt + Shift + ← / →` | Smoothly resize active Lumina AI or Browser column |
 | `Ctrl + K` | Inline AI edit / prompt inside editor |
 | `F2` / `Ctrl + R` | Rename active note or folder |
 | `Ctrl + W` | Close active tab |

@@ -16,11 +16,44 @@ import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/lang
 import { RangeSetBuilder, StateField, type EditorState, type Extension } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
-import React from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import ToolTip from '../../components/atoms/ToolTip'
 import { copyCodeAsImage } from './copyCodeAsImage'
 import '../../assets/codeWrapper.css'
+
+const COPY_IMAGE_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>'
+const COPY_SYNTAX_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>'
+const CHECK_ICON_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+
+function createHeaderActionButton(
+  tooltip: string,
+  iconSvg: string,
+  onClick: (e: MouseEvent, btn: HTMLButtonElement) => void
+): HTMLButtonElement {
+  const btn = document.createElement('button')
+  btn.type = 'button'
+  btn.className = 'mermaid-edit-btn'
+  btn.title = tooltip
+  btn.setAttribute('aria-label', tooltip)
+  btn.innerHTML = iconSvg
+  btn.addEventListener('click', (e) => onClick(e, btn))
+  return btn
+}
+
+function flashHeaderButtonSuccess(btn: HTMLButtonElement, defaultIconSvg: string): void {
+  const tracked = btn as HTMLButtonElement & { _resetTimer?: ReturnType<typeof setTimeout> | null }
+  if (tracked._resetTimer) clearTimeout(tracked._resetTimer)
+  btn.innerHTML = CHECK_ICON_SVG
+  btn.style.color = '#4ade80'
+  btn.style.borderColor = '#4ade80'
+  tracked._resetTimer = setTimeout(() => {
+    tracked._resetTimer = null
+    btn.innerHTML = defaultIconSvg
+    btn.style.color = ''
+    btn.style.borderColor = ''
+  }, 1500)
+}
 
 export { copyCodeAsImage } from './copyCodeAsImage'
 
@@ -74,7 +107,7 @@ export class CodeBlockHeaderWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const wrap = document.createElement('div') as HTMLElement & { _reactRoot?: Root | null }
+    const wrap = document.createElement('div')
     wrap.className = 'code-block-widget-header'
     wrap.setAttribute('contenteditable', 'false')
 
@@ -120,183 +153,72 @@ export class CodeBlockHeaderWidget extends WidgetType {
     const actionsWrap = document.createElement('div')
     actionsWrap.style.display = 'flex'
     actionsWrap.style.alignItems = 'center'
-    wrap.appendChild(actionsWrap)
+    actionsWrap.style.gap = '6px'
 
-    const root = createRoot(actionsWrap)
-    wrap._reactRoot = root
-
-    const ActionsOverlay = () => {
-      const [copiedImage, setCopiedImage] = React.useState(false)
-      const [copiedSyntax, setCopiedSyntax] = React.useState(false)
-
-      const getCodeSnippet = (): string => {
-        const pos = view.posAtDOM(wrap)
-        if (pos !== null) {
-          const tree = syntaxTree(view.state)
-          const node = tree.resolveInner(pos, 1)
-          let fenced: any = node
-          while (fenced && fenced.type?.name !== 'FencedCode' && fenced.name !== 'FencedCode') {
-            fenced = fenced.parent
-          }
-          if (fenced) {
-            return extractCode(view.state, fenced.from, fenced.to)
-          }
+    const getCodeSnippet = (): string => {
+      const pos = view.posAtDOM(wrap)
+      if (pos !== null) {
+        const tree = syntaxTree(view.state)
+        const node = tree.resolveInner(pos, 1)
+        let fenced: any = node
+        while (fenced && fenced.type?.name !== 'FencedCode' && fenced.name !== 'FencedCode') {
+          fenced = fenced.parent
         }
-        return ''
-      }
-
-      const handleCopyImage = async (e: React.MouseEvent) => {
-        e.preventDefault()
-        e.stopPropagation()
-        try {
-          const code = getCodeSnippet()
-          await copyCodeAsImage(code, this.lang)
-          setCopiedImage(true)
-          setTimeout(() => setCopiedImage(false), 1500)
-          window.dispatchEvent(
-            new CustomEvent('show-toast', {
-              detail: { message: 'Code snippet copied as image', type: 'success' }
-            })
-          )
-        } catch (err) {
-          console.error('Failed to copy code as image', err)
-          window.dispatchEvent(
-            new CustomEvent('show-toast', {
-              detail: { message: 'Failed to copy code as image', type: 'error' }
-            })
-          )
+        if (fenced) {
+          return extractCode(view.state, fenced.from, fenced.to)
         }
       }
-
-      const handleCopySyntax = async (e: React.MouseEvent) => {
-        e.preventDefault()
-        e.stopPropagation()
-        try {
-          const code = getCodeSnippet()
-          await navigator.clipboard.writeText(code)
-          setCopiedSyntax(true)
-          setTimeout(() => setCopiedSyntax(false), 1500)
-          window.dispatchEvent(
-            new CustomEvent('show-toast', {
-              detail: { message: 'Code copied to clipboard', type: 'success' }
-            })
-          )
-        } catch (err) {
-          console.error('Failed to copy syntax', err)
-        }
-      }
-
-      const copyIcon = React.createElement(
-        'svg',
-        {
-          xmlns: 'http://www.w3.org/2000/svg',
-          width: 14,
-          height: 14,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 2,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          style: { display: 'block' }
-        },
-        React.createElement('rect', { x: 3, y: 3, width: 18, height: 18, rx: 2, ry: 2 }),
-        React.createElement('circle', { cx: 8.5, cy: 8.5, r: 1.5 }),
-        React.createElement('polyline', { points: '21 15 16 10 5 21' })
-      )
-
-      const textCopyIcon = React.createElement(
-        'svg',
-        {
-          xmlns: 'http://www.w3.org/2000/svg',
-          width: 14,
-          height: 14,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 2,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          style: { display: 'block' }
-        },
-        React.createElement('rect', { x: 9, y: 9, width: 13, height: 13, rx: 2, ry: 2 }),
-        React.createElement('path', {
-          d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'
-        })
-      )
-
-      const checkIcon = React.createElement(
-        'svg',
-        {
-          xmlns: 'http://www.w3.org/2000/svg',
-          width: 14,
-          height: 14,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 2,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          style: { display: 'block' }
-        },
-        React.createElement('polyline', { points: '20 6 9 17 4 12' })
-      )
-
-      const copyImageBtn = React.createElement(
-        ToolTip as any,
-        { text: 'Copy as Image', position: 'top' },
-        React.createElement(
-          'div',
-          {
-            className: 'mermaid-edit-btn',
-            style: {
-              color: copiedImage ? '#4ade80' : undefined,
-              borderColor: copiedImage ? '#4ade80' : undefined
-            },
-            onClick: handleCopyImage
-          },
-          copiedImage ? checkIcon : copyIcon
-        )
-      )
-
-      const copySyntaxBtn = React.createElement(
-        ToolTip as any,
-        { text: 'Copy Code', position: 'top' },
-        React.createElement(
-          'div',
-          {
-            className: 'mermaid-edit-btn',
-            style: {
-              color: copiedSyntax ? '#4ade80' : undefined,
-              borderColor: copiedSyntax ? '#4ade80' : undefined
-            },
-            onClick: handleCopySyntax
-          },
-          copiedSyntax ? checkIcon : textCopyIcon
-        )
-      )
-
-      return React.createElement(
-        'div',
-        { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
-        copySyntaxBtn,
-        copyImageBtn
-      )
+      return ''
     }
 
-    root.render(React.createElement(ActionsOverlay))
+    const copySyntaxBtn = createHeaderActionButton('Copy Code', COPY_SYNTAX_ICON_SVG, async (e, btn) => {
+      e.preventDefault()
+      e.stopPropagation()
+      try {
+        const code = getCodeSnippet()
+        await navigator.clipboard.writeText(code)
+        flashHeaderButtonSuccess(btn, COPY_SYNTAX_ICON_SVG)
+        window.dispatchEvent(
+          new CustomEvent('show-toast', {
+            detail: { message: 'Code copied to clipboard', type: 'success' }
+          })
+        )
+      } catch (err) {
+        console.error('Failed to copy syntax', err)
+      }
+    })
+    actionsWrap.appendChild(copySyntaxBtn)
+
+    const copyImageBtn = createHeaderActionButton('Copy as Image', COPY_IMAGE_ICON_SVG, async (e, btn) => {
+      e.preventDefault()
+      e.stopPropagation()
+      try {
+        const code = getCodeSnippet()
+        await copyCodeAsImage(code, this.lang)
+        flashHeaderButtonSuccess(btn, COPY_IMAGE_ICON_SVG)
+        window.dispatchEvent(
+          new CustomEvent('show-toast', {
+            detail: { message: 'Code snippet copied as image', type: 'success' }
+          })
+        )
+      } catch (err) {
+        console.error('Failed to copy code as image', err)
+        window.dispatchEvent(
+          new CustomEvent('show-toast', {
+            detail: { message: 'Failed to copy code as image', type: 'error' }
+          })
+        )
+      }
+    })
+    actionsWrap.appendChild(copyImageBtn)
+
+    wrap.appendChild(actionsWrap)
 
     requestAnimationFrame(() => {
       view.requestMeasure()
     })
 
     return wrap
-  }
-
-  destroy(dom: HTMLElement & { _reactRoot?: Root | null }): void {
-    if (dom._reactRoot) {
-      setTimeout(() => dom._reactRoot?.unmount(), 0)
-    }
   }
 }
 

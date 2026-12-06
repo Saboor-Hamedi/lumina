@@ -4,6 +4,7 @@ import { OpenAIProvider } from './OpenAIProvider'
 import { AnthropicProvider } from './AnthropicProvider'
 import { LuminaGeminiProvider } from './LuminaGeminiProvider'
 import { OllamaProvider } from './OllamaProvider'
+import { OpenRouterProvider } from './OpenRouterProvider'
 import { getDefaultModel, getProviderModels } from './modelCatalog'
 import type { ProviderConfig, ResolvedProviderConfig } from '../types/ai.types'
 
@@ -23,6 +24,8 @@ export class AIProviderFactory {
         return new AnthropicProvider(config)
       case 'gemini':
         return new LuminaGeminiProvider(config)
+      case 'openrouter':
+        return new OpenRouterProvider(config)
       case 'ollama':
         return new OllamaProvider(config)
       default:
@@ -33,6 +36,7 @@ export class AIProviderFactory {
   static getAvailableProviders(): ProviderMeta[] {
     return [
       { id: 'deepseek', name: 'DeepSeek' },
+      { id: 'openrouter', name: 'OpenRouter' },
       { id: 'openai', name: 'OpenAI' },
       { id: 'anthropic', name: 'Anthropic' },
       { id: 'gemini', name: 'Google Gemini' },
@@ -71,6 +75,9 @@ export function resolveProviderConfig(settingsObj: Record<string, any> = {}): Re
   } else if (providerType === 'gemini') {
     apiKey = settingsObj.geminiKey || null
     if (!activeModel) activeModel = defaultForProvider
+  } else if (providerType === 'openrouter') {
+    apiKey = settingsObj.openrouterKey || null
+    if (!activeModel) activeModel = defaultForProvider
   } else if (providerType === 'ollama') {
     apiKey = 'unused'
     // activeModel is shared across providers and can contain a stale cloud
@@ -94,4 +101,4 @@ export function resolveProviderConfig(settingsObj: Record<string, any> = {}): Re
   }
 }
 
-export { BaseProvider, DeepSeekProvider, OpenAIProvider, AnthropicProvider, LuminaGeminiProvider, OllamaProvider }
+export { BaseProvider, DeepSeekProvider, OpenAIProvider, AnthropicProvider, LuminaGeminiProvider, OllamaProvider, OpenRouterProvider }

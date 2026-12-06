@@ -36,22 +36,36 @@
 .sidebar-drag-ghost {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   width: max-content;
-  max-width: 180px;
-  height: 22px;
-  padding: 0 7px;
+  max-width: 196px;
+  height: 23px;
+  padding: 0 8px;
   box-sizing: border-box;
-  background: color-mix(in srgb, var(--bg-panel, #1e1e24) 82%, transparent);
-  border: none;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
-  opacity: 0.85;
+  background: color-mix(in srgb, var(--bg-panel, #1e1e24) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-accent, #40bafa) 24%, var(--border-subtle, rgba(255, 255, 255, 0.1)));
+  border-radius: 5px;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.2),
+    0 1px 3px rgba(0, 0, 0, 0.12);
+  opacity: 0.92;
   pointer-events: none;
   user-select: none;
   will-change: transform;
   transform: translateZ(0);
   contain: layout style paint;
+  animation: sidebarDragGhostIn 50ms ease-out forwards;
+}
+
+@keyframes sidebarDragGhostIn {
+  from {
+    opacity: 0;
+    transform: translateZ(0) scale(0.95);
+  }
+  to {
+    opacity: 0.94;
+    transform: translateZ(0) scale(1);
+  }
 }
 
 .external-drop-icon {

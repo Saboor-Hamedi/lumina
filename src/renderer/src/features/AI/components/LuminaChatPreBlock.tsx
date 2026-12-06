@@ -202,7 +202,7 @@ const ChatDemoSiteBlock: React.FC<{ payload: ChatDemoSitePayload }> = React.memo
 })
 ChatDemoSiteBlock.displayName = 'ChatDemoSiteBlock'
 
-const ChatLinkGridBlock: React.FC<{ items: LinkWrapperItem[]; columns: LinkCardColumns }> = React.memo(
+export const ChatLinkGridBlock: React.FC<{ items: LinkWrapperItem[]; columns: LinkCardColumns }> = React.memo(
   ({ items, columns }) => {
     const hostRef = useRef<HTMLDivElement | null>(null)
     const itemsKey = useMemo(
@@ -326,8 +326,9 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
       }
     }
     if (items.length === 0) return null
+    const hasYouTube = items.some((it) => Boolean(it.youtubeId))
     const columns: LinkCardColumns =
-      explicitCols ?? (Math.min(3, Math.max(1, items.length)) as LinkCardColumns)
+      explicitCols ?? (hasYouTube ? 1 : (Math.min(2, Math.max(1, items.length)) as LinkCardColumns))
     return { items, columns }
   }, [lang, codeMeta, codeString])
 

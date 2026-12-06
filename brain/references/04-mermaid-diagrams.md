@@ -1,6 +1,18 @@
 # Mermaid Diagrams
 
-Lumina embeds a native Mermaid engine that renders text-defined diagrams directly into high-fidelity SVG graphics.
+Lumina embeds a native Mermaid engine that renders text-defined diagrams directly into high-fidelity SVG graphics with transparent HD PNG export.
+
+## Lumina Mermaid Design Standards (Internal & External Agents)
+
+When authoring `mermaid` blocks for Lumina notes, follow these standards for clean, publication-grade visuals:
+- **Orientation & Type**: Use `flowchart LR` for pipelines/workflows, `flowchart TD` for layered architectures, `sequenceDiagram` (with `autonumber` & `rect` phases) for request flows, `stateDiagram-v2` for lifecycles, and `erDiagram` for schemas.
+- **Structure**: Group related nodes into **2–4 clean `subgraph` layers** with concise 2–5 word labels (use `<br/>` for short subtitles instead of long single-line text).
+- **Semantic Tiers (`classDef`)**: Apply cohesive semantic color tiers instead of unstyled flat boxes:
+  - `classDef entry fill:#1e3a5f,stroke:#38bdf8,color:#f8fafc`
+  - `classDef core fill:#1e293b,stroke:#818cf8,color:#f8fafc`
+  - `classDef store fill:#13382c,stroke:#34d399,color:#f8fafc`
+  - `classDef accent fill:#3b1f3a,stroke:#f472b6,color:#f8fafc`
+- **Strict Quoting**: Always double-quote labels containing parentheses, colons, brackets, or slashes (e.g. `api["API Gateway (v2)"]`).
 
 ---
 

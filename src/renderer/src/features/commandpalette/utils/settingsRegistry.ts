@@ -263,17 +263,17 @@ export const SETTINGS_REGISTRY: LuminaSettingDefinition[] = [
   {
     id: 'appearance.modernUi',
     key: 'modernUi',
-    title: 'Appearance: Modern UI Enhancements',
-    description: 'Enable sleek rounded styling and elevated UI design.',
+    title: 'Appearance: Island UI (Island / Normal)',
+    description: 'Switch between Island UI (floating cards & gaps) and Normal UI (seamless borderless layout).',
     category: 'Appearance',
-    keywords: ['modern ui', 'rounded corners', 'sleek ui'],
+    keywords: ['island ui', 'normal ui', 'modern ui', 'rounded corners', 'gaps'],
     type: 'boolean',
     settingsTab: 'look-and-feel',
     getValue: (s) => s.modernUi !== false,
     setValue: async (val) => {
       await useSettingsStore.getState().updateSetting('modernUi', Boolean(val))
     },
-    formatValue: (val) => (val ? 'On' : 'Off')
+    formatValue: (val) => (val ? 'Island' : 'Normal')
   },
   {
     id: 'appearance.windowOpacity',

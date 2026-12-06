@@ -32,10 +32,14 @@ const brainRawFiles: Record<string, any> = (import.meta as any).glob('../../../.
   import: 'default'
 })
 
+let cachedBrainDocs: BrainDocument[] | null = null
+let cachedBrainChunks: BrainDocument[] | null = null
+
 /**
- * Returns all raw brain documents loaded by Vite.
+ * Returns all raw brain documents loaded by Vite (cached after first load).
  */
 export const getBrainDocuments = (): BrainDocument[] => {
+  if (cachedBrainDocs) return cachedBrainDocs
   const docs: BrainDocument[] = []
   try {
     for (const rawPath in brainRawFiles) {
@@ -64,7 +68,24 @@ export const getBrainDocuments = (): BrainDocument[] => {
   } catch (err) {
     console.warn('[BrainKnowledge] getBrainDocuments warning:', err)
   }
+  cachedBrainDocs = docs
   return docs
+}
+
+/**
+ * Builds and caches heading-level chunks for all `/brain` docs so indexing and
+ * search (via Rust `search_notes` or local fallback) stay O(1) warm.
+ */
+export const getBrainIndexChunks = (forceRebuild = false): BrainDocument[] => {
+  if (cachedBrainChunks && !forceRebuild) return cachedBrainChunks
+  if (forceRebuild) cachedBrainDocs = null
+  const docs = getBrainDocuments()
+  const chunks: BrainDocument[] = []
+  for (const doc of docs) {
+    chunks.push(...chunkDocumentInMemory(doc))
+  }
+  cachedBrainChunks = chunks
+  return chunks
 }
 
 /**
@@ -228,16 +249,11 @@ export const retrieveRelevantKnowledge = async (
     console.warn('[BrainKnowledge] IPC search failed, falling back to local search:', ipcErr)
   }
 
-  // 2. Fallback: In-memory heading-level chunking and keyword matching
+  // 2. Fallback: Cached heading-level chunks with keyword & heading matching
   try {
     const cleanLower = clean.toLowerCase()
-    const queryTerms = cleanLower.split(/\s+/).filter((w) => w.length >= 3)
-    const docs = getBrainDocuments()
-    const allChunks: BrainDocument[] = []
-
-    for (const doc of docs) {
-      allChunks.push(...chunkDocumentInMemory(doc))
-    }
+    const queryTerms = cleanLower.split(/\s+/).filter((w) => w.length >= 2)
+    const allChunks = getBrainIndexChunks()
 
     const scored: Array<{ doc: BrainDocument; score: number }> = []
 

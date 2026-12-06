@@ -134,6 +134,10 @@ export const luminWebSearchTool = aiSdk.tool({
       const payload = await searchOnline(rawQuery, maxResults)
       const formatted = formatWebSearchMarkdown(payload)
 
+      const hasYouTubeVideos = payload.results.some((r) =>
+        /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)/i.test(r.url)
+      )
+
       return {
         success: true,
         query: payload.query,
@@ -145,8 +149,9 @@ export const luminWebSearchTool = aiSdk.tool({
           payload.results.length > 0
             ? `Live search results (${payload.source}) for "${payload.query}":\n\n${formatted}`
             : `No live web results were returned for "${payload.query}".`,
-        instruction_to_ai:
-          'Synthesize a rich, clear, well-structured answer using these live search results — just like Claude AI / Codex. Group or highlight relevant web links, videos, scholarly papers, or GitHub repos cleanly, and always include clickable Markdown links with the website/title name (e.g. [AWS — What is RAG?](https://...)) both inline and in a clean **Sources & References** section so the user can click directly to open each source.'
+        instruction_to_ai: hasYouTubeVideos
+          ? 'Present the found YouTube videos inside a fenced ```links 1 code block (one `[Video Title](https://www.youtube.com/watch?v=...)` per line) so Lumina renders rich interactive YouTube video cards with thumbnails and in-app playback! Add a brief helpful summary above or below the cards.'
+          : 'Synthesize a rich, clear, well-structured answer using these live search results — just like Claude AI / Codex. For YouTube videos or curated URL lists, wrap them in a fenced ```links 1 block (one `[Title](https://...)` per line) so Lumina renders interactive preview cards, and always include clickable Markdown links for references.'
       }
     } catch (err: any) {
       return {

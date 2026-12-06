@@ -2,8 +2,8 @@
 
 > **Architectural Source of Truth**: This document defines Lumina's core purpose, mental model, system architecture, architectural decision log, development invariants, known limitations, and strategic future roadmap.
 
-**Version**: `v1.4.2` | **Status**: Active Production | **Knowledge Classification**: Evergreen Architecture  
-**Last Verified**: November 2026 | **Target Audience**: Core Developers & Lumina AI Agents
+**Version**: `v3.3.5` | **Status**: Active Production | **Knowledge Classification**: Evergreen Architecture  
+**Last Verified**: December 2026 | **Target Audience**: Core Developers & Lumina AI Agents
 
 ---
 
@@ -80,11 +80,12 @@ Thinking is meant to be shared and archived with aesthetic integrity. Lumina tre
 
 ## 3. System Architecture & Layout Hierarchy
 
-### The Three-Pane Layout Rhythm
-The Lumina interface is organized into three balanced horizontal regions:
+### The Detached Workspace Layout Rhythm
+The Lumina interface is organized into balanced horizontal regions:
 - **Navigation Pane (Left)**: Houses the workspace directory tree, folder hierarchies, tag filters, and global views.
-- **Thinking Canvas & Editor (Center)**: The central sanctuary for reading, writing, and spatial canvas exploration.
-- **Inspector & Collaboration Pane (Right)**: Hosts document outlines, note metadata, graph previews, and the conversational AI companion.
+- **Thinking Canvas & Editor (Center)**: The central sanctuary for reading, writing, PDFs, and spatial canvas exploration.
+- **Inspector Pane (Right)**: Hosts document outlines, note metadata, and local graph previews.
+- **Detached Lumina AI Side Dock (Right or Left)**: An isolated, full-window-height draggable AI side frame docked on the right by default (draggable to the left edge, collapsible to a slim Activity Bar-width rail, and always accessible even in Zen Mode), persisted in `settings.json`. Supports inline Live Voice across all AI models (with Quiet-Listen and silent note-capture), workspace tool execution, and inline Gmail email drafting (`draftEmail`) with contact memory lookup and human-in-the-loop review before sending.
 
 ### The Curtain Sidebar Principle
 Sidebars behave like stationary curtains. When opened or closed, the internal content remains anchored against the screen edges while the outer viewport boundary expands or contracts over it. Internal controls, tabs, and explorer trees never awkwardly crush or squish during sidebar animations.

@@ -6,19 +6,23 @@ import {
   Upload,
   Check,
   X,
-  SmilePlus,
   Clock,
   Plus
 } from 'lucide-react'
 import { ToolTip } from '../../../ui/Tooltip'
 import { useSettingStore } from '../../../core/store/SettingStore'
 import MetaProfile from './MetaProfile'
-import { COVER_WALLPAPERS } from './coverWallpapers'
+import {
+  COVER_WALLPAPERS,
+  isCssBackgroundValue,
+  resolveCoverWallpaperValue
+} from './coverWallpapers'
 import './noteCover.css'
 
 export interface NoteCoverConfig {
   type: 'gradient' | 'image'
   value: string
+  presetId?: string
   positionY?: number
 }
 
@@ -172,7 +176,12 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
 
     const handleAddRandomCover = useCallback(() => {
       const preset = COVER_WALLPAPERS[Math.floor(Math.random() * COVER_WALLPAPERS.length)]
-      applyCover({ type: 'image', value: preset.value, positionY: 50 })
+      applyCover({
+        type: isCssBackgroundValue(preset.value) ? 'gradient' : 'image',
+        presetId: preset.id,
+        value: preset.value,
+        positionY: 50
+      })
     }, [applyCover])
 
     const handleApplyUrl = useCallback(
@@ -299,22 +308,33 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
         ? `Updated ${displayTimestamp} · Created ${createdTimestamp}`
         : `Last updated ${displayTimestamp}`
 
+    const resolvedCover = useMemo(() => {
+      if (!cover) return null
+      const resolved = resolveCoverWallpaperValue(cover.value, cover.presetId)
+      return {
+        ...cover,
+        type: resolved.type,
+        value: resolved.value,
+        presetId: resolved.presetId ?? cover.presetId
+      }
+    }, [cover])
+
     return (
       <div
         ref={rootRef}
-        className={`note-cover-root ${cover ? 'has-cover' : 'no-cover'} ${emoji ? 'has-emoji' : ''}`}
+        className={`note-cover-root ${resolvedCover ? 'has-cover' : 'no-cover'} ${emoji ? 'has-emoji' : ''}`}
       >
-        {cover ? (
+        {resolvedCover ? (
           <div className="note-cover-banner-wrap">
             <div
               className={`note-cover-banner ${isRepositioning ? 'is-repositioning' : ''}`}
-              style={cover.type === 'image' ? undefined : { background: cover.value }}
+              style={resolvedCover.type === 'image' ? undefined : { background: resolvedCover.value }}
               onMouseDown={handleBannerMouseDown}
             >
-              {cover.type === 'image' && (
+              {resolvedCover.type === 'image' && (
                 <img
                   className="note-cover-img"
-                  src={cover.value}
+                  src={resolvedCover.value}
                   alt="Note cover"
                   decoding="async"
                   draggable={false}
@@ -357,21 +377,12 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
                 </div>
               ) : (
                 <div className="note-cover-controls">
-                  {!emoji && (
-                    <button
-                      type="button"
-                      data-meta-profile-trigger="true"
-                      className="note-cover-ctrl-btn"
-                      onClick={handleToggleEmoji}
-                    >
-                      <SmilePlus size={10} />
-                      <span>Add icon</span>
-                    </button>
-                  )}
                   <button
                     type="button"
                     data-meta-cover-trigger="true"
                     className="note-cover-ctrl-btn"
+                    title="Change cover"
+                    aria-label="Change cover"
                     onClick={() => {
                       setEmojiPickerOpen(false)
                       setPickerOpen((v) => !v)
@@ -380,11 +391,12 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
                     <ImageIcon size={10} />
                     <span>Change cover</span>
                   </button>
-                  {cover.type === 'image' && (
+                  {resolvedCover.type === 'image' && (
                     <ToolTip text="Reposition cover" position="top">
                       <button
                         type="button"
                         className="note-cover-ctrl-btn"
+                        aria-label="Reposition cover"
                         onClick={() => {
                           setPickerOpen(false)
                           setIsRepositioning(true)
@@ -414,39 +426,49 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
             {menuSlot && <div className="note-cover-top-menu">{menuSlot}</div>}
           </div>
         ) : (
-          <div className="note-cover-empty-strip">
-            <div className="note-cover-empty-left">
+          <div className="note-cover-banner-wrap is-empty-wrap">
+            <div className="note-cover-empty-canvas">
+              {/* Top-left: Timestamp in the exact same anchor slot as an active cover */}
               {displayTimestamp && (
                 <ToolTip text={timestampTooltip} position="bottom">
-                  <div className="note-cover-inline-time">
-                    <Clock size={11} />
+                  <div className="note-cover-timestamp is-empty-slot">
+                    <Clock size={10} />
                     <span>{displayTimestamp}</span>
                   </div>
                 </ToolTip>
               )}
-            </div>
-            <div className="note-cover-empty-right">
-              {!emoji && (
-                <button
-                  type="button"
-                  data-meta-profile-trigger="true"
-                  className="note-cover-add-btn"
-                  onClick={handleToggleEmoji}
-                >
-                  <SmilePlus size={12} />
-                  <span>Add icon</span>
-                </button>
-              )}
+
+              {/* Center: Subtle realistic cover drop/picker cue */}
               <button
                 type="button"
-                className="note-cover-add-btn"
-                onClick={handleAddRandomCover}
+                className="note-cover-empty-invite"
+                data-meta-cover-trigger="true"
+                onClick={() => {
+                  setEmojiPickerOpen(false)
+                  setPickerOpen((v) => !v)
+                }}
               >
-                <ImageIcon size={12} />
-                <span>Add cover</span>
+                <ImageIcon size={13} />
+                <span>Add cover image</span>
               </button>
-              {menuSlot}
+
+              {/* Bottom-right: Cover action pill in the exact same anchor slot as an active cover */}
+              <div className="note-cover-controls is-empty-controls">
+                <button
+                  type="button"
+                  className="note-cover-ctrl-btn"
+                  title="Add cover"
+                  aria-label="Add cover"
+                  onClick={handleAddRandomCover}
+                >
+                  <ImageIcon size={10} />
+                  <span>Add cover</span>
+                </button>
+              </div>
             </div>
+
+            {/* Top-right: 3-dots menu anchored identically to active cover */}
+            {menuSlot && <div className="note-cover-top-menu">{menuSlot}</div>}
           </div>
         )}
 
@@ -502,24 +524,44 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
 
             {activeTab === 'image' && (
               <div className="note-cover-image-grid" role="listbox" aria-label="Cover backgrounds">
-                {COVER_WALLPAPERS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={`note-cover-swatch is-square ${cover?.value === preset.value ? 'is-selected' : ''}`}
-                    aria-label={preset.label}
-                    data-tooltip={preset.label}
-                    data-tooltip-pos="top"
-                    onClick={() => applyCover({ type: 'image', value: preset.value, positionY: 50 })}
-                  >
-                    <img
-                      className="note-cover-swatch-img"
-                      src={preset.value}
-                      alt={preset.label}
-                      draggable={false}
-                    />
-                  </button>
-                ))}
+                {COVER_WALLPAPERS.map((preset) => {
+                  const isCss = isCssBackgroundValue(preset.value)
+                  const isSelected =
+                    resolvedCover?.presetId === preset.id || resolvedCover?.value === preset.value
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`note-cover-swatch is-square ${isSelected ? 'is-selected' : ''}`}
+                      aria-label={preset.label}
+                      data-tooltip={preset.label}
+                      data-tooltip-pos="top"
+                      onClick={() =>
+                        applyCover({
+                          type: isCss ? 'gradient' : 'image',
+                          presetId: preset.id,
+                          value: preset.value,
+                          positionY: 50
+                        })
+                      }
+                    >
+                      {isCss ? (
+                        <span
+                          className="note-cover-swatch-img"
+                          style={{ background: preset.value, display: 'block' }}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <img
+                          className="note-cover-swatch-img"
+                          src={preset.value}
+                          alt={preset.label}
+                          draggable={false}
+                        />
+                      )}
+                    </button>
+                  )
+                })}
                 <button
                   type="button"
                   className="note-cover-swatch is-square is-upload-slot"

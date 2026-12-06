@@ -10,7 +10,7 @@ import { useModalDrag } from './hook/useModalDrag'
 import type { SettingsProps, SettingsTabId } from './types'
 import '../Docs/Documentation.css'
 import './css/settings.css'
-import '../../assets/modernUI/settings.css'
+import '../../assets/islandUI/settings.css'
 
 const TAB_LABELS: Record<SettingsTabId, string> = {
   workspace: 'Workspace',
@@ -19,6 +19,7 @@ const TAB_LABELS: Record<SettingsTabId, string> = {
   shortcuts: 'Shortcuts',
   assistant: 'AI Assistant',
   memory: 'AI Memory',
+  mcp: 'Apps',
   advanced: 'Advanced',
   notifications: 'Notifications',
   update: 'Updates',

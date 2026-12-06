@@ -272,15 +272,16 @@
 /* ─── Dock Modal Composer (Centered 800px Card Dock in Lumina AI Modal) ─── */
 .modal-composer-dock-wrapper {
   width: 100% !important;
+  min-width: 0 !important;
   background: transparent !important;
   display: flex !important;
   justify-content: center !important;
-  padding: 0 16px 14px 16px !important;
+  padding: 0 12px 12px 12px !important;
   box-sizing: border-box !important;
   flex-shrink: 0 !important;
   overflow: visible !important;
   position: relative !important;
-  z-index: 9999 !important;
+  z-index: 10 !important;
 }
 
 .ai-chat-docs-modal .inspector-footer-section.is-chat-composer.is-modal-composer,

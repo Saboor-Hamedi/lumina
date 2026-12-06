@@ -1,5 +1,5 @@
 import React from 'react'
-import { Settings as SettingsIcon, WifiOff, RefreshCw, AlertCircle } from 'lucide-react'
+import { Settings as SettingsIcon, WifiOff, RefreshCw, AlertCircle, Play } from 'lucide-react'
 import { ThinkingIndicator } from './LuminaThinkingIndicator'
 import type { ChatMessage } from '../types/ai.types'
 
@@ -9,13 +9,14 @@ export interface ChatFooterStatusProps {
   activeThinkingStatus?: string | null
   chatError?: string | null
   onRetry?: () => void
+  onContinue?: () => void
 }
 
 /**
  * Renders the bottom status area of the chat list: thinking indicator or sleek server offline / error card.
  */
 export const ChatFooterStatus: React.FC<ChatFooterStatusProps> = React.memo(
-  ({ chatMessages, isChatLoading, activeThinkingStatus, chatError, onRetry }) => {
+  ({ chatMessages, isChatLoading, activeThinkingStatus, chatError, onRetry, onContinue }) => {
     const lastMessage = chatMessages[chatMessages.length - 1]
     const hasAssistantMessage = lastMessage && lastMessage.role === 'assistant'
     const showTyping = isChatLoading && !hasAssistantMessage
@@ -131,6 +132,29 @@ export const ChatFooterStatus: React.FC<ChatFooterStatusProps> = React.memo(
                     <SettingsIcon size={13} />
                     <span>AI Settings</span>
                   </button>
+
+                  {onContinue && (
+                    <button
+                      type="button"
+                      onClick={onContinue}
+                      style={{
+                        padding: '5px 12px',
+                        fontSize: '12px',
+                        fontWeight: 500,
+                        background: 'var(--bg-secondary)',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: '6px',
+                        cursor: 'pointer',
+                        color: 'var(--text-main)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px'
+                      }}
+                    >
+                      <Play size={11} fill="currentColor" />
+                      <span>Continue</span>
+                    </button>
+                  )}
 
                   {onRetry && (
                     <button

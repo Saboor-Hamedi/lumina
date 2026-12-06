@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import type { Extension } from '@codemirror/state'
+import { startPointerDragSelection } from './pointerDragSelection'
 
 /**
  * =========================================================================================
@@ -15,12 +16,37 @@ import type { Extension } from '@codemirror/state'
  */
 export const emptyLineSelectionFix: Extension = EditorView.domEventHandlers({
   mousedown(e: MouseEvent, view: EditorView) {
-    // Only handle primary button single clicks
-    if (e.button !== 0 || e.detail > 1) return false
+    if (e.button !== 0) return false
     const target = e.target as HTMLElement | null
     if (!target || target.closest('.cm-atomic-table') || target.closest('.cm-button')) return false
 
     const lineEl = target.closest('.cm-line') as HTMLElement | null
+
+    // Handle triple-click on mousedown BEFORE CodeMirror's default handler selects the trailing
+    // newline (`line.to + 1`), eliminating the whitespace-select-then-deselect flash.
+    if (e.detail === 3) {
+      try {
+        const rawPos =
+          lineEl && typeof view.posAtDOM === 'function'
+            ? view.posAtDOM(lineEl)
+            : view.posAtCoords({ x: e.clientX, y: e.clientY })
+        if (typeof rawPos !== 'number' || rawPos < 0) return false
+
+        const line = view.state.doc.lineAt(rawPos)
+        e.preventDefault()
+        view.focus()
+        view.dispatch({
+          selection: { anchor: line.from, head: line.to },
+          userEvent: 'select.pointer'
+        })
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    // Only handle primary button single clicks below
+    if (e.detail > 1) return false
     if (!lineEl) return false
 
     try {
@@ -33,14 +59,16 @@ export const emptyLineSelectionFix: Extension = EditorView.domEventHandlers({
       const line = view.state.doc.lineAt(domPos)
 
       // If clicked inside this line element but the coordinates resolved past line.to
-      // (into the next line/paragraph), clamp the cursor to line.to so it stays at the end of this sentence.
+      // (into the next line/paragraph), clamp the cursor to line.to AND preserve drag-selection!
       if (pos > line.to) {
+        const anchor = e.shiftKey ? view.state.selection.main.anchor : line.to
         e.preventDefault()
         view.focus()
         view.dispatch({
-          selection: { anchor: line.to, head: line.to },
-          userEvent: 'select'
+          selection: { anchor, head: line.to },
+          userEvent: 'select.pointer'
         })
+        startPointerDragSelection(view, anchor)
         return true
       }
     } catch {
@@ -80,22 +108,11 @@ export const emptyLineSelectionFix: Extension = EditorView.domEventHandlers({
     return false
   },
 
-  click(e: MouseEvent, view: EditorView) {
-    // 3. Triple-click on a line: select strictly the line text without capturing trailing newline
+  click(e: MouseEvent) {
+    // Triple-click is already handled cleanly on mousedown; suppress stray default click handling
     if (e.detail === 3) {
-      try {
-        const pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
-        if (typeof pos !== 'number') return false
-
-        const line = view.state.doc.lineAt(pos)
-        e.preventDefault()
-        view.dispatch({
-          selection: { anchor: line.from, head: line.to }
-        })
-        return true
-      } catch {
-        return false
-      }
+      e.preventDefault()
+      return true
     }
     return false
   }

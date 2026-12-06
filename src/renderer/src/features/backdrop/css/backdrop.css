@@ -1,0 +1,319 @@
+/* ============================================================================
+ * App Backdrop Frame (Studio Stage around Main Lumina Frame)
+ * ============================================================================ */
+
+.lumina-backdrop-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.lumina-backdrop-stage.is-active {
+  padding: var(--lumina-backdrop-padding, 14px);
+  gap: 0;
+}
+
+.lumina-backdrop-bg-layer {
+  position: absolute;
+  inset: -24px;
+  z-index: -2;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.lumina-backdrop-bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(var(--lumina-backdrop-scale, 1)) translateZ(0);
+  filter: blur(var(--lumina-backdrop-blur, 0px));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lumina-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: rgba(0, 0, 0, var(--lumina-backdrop-dim, 0.12));
+}
+
+.lumina-backdrop-frame {
+  position: relative;
+  order: 10;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  width: 0;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-shell, var(--bg-app));
+}
+
+.lumina-backdrop-stage.is-active .lumina-backdrop-frame,
+.lumina-backdrop-stage.is-active .lumina-isolated-dock,
+.lumina-backdrop-stage.is-active .lumina-browser-dock {
+  border-radius: var(--lumina-backdrop-radius, 14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 10px 28px -6px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(0, 0, 0, 0.16);
+}
+
+/* Subtle active-surface focus ring when Editor, Lumina AI, and/or Browser are open together */
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-backdrop-frame,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-isolated-dock,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-browser-dock {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-isolated-dock.is-resizing,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-browser-dock.is-resizing {
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='editor'] > .lumina-backdrop-frame,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='lumina'] > .lumina-isolated-dock.is-open,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='browser'] > .lumina-browser-dock {
+  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 50%, var(--border-dim)) !important;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent-color, var(--text-accent)) 28%, transparent),
+    0 8px 26px rgba(0, 0, 0, 0.16) !important;
+}
+
+/* ============================================================================
+ * Settings: App Backdrop Picker & Controls
+ * ============================================================================ */
+
+.backdrop-settings-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 12px;
+  animation: fadeIn 0.2s ease-out;
+}
+
+.backdrop-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.backdrop-preset-tile {
+  position: relative;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  background: var(--bg-panel);
+  transition:
+    transform 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.backdrop-preset-tile:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--text-accent) 60%, transparent);
+}
+
+.backdrop-preset-tile.is-selected {
+  border-color: var(--text-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 28%, transparent);
+}
+
+.backdrop-preset-tile img,
+.backdrop-preset-tile .backdrop-preset-swatch {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.backdrop-none-tile {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: color-mix(in srgb, var(--bg-app) 85%, transparent);
+  border: 1.5px dashed var(--border-dim);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.backdrop-none-tile:hover,
+.backdrop-none-tile.is-selected {
+  color: var(--text-main);
+  border-style: solid;
+}
+
+.backdrop-preset-check {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--text-accent);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.backdrop-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.backdrop-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-panel);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.backdrop-action-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--text-accent);
+}
+
+.backdrop-action-btn.is-danger:hover {
+  border-color: #ef4444;
+  color: #ef4444;
+}
+
+/* Compact variant used inside Lumina Studio Recorder */
+.backdrop-settings-controls.is-compact {
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.backdrop-preset-grid.is-compact {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.backdrop-preset-grid.is-compact .backdrop-preset-tile {
+  height: 32px;
+  border-radius: 6px;
+}
+
+.backdrop-compact-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.backdrop-compact-slider-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.backdrop-compact-slider-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--text-accent);
+  cursor: pointer;
+}
+
+.backdrop-compact-slider-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  font-weight: 500;
+}
+
+/* Floating ActivityBar App Backdrop Popover */
+.lumina-backdrop-popover {
+  position: fixed;
+  left: 52px;
+  top: 152px;
+  z-index: 9510;
+  width: 344px;
+  max-width: calc(100vw - 72px);
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-dim);
+  background: color-mix(in srgb, var(--bg-panel) 95%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.38),
+    0 4px 14px rgba(0, 0, 0, 0.22);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lumina-backdrop-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lumina-backdrop-popover-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lumina-backdrop-popover-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lumina-backdrop-popover-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.lumina-backdrop-popover-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}

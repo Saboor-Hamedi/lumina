@@ -13,13 +13,17 @@
 //! - `updater`      — In-app GitHub release downloader and cross-platform installer runner.
 
 pub mod assets;
+pub mod browser;
+pub mod browser_history;
 pub mod common;
 pub mod google_oauth;
 pub mod links;
 pub mod live_voice;
 pub mod local_fs;
 pub mod metadata;
+pub mod openrouter;
 pub mod pdf;
+pub mod recorder;
 pub mod search;
 pub mod settings;
 pub mod sites;
@@ -30,13 +34,17 @@ pub mod workspace;
 
 // Re-export every Tauri command and public helper so `lib.rs` stays flat.
 pub use assets::*;
+pub use browser::*;
+pub use browser_history::*;
 pub use common::{mark_internal_workspace_write, resolve_workspace_path, start_workspace_watcher};
 pub use google_oauth::*;
 pub use links::*;
 pub use live_voice::*;
 pub use local_fs::*;
 pub use metadata::*;
+pub use openrouter::*;
 pub use pdf::*;
+pub use recorder::*;
 pub use search::*;
 pub use settings::*;
 pub use sites::*;

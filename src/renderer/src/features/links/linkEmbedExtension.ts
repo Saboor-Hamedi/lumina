@@ -526,7 +526,10 @@ const linkEmbedConfigListener = ViewPlugin.fromClass(
           // keep dataset fallback
         }
         const to = from + span
-        const overlaps = sel.from <= to && sel.to >= from && (sel.to > from || span === 0)
+        const overlaps =
+          span === 0
+            ? sel.from <= from && sel.to >= from
+            : sel.from < to && sel.to > from
         el.classList.toggle('is-selected', overlaps)
       })
     }

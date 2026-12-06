@@ -21,6 +21,7 @@ Clear prompts save back-and-forth. Whether you are summarizing a PDF, comparing 
 | "Make an auth diagram" | "Create an `architecture` canvas diagram named **Auth Flow** (`LR`) with Browser, API Gateway, OAuth Service, and Token DB grouped into Client and Backend." |
 | "Help with my notes" | "Compare `@Lecture 3` and `@Lecture 4`, list any contradictions or missing steps, and save the result in `Study/`." |
 | "Organize my files" | "List all notes tagged `#draft` that have no backlinks in a Markdown table." |
+| "Email Sarah" | "Draft an email to Sarah (`sarah@company.com`) summarizing `@Launch Plan` in 4 bullet points with next steps." |
 
 ## Grounding Answers with `@mentions`
 
@@ -46,12 +47,20 @@ When you want an editable `.canvas` file instead of a text diagram, mention **ca
 
 You do not need to give coordinates—Lumina calculates spacing, frames, and arrow routing automatically.
 
+## Drafting & Sending Emails
+
+Lumina can draft and send emails directly from chat using your connected Google account—works in **all modes** (Chat, Plan, Research, Creative, Deep, and Code):
+
+- *"Draft an email to `alex@example.com` summarizing `@Meeting Notes` and asking for feedback by Friday."*
+- *"Write a follow-up email to Sarah about the launch timeline."* (If Sarah's email is saved in Lumina Memory, Lumina fills it in automatically; otherwise provide it once and Lumina remembers it for next time.)
+- Lumina **never** sends an email automatically. It renders a clean inline email card with a **Send** button—click the card to open the borderless compose modal, review or edit **From**, **To**, **Subject**, and body, and click **Send** when ready. Markdown formatting is automatically converted to clean HTML for the recipient.
+
 ## Modes & Voice Prompts
 
-- **Chat Mode**: Use for Q&A, brainstorming, reviewing notes, and web research without changing files.
-- **Agent Mode**: Use when you want Lumina to create or edit notes, build `.canvas` files, or organize folders.
+- **Chat Mode**: Use for Q&A, brainstorming, reviewing notes, drafting emails, and web research without changing files.
+- **Agent Mode**: Use when you want Lumina to create or edit notes, build `.canvas` files, draft emails, or organize folders.
 - **Voice Dictation (`Shift + Alt + V`)**: Dictate a prompt and press `Enter`. Toggle **Review Voice in Composer** in **Settings → AI Assistant** if you want to edit the transcript before sending; turn it off to send right away.
-- **Real-Time Live Voice (`Shift + Alt + L`)**: Launch hands-free two-way voice chat from the Editor or AI Chat. Live Voice sees your workspace and active note (including unsaved edits) and can create notes, edit files, and build `.canvas` diagrams while you speak.
+- **Real-Time Live Voice (`Shift + Alt + L`)**: Launch hands-free two-way voice chat inline inside Lumina Chat across all supported AI models (or via the Spotlight floating window). Say *"keep quiet"* or *"just listen"* for Quiet-Listen mode, *"open a note and write whatever we say"* for silent note-capture, and press `Space` anytime to interrupt.
 
 ## Starter Templates
 

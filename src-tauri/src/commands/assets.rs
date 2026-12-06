@@ -149,6 +149,12 @@ fn import_external_entry(
     note_ids: &mut Vec<String>,
     folder_ids: &mut Vec<String>,
 ) {
+    // Silently ignore files or folders that are already inside the active Lumina workspace
+    let src_canon = canonicalize_or_normalize(src);
+    if src_canon.starts_with(ws_canon) {
+        return;
+    }
+
     if src.is_dir() {
         let Some(folder_name) = src.file_name().and_then(|s| s.to_str()) else {
             return;
@@ -190,7 +196,11 @@ fn import_external_entry(
         return;
     };
     let safe_name = sanitize_filename(raw_name);
-    let dest = dedup_dest_path(dst_dir, &safe_name);
+    let dest = dst_dir.join(&safe_name);
+    // Silently ignore if a file with the same name already exists in the target folder
+    if dest.exists() {
+        return;
+    }
     if fs::copy(src, &dest).is_ok() {
         *imported += 1;
         if is_note_import_ext(&ext) {
@@ -243,6 +253,41 @@ pub async fn open_file_dialog(window: tauri::WebviewWindow) -> Result<Value, Str
         }))
     })
     .await
+}
+
+#[tauri::command]
+pub async fn pick_import_files_dialog(window: tauri::WebviewWindow) -> Result<Vec<String>, String> {
+    let _ = &window;
+    #[cfg(target_os = "windows")]
+    let parent_hwnd: Option<isize> = window.hwnd().ok().map(|h| h.0 as isize);
+    #[cfg(not(target_os = "windows"))]
+    let parent_hwnd: Option<isize> = None;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::export::pick_open_files_native(
+            parent_hwnd,
+            "Import Files into Lumina".to_string(),
+            true,
+            "Notes, PDFs & Images".to_string(),
+            vec![
+                "md".to_string(),
+                "markdown".to_string(),
+                "txt".to_string(),
+                "canvas".to_string(),
+                "pdf".to_string(),
+                "png".to_string(),
+                "jpg".to_string(),
+                "jpeg".to_string(),
+                "gif".to_string(),
+                "webp".to_string(),
+                "bmp".to_string(),
+                "avif".to_string(),
+                "svg".to_string(),
+            ],
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

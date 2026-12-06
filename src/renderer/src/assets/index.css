@@ -11,7 +11,7 @@
 @import './screenLoader.css';
 @import '../core/i18n/css/lumina-i18n.css';
 @import '../features/profile/profile.css';
-@import './modernUI/modernUi.css';
+@import './islandUI/islandUi.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -139,7 +139,7 @@ html.theme-fallback-fade * {
 .lumina-side-drawer-overlay {
   position: fixed;
   inset: 0;
-  top: 33px; /* Docks right under the titlebar, leaving titlebar controls accessible */
+  top: 28px; /* Docks right under the 28px titlebar, leaving titlebar controls accessible */
   background: transparent; /* No blur, transparent backdrop */
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -446,7 +446,7 @@ html.theme-fallback-fade * {
   --font-mono: 'Cascadia Code', 'Fira Code', Consolas, 'JetBrains Mono', 'Vazirmatn', 'Geeza Pro', 'Tahoma', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Yu Gothic UI', 'Malgun Gothic', monospace;
 
   /* Dimensions & Layout */
-  --header-height: 32px;
+  --header-height: 28px;
   --ribbon-width: 48px;
   --sidebar-width: 250px;
   
@@ -650,11 +650,13 @@ html, body, #root {
   padding: 0;
   height: 100%;
   width: 100%;
+  overflow: hidden;
   box-sizing: border-box;
+  background: var(--bg-shell, var(--bg-app));
 }
 
 body {
-  background: var(--bg-app);
+  background: var(--bg-shell, var(--bg-app));
   color: var(--text-main);
   font-family: 'Inter', system-ui, sans-serif;
   overflow: hidden;

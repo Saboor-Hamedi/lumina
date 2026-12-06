@@ -1,12 +1,13 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import { Virtuoso, type VirtuosoHandle, type Components } from 'react-virtuoso'
 import { useShallow } from 'zustand/react/shallow'
 import { useAIStore } from '../tools/lumina'
-import { useWorkspaceStore, LUMINA_TAB_ID } from '../../../core/store/workspaceStore'
+import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { Composer } from '../Composer'
 import { ChatMessageRow } from './LuminaChatMessageRow'
 import { LuminaSession } from './LuminaSession'
 import { ChatFooterStatus } from './LuminaChatFooterStatus'
-import { ChatEmptyState, ChatEmptyHero, ChatEmptySuggestions, ChatWelcomeShortcuts } from './LuminaChatEmptyState'
+import { ChatEmptyState, ChatEmptyHero, ChatWelcomeShortcuts } from './LuminaChatEmptyState'
 import { LuminaAnalyticsDropdown } from './LuminaAnalyticsDropdown'
 import { LuminaApprovalCard } from '../safety'
 import { useChatScroll } from '../hooks/useChatScroll'
@@ -14,7 +15,7 @@ import { useScopedSelectAll } from '../hooks/useScopedSelectAll'
 import { getBrainDocuments } from '../services/brainKnowledge'
 import ToolTip from '../../../components/atoms/ToolTip'
 import { Popover } from '../../../ui'
-import { BarChart3, Plus, History, Trash2, Pin, MoreHorizontal } from 'lucide-react'
+import { BarChart3, Plus, PanelLeft, Trash2, MoreHorizontal } from 'lucide-react'
 import '../css/lumina.css'
 import '../css/luminaWorkbench.css'
 
@@ -22,7 +23,57 @@ export interface LuminaChatContentProps {
   isSidebar?: boolean
   isModal?: boolean
   onPopOut?: (() => void) | null
+  onHeaderPointerDown?: (e: React.PointerEvent) => void
+  headerEndAction?: React.ReactNode
 }
+
+interface ChatVirtuosoContext {
+  chatMessages: any[]
+  isChatLoading: boolean
+  activeThinkingStatus: string | null
+  chatError: string | null
+  onRetry: () => void
+  onContinue: () => void
+}
+
+const CHAT_VIRTUOSO_VIEWPORT = { top: 400, bottom: 400 } as const
+
+const ChatVirtuosoList = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ style, children, className, ...props }, ref) => (
+    <div
+      ref={ref}
+      {...props}
+      className={`chat-msg-list${className ? ` ${className}` : ''}`}
+      style={style}
+    >
+      {children}
+    </div>
+  )
+)
+ChatVirtuosoList.displayName = 'ChatVirtuosoList'
+
+const ChatVirtuosoFooter: React.FC<{ context?: ChatVirtuosoContext }> = ({ context }) => {
+  if (!context) return null
+  return (
+    <div className="chat-virtuoso-footer-wrap">
+      <ChatFooterStatus
+        chatMessages={context.chatMessages}
+        isChatLoading={context.isChatLoading}
+        activeThinkingStatus={context.activeThinkingStatus}
+        chatError={context.chatError}
+        onRetry={context.onRetry}
+        onContinue={context.onContinue}
+      />
+    </div>
+  )
+}
+
+const CHAT_VIRTUOSO_COMPONENTS: Components<any, ChatVirtuosoContext> = {
+  List: ChatVirtuosoList as any,
+  Footer: ChatVirtuosoFooter
+}
+
+const computeChatItemKey = (index: number, msg: any) => msg?.id || `msg-${index}`
 
 /**
  * LuminaChatContent is the primary chat viewport component:
@@ -30,7 +81,7 @@ export interface LuminaChatContentProps {
  * copy/rating reactions, and the docked composer.
  */
 export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
-  ({ isSidebar = false, isModal = false }) => {
+  ({ isSidebar = false, isModal = false, onHeaderPointerDown, headerEndAction }) => {
     const {
       chatMessages,
       isChatLoading,
@@ -71,17 +122,14 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
       }))
     )
 
-    const { selectedNote, notes, folders, activeTabId, openLuminaTab } = useWorkspaceStore(
+    const { selectedNote, notes, folders } = useWorkspaceStore(
       useShallow((state: any) => ({
         selectedNote: state.selectedNote,
         notes: state.notes || [],
-        folders: state.folders || [],
-        activeTabId: state.activeTabId,
-        openLuminaTab: state.openLuminaTab
+        folders: state.folders || []
       }))
     )
 
-    const isInTab = activeTabId === LUMINA_TAB_ID
     const [isActionsOpen, setIsActionsOpen] = useState(false)
     const actionsMenuRef = useRef<HTMLDivElement | null>(null)
 
@@ -99,14 +147,19 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
         .slice(0, 120)
         .map((t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
+      // Never match '@' inside email addresses (e.g. user@gmail.com) via negative lookbehind
       if (titles.length > 0) {
-        return new RegExp(`(@\\[[^\\]]+\\]|@(?:${titles.join('|')}|[a-zA-Z0-9_\\-./]+))`, 'gi')
+        return new RegExp(
+          `((?<![a-zA-Z0-9._%+-])@\\[[^\\]]+\\]|(?<![a-zA-Z0-9._%+-])@(?:${titles.join('|')}|[a-zA-Z0-9_\\-./]+))`,
+          'gi'
+        )
       }
-      return /(@\[[^\]]+\]|@[a-zA-Z0-9_\-./]+)/g
+      return /((?<![a-zA-Z0-9._%+-])@\[[^\]]+\]|(?<![a-zA-Z0-9._%+-])@[a-zA-Z0-9_\-./]+)/g
     }, [notes, folders, brainDocs])
 
     const [showSessions, setShowSessions] = useState<boolean>(false)
     const [isWorkbenchOpen, setIsWorkbenchOpen] = useState<boolean>(false)
+    const virtuosoRef = useRef<VirtuosoHandle | null>(null)
     const { listRef, autoScrollRef, handleMessageScroll } = useChatScroll(
       chatMessages,
       isChatLoading
@@ -158,6 +211,9 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
       async (text: string, mode: string = 'Standard', attachedMentions: any[] = []) => {
         if (!text.trim() && attachedMentions.length === 0) return
         autoScrollRef.current = true
+        requestAnimationFrame(() => {
+          virtuosoRef.current?.scrollToIndex({ index: 'LAST', align: 'end', behavior: 'auto' })
+        })
 
         try {
           const contextSnippets: any[] = []
@@ -213,6 +269,18 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
       }
     }, [chatMessages, handleSendMessage])
 
+    const handleContinue = useCallback(() => {
+      if (isChatLoading) return
+      const store = useAIStore.getState() as any
+      store?.sendChatMessage?.(
+        'Generation stopped before finishing. Continue from where you left off, fix any remaining issues, update the plan steps to done, and finish the task.',
+        [],
+        'Standard',
+        [],
+        { displayMessage: 'Continue' }
+      )
+    }, [isChatLoading])
+
     const visibleMessages = useMemo(() => {
       return chatMessages.filter((msg, index) => {
         const isEmptyAssistant =
@@ -227,14 +295,14 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
       })
     }, [chatMessages, isChatLoading])
 
-    const renderedMessages = useMemo(() => {
-      const total = visibleMessages.length
-      return visibleMessages.map((msg, index) => (
+    const visibleMessagesLength = visibleMessages.length
+
+    const renderMessageItem = useCallback(
+      (index: number, msg: any) => (
         <ChatMessageRow
-          key={msg.id || `msg-${index}`}
           msg={msg}
           index={index}
-          isLast={index === total - 1}
+          isLast={index === visibleMessagesLength - 1}
           isChatLoading={isChatLoading}
           activeThinkingStatus={activeThinkingStatus}
           userMentionRegex={userMentionRegex}
@@ -242,16 +310,48 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
           handleRating={handleRating}
           handleEditUserMessage={handleEditUserMessage}
         />
-      ))
-    }, [
-      visibleMessages,
-      isChatLoading,
-      activeThinkingStatus,
-      userMentionRegex,
-      handleCopy,
-      handleRating,
-      handleEditUserMessage
-    ])
+      ),
+      [
+        visibleMessagesLength,
+        isChatLoading,
+        activeThinkingStatus,
+        userMentionRegex,
+        handleCopy,
+        handleRating,
+        handleEditUserMessage
+      ]
+    )
+
+    const virtuosoContext = useMemo<ChatVirtuosoContext>(
+      () => ({
+        chatMessages,
+        isChatLoading,
+        activeThinkingStatus,
+        chatError,
+        onRetry: handleRetry,
+        onContinue: handleContinue
+      }),
+      [chatMessages, isChatLoading, activeThinkingStatus, chatError, handleRetry, handleContinue]
+    )
+
+    const handleVirtuosoFollowOutput = useCallback(
+      (isAtBottom: boolean) => (autoScrollRef.current && isAtBottom ? 'auto' : false),
+      [autoScrollRef]
+    )
+
+    const handleVirtuosoAtBottomChange = useCallback(
+      (atBottom: boolean) => {
+        autoScrollRef.current = atBottom
+      },
+      [autoScrollRef]
+    )
+
+    const handleVirtuosoScrollerRef = useCallback(
+      (el: HTMLElement | Window | null) => {
+        listRef.current = el instanceof HTMLElement ? (el as HTMLDivElement) : null
+      },
+      [listRef]
+    )
 
     const isCenteredWelcome = !isSidebar && visibleMessages.length === 0
 
@@ -269,14 +369,18 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
           position: 'relative',
           overflow: 'hidden',
           fontFamily: 'var(--font-editor, inherit)',
-          background: isSidebar ? 'var(--bg-sidebar)' : 'var(--bg-shell, var(--bg-app))',
+          background: isSidebar ? 'var(--bg-sidebar)' : 'var(--bg-editor, var(--bg-app))',
           color: 'var(--text-main)'
         }}
       >
         {/* Sleek AI Session Header — sits across top so History toggle is always unobstructed */}
-        <div className="lumina-session-header">
+        <div
+          className="lumina-session-header"
+          onPointerDown={onHeaderPointerDown}
+          style={onHeaderPointerDown ? { cursor: 'grab' } : undefined}
+        >
           <div className="session-header-left">
-            <ToolTip text={showSessions ? 'Hide History' : 'Chat History'} position="bottom">
+            <ToolTip text={showSessions ? 'Hide Sidebar' : 'Toggle Sidebar'} position="bottom">
               <button
                 type="button"
                 className={`session-header-btn ${showSessions ? 'active' : ''}`}
@@ -285,9 +389,9 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
                   if (document.body.classList.contains('is-global-resizing')) return
                   setShowSessions((prev) => !prev)
                 }}
-                aria-label="Toggle Chat History"
+                aria-label="Toggle Sidebar"
               >
-                <History size={13} />
+                <PanelLeft size={14} />
               </button>
             </ToolTip>
           </div>
@@ -357,26 +461,13 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
                   <span>Clear Messages</span>
                 </button>
               )}
-              {!isInTab && !isSidebar && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="activity-bar-help-item"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setIsActionsOpen(false)
-                    openLuminaTab()
-                  }}
-                >
-                  <Pin size={13} />
-                  <span>Open as Tab</span>
-                </button>
-              )}
             </Popover>
 
-            {isWorkbenchOpen && (
+            {isWorkbenchOpen && (isModal || isSidebar) && (
               <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
             )}
+
+            {headerEndAction}
           </div>
         </div>
 
@@ -432,35 +523,39 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
           >
 
             <div
-              className={`chat-messages ${isCenteredWelcome ? 'is-centered-welcome' : ''}`}
-              ref={listRef}
-              onScroll={handleMessageScroll}
+              className={`chat-messages ${isCenteredWelcome ? 'is-centered-welcome' : ''}${
+                visibleMessages.length > 0 ? ' is-virtualized' : ''
+              }`}
+              ref={visibleMessages.length === 0 ? listRef : undefined}
+              onScroll={visibleMessages.length === 0 ? handleMessageScroll : undefined}
             >
               {visibleMessages.length === 0 ? (
                 isSidebar ? (
-                  <ChatEmptyState
-                    selectedNote={selectedNote}
-                    onSendSuggestion={(snip) =>
-                      sendChatMessage(`Explain the code in "${snip.title}"`, [snip])
-                    }
-                    onSendPrompt={(p) => sendChatMessage(p)}
-                  />
+                  <ChatEmptyState />
                 ) : (
                   <div className="chat-welcome-top-spacer">
                     <ChatEmptyHero />
                   </div>
                 )
               ) : (
-                <div className="chat-msg-list">
-                  {renderedMessages}
-                  <ChatFooterStatus
-                    chatMessages={chatMessages}
-                    isChatLoading={isChatLoading}
-                    activeThinkingStatus={activeThinkingStatus}
-                    chatError={chatError}
-                    onRetry={handleRetry}
-                  />
-                </div>
+                <Virtuoso
+                  key={activeSessionId || 'active-session'}
+                  ref={virtuosoRef}
+                  className="chat-virtuoso-scroller"
+                  style={{ flex: 1, height: '100%', width: '100%' }}
+                  data={visibleMessages}
+                  context={virtuosoContext}
+                  components={CHAT_VIRTUOSO_COMPONENTS}
+                  computeItemKey={computeChatItemKey}
+                  itemContent={renderMessageItem}
+                  initialTopMostItemIndex={Math.max(0, visibleMessages.length - 1)}
+                  increaseViewportBy={CHAT_VIRTUOSO_VIEWPORT}
+                  atBottomThreshold={40}
+                  atBottomStateChange={handleVirtuosoAtBottomChange}
+                  followOutput={handleVirtuosoFollowOutput}
+                  scrollerRef={handleVirtuosoScrollerRef}
+                  onScroll={handleMessageScroll}
+                />
               )}
             </div>
 
@@ -502,19 +597,71 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             {!isSidebar && (
               <div
                 className={`chat-welcome-bottom-slot ${isCenteredWelcome ? 'is-open' : 'is-collapsed'}`}
-                aria-hidden={!isCenteredWelcome}
-              >
-                <ChatEmptySuggestions
-                  selectedNote={selectedNote}
-                  onSendSuggestion={(snip) =>
-                    sendChatMessage(`Explain the code in "${snip.title}"`, [snip])
-                  }
-                  onSendPrompt={(p) => sendChatMessage(p)}
-                />
-              </div>
+                aria-hidden="true"
+              />
             )}
           </div>
         </div>
+
+        {/* Lumina Dock Status Bar — matches main app 28px StatusBar so composer aligns flush with Sidebar & Editor */}
+        {!isModal && !isSidebar && (
+          <div className="lumina-dock-statusbar" role="status" aria-label="Lumina Status Bar">
+            <div className="lumina-dock-statusbar-left">
+              <ToolTip text="New Chat" position="top">
+                <button
+                  type="button"
+                  className="status-bar-btn"
+                  onClick={() => createNewSession()}
+                  aria-label="New Chat"
+                >
+                  <Plus size={12} />
+                  <span>New Chat</span>
+                </button>
+              </ToolTip>
+              <ToolTip text="AI Usage & Analytics" position="top">
+                <button
+                  type="button"
+                  className={`status-bar-btn${isWorkbenchOpen ? ' active' : ''}`}
+                  onClick={() => setIsWorkbenchOpen((prev) => !prev)}
+                  aria-label="Analytics"
+                  aria-expanded={isWorkbenchOpen}
+                >
+                  <BarChart3 size={12} />
+                  <span>Analytics</span>
+                </button>
+              </ToolTip>
+              {chatMessages.length > 0 && (
+                <ToolTip text="Clear Messages" position="top">
+                  <button
+                    type="button"
+                    className="status-bar-btn"
+                    onClick={() => {
+                      if (activeSessionId) clearSessionMessages(activeSessionId)
+                    }}
+                    aria-label="Clear Messages"
+                  >
+                    <Trash2 size={12} />
+                    <span>Clear</span>
+                  </button>
+                </ToolTip>
+              )}
+            </div>
+
+            <div className="lumina-dock-statusbar-right">
+              <span className="lumina-dock-statusbar-meta">
+                {isChatLoading
+                  ? 'Thinking…'
+                  : chatMessages.length > 0
+                    ? `${chatMessages.length} ${chatMessages.length === 1 ? 'msg' : 'msgs'}`
+                    : 'Ready'}
+              </span>
+            </div>
+
+            {isWorkbenchOpen && (
+              <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
+            )}
+          </div>
+        )}
       </div>
     )
   }

@@ -345,10 +345,10 @@
    ========================================================================== */
 
 .lumina-session-header {
-  height: 34px;
-  min-height: 34px;
-  max-height: 34px;
-  padding: 0 10px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
+  padding: 0 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -364,9 +364,9 @@
 }
 
 .is-sidebar-docked .lumina-session-header {
-  height: 30px;
-  min-height: 30px;
-  max-height: 30px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 28px;
   padding: 0 8px;
 }
 

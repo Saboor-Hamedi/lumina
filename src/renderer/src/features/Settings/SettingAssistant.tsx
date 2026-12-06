@@ -5,6 +5,8 @@ import Toggle from '../../components/toggle'
 import SettingSelect from './components/SettingSelect'
 import { AI_MODEL_CATALOG, getDefaultModel, getProviderModels } from '../AI/providers/modelCatalog'
 import { discoverGeminiChatModels } from '../AI/providers/LuminaGeminiProvider'
+import { discoverOpenRouterModels } from '../AI/providers/OpenRouterProvider'
+import { OpenRouterSettingsSection } from './components/OpenRouterSettingsSection'
 
 interface ApiKeyInputProps {
   value: string
@@ -119,10 +121,11 @@ export const SettingAssistant: React.FC = () => {
   const [cloudModelError, setCloudModelError] = useState<string | null>(null)
   const discoveryRequest = useRef(0)
 
-  const fetchCloudModels = useCallback(async (provider: string, apiKey: string) => {
-    if (!apiKey) return
+  const fetchCloudModels = useCallback(
+    async (provider: string, apiKey: string, forceRefresh = false) => {
+    if (!apiKey && provider !== 'openrouter') return
     const api = (window as any)?.api
-    if (provider !== 'gemini' && (!api || typeof api.listAIProviderModels !== 'function')) return
+    if (provider !== 'gemini' && provider !== 'openrouter' && (!api || typeof api.listAIProviderModels !== 'function')) return
     const requestId = ++discoveryRequest.current
     setCloudModelLoading(true)
     setCloudModelError(null)
@@ -130,6 +133,9 @@ export const SettingAssistant: React.FC = () => {
       let models: { id: string; name: string }[] = []
       if (provider === 'gemini') {
         models = await discoverGeminiChatModels(apiKey)
+        if (requestId !== discoveryRequest.current) return
+      } else if (provider === 'openrouter') {
+        models = await discoverOpenRouterModels(apiKey, forceRefresh)
         if (requestId !== discoveryRequest.current) return
       } else {
         const result = await api.listAIProviderModels(provider, apiKey)
@@ -236,16 +242,17 @@ export const SettingAssistant: React.FC = () => {
     const apiKey = provider === 'deepseek' ? settings.deepSeekKey :
       provider === 'openai' ? settings.openaiKey :
         provider === 'anthropic' ? settings.anthropicKey :
-          provider === 'gemini' ? settings.geminiKey : null
-    if (provider && apiKey) {
-      const timer = setTimeout(() => fetchCloudModels(provider, apiKey), 500)
+          provider === 'gemini' ? settings.geminiKey :
+            provider === 'openrouter' ? settings.openrouterKey : null
+    if (provider && (apiKey || provider === 'openrouter')) {
+      const timer = setTimeout(() => fetchCloudModels(provider, apiKey || ''), 500)
       return () => {
         clearTimeout(timer)
         discoveryRequest.current += 1
         setCloudModelLoading(false)
       }
     }
-  }, [settings.activeProvider, settings.deepSeekKey, settings.openaiKey, settings.anthropicKey, settings.geminiKey, fetchCloudModels])
+  }, [settings.activeProvider, settings.deepSeekKey, settings.openaiKey, settings.anthropicKey, settings.geminiKey, settings.openrouterKey, fetchCloudModels])
 
   const isMountedRef = useRef(true)
   useEffect(() => {
@@ -374,6 +381,7 @@ export const SettingAssistant: React.FC = () => {
             ariaLabel="Primary AI Brain"
             options={[
               { value: 'deepseek', label: 'DeepSeek (Default)' },
+              { value: 'openrouter', label: 'OpenRouter (Free & All Models)' },
               { value: 'openai', label: 'OpenAI' },
               { value: 'anthropic', label: 'Anthropic (Claude)' },
               { value: 'gemini', label: 'Google Gemini' },
@@ -456,6 +464,20 @@ export const SettingAssistant: React.FC = () => {
           </div>
           {cloudModelError && <div className="settings-row"><div className="row-hint" role="status">{cloudModelError}. The saved catalog is still available.</div></div>}
         </section>
+      )}
+
+      {/* OpenRouter Configuration */}
+      {settings.activeProvider === 'openrouter' && (
+        <OpenRouterSettingsSection
+          apiKey={settings.openrouterKey || null}
+          selectedModel={selectedModelFor('openrouter')}
+          models={modelsFor('openrouter')}
+          loadingModels={cloudModelLoading}
+          modelError={cloudModelError}
+          onApiKeyChange={(next) => updateSetting('openrouterKey', next)}
+          onSelectModel={(val) => selectCloudModel('openrouter', val)}
+          onRefreshModels={(key, force) => void fetchCloudModels('openrouter', key, force)}
+        />
       )}
 
       {/* OpenAI Configuration */}

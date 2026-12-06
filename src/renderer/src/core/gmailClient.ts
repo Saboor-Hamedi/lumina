@@ -226,7 +226,15 @@ export async function getEmailDetails({ id }: { id: string }): Promise<any> {
   }
 }
 
+function encodeMimeHeader(value: string): string {
+  const clean = (value || '').replace(/[\r\n]+/g, ' ').trim()
+  if (!clean || /^[\x20-\x7E]*$/.test(clean)) return clean
+  const bytes = new TextEncoder().encode(clean)
+  return `=?UTF-8?B?${bytesToBase64(bytes)}?=`
+}
+
 export async function sendEmail(params: {
+  from?: string
   to: string | string[]
   cc?: string | string[]
   bcc?: string | string[]
@@ -245,11 +253,16 @@ export async function sendEmail(params: {
 
   const boundary = `----=_LuminaBoundary_${Date.now().toString(16)}`
   const lines: string[] = []
-  if (tokenInfo.email) lines.push(`From: ${tokenInfo.email}`)
+  const customFrom = params.from?.trim()
+  const senderAddr = customFrom || tokenInfo.email || ''
+  if (senderAddr) lines.push(`From: ${senderAddr}`)
+  if (customFrom && tokenInfo.email && customFrom.toLowerCase() !== tokenInfo.email.toLowerCase()) {
+    lines.push(`Reply-To: ${customFrom}`)
+  }
   lines.push(`To: ${formatAddrs(params.to)}`)
   if (params.cc && formatAddrs(params.cc).trim()) lines.push(`Cc: ${formatAddrs(params.cc)}`)
   if (params.bcc && formatAddrs(params.bcc).trim()) lines.push(`Bcc: ${formatAddrs(params.bcc)}`)
-  lines.push(`Subject: ${params.subject || '(No Subject)'}`)
+  lines.push(`Subject: ${encodeMimeHeader(params.subject || '(No Subject)')}`)
   if (params.inReplyTo) lines.push(`In-Reply-To: ${params.inReplyTo}`)
   if (params.references) lines.push(`References: ${params.references}`)
   lines.push('MIME-Version: 1.0')

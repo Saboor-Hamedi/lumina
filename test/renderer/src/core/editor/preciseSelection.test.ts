@@ -162,4 +162,95 @@ describe('preciseSelectionExtension', () => {
 
     parent.remove()
   })
+
+  it('highlights only the selected visual row when selecting part of a soft-wrapped single line', async () => {
+    const parent = document.createElement('div')
+    document.body.appendChild(parent)
+
+    const paragraph =
+      'First visual line of a wrapped paragraph that continues onto a second visual line.'
+
+    let activeRects = [
+      { left: 100, top: 23, right: 320, bottom: 41, width: 220, height: 18 }
+    ] as unknown as DOMRectList
+
+    const origCreateRange = document.createRange.bind(document)
+    vi.spyOn(document, 'createRange').mockImplementation(() => {
+      const range = origCreateRange()
+      range.getClientRects = () => activeRects
+      return range
+    })
+
+    view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: paragraph,
+        selection: { anchor: 0, head: 20 },
+        extensions: [drawSelection(), preciseSelectionExtension]
+      })
+    })
+
+    vi.spyOn(view.scrollDOM, 'getBoundingClientRect').mockReturnValue({
+      left: 100,
+      top: 20,
+      right: 520,
+      bottom: 300,
+      width: 420,
+      height: 280,
+      x: 100,
+      y: 20,
+      toJSON: () => ({})
+    } as DOMRect)
+    vi.spyOn(view.contentDOM, 'getBoundingClientRect').mockReturnValue({
+      left: 100,
+      top: 20,
+      right: 500,
+      bottom: 68,
+      width: 400,
+      height: 48,
+      x: 100,
+      y: 20,
+      toJSON: () => ({})
+    } as DOMRect)
+
+    // Stub the .cm-line element rect as a 2-row wrapped line (48px tall: row 1 = 20..44, row 2 = 44..68)
+    const lineEl = view.contentDOM.querySelector('.cm-line') as HTMLElement
+    vi.spyOn(lineEl, 'getBoundingClientRect').mockReturnValue({
+      left: 100,
+      top: 20,
+      right: 500,
+      bottom: 68,
+      width: 400,
+      height: 48,
+      x: 100,
+      y: 20,
+      toJSON: () => ({})
+    } as DOMRect)
+
+    // 1. Selecting only wrapped row 1 must NOT stretch down into row 2
+    view.dispatch({ selection: { anchor: 0, head: 20 } })
+    view.requestMeasure()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+
+    const layer = view.dom.querySelector('.cm-lumina-selectionLayer') as HTMLElement | null
+    let boxes = Array.from(layer?.querySelectorAll('.cm-selectionBackground') || []) as HTMLElement[]
+    expect(boxes.length).toBe(1)
+    expect(parseFloat(boxes[0].style.top)).toBe(0)
+    expect(parseFloat(boxes[0].style.height)).toBeLessThanOrEqual(26)
+
+    // 2. Selecting only wrapped row 2 must NOT stretch up into row 1
+    activeRects = [
+      { left: 100, top: 47, right: 280, bottom: 65, width: 180, height: 18 }
+    ] as unknown as DOMRectList
+    view.dispatch({ selection: { anchor: 45, head: 70 } })
+    view.requestMeasure()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+
+    boxes = Array.from(layer?.querySelectorAll('.cm-selectionBackground') || []) as HTMLElement[]
+    expect(boxes.length).toBe(1)
+    expect(parseFloat(boxes[0].style.top)).toBeGreaterThanOrEqual(22)
+    expect(parseFloat(boxes[0].style.height)).toBeLessThanOrEqual(26)
+
+    parent.remove()
+  })
 })

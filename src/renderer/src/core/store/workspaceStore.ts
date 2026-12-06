@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { useLuminaDockStore } from '../../features/AI/store/luminaDockStore'
+import { useBrowserStore } from '../../features/browser/utils/browserStore'
 import { useSettingsStore } from './SettingStore'
 import {
   type WorkspacePaneId,
@@ -18,17 +20,21 @@ export type { WorkspacePaneId, SplitOrientation, SplitPosition, PaneState, Split
 
 export const GRAPH_TAB_ID = '__graph__'
 export const LUMINA_TAB_ID = '__lumina__'
+export const BROWSER_TAB_ID = '__lumina_browser__'
 export const RELEASE_NOTES_TAB_ID = 'release-notes'
 
 export const isVirtualTabId = (id: string | null | undefined): boolean =>
-  id === GRAPH_TAB_ID || id === LUMINA_TAB_ID || id === RELEASE_NOTES_TAB_ID
+  id === GRAPH_TAB_ID ||
+  id === LUMINA_TAB_ID ||
+  id === BROWSER_TAB_ID ||
+  id === RELEASE_NOTES_TAB_ID
 
 /**
- * Guarantees the Lumina AI tab is always present in the primary pane's tab strip.
+ * Deduplicates tab IDs and strips any legacy LUMINA_TAB_ID entries so Lumina AI
+ * lives exclusively in the isolated right/left side dock rather than a workspace tab.
  */
 const ensureLuminaTab = (tabs: string[]): string[] => {
-  const deduped = Array.from(new Set(tabs))
-  return deduped.includes(LUMINA_TAB_ID) ? deduped : [LUMINA_TAB_ID, ...deduped]
+  return Array.from(new Set(tabs)).filter((id) => id !== LUMINA_TAB_ID)
 }
 
 const normalizeNotePathKey = (n: Partial<WorkspaceNote> | null | undefined): string => {
@@ -104,6 +110,7 @@ export interface WorkspaceStoreState {
   closeAllTabs: () => void
   togglePinTab: (id: string) => void
   openGraphTab: () => void
+  openBrowserTab: () => void
   openLuminaTab: () => void
   openReleaseNotesTab: () => void
   setPinnedTabs: (pinnedTabIds: string[]) => void
@@ -497,27 +504,6 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   },
 
   closeTab: (id: string) => {
-    const curr = get()
-    if (id === LUMINA_TAB_ID && curr.splitTree.kind !== 'split') {
-      // Closing Lumina tab in single-pane mode resets to a fresh AI session (Obsidian-style)
-      import('../../features/AI/tools/lumina')
-        .then((m) => m.useAIStore.getState().createNewSession?.())
-        .catch(() => {})
-      set((state) => {
-        const nextTabs = ensureLuminaTab(state.openTabs)
-        return {
-          openTabs: nextTabs,
-          activeTabId: LUMINA_TAB_ID,
-          selectedNote: null,
-          selectedSnippet: null,
-          panes: {
-            ...state.panes,
-            primary: { id: 'primary', tabs: nextTabs, activeTabId: LUMINA_TAB_ID }
-          }
-        }
-      })
-      return
-    }
     set((state) => {
       const nextTabs = state.openTabs.filter((tid) => tid !== id)
       const isClosingActive = state.activeTabId === id || state.selectedNote?.id === id
@@ -626,7 +612,7 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     set((state) => {
       const allNotes = state.notes || []
       const nextTabs = ensureLuminaTab(state.openTabs.filter((id) => state.pinnedTabIds.includes(id)))
-      const activeId = nextTabs[0] || LUMINA_TAB_ID
+      const activeId = nextTabs[0] || null
       const activeNote = isVirtualTabId(activeId) ? null : allNotes.find((n) => n.id === activeId) || null
       return {
         openTabs: nextTabs,
@@ -680,21 +666,48 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     })
   },
 
-  openLuminaTab: () =>
+  openBrowserTab: () => {
+    useBrowserStore.getState().toggleDock()
     set((state) => {
-      const isAlreadyOpen = state.openTabs.includes(LUMINA_TAB_ID)
-      const nextTabs = isAlreadyOpen ? state.openTabs : [...state.openTabs, LUMINA_TAB_ID]
+      if (!state.openTabs.includes(BROWSER_TAB_ID)) return state
+      const nextTabs = state.openTabs.filter((id) => id !== BROWSER_TAB_ID)
+      const nextActive =
+        state.activeTabId === BROWSER_TAB_ID ? (nextTabs[0] ?? null) : state.activeTabId
       return {
         openTabs: nextTabs,
-        activeTabId: LUMINA_TAB_ID,
-        selectedNote: null,
-        selectedSnippet: null,
+        activeTabId: nextActive,
         panes: {
           ...state.panes,
-          primary: { id: 'primary', tabs: nextTabs, activeTabId: LUMINA_TAB_ID }
+          primary: { id: 'primary', tabs: nextTabs, activeTabId: nextActive }
         }
       }
-    }),
+    })
+  },
+
+  openLuminaTab: () => {
+    useLuminaDockStore.getState().open()
+    set((state) => {
+      if (!state.openTabs.includes(LUMINA_TAB_ID)) return state
+      const nextTabs = state.openTabs.filter((id) => id !== LUMINA_TAB_ID)
+      const nextActive =
+        state.activeTabId === LUMINA_TAB_ID ? nextTabs[nextTabs.length - 1] || null : state.activeTabId
+      return {
+        openTabs: nextTabs,
+        activeTabId: nextActive,
+        panes: {
+          ...state.panes,
+          primary: {
+            id: 'primary',
+            tabs: (state.panes.primary?.tabs || []).filter((id) => id !== LUMINA_TAB_ID),
+            activeTabId:
+              state.panes.primary?.activeTabId === LUMINA_TAB_ID
+                ? nextActive
+                : state.panes.primary?.activeTabId || null
+          }
+        }
+      }
+    })
+  },
 
   openReleaseNotesTab: () =>
     set((state) => {
@@ -1191,7 +1204,25 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         if (freshData && rawNotes) {
           hasLoadedWorkspaceOnce = true
           // Filter out notes deleted in the last 5s so a trailing file-watcher event never resurrects them
-          const filteredRawNotes = rawNotes.filter((n: WorkspaceNote) => !recentlyDeletedIds.has(n.id))
+          // and guarantee every note has a unique ID (deduplicating identical path duplicates and
+          // disambiguating colliding IDs across distinct files so Virtuoso keys never collide).
+          const seenNoteIds = new Set<string>()
+          const seenNotePaths = new Set<string>()
+          const filteredRawNotes: WorkspaceNote[] = []
+          for (const raw of rawNotes as WorkspaceNote[]) {
+            if (!raw || !raw.id || recentlyDeletedIds.has(raw.id)) continue
+            const pathKey = normalizeNotePathKey(raw)
+            if (pathKey && seenNotePaths.has(pathKey)) continue
+            if (pathKey) seenNotePaths.add(pathKey)
+
+            let uniqueId = String(raw.id)
+            if (seenNoteIds.has(uniqueId)) {
+              const suffix = pathKey || String(filteredRawNotes.length)
+              uniqueId = `${uniqueId}::${suffix}`
+            }
+            seenNoteIds.add(uniqueId)
+            filteredRawNotes.push(uniqueId === raw.id ? raw : { ...raw, id: uniqueId })
+          }
           let merged: WorkspaceNote[] = filteredRawNotes
           let folderColors: Record<string, string> = {}
           let initialSettings: any = null
@@ -1361,7 +1392,9 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
     } catch (err) {
       console.error('[WorkspaceStore] ✗ Workspace sync failed:', err)
     } finally {
-      set({ isLoading: false })
+      if (mySeq === loadWorkspaceSeq) {
+        set({ isLoading: false })
+      }
     }
   },
 

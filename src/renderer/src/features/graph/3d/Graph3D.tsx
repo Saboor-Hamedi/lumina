@@ -4,12 +4,14 @@ const ForceGraph3D = ForceGraph3DRaw as any
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { forceX, forceY } from 'd3-force'
 import { forceCollide } from 'd3-force-3d'
+import type { GraphLayoutMode } from '../utils/graphAnalytics'
 
 export interface Graph3DProps {
   graphData: {
     nodes: Array<any>
     links: Array<any>
   }
+  layoutMode?: GraphLayoutMode
   width?: number
   height?: number
   nodeColor?: (node: any) => string
@@ -28,23 +30,109 @@ export interface Graph3DProps {
   d3AlphaDecay?: number
   d3VelocityDecay?: number
   showNavInfo?: boolean
-  linkDirectionalParticles?: number
+  linkDirectionalParticles?: number | ((link: any) => number)
   onEngineStop?: () => void
   [key: string]: any
 }
 
-const Graph3D = React.forwardRef<any, Graph3DProps>(({ graphData, ...restProps }, ref) => {
-  const internalRef = useRef<any>(null)
+const Graph3D = React.forwardRef<any, Graph3DProps>(
+  ({ graphData, layoutMode = 'force', ...restProps }, ref) => {
+    const internalRef = useRef<any>(null)
 
-  useImperativeHandle(ref, () => internalRef.current)
+    useImperativeHandle(ref, () => internalRef.current)
 
-  const reheatTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+    const reheatTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+    const layoutModeRef = useRef<GraphLayoutMode>(layoutMode)
+    layoutModeRef.current = layoutMode
+
+    // Lightweight O(N) 3D layout force applicator (zero extra WebGL draw calls)
+    const apply3DLayoutForce = (fg: any, mode: GraphLayoutMode, nodes: any[]) => {
+      if (!fg || typeof fg.d3Force !== 'function') return
+      if (mode === 'force') {
+        fg.d3Force('custom_layout', null)
+        return
+      }
+
+      if (mode === 'cluster') {
+        const clusterIds = Array.from(new Set(nodes.map((n) => n.clusterId ?? 0)))
+        const count = Math.max(1, clusterIds.length)
+        const radius = Math.min(480, Math.max(200, count * 46))
+        const anchors = new Map<number, { x: number; y: number; z: number }>()
+        const goldenAngle = Math.PI * (3 - Math.sqrt(5))
+        clusterIds.forEach((cid, i) => {
+          const y = count === 1 ? 0 : 1 - (i / (count - 1)) * 2
+          const rAtY = Math.sqrt(Math.max(0, 1 - y * y))
+          const theta = goldenAngle * i
+          anchors.set(cid, {
+            x: Math.cos(theta) * rAtY * radius,
+            y: y * radius * 0.72,
+            z: Math.sin(theta) * rAtY * radius
+          })
+        })
+
+        fg.d3Force('custom_layout', (alpha: number) => {
+          const k = 0.22 * alpha
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i]
+            const a = anchors.get(n.clusterId ?? 0)
+            if (!a) continue
+            n.vx = (n.vx || 0) + (a.x - (n.x || 0)) * k
+            n.vy = (n.vy || 0) + (a.y - (n.y || 0)) * k
+            n.vz = (n.vz || 0) + (a.z - (n.z || 0)) * k
+          }
+        })
+        return
+      }
+
+      if (mode === 'radial') {
+        const maxShell = Math.min(540, Math.max(220, Math.sqrt(nodes.length) * 38))
+        fg.d3Force('custom_layout', (alpha: number) => {
+          const k = 0.26 * alpha
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i]
+            const rank = Math.min(1, Math.max(0, typeof n.pageRank === 'number' ? n.pageRank : 0.2))
+            const targetR = (1 - rank) * maxShell
+            const x = n.x || 0.1
+            const y = n.y || 0.1
+            const z = n.z || 0.1
+            const curR = Math.hypot(x, y, z) || 1
+            const diff = (targetR - curR) / curR
+            n.vx = (n.vx || 0) + x * diff * k
+            n.vy = (n.vy || 0) + y * diff * k
+            n.vz = (n.vz || 0) + z * diff * k
+          }
+        })
+        return
+      }
+
+      if (mode === 'timeline') {
+        const spanX = Math.min(1100, Math.max(420, nodes.length * 14))
+        fg.d3Force('custom_layout', (alpha: number) => {
+          const kx = 0.36 * alpha
+          const kyz = 0.08 * alpha
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i]
+            const targetX = ((n.timeNorm ?? 0.5) - 0.5) * spanX
+            n.vx = (n.vx || 0) + (targetX - (n.x || 0)) * kx
+            n.vy = (n.vy || 0) - (n.y || 0) * kyz
+            n.vz = (n.vz || 0) - (n.z || 0) * kyz
+          }
+        })
+      }
+    }
 
   // Physics Engine Setup
   useEffect(() => {
     const unsubscribe = useSettingsStore.subscribe((state, prevState) => {
       const { settings } = state
       const prev = prevState.settings
+
+      if (settings.graphAnimate !== prev.graphAnimate && internalRef.current?.controls) {
+        const controls = internalRef.current.controls()
+        if (controls) {
+          controls.autoRotate = settings.graphAnimate !== false
+        }
+      }
 
       if (
         settings.graphNodeSize !== prev.graphNodeSize ||
@@ -150,14 +238,14 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(({ graphData, ...restProps }
       })
 
       if (fg.cameraPosition) {
-        setTimeout(() => fg.cameraPosition({ z: 2000 }, { x: 0, y: 0, z: 0 }, 0), 100)
+        setTimeout(() => fg.cameraPosition({ z: 1600 }, { x: 0, y: 0, z: 0 }, 0), 100)
       }
       if (fg.controls) {
         const controls = fg.controls()
         if (controls) {
           controls.enableDamping = true
           controls.dampingFactor = 0.1
-          controls.autoRotate = true
+          controls.autoRotate = initialSettings.graphAnimate !== false
           controls.autoRotateSpeed = 0.5
         }
       }
@@ -187,7 +275,8 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(({ graphData, ...restProps }
         fg.d3Force('charge').strength(-500 * repelForce)
       }
 
-      if (fg.d3Force('link')) fg.d3Force('link').distance(150).strength(linkForce)
+      if (fg.d3Force('link')) fg.d3Force('link').distance(140).strength(linkForce)
+      apply3DLayoutForce(fg, layoutModeRef.current, graphData.nodes)
     }, 150)
 
     return () => {
@@ -196,6 +285,21 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(({ graphData, ...restProps }
       if (reheatTimeoutRef.current) clearTimeout(reheatTimeoutRef.current)
     }
   }, [graphData])
+
+  // Smoothly switch 3D layout mode without touching the WebGL context
+  useEffect(() => {
+    const fg = internalRef.current
+    if (!fg) return
+    if (layoutMode !== 'force') {
+      graphData.nodes.forEach((n: any) => {
+        n.fx = null
+        n.fy = null
+        n.fz = null
+      })
+    }
+    apply3DLayoutForce(fg, layoutMode, graphData.nodes)
+    fg.d3ReheatSimulation?.()
+  }, [layoutMode, graphData])
 
   // Boost precision trackpad pinch zoom (wheel + ctrlKey) for Three.js TrackballControls
   useEffect(() => {
@@ -249,9 +353,15 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(({ graphData, ...restProps }
       if (attachedEl) {
         attachedEl.removeEventListener('wheel', handleWheel, { capture: true })
       }
-      // Explicitly release Three.js WebGL context & GPU resources when the 3D graph tab is closed/unmounted
+    }
+  }, [])
+
+  // Release Three.js WebGL context ONLY on true unmount (never when graphData filters change!)
+  useEffect(() => {
+    const mountedFg = internalRef.current
+    return () => {
       try {
-        const fg = internalRef.current
+        const fg = internalRef.current || mountedFg
         const renderer = fg?.renderer?.()
         if (renderer) {
           renderer.dispose?.()
@@ -259,12 +369,15 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(({ graphData, ...restProps }
         }
       } catch {}
     }
-  }, [graphData])
+  }, [])
 
   return (
     <ForceGraph3D
       ref={internalRef}
       graphData={graphData}
+      nodeResolution={10}
+      nodeOpacity={0.92}
+      linkOpacity={0.35}
       glConfig={{ antialias: false, alpha: true, premultipliedAlpha: false }}
       dpr={typeof window !== 'undefined' && window.devicePixelRatio > 1 ? 1.5 : 1}
       cooldownTicks={150}

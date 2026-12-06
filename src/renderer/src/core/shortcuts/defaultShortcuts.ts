@@ -16,6 +16,8 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'canvasDrawer', label: 'Spatial Canvas', defaultKey: 'Ctrl + Shift + ;', category: 'General' },
   { id: 'voiceDictation', label: 'Voice Dictation', defaultKey: 'Shift + Alt + V', category: 'General' },
   { id: 'liveVoice', label: 'In-Editor Live Voice', defaultKey: 'Ctrl + Shift + L', category: 'General' },
+  { id: 'toggleRecorder', label: 'Lumina Screen Recorder', defaultKey: 'Ctrl + Shift + R', category: 'General' },
+  { id: 'toggleBackdrop', label: 'Toggle App Backdrop Frame', defaultKey: 'Ctrl + Alt + B', category: 'General' },
   { id: 'switchWorkspace', label: 'Switch Workspace', defaultKey: 'Ctrl + Alt + W', category: 'General' },
 
   // File
@@ -36,6 +38,10 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'focusBreadcrumbs', label: 'Focus Breadcrumbs', defaultKey: 'Ctrl + Shift + .', category: 'Navigation' },
   { id: 'toggleSidebar', label: 'Toggle Left Sidebar', defaultKey: 'Ctrl + B', category: 'Navigation' },
   { id: 'toggleInspector', label: 'Toggle Right Sidebar', defaultKey: 'Ctrl + I', category: 'Navigation' },
+  { id: 'resizeLuminaLeft', label: 'Resize Dock Panel Left', defaultKey: 'Shift + Alt + Left', category: 'Navigation' },
+  { id: 'resizeLuminaRight', label: 'Resize Dock Panel Right', defaultKey: 'Shift + Alt + Right', category: 'Navigation' },
+  { id: 'focusSurfaceLeft', label: 'Focus Panel Left (Editor / Lumina / Browser)', defaultKey: 'Alt + Left', category: 'Navigation' },
+  { id: 'focusSurfaceRight', label: 'Focus Panel Right (Editor / Lumina / Browser)', defaultKey: 'Alt + Right', category: 'Navigation' },
   { id: 'toggleTerminal', label: 'Toggle Terminal', defaultKey: 'Ctrl + J', category: 'Navigation' },
   { id: 'toggleOutline', label: 'Toggle Outline', defaultKey: 'Ctrl + Shift + O', category: 'Navigation' },
   { id: 'graphView', label: 'Graph View', defaultKey: 'Ctrl + G', category: 'Navigation' },
@@ -151,7 +157,8 @@ function canonicalMainKey(raw: string): string {
  */
 export function matchesShortcutEvent(e: KeyboardEvent, shortcutStr: string): boolean {
   if (!shortcutStr) return false
-  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent)
+  const isMac =
+    typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
 
   const parts = shortcutStr
     .split('+')

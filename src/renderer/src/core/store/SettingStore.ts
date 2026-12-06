@@ -12,6 +12,10 @@ import { create } from 'zustand'
 import { applyTheme } from '../../features/theme/hooks/themeDefinitions'
 import { saveWorkspaceProfile } from '../../features/Settings/hook/workspaceProfile'
 import {
+  DEFAULT_APP_BACKDROP_SETTINGS,
+  type AppBackdropSettings
+} from '../../features/backdrop/utils/backdropConfig'
+import {
   applyLinkCardDomAttributes,
   DEFAULT_LINK_CARD_SETTINGS,
   LINK_CARDS_CONFIG_EVENT,
@@ -98,11 +102,42 @@ export interface Settings {
   linkCardShowDescription?: boolean
   youtubeOpenInModal?: boolean
   openLinksInApp?: boolean
+  // Custom Left/Right ActivityBar icon order & hidden items (persisted across restarts)
+  activityBarLayout?: {
+    'left-top'?: string[]
+    'left-bottom'?: string[]
+    'right-top'?: string[]
+    'right-bottom'?: string[]
+  }
+  activityBarHidden?: string[]
+  // Lumina Browser config: search engine, bounded history (max 250), and saved site accounts (stored in app_config.json)
+  browser?: {
+    searchEngine?: 'google' | 'duckduckgo' | 'bing' | 'perplexity'
+    zoomMode?: 'auto' | 'manual'
+    zoomFactor?: number
+    dockSide?: 'left' | 'between' | 'right'
+    dockWidth?: number
+    history?: Array<{
+      url: string
+      title: string
+      visitedAt: number
+      visits: number
+    }>
+    savedAccounts?: Array<{
+      id: string
+      domain: string
+      label: string
+      username: string
+      password?: string
+      loginUrl?: string
+      updatedAt: number
+    }>
+  }
   // Per-note Notion-style cover banner & profile emoji (stored ONLY in app_config.json)
   noteAppearance?: Record<
     string,
     {
-      cover?: { type: 'gradient' | 'image'; value: string; positionY?: number } | null
+      cover?: { type: 'gradient' | 'image'; value: string; presetId?: string; positionY?: number } | null
       emoji?: string | null
     }
   >
@@ -111,6 +146,11 @@ export interface Settings {
   graphShowTexts: boolean
   graphNodeColor: string
   graphSidebarOpen: boolean
+  graph3DMode?: boolean
+  graphLayoutMode?: 'force' | 'cluster' | 'radial' | 'timeline'
+  graphColorMode?: 'default' | 'cluster' | 'folder' | 'recency' | 'centrality'
+  graphShowClusters?: boolean
+  graphEnablePulses?: boolean
 
   // AI Settings
   deepSeekKey: string | null
@@ -123,9 +163,12 @@ export interface Settings {
   aiAvailableModelsByProvider: Record<string, string[]> | null
   activeAIMode: string
   aiChatDisplayMode: string
+  luminaDockSide?: 'left' | 'right'
+  luminaDockWidth?: number
   openaiKey: string | null
   anthropicKey: string | null
   geminiKey?: string | null
+  openrouterKey?: string | null
   ollamaUrl: string
   ollamaModel: string | null
 
@@ -138,6 +181,7 @@ export interface Settings {
   globalShortcut: string
   windowOpacity: number
   modernUi: boolean
+  appBackdrop?: AppBackdropSettings
 
   // Notifications
   notificationsEnabled?: boolean
@@ -257,6 +301,8 @@ const SILENT_SETTING_KEYS = new Set([
   'aiModalMaximized',
   'sidebar',
   'rightSidebar',
+  'luminaDockWidth',
+  'luminaDockSide',
   'expandedFolders',
   'sidebarCollapsedSections',
   'aiAvailableModelsByProvider',
@@ -297,12 +343,18 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     noteOrder: null, // Array of snippet IDs for custom drag sort order
     inlineMetadata: true,
     inlineTitle: true,
+    appBackdrop: { ...DEFAULT_APP_BACKDROP_SETTINGS },
     ...DEFAULT_LINK_CARD_SETTINGS,
     graphTheme: 'default',
     graphNodeSize: 1.5,
     graphShowTexts: true,
     graphNodeColor: '#40bafa',
     graphSidebarOpen: true,
+    graph3DMode: false,
+    graphLayoutMode: 'force',
+    graphColorMode: 'default',
+    graphShowClusters: false,
+    graphEnablePulses: true,
 
     // AI Settings - loaded from app_config via settings IPC
     deepSeekKey: null,
@@ -317,9 +369,12 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
     aiAvailableModelsByProvider: null,
     activeAIMode: 'Code',
     aiChatDisplayMode: 'sidebar',
+    luminaDockSide: 'right',
+    luminaDockWidth: 390,
     openaiKey: null,
     anthropicKey: null,
     geminiKey: null,
+    openrouterKey: null,
     ollamaUrl: 'http://localhost:11434/api/chat',
     ollamaModel: null,
 
@@ -378,7 +433,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
 
     // Component Visibility & Zen Mode Defaults
     titleBarVisible: true,
-    statusBarVisible: false,
+    statusBarVisible: true,
     activityBarVisible: true,
     rightActivityBarVisible: true,
     tabsVisible: true,
@@ -900,6 +955,11 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       graphShowTexts: true,
       graphNodeColor: '#0284c7',
       graphSidebarOpen: true,
+      graph3DMode: false,
+      graphLayoutMode: 'force',
+      graphColorMode: 'default',
+      graphShowClusters: false,
+      graphEnablePulses: true,
       windowOpacity: 1.0,
       modernUi: true,
 
@@ -917,7 +977,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       sidebar: { width: 220, isLeftOpen: true },
       rightSidebar: { width: 220, isRightOpen: false },
       titleBarVisible: true,
-      statusBarVisible: false,
+      statusBarVisible: true,
       activityBarVisible: true,
       rightActivityBarVisible: true,
       tabsVisible: true,
@@ -940,6 +1000,7 @@ export const useSettingStore = create<SettingStoreState>((set, get) => ({
       openaiKey: current.openaiKey,
       anthropicKey: current.anthropicKey,
       geminiKey: current.geminiKey,
+      openrouterKey: current.openrouterKey,
       ollamaUrl: current.ollamaUrl,
       ollamaModel: current.ollamaModel,
       activeProvider: current.activeProvider,
