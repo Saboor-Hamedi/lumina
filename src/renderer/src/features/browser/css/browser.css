@@ -14,6 +14,8 @@
   color: var(--text-main);
   overflow: hidden;
   user-select: none;
+  container-type: inline-size;
+  container-name: browser-dock;
 }
 
 /* Internal borderless browser tab strip — 28px exact alignment with TitleBar & Lumina header */
@@ -377,6 +379,104 @@
   }
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* Container-responsive typography & inputs for split-screen Browser widths */
+@container browser-dock (max-width: 460px) {
+  .lumina-browser-omnibox-input {
+    font-size: 12px;
+  }
+
+  .lumina-browser-omnibox-input::placeholder {
+    font-size: 11.5px;
+  }
+
+  .lumina-browser-home {
+    padding: 18px 14px;
+    gap: 14px;
+  }
+
+  .lumina-browser-home-brand {
+    font-size: 16px;
+    gap: 8px;
+  }
+
+  .lumina-browser-home-search {
+    height: 36px;
+    padding: 0 11px;
+    gap: 8px;
+    border-radius: 9px;
+  }
+
+  .lumina-browser-home-search input {
+    font-size: 12px;
+  }
+
+  .lumina-browser-home-search input::placeholder {
+    font-size: 11.5px;
+  }
+
+  .lumina-browser-bookmark-card {
+    padding: 7px 9px;
+    font-size: 11.5px;
+    gap: 6px;
+  }
+}
+
+@container browser-dock (max-width: 360px) {
+  .lumina-browser-toolbar {
+    gap: 4px;
+    padding: 0 6px;
+  }
+
+  .lumina-browser-icon-btn {
+    width: 24px;
+    height: 24px;
+  }
+
+  .lumina-browser-omnibox-input,
+  .lumina-browser-omnibox-input::placeholder {
+    font-size: 11px;
+  }
+
+  .lumina-browser-home {
+    padding: 14px 10px;
+    gap: 12px;
+  }
+
+  .lumina-browser-home-brand {
+    font-size: 14.5px;
+  }
+
+  .lumina-browser-home-search {
+    height: 34px;
+    padding: 0 10px;
+  }
+
+  .lumina-browser-home-search input,
+  .lumina-browser-home-search input::placeholder {
+    font-size: 11.5px;
+  }
+
+  .lumina-browser-bookmarks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .lumina-browser-bookmark-card {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  .lumina-browser-tab {
+    font-size: 11px;
+    padding: 0 4px 0 6px;
+  }
+
+  .lumina-browser-statusbar {
+    font-size: 10.5px;
+    padding: 0 4px;
   }
 }
 

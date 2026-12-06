@@ -196,7 +196,7 @@ fn handle_request(
             let instructions = if options.read_only {
                 "Connected to the user's Lumina workspace (read-only). Lumina is a local-first Markdown note-taking and knowledge-graph workspace organized into folders, tags, and [[wikilinks]]. Always refer to it as the user's 'Lumina workspace' (never 'vault'). Do NOT mention or display local file-system paths or directories unless the user explicitly asks where the workspace is located (in which case call lumina_vault_overview with includePath: true). Start with lumina_vault_overview, or use lumina_list_notes, lumina_search_notes, lumina_read_note, lumina_get_graph, and lumina_list_tags whenever the user asks about Lumina, their workspace, notes, tags, or knowledge graph."
             } else {
-                "Connected to the user's Lumina workspace (read & write). Lumina is a local-first Markdown note-taking and knowledge-graph workspace organized into folders, tags, and [[wikilinks]]. Always refer to it as the user's 'Lumina workspace' (never 'vault'). Do NOT mention or display local file-system paths or directories unless the user explicitly asks where the workspace is located (in which case call lumina_vault_overview with includePath: true). Start with lumina_vault_overview, or use lumina_list_notes, lumina_search_notes, lumina_read_note, lumina_get_graph, lumina_list_tags, lumina_create_note, and lumina_update_note."
+                "Connected to the user's Lumina workspace (read & write). Lumina is a local-first Markdown note-taking and knowledge-graph workspace organized into folders, tags, and [[wikilinks]]. Always refer to it as the user's 'Lumina workspace' (never 'vault'). Do NOT mention or display local file-system paths or directories unless the user explicitly asks where the workspace is located (in which case call lumina_vault_overview with includePath: true). Start with lumina_vault_overview, or use lumina_list_notes, lumina_search_notes, lumina_read_note, lumina_get_graph, lumina_list_tags, lumina_create_note, and lumina_update_note. Follow Lumina's native Markdown format: use clean ## / ### headings, standard - [ ] checklists, [[wikilinks]], and blank lines around fenced blocks and --- dividers (never start a note body with a bare --- rule). When writing ```mermaid diagrams, NEVER include %%{init: ...}%% directives (Lumina applies its own dark/light studio theme automatically); pick the best type/orientation (flowchart LR for pipelines, flowchart TD for layered architectures, sequenceDiagram with autonumber for flows, stateDiagram-v2 for lifecycles, erDiagram for schemas), group nodes into 2-4 clean subgraph layers with concise 2-5 word labels (use <br/> for short subtitles), apply cohesive semantic classDef tiers, and always double-quote labels containing parentheses, colons, brackets, or slashes."
             };
             Ok(json!({
                 "protocolVersion": negotiated_ver,
@@ -750,7 +750,8 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
                     "Note already exists at '{final_rel}'. Use lumina_update_note instead."
                 )));
             }
-            match write_string_atomic(&target, content) {
+            let normalized = normalize_external_markdown(content);
+            match write_string_atomic(&target, &normalized) {
                 Ok(_) => tool_ok(format!("Created note '{final_rel}'.")),
                 Err(e) => tool_err(format!("Failed to write note: {e}")),
             }
@@ -791,21 +792,25 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
             if !target.is_file() {
                 return Ok(tool_err(format!("Note not found at '{rel}'.")));
             }
+            let normalized_incoming = normalize_external_markdown(content);
             let next_content = if mode == "append" {
                 let existing = match read_bounded_note(&target) {
                     Ok(s) => s,
                     Err(e) => return Ok(tool_err(e)),
                 };
-                if existing.len() + content.len() > MAX_NOTE_BYTES {
+                if existing.len() + normalized_incoming.len() > MAX_NOTE_BYTES {
                     return Ok(tool_err("Updated note would exceed maximum allowed size (5 MiB)."));
                 }
                 if existing.ends_with('\n') || existing.is_empty() {
-                    format!("{existing}{content}")
+                    format!("{existing}{normalized_incoming}")
                 } else {
-                    format!("{existing}\n{content}")
+                    format!("{existing}\n{normalized_incoming}")
                 }
             } else {
-                content.to_string()
+                // Preserve existing Lumina YAML frontmatter (id, title, createdAt, tags, etc.)
+                // if the external agent replaced the note body without including frontmatter.
+                let existing = read_bounded_note(&target).unwrap_or_default();
+                preserve_existing_frontmatter(&existing, &normalized_incoming)
             };
             match write_string_atomic(&target, &next_content) {
                 Ok(_) => tool_ok(format!("Updated note '{rel}' ({mode}).")),
@@ -817,6 +822,161 @@ fn handle_tool_call(options: &McpServerOptions, params: &Value) -> Result<Value,
     };
 
     Ok(result)
+}
+
+/// Normalizes Markdown written by external MCP agents so it matches Lumina's native editor format:
+/// - Normalizes CRLF/CR line endings to LF
+/// - Strips `%%{init: ...}%%` overrides inside ```mermaid blocks (Lumina applies its own theme)
+/// - Ensures clean blank-line separation around fenced code blocks and `---` horizontal rules
+/// - Collapses runs of 3+ consecutive blank lines outside fenced blocks
+fn normalize_external_markdown(raw: &str) -> String {
+    let lf = raw.replace("\r\n", "\n").replace('\r', "\n");
+    let lines: Vec<&str> = lf.split('\n').collect();
+    let mut out: Vec<String> = Vec::with_capacity(lines.len());
+
+    let mut in_fence = false;
+    let mut in_mermaid = false;
+    let mut fence_char = '`';
+    let mut fence_len = 0usize;
+    let mut blank_run = 0usize;
+
+    // Detect leading YAML frontmatter so we don't insert blank lines inside it
+    let mut i = 0usize;
+    if lines.first().map(|l| l.trim()) == Some("---") {
+        if let Some(close_rel) = lines[1..].iter().position(|l| l.trim() == "---") {
+            let close_idx = close_rel + 1;
+            let looks_like_yaml = lines[1..close_idx].iter().any(|l| {
+                let t = l.trim();
+                !t.is_empty() && !t.starts_with('#') && t.contains(':')
+            }) && lines[1..close_idx].iter().all(|l| {
+                let t = l.trim();
+                t.is_empty()
+                    || t.starts_with('#')
+                    || l.starts_with(' ')
+                    || l.starts_with('\t')
+                    || t.contains(':')
+            });
+            if looks_like_yaml {
+                for l in &lines[..=close_idx] {
+                    out.push((*l).to_string());
+                }
+                i = close_idx + 1;
+            }
+        }
+    }
+
+    while i < lines.len() {
+        let line = lines[i];
+        let trimmed = line.trim();
+
+        if !in_fence {
+            if let Some((ch, len, lang)) = parse_fence_open(trimmed) {
+                if let Some(prev) = out.last() {
+                    if !prev.trim().is_empty() {
+                        out.push(String::new());
+                    }
+                }
+                in_fence = true;
+                in_mermaid = lang.eq_ignore_ascii_case("mermaid");
+                fence_char = ch;
+                fence_len = len;
+                blank_run = 0;
+                out.push(line.trim_end().to_string());
+                i += 1;
+                continue;
+            }
+
+            if trimmed.is_empty() {
+                blank_run += 1;
+                if blank_run <= 2 {
+                    out.push(String::new());
+                }
+                i += 1;
+                continue;
+            }
+
+            blank_run = 0;
+
+            // Ensure clean blank line before/after horizontal rules (`---`)
+            if trimmed == "---" {
+                if let Some(prev) = out.last() {
+                    if !prev.trim().is_empty() {
+                        out.push(String::new());
+                    }
+                }
+                out.push("---".to_string());
+                if i + 1 < lines.len() && !lines[i + 1].trim().is_empty() {
+                    out.push(String::new());
+                }
+                i += 1;
+                continue;
+            }
+
+            out.push(line.to_string());
+        } else {
+            // Check for matching closing fence
+            let is_closing = trimmed.len() >= fence_len
+                && trimmed.chars().all(|c| c == fence_char);
+            if is_closing {
+                in_fence = false;
+                in_mermaid = false;
+                out.push(line.trim_end().to_string());
+                if i + 1 < lines.len() && !lines[i + 1].trim().is_empty() {
+                    out.push(String::new());
+                }
+                i += 1;
+                continue;
+            }
+
+            // Inside ```mermaid blocks, strip `%%{init: ...}%%` overrides so Lumina's studio theme wins
+            if in_mermaid && trimmed.starts_with("%%{init:") && trimmed.ends_with("}%%") {
+                i += 1;
+                continue;
+            }
+
+            out.push(line.to_string());
+        }
+
+        i += 1;
+    }
+
+    out.join("\n")
+}
+
+fn parse_fence_open(trimmed: &str) -> Option<(char, usize, &str)> {
+    let first = trimmed.chars().next()?;
+    if first != '`' && first != '~' {
+        return None;
+    }
+    let count = trimmed.chars().take_while(|&c| c == first).count();
+    if count < 3 {
+        return None;
+    }
+    let rest = trimmed[count..].trim();
+    let lang = rest.split_whitespace().next().unwrap_or("");
+    Some((first, count, lang))
+}
+
+fn preserve_existing_frontmatter(existing: &str, incoming: &str) -> String {
+    let incoming_trimmed = incoming.trim_start();
+    if incoming_trimmed.starts_with("---\n") || incoming_trimmed.starts_with("---\r\n") {
+        return incoming.to_string();
+    }
+    let existing_lf = existing.replace("\r\n", "\n");
+    if let Some(after_open) = existing_lf.strip_prefix("---\n") {
+        if let Some(close_pos) = after_open.find("\n---") {
+            let block = &after_open[..close_pos];
+            let has_lumina_meta = block.lines().any(|l| {
+                let k = l.split(':').next().unwrap_or("").trim().to_ascii_lowercase();
+                matches!(k.as_str(), "id" | "title" | "createdat" | "timestamp" | "tags")
+            });
+            if has_lumina_meta {
+                let fm_header = format!("---\n{}\n---\n\n", block);
+                return format!("{}{}", fm_header, incoming.trim_start_matches('\n'));
+            }
+        }
+    }
+    incoming.to_string()
 }
 
 fn collect_markdown_resource_paths(root: &Path, limit: usize) -> Vec<(String, String)> {

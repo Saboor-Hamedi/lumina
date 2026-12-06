@@ -16,7 +16,7 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
-  max-width: min(58vw, max(320px, calc(100vw - 380px)));
+  max-width: min(65vw, max(220px, calc(100vw - 300px)));
   margin: 0;
   background: var(--bg-surface, var(--bg-app));
   overflow: hidden;
@@ -31,7 +31,7 @@
   flex-direction: column;
   flex: 1 1 auto;
   width: 100%;
-  min-width: 320px;
+  min-width: 220px;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -67,36 +67,32 @@
   border-radius: 0 !important;
 }
 
-/* When maximized without Backdrop, keep outer edges flush with the window */
+/* When maximized without Backdrop, keep top/bottom & outer edges flush while preserving inner Island UI radius */
 [data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
-  border-radius: 0;
   border-top: none;
   border-bottom: none;
 }
 
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
-  border-right: none;
-}
-
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
-  border-left: none;
-}
-
-/* Symmetric outer island gap on left/right edges when Backdrop is inactive (exact match to Lumina) */
+/* Flush outer edges on both left and right when Backdrop is inactive (zero outer gap, rounded inner corners) */
 .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
-  margin-left: var(--island-gap, 6px);
+  margin-left: 0;
+  border-left: none;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
 }
 
 .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
-  margin-right: var(--island-gap, 6px);
-}
-
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
-  margin-left: 0;
-}
-
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
   margin-right: 0;
+  border-right: none;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+}
+
+/* Island UI ON without Backdrop: keep crisp 6px gap between Editor, Lumina, and Browser */
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock-resizer.open {
+  width: var(--island-gap, 6px) !important;
+  flex: 0 0 var(--island-gap, 6px) !important;
+  background: var(--bg-shell, var(--bg-app)) !important;
 }
 
 .lumina-browser-dock.is-resizing {

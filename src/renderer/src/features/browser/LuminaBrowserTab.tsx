@@ -441,14 +441,9 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
     const height = bottom - y
     if (width < 24 || height < 24) return null
 
-    let bottomRadius = 0
-    if (dockEl && typeof window !== 'undefined') {
-      const parsed = parseFloat(window.getComputedStyle(dockEl).borderBottomLeftRadius || '0')
-      if (Number.isFinite(parsed) && parsed > 0) {
-        bottomRadius = Math.max(0, parsed - 1)
-      }
-    }
-    return { x, y, width, height, viewportWidth: maxW, viewportHeight: maxH, bottomRadius }
+    // The 28px `.lumina-browser-statusbar` owns the dock's rounded bottom corners,
+    // so the native WebView sits cleanly above it with zero corner clipping overhead.
+    return { x, y, width, height, viewportWidth: maxW, viewportHeight: maxH, bottomRadius: 0 }
   }, [])
 
   const shouldShowWebview = Boolean(
@@ -611,12 +606,22 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
       }, 120)
     }
 
-    const ro = new ResizeObserver(scheduleSync)
+    const flushImmediate = () => {
+      if (trailingTimer) {
+        clearTimeout(trailingTimer)
+        trailingTimer = null
+      }
+      if (!rafId) {
+        rafId = requestAnimationFrame(flush)
+      }
+    }
+
+    const ro = new ResizeObserver(flushImmediate)
     ro.observe(el)
 
     window.addEventListener('resize', handleWindowResize)
     window.addEventListener('focus', scheduleSync)
-    window.addEventListener('lumina-browser-bounds-dirty', scheduleSync)
+    window.addEventListener('lumina-browser-bounds-dirty', flushImmediate)
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       if (trailingTimer) clearTimeout(trailingTimer)
@@ -624,7 +629,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
       ro.disconnect()
       window.removeEventListener('resize', handleWindowResize)
       window.removeEventListener('focus', scheduleSync)
-      window.removeEventListener('lumina-browser-bounds-dirty', scheduleSync)
+      window.removeEventListener('lumina-browser-bounds-dirty', flushImmediate)
     }
   }, [activeTabCurrentId, nativeApi, sendBoundsIfChanged, shouldShowWebview])
 

@@ -36,13 +36,24 @@ export function getReplacedBlock(view: EditorView | null | undefined, pos: numbe
     //    (LinkWrapperWidget / navlinks, Callouts, Quotes, Images, Tables, Mermaid, etc.)
     if (typeof view.lineBlockAt === 'function') {
       const block = view.lineBlockAt(pos)
-      if (block && block.widget && pos >= block.from && pos <= block.to) {
-        return { from: block.from, to: block.to }
+      if (block) {
+        // Only treat non-empty replaced ranges (`block.from < block.to`) as replaced blocks;
+        // zero-length point widgets (e.g. Mermaid live preview or code headers) are not replacements.
+        if (block.widget && block.from < block.to && pos >= block.from && pos <= block.to) {
+          return { from: block.from, to: block.to }
+        }
+        // When CM6 has a live measured text line (no widget), the line is real editable text
+        // (e.g. inside an open ```mermaid / ```math / table block being edited) — never fall
+        // through to the syntax-tree heuristic and eject the cursor from the block.
+        if (!block.widget && block.height > 0) {
+          return null
+        }
       }
     }
 
     // 2. Fallback syntax-tree check (e.g. jsdom unit tests where lineBlockAt has no widget)
     const tree = syntaxTree(view.state)
+    const activeSel = view.state.selection?.main
     let found: ReplacedBlock | null = null
 
     tree.iterate({
@@ -58,12 +69,19 @@ export function getReplacedBlock(view: EditorView | null | undefined, pos: numbe
             text.startsWith('```katex') ||
             /^`{3,}\s*(?:links?|links?-grid)\b/i.test(text)
           ) {
+            // If the cursor is already inside this fence, the user is editing its source lines
+            if (activeSel && activeSel.from <= node.to && activeSel.to >= node.from) {
+              return false
+            }
             if (pos >= node.from && pos <= node.to) {
               found = { from: node.from, to: node.to }
               return false
             }
           }
         } else if (node.name === 'Table') {
+          if (activeSel && activeSel.from <= node.to && activeSel.to >= node.from) {
+            return false
+          }
           if (pos >= node.from && pos <= node.to) {
             found = { from: node.from, to: node.to }
             return false

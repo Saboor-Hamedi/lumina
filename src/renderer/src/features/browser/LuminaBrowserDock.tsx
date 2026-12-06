@@ -74,11 +74,11 @@ export const LuminaBrowserDock: React.FC = () => {
   const setDockSide = useBrowserStore((s) => s.setDockSide)
   const setDockWidth = useBrowserStore((s) => s.setDockWidth)
 
-  // Hydrate saved dockSide & dockWidth as soon as app-config.json loads (before first open)
-  // so opening the browser after restart never flashes on the default side for a frame.
+  // Hydrate saved dockSide & dockWidth ONCE when app-config.json loads (before first open)
+  // so subsequent live resizes never get overwritten or bounced back by settings broadcasts.
   const persistedBrowserCfg = useSettingsStore((s) => s.settings?.browser)
   useEffect(() => {
-    if (!hydrated || persistedBrowserCfg) {
+    if (!hydrated && persistedBrowserCfg) {
       hydrateFromSettings()
     }
   }, [hydrated, persistedBrowserCfg, hydrateFromSettings])

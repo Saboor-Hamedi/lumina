@@ -266,7 +266,11 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({ compact = fa
   }
 
   return (
-    <div className={`backdrop-settings-controls${compact ? ' is-compact' : ''}`}>
+    <div
+      className={`backdrop-settings-controls${compact ? ' is-compact' : ''}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
       <div>
         {!compact && (
           <div className="row-label" style={{ marginBottom: '8px', fontSize: '12px' }}>

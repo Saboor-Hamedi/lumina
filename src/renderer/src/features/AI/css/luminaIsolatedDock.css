@@ -52,19 +52,10 @@
   background: color-mix(in srgb, var(--text-main) 6%, transparent) !important;
 }
 
-/* When maximized without Backdrop, keep outer edges flush with the window so dark corners never peek through */
+/* When maximized without Backdrop, keep top/bottom & outer edges flush while preserving inner Island UI radius */
 [data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock {
-  border-radius: 0;
   border-top: none;
   border-bottom: none;
-}
-
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right {
-  border-right: none;
-}
-
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
-  border-left: none;
 }
 
 .lumina-isolated-dock.is-collapsed {
@@ -79,30 +70,27 @@
   order: 18;
 }
 
-/* Symmetric outer island gap on both left and right edges when Backdrop is inactive */
+/* Flush outer edges on both left and right when Backdrop is inactive (zero outer gap, rounded inner corners) */
 .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
-  margin-left: var(--island-gap, 6px);
+  margin-left: 0;
+  border-left: none;
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
 }
 
 .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right {
-  margin-right: var(--island-gap, 6px);
-}
-
-/* Avoid double outer gap when Browser is docked outside Lumina on the same edge */
-.lumina-backdrop-stage:not(.is-active):has(> .lumina-browser-dock.side-left) .lumina-isolated-dock.side-left {
-  margin-left: 0;
-}
-
-.lumina-backdrop-stage:not(.is-active):has(> .lumina-browser-dock.side-right) .lumina-isolated-dock.side-right {
   margin-right: 0;
+  border-right: none;
+  border-top-right-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
 }
 
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
-  margin-left: 0;
-}
-
-[data-window-maximized='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right {
-  margin-right: 0;
+/* Island UI ON without Backdrop: keep crisp 6px gap between Editor, Lumina, and Browser */
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open,
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.closed {
+  width: var(--island-gap, 6px) !important;
+  flex: 0 0 var(--island-gap, 6px) !important;
+  background: var(--bg-shell, var(--bg-app)) !important;
 }
 
 .lumina-isolated-dock.is-resizing {
@@ -446,6 +434,28 @@
   pointer-events: none;
 }
 
+/* Medium-narrow Lumina dock widths (341px–420px, e.g. 3-column split) */
+@container (max-width: 420px) {
+  .lumina-isolated-dock-body .composer-textarea,
+  .lumina-isolated-dock-body .composer-textarea-backdrop {
+    font-size: 13px !important;
+    line-height: 1.45 !important;
+  }
+
+  .lumina-isolated-dock-body .composer-textarea::placeholder {
+    font-size: 12px !important;
+  }
+
+  .lumina-isolated-dock-body .chat-empty-hero h1,
+  .lumina-isolated-dock-body .chat-empty-hero h2 {
+    font-size: 16px !important;
+  }
+
+  .lumina-isolated-dock-body .chat-empty-hero p {
+    font-size: 12px !important;
+  }
+}
+
 /* Compact, readable layout for narrow Lumina dock widths (240px–340px) */
 @container (max-width: 340px) {
   .lumina-isolated-dock-body .chat-messages {
@@ -453,9 +463,42 @@
     padding-right: 8px !important;
   }
 
+  .lumina-isolated-dock-body .composer-textarea,
+  .lumina-isolated-dock-body .composer-textarea-backdrop {
+    font-size: 12px !important;
+    line-height: 1.42 !important;
+  }
+
+  .lumina-isolated-dock-body .composer-textarea::placeholder {
+    font-size: 11.5px !important;
+  }
+
+  .lumina-isolated-dock-body .modal-composer-dock-wrapper {
+    padding: 0 8px 8px 8px !important;
+  }
+
+  .lumina-isolated-dock-body .chat-empty-hero h1,
+  .lumina-isolated-dock-body .chat-empty-hero h2 {
+    font-size: 14.5px !important;
+  }
+
+  .lumina-isolated-dock-body .chat-empty-hero p {
+    font-size: 11.5px !important;
+  }
+
+  .lumina-isolated-dock-body .lumina-dock-statusbar {
+    padding: 0 4px;
+    font-size: 10.5px;
+  }
+
+  .lumina-isolated-dock-body .lumina-dock-statusbar .status-bar-btn {
+    padding: 0 4px !important;
+    font-size: 10.5px !important;
+  }
+
   .lumina-isolated-dock-body .chat-bubble {
-    font-size: 13px;
-    line-height: 1.58;
+    font-size: 12.5px;
+    line-height: 1.55;
     overflow-wrap: break-word;
     word-break: normal;
   }

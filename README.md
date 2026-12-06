@@ -14,11 +14,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
 </p>
 
 <p align="center">
@@ -83,21 +83,21 @@ https://github.com/user-attachments/assets/297c2621-7f88-49aa-bc24-e190fd62955e
 ## Download
 
 <p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
 </p>
 
 Download the installer for your platform from the [Latest GitHub Release](https://github.com/Saboor-Hamedi/lumina/releases/latest):
 
 | Platform | Installer | Notes |
 | --- | --- | --- |
-| **macOS** (Apple Silicon & Intel) | [Lumina_2.4.0_universal.dmg](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_universal.dmg) | Drag **Lumina.app** to **Applications**. Because builds are not yet Apple-notarized, run `xattr -cr /Applications/Lumina.app` once in Terminal if Gatekeeper blocks opening. |
-| **Windows** (x64) | [Lumina_2.4.0_x64-setup.exe](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_x64-setup.exe) | If Windows SmartScreen appears on first launch, click **More info → Run anyway**. (`.msi` also available on Releases.) |
-| **Linux** (Portable) | [Lumina_2.4.0_amd64.AppImage](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_amd64.AppImage) | Make executable via `chmod +x Lumina_*_amd64.AppImage` and run. |
-| **Linux** (Debian / Ubuntu) | [Lumina_2.4.0_amd64.deb](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina_2.4.0_amd64.deb) | Install via `sudo apt install ./Lumina_*_amd64.deb` |
+| **macOS** (Apple Silicon & Intel) | [Lumina-macos-universal.dmg](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg) | Drag **Lumina.app** to **Applications**. Because builds are not yet Apple-notarized, run `xattr -cr /Applications/Lumina.app` once in Terminal if Gatekeeper blocks opening. |
+| **Windows** (x64) | [Lumina-windows-x64-setup.exe](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe) | If Windows SmartScreen appears on first launch, click **More info → Run anyway**. (`.msi` also available on Releases.) |
+| **Linux** (Portable) | [Lumina-linux-amd64.AppImage](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage) | Make executable via `chmod +x Lumina-linux-amd64.AppImage` and run. |
+| **Linux** (Debian / Ubuntu) | [Lumina-linux-amd64.deb](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.deb) | Install via `sudo apt install ./Lumina-linux-amd64.deb` |
 
 Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releases](https://github.com/Saboor-Hamedi/lumina/releases).
 

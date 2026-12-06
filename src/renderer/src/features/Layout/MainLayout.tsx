@@ -92,12 +92,15 @@ export const MainLayout: React.FC = () => {
   const { workspaceDrop, workspaceDropProps } = useWorkspaceDrop()
   useTypingSound()
 
-  // Trigger native Rust workspace indexing on startup & workspace switches
+  // Trigger native Rust workspace indexing on startup & workspace switches.
+  // Set the guard inside the timeout callback so React StrictMode double-mount
+  // cleanup does not permanently cancel initial indexing.
   const hasTriggeredInitialIndexRef = useRef(false)
   useEffect(() => {
     if (isLoading || hasTriggeredInitialIndexRef.current) return
-    hasTriggeredInitialIndexRef.current = true
     const timer = setTimeout(() => {
+      if (hasTriggeredInitialIndexRef.current) return
+      hasTriggeredInitialIndexRef.current = true
       void (window as any).api?.indexWorkspace?.(null)
     }, 450)
     return () => clearTimeout(timer)

@@ -87,7 +87,10 @@ class FreezeMousePluginValue {
   onDown = (event: PointerEvent): void => {
     if (event.button !== 0) return
     const target = event.target
-    if (!(target instanceof Node) || !this.view.contentDOM.contains(target)) {
+    if (!(target instanceof Node) || !this.view.scrollDOM.contains(target)) {
+      return
+    }
+    if (target instanceof Element && target.closest('.cm-gutters, .cm-panels')) {
       return
     }
     if (

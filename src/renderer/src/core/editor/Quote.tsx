@@ -401,10 +401,16 @@ export const quoteDecorationsField = StateField.define<DecorationSet>({
   update(decorations, tr) {
     if (
       tr.docChanged ||
-      tr.selection ||
       tr.effects.some((e) => e.is(toggleQuoteFoldEffect))
     ) {
       return buildQuoteDecorations(tr.state)
+    }
+    if (tr.selection) {
+      // Only rebuild on selection change when at least one quote is folded (for auto-unfold)
+      const foldMap = tr.state.field(quoteFoldField, false)
+      if (foldMap && foldMap.size > 0) {
+        return buildQuoteDecorations(tr.state)
+      }
     }
     return decorations
   },

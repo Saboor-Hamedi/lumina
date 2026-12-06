@@ -27,11 +27,11 @@ export const MAX_HISTORY_ITEMS = 250
 export const MAX_SAVED_ACCOUNTS = 100
 
 export type BrowserDockSide = 'left' | 'between' | 'right'
-export const BROWSER_DOCK_MIN_WIDTH = 320
+export const BROWSER_DOCK_MIN_WIDTH = 220
 export const BROWSER_DOCK_DEFAULT_WIDTH = 480
 export const BROWSER_DOCK_CLOSE_THRESHOLD = 120
 const BROWSER_DOCK_RESIZE_STEP = 16
-const MIN_EDITOR_BREATHING_WIDTH = 380
+const MIN_EDITOR_BREATHING_WIDTH = 300
 let keyboardResizeSettleTimer: ReturnType<typeof setTimeout> | null = null
 
 export function resolveMaxBrowserDockWidth(): number {
@@ -39,8 +39,9 @@ export function resolveMaxBrowserDockWidth(): number {
   const vw = window.innerWidth
   const luminaState = useLuminaDockStore.getState()
   const luminaReserved = luminaState.isOpen ? luminaState.width + 14 : 48
-  const available = vw - luminaReserved - MIN_EDITOR_BREATHING_WIDTH
-  return Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(Math.round(vw * 0.58), available))
+  const chromeReserved = 84 // Left/Right ActivityBars + outer gaps
+  const available = vw - luminaReserved - chromeReserved - MIN_EDITOR_BREATHING_WIDTH
+  return Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(Math.round(vw * 0.56), available))
 }
 
 export function resolveBalancedBrowserDockWidth(preferred: number): number {
@@ -246,7 +247,7 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
     const isExpanding = (growsRight && direction === 'right') || (!growsRight && direction === 'left')
 
     const maxW = resolveMaxBrowserDockWidth()
-    const current = Math.round(Math.max(BROWSER_DOCK_CLOSE_THRESHOLD, Math.min(maxW, get().dockWidth)))
+    const current = Math.round(Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(maxW, get().dockWidth)))
 
     const notifyBoundsAndSettle = () => {
       if (typeof window !== 'undefined') {
@@ -260,7 +261,7 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
         if (get().isKeyboardResizing) {
           set({ isKeyboardResizing: false })
         }
-        persistBrowserConfig(get(), false)
+        persistBrowserConfig(get(), true)
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
         }
@@ -276,17 +277,11 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
       return true
     }
 
-    const nextRaw = Math.round(current - stepPx)
-    if (nextRaw <= BROWSER_DOCK_CLOSE_THRESHOLD) {
-      if (keyboardResizeSettleTimer) {
-        clearTimeout(keyboardResizeSettleTimer)
-        keyboardResizeSettleTimer = null
-      }
-      get().closeDock()
-      return true
+    const nextRaw = Math.max(BROWSER_DOCK_MIN_WIDTH, Math.round(current - stepPx))
+    if (nextRaw !== current) {
+      set({ dockWidth: nextRaw, isKeyboardResizing: true })
+      notifyBoundsAndSettle()
     }
-    set({ dockWidth: nextRaw, isKeyboardResizing: true })
-    notifyBoundsAndSettle()
     return true
   },
 

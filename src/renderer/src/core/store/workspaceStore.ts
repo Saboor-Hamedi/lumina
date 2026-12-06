@@ -1204,7 +1204,25 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
         if (freshData && rawNotes) {
           hasLoadedWorkspaceOnce = true
           // Filter out notes deleted in the last 5s so a trailing file-watcher event never resurrects them
-          const filteredRawNotes = rawNotes.filter((n: WorkspaceNote) => !recentlyDeletedIds.has(n.id))
+          // and guarantee every note has a unique ID (deduplicating identical path duplicates and
+          // disambiguating colliding IDs across distinct files so Virtuoso keys never collide).
+          const seenNoteIds = new Set<string>()
+          const seenNotePaths = new Set<string>()
+          const filteredRawNotes: WorkspaceNote[] = []
+          for (const raw of rawNotes as WorkspaceNote[]) {
+            if (!raw || !raw.id || recentlyDeletedIds.has(raw.id)) continue
+            const pathKey = normalizeNotePathKey(raw)
+            if (pathKey && seenNotePaths.has(pathKey)) continue
+            if (pathKey) seenNotePaths.add(pathKey)
+
+            let uniqueId = String(raw.id)
+            if (seenNoteIds.has(uniqueId)) {
+              const suffix = pathKey || String(filteredRawNotes.length)
+              uniqueId = `${uniqueId}::${suffix}`
+            }
+            seenNoteIds.add(uniqueId)
+            filteredRawNotes.push(uniqueId === raw.id ? raw : { ...raw, id: uniqueId })
+          }
           let merged: WorkspaceNote[] = filteredRawNotes
           let folderColors: Record<string, string> = {}
           let initialSettings: any = null

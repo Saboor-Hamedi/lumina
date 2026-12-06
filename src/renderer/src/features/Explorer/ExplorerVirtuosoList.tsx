@@ -132,11 +132,15 @@ const VIRTUOSO_COMPONENTS = { Footer: VirtuosoFooter } as const
 const VIRTUOSO_INCREASE_VIEWPORT = { top: 300, bottom: 300 } as const
 const VIRTUOSO_OVERSCAN = { main: 200, reverse: 200 } as const
 const computeVirtuosoItemKey = (index: number, item: any) => {
-  if (item.type === 'file') return item.snippet.id
-  if (item.type === 'folder') return item.id
-  if (item.type === 'input') return `input-${item.parentId}`
+  if (item.type === 'file') {
+    const id = item.snippet?.id ?? index
+    const pathKey = item.snippet?.relativePath || item.snippet?.fileName || ''
+    return pathKey ? `file:${id}:${pathKey}` : `file:${id}:${index}`
+  }
+  if (item.type === 'folder') return `folder:${item.id}`
+  if (item.type === 'input') return `input-${item.parentId}-${item.kind || 'item'}`
   if (item.type === 'root-drop') return 'root-drop-zone'
-  return index
+  return `row-${index}`
 }
 
 function isRowInTargetFolder(item: any, targetFolderId: string | null): boolean {

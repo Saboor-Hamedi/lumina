@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import React from 'react'
 import { render, screen, fireEvent } from '@testing-library/react'
 import StatusBar from '../../../../../src/renderer/src/features/Layout/StatusBar'
+import ActivityBar from '../../../../../src/renderer/src/features/Navigation/ActivityBar'
 import { useWorkspaceStore } from '../../../../../src/renderer/src/core/store/workspaceStore'
 import { useSettingsStore } from '../../../../../src/renderer/src/core/store/SettingStore'
 
@@ -18,9 +19,10 @@ describe('StatusBar.jsx', () => {
     }))
   })
 
-  it('renders only Settings on the left and omits redundant buttons', () => {
+  it('renders Version on the left and omits redundant buttons (Settings lives in ActivityBar)', () => {
     render(<StatusBar {...defaultProps()} />)
-    expect(screen.getByText('Settings')).toBeInTheDocument()
+    expect(screen.getByTestId('status-bar-version-btn')).toBeInTheDocument()
+    expect(screen.queryByTestId('status-bar-settings-btn')).not.toBeInTheDocument()
     expect(screen.queryByText('Details')).not.toBeInTheDocument()
     expect(screen.queryByText('Canvas')).not.toBeInTheDocument()
     expect(screen.queryByText('Docs')).not.toBeInTheDocument()
@@ -28,16 +30,12 @@ describe('StatusBar.jsx', () => {
     expect(screen.queryByText('Shortcuts')).not.toBeInTheDocument()
   })
 
-  it('toggles settings dropdown when Settings button is clicked', () => {
-    const props = {
-      ...defaultProps(),
-      onSettingsClick: vi.fn(),
-      onThemeClick: vi.fn()
-    }
-    render(<StatusBar {...props} />)
-    const settingsBtn = screen.getByTestId('status-bar-settings-btn')
+  it('toggles settings dropdown when ActivityBar Settings button is clicked', () => {
+    render(<ActivityBar onOpenSettings={vi.fn()} onOpenTheme={vi.fn()} />)
+    const settingsBtn = screen.getByTestId('activity-bar-settings-btn')
     fireEvent.click(settingsBtn)
-    expect(screen.getByRole('button', { name: /Theme/i })).toBeInTheDocument()
+    expect(settingsBtn).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByRole('button', { name: /Theme/i }).length).toBeGreaterThanOrEqual(2)
   })
 
   it('renders document statistics when a snippet is selected without reading time or Markdown', () => {
@@ -112,11 +110,11 @@ describe('StatusBar.jsx', () => {
 
     it('hides an element that a saved preference turned off', () => {
       useSettingsStore.setState((state) => ({
-        settings: { ...state.settings, statusBarItems: { account: false } }
+        settings: { ...state.settings, statusBarItems: { version: false } }
       }))
 
       render(<StatusBar {...defaultProps()} />)
-      expect(screen.queryByText('Settings')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('status-bar-version-btn')).not.toBeInTheDocument()
     })
 
     it('toggles an item back on and appears in the status bar', () => {

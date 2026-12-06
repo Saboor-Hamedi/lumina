@@ -114,6 +114,7 @@ export function areNotePropsEqual(
 ): boolean {
   return (
     prev.snippet?.id === next.snippet?.id &&
+    prev.snippet?.type === next.snippet?.type &&
     prev.snippet?.title === next.snippet?.title &&
     prev.snippet?.fileName === next.snippet?.fileName &&
     prev.snippet?.folderId === next.snippet?.folderId &&
