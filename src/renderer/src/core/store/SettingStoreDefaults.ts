@@ -1,0 +1,210 @@
+/**
+ * SettingStoreDefaults.ts
+ *
+ * Default settings hydration (synchronous `localStorage` first-paint helpers),
+ * DOM side-effect helpers, and toast notification filtering for `SettingStore`.
+ *
+ * Project standard: please keep files under 700 lines (and never go beyond 800 lines).
+ * Keep defaults and lightweight DOM helpers here so persistence/layout slices stay focused.
+ */
+
+import { DEFAULT_APP_BACKDROP_SETTINGS } from '../../features/backdrop/utils/backdropConfig'
+import { DEFAULT_LINK_CARD_SETTINGS } from '../../features/links/linkCardConfig'
+import type { Settings } from './SettingStoreTypes'
+
+/** Setting keys that update silently (layout geometry, modal size, tree state) without showing a toast. */
+export const SILENT_SETTING_KEYS = new Set([
+  'settingsModalMaximized',
+  'previewModalMaximized',
+  'themeModalMaximized',
+  'graphModalMaximized',
+  'docsModalMaximized',
+  'guideModalMaximized',
+  'templateModalMaximized',
+  'aiModalMaximized',
+  'sidebar',
+  'rightSidebar',
+  'luminaDockWidth',
+  'luminaDockSide',
+  'expandedFolders',
+  'sidebarCollapsedSections',
+  'aiAvailableModelsByProvider',
+  'activeModelProvider',
+  'noteOrder',
+  'folderOrder'
+])
+
+/** Dispatches a `lumina-setting-saved` event when at least one user-facing setting key changed. */
+export function notifySettingSaved(keys: string[]): void {
+  if (typeof window === 'undefined') return
+  const userFacingKeys = keys.filter((k) => !SILENT_SETTING_KEYS.has(k))
+  if (userFacingKeys.length === 0) return
+  window.dispatchEvent(
+    new CustomEvent('lumina-setting-saved', {
+      detail: { keys: userFacingKeys }
+    })
+  )
+}
+
+/** Reads a clamped sidebar width from `localStorage` so first paint avoids layout jump. */
+function readCachedSidebarWidth(storageKey: string, min: number, max: number, fallback: number): number {
+  try {
+    const w = Number(typeof localStorage !== 'undefined' ? localStorage.getItem(storageKey) : 0)
+    return w >= min && w <= max ? w : fallback
+  } catch {
+    return fallback
+  }
+}
+
+/** Mirrors sidebar widths to `localStorage` so subsequent launches hydrate without flicker. */
+export function syncSidebarWidthsToStorage(settings: Partial<Settings>): void {
+  if (typeof localStorage === 'undefined') return
+  if (typeof settings.sidebar?.width === 'number') {
+    localStorage.setItem('lumina_left_sidebar_width', String(settings.sidebar.width))
+  }
+  if (typeof settings.rightSidebar?.width === 'number') {
+    localStorage.setItem('lumina_right_sidebar_width', String(settings.rightSidebar.width))
+  }
+}
+
+/** Builds the initial default settings object with synchronous `localStorage` theme/sidebar hydration. */
+export function createInitialSettings(): Settings {
+  return {
+    theme: (typeof localStorage !== 'undefined' && localStorage.getItem('theme-id')) || 'light',
+    fontSize: 12,
+    fontFamily: 'Inter',
+    lineHeight: 1.6,
+    showLineNumbers: false,
+    autoSave: true,
+    cursorStyle: 'smooth',
+    smoothScrolling: true,
+    sidebarCollapsedSections: {
+      pinned: false,
+      recent: false,
+      all: false
+    },
+    sortBy: 'name',
+    sortDirection: 'asc',
+    noteOrder: null, // Array of snippet IDs for custom drag sort order
+    inlineMetadata: true,
+    inlineTitle: true,
+    appBackdrop: { ...DEFAULT_APP_BACKDROP_SETTINGS },
+    ...DEFAULT_LINK_CARD_SETTINGS,
+    graphTheme: 'default',
+    graphNodeSize: 1.5,
+    graphShowTexts: true,
+    graphNodeColor: '#40bafa',
+    graphSidebarOpen: true,
+    graph3DMode: false,
+    graphLayoutMode: 'force',
+    graphColorMode: 'default',
+    graphShowClusters: false,
+    graphEnablePulses: true,
+
+    // AI Settings - loaded from app_config via settings IPC
+    deepSeekKey: null,
+    deepSeekModel: 'deepseek-flash',
+    huggingFaceKey: null,
+
+    // Multi-Provider Support
+    activeProvider: 'deepseek',
+    activeModel: null,
+    activeModelProvider: null,
+    aiModelsByProvider: null,
+    aiAvailableModelsByProvider: null,
+    activeAIMode: 'Code',
+    aiChatDisplayMode: 'sidebar',
+    luminaDockSide: 'right',
+    luminaDockWidth: 390,
+    openaiKey: null,
+    anthropicKey: null,
+    geminiKey: null,
+    openrouterKey: null,
+    ollamaUrl: 'http://localhost:11434/api/chat',
+    ollamaModel: null,
+
+    // Command Palette
+    commandPaletteMode: 'search',
+    commandPaletteSplitRatio: 50,
+
+    // Desktop Integration
+    launchOnStartup: false,
+    globalShortcut: 'Ctrl+Space',
+    windowOpacity: 1.0,
+    modernUi: true,
+
+    // Notifications
+    notificationsEnabled: true,
+    notificationPosition: 'bottom-center',
+    notificationDuration: 'medium',
+    notifyOnNoteSave: true,
+    notifyOnSettingSave: true,
+    notifyOnUpdates: true,
+    notifyOnWorkspaceEvents: true,
+    voiceAutoSend: false,
+
+    // Status Bar item visibility (null = all items visible by default)
+    statusBarItems: null,
+
+    // Favorites & Ordering
+    pinnedFolders: [],
+    folderOrder: [],
+    expandedFolders: [],
+
+    // Sidebars geometry & state (hydrate width synchronously for zero-jump first paint)
+    sidebar: {
+      width: readCachedSidebarWidth('lumina_left_sidebar_width', 130, 600, 220),
+      isLeftOpen: true
+    },
+    rightSidebar: {
+      width: readCachedSidebarWidth('lumina_right_sidebar_width', 130, 750, 220),
+      isRightOpen: false
+    },
+
+    // Component Visibility & Zen Mode Defaults
+    titleBarVisible: true,
+    statusBarVisible: true,
+    activityBarVisible: true,
+    rightActivityBarVisible: true,
+    tabsVisible: true,
+    breadcrumbsVisible: true,
+    zenMode: {
+      enabled: false,
+      hideTitleBar: true,
+      hideStatusBar: true,
+      hideActivityBar: true,
+      hideRightActivityBar: true,
+      hidePrimarySidebar: true,
+      hideSecondarySidebar: true,
+      hideTabs: true
+    },
+    zenPreState: null,
+
+    // Modal Window Persistence
+    previewModalMaximized: false,
+    settingsModalMaximized: false,
+    themeModalMaximized: false,
+    graphModalMaximized: false,
+    docsModalMaximized: false,
+    guideModalMaximized: false,
+    templateModalMaximized: false,
+    aiModalMaximized: false,
+
+    // Calendar & Timer Suite
+    calendarEvents: [],
+    calendarAlarms: [],
+    calendarCountdown: null,
+    calendarCoverTheme: 0,
+
+    // Email Modal Geometry & State Persistence (settings.json)
+    emailModalWidth: 840,
+    emailModalHeight: 510,
+    emailSidebarWidth: 195,
+    emailListWidth: 300,
+    emailSidebarOpen: true,
+    emailDetailOpen: true,
+
+    // Integrated Terminal default shell
+    defaultTerminalShell: 'bash.exe'
+  }
+}
