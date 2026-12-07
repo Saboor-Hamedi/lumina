@@ -133,9 +133,10 @@ export const applyTheme = (
   const theme = getTheme(themeId)
   const root = document.documentElement
 
-  // Check if user has custom caret color (from useFontSettings)
+  // Check if user has custom caret color/width/style (from useFontSettings)
   let customCaretColor: string | null = null
   let customCaretWidth: string | null = null
+  let customCaretStyle: string | null = null
   let customThemeAccentColor: string | null = null
 
   try {
@@ -145,8 +146,18 @@ export const applyTheme = (
       if (parsed.caretColor && typeof parsed.caretColor === 'string' && parsed.caretColor.trim() !== '') {
         customCaretColor = parsed.caretColor
       }
-      if (parsed.caretWidth && parsed.caretWidth !== '2px') {
-        customCaretWidth = parsed.caretWidth
+      if (parsed.caretWidth !== undefined && parsed.caretWidth !== null && parsed.caretWidth !== '') {
+        const parsedWidth =
+          typeof parsed.caretWidth === 'number'
+            ? parsed.caretWidth
+            : parseInt(String(parsed.caretWidth).replace('px', ''), 10)
+        if (!isNaN(parsedWidth) && parsedWidth >= 1) {
+          const clampedWidth = Math.max(1, Math.min(10, parsedWidth))
+          customCaretWidth = `${clampedWidth}px`
+        }
+      }
+      if (parsed.caretStyle && typeof parsed.caretStyle === 'string' && parsed.caretStyle.trim() !== '') {
+        customCaretStyle = parsed.caretStyle.trim()
       }
       if (resetCustomAccent) {
         delete parsed.themeAccentColor
@@ -157,6 +168,11 @@ export const applyTheme = (
     }
   } catch (e) {
     // Ignore parse errors, use theme defaults
+  }
+
+  if (customCaretStyle) {
+    root.style.setProperty('--caret-style', customCaretStyle)
+    root.setAttribute('data-caret-style', customCaretStyle)
   }
 
   // Apply folder color (custom theme folder color, primary icon tint, or VS Code amber)

@@ -8,6 +8,8 @@
 @import './inspector.css';
 @import './tabs.css';
 @import './statusbar.css';
+@import './ambient.css';
+@import './homeFeel.css';
 @import './settings.css';
 @import './modals.css';
 @import './terminal.css';

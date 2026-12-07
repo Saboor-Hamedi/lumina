@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useImperativeHandle } from 'react'
 import ForceGraph3DRaw from 'react-force-graph-3d'
 const ForceGraph3D = ForceGraph3DRaw as any
 import { useSettingsStore } from '../../../core/store/SettingStore'
-import { forceX, forceY } from 'd3-force'
 import { forceCollide } from 'd3-force-3d'
 import type { GraphLayoutMode } from '../utils/graphAnalytics'
 
@@ -148,27 +147,31 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
           const repelForce = settings.graphRepelForce ?? 0.3
           const linkForce = settings.graphLinkForce ?? 0.05
 
-          fg.d3Force('custom_x').strength(0)
-          fg.d3Force('custom_y').strength(0)
-
           fg.d3Force('custom_gravity', (alpha: number) => {
             const strength = centerForce * 0.3
             const maxRadius = 1000
             const orphanPull = 0.5
 
             graphData.nodes.forEach((n: any) => {
+              const nx = Number.isFinite(n.x) ? n.x : 0
+              const ny = Number.isFinite(n.y) ? n.y : 0
+              const nz = Number.isFinite(n.z) ? n.z : 0
+              const vx = Number.isFinite(n.vx) ? n.vx : 0
+              const vy = Number.isFinite(n.vy) ? n.vy : 0
+              const vz = Number.isFinite(n.vz) ? n.vz : 0
+
               if (n.val <= 1) {
-                const dist = Math.hypot(n.x || 0, n.y || 0, n.z || 0) || 1
+                const dist = Math.hypot(nx, ny, nz) || 1
                 if (dist > maxRadius) {
                   const force = ((dist - maxRadius) * orphanPull * alpha) / dist
-                  n.vx -= (n.x || 0) * force
-                  n.vy -= (n.y || 0) * force
-                  n.vz -= (n.z || 0) * force
+                  n.vx = vx - nx * force
+                  n.vy = vy - ny * force
+                  n.vz = vz - nz * force
                 }
               } else {
-                n.vx -= (n.x || 0) * strength * alpha
-                n.vy -= (n.y || 0) * strength * alpha
-                n.vz -= (n.z || 0) * strength * alpha
+                n.vx = vx - nx * strength * alpha
+                n.vy = vy - ny * strength * alpha
+                n.vz = vz - nz * strength * alpha
               }
             })
           })
@@ -208,8 +211,20 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       const repelForce = initialSettings.graphRepelForce ?? 0.3
       const linkForce = initialSettings.graphLinkForce ?? 0.05
 
-      if (!fg.d3Force('custom_x')) fg.d3Force('custom_x', forceX(0))
-      if (!fg.d3Force('custom_y')) fg.d3Force('custom_y', forceY(0))
+      // Sanitize any 2D-originated nodes so z/vz are always finite numbers in 3D space
+      graphData.nodes.forEach((n: any) => {
+        if (!Number.isFinite(n.x)) n.x = (Math.random() - 0.5) * 80
+        if (!Number.isFinite(n.y)) n.y = (Math.random() - 0.5) * 80
+        if (!Number.isFinite(n.z)) n.z = (Math.random() - 0.5) * 80
+        if (!Number.isFinite(n.vx)) n.vx = 0
+        if (!Number.isFinite(n.vy)) n.vy = 0
+        if (!Number.isFinite(n.vz)) n.vz = 0
+      })
+
+      const renderer = fg.renderer?.()
+      if (renderer && typeof window !== 'undefined') {
+        renderer.setPixelRatio?.(Math.min(window.devicePixelRatio || 1, 1.5))
+      }
 
       fg.d3Force('custom_radial', null)
       fg.d3Force('custom_charge', null)
@@ -221,24 +236,32 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
         const orphanPull = 0.5
 
         graphData.nodes.forEach((n: any) => {
+          const nx = Number.isFinite(n.x) ? n.x : 0
+          const ny = Number.isFinite(n.y) ? n.y : 0
+          const nz = Number.isFinite(n.z) ? n.z : 0
+          const vx = Number.isFinite(n.vx) ? n.vx : 0
+          const vy = Number.isFinite(n.vy) ? n.vy : 0
+          const vz = Number.isFinite(n.vz) ? n.vz : 0
+
           if (n.val <= 1) {
-            const dist = Math.hypot(n.x || 0, n.y || 0, n.z || 0) || 1
+            const dist = Math.hypot(nx, ny, nz) || 1
             if (dist > maxRadius) {
               const force = ((dist - maxRadius) * orphanPull * alpha) / dist
-              n.vx -= (n.x || 0) * force
-              n.vy -= (n.y || 0) * force
-              n.vz -= (n.z || 0) * force
+              n.vx = vx - nx * force
+              n.vy = vy - ny * force
+              n.vz = vz - nz * force
             }
           } else {
-            n.vx -= (n.x || 0) * strength * alpha
-            n.vy -= (n.y || 0) * strength * alpha
-            n.vz -= (n.z || 0) * strength * alpha
+            n.vx = vx - nx * strength * alpha
+            n.vy = vy - ny * strength * alpha
+            n.vz = vz - nz * strength * alpha
           }
         })
       })
 
       if (fg.cameraPosition) {
-        setTimeout(() => fg.cameraPosition({ z: 1600 }, { x: 0, y: 0, z: 0 }, 0), 100)
+        const camDist = Math.min(1200, Math.max(320, Math.sqrt(Math.max(1, graphData.nodes.length)) * 85))
+        setTimeout(() => fg.cameraPosition({ z: camDist }, { x: 0, y: 0, z: 0 }, 0), 100)
       }
       if (fg.controls) {
         const controls = fg.controls()
@@ -255,9 +278,6 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       fg.d3Force('z', null)
       fg.d3Force('radial', null)
       fg.d3Force('center', null)
-
-      fg.d3Force('custom_x').strength(0)
-      fg.d3Force('custom_y').strength(0)
 
       fg.d3Force(
         'custom_collide',
@@ -356,21 +376,6 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     }
   }, [])
 
-  // Release Three.js WebGL context ONLY on true unmount (never when graphData filters change!)
-  useEffect(() => {
-    const mountedFg = internalRef.current
-    return () => {
-      try {
-        const fg = internalRef.current || mountedFg
-        const renderer = fg?.renderer?.()
-        if (renderer) {
-          renderer.dispose?.()
-          renderer.forceContextLoss?.()
-        }
-      } catch {}
-    }
-  }, [])
-
   return (
     <ForceGraph3D
       ref={internalRef}
@@ -378,8 +383,12 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       nodeResolution={10}
       nodeOpacity={0.92}
       linkOpacity={0.35}
-      glConfig={{ antialias: false, alpha: true, premultipliedAlpha: false }}
-      dpr={typeof window !== 'undefined' && window.devicePixelRatio > 1 ? 1.5 : 1}
+      rendererConfig={{
+        antialias: true,
+        alpha: true,
+        premultipliedAlpha: false,
+        preserveDrawingBuffer: true
+      }}
       cooldownTicks={150}
       onEngineStop={() => {
         if (typeof window !== 'undefined') (window as any)._luminaPhysicsActive = false

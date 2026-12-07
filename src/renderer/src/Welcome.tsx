@@ -1,6 +1,16 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { FilePlus, BookOpen, Compass, FolderPlus, Sparkles } from 'lucide-react'
+import { useCurrentUser } from './core/hooks/useCurrentUser'
 import './assets/welcome.css'
+
+/** Returns a calm, time-of-day greeting for the Welcome ritual. */
+function getTimeOfDayGreeting(): string {
+  const hour = new Date().getHours()
+  if (hour < 5) return 'Good late night'
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
 
 export interface WelcomeProps {
   /** Callback triggered to create a new note */
@@ -23,6 +33,13 @@ export const Welcome: React.FC<WelcomeProps> = ({
 }) => {
   const isMac =
     typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
+  const { user, isLoggedIn } = useCurrentUser()
+
+  const greetingLine = useMemo(() => {
+    const base = getTimeOfDayGreeting()
+    const firstName = isLoggedIn && user?.name ? user.name.trim().split(/\s+/)[0] : ''
+    return firstName ? `${base}, ${firstName}` : base
+  }, [isLoggedIn, user?.name])
 
   return (
     <div className="welcome-page" data-testid="welcome-page">
@@ -31,6 +48,7 @@ export const Welcome: React.FC<WelcomeProps> = ({
           <Sparkles size={22} />
         </div>
 
+        <p className="welcome-greeting-eyebrow">{greetingLine}</p>
         <h1 className="welcome-title">Lumina</h1>
         <p className="welcome-subtitle">Select a note or start something new.</p>
 

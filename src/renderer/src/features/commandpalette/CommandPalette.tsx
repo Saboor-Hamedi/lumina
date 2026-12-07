@@ -116,6 +116,7 @@ export interface PaletteItem {
 const STATIC_COMMAND_ITEMS: PaletteItem[] = COMMANDS_REGISTRY.map((cmd) => ({
   id: `cmd-${cmd.id}`,
   title: cmd.title,
+  titleLower: cmd.title.toLowerCase(),
   category: cmd.category,
   shortcut: cmd.shortcut,
   matchType: 'command',
@@ -128,6 +129,7 @@ const STATIC_COMMAND_ITEMS: PaletteItem[] = COMMANDS_REGISTRY.map((cmd) => ({
 const STATIC_SETTING_ITEMS: PaletteItem[] = SETTINGS_REGISTRY.map((setDef) => ({
   id: `setting-${setDef.id}`,
   title: setDef.title,
+  titleLower: setDef.title.toLowerCase(),
   category: `Setting: ${setDef.category}`,
   matchType: 'setting',
   settingDef: setDef,
@@ -136,6 +138,7 @@ const STATIC_SETTING_ITEMS: PaletteItem[] = SETTINGS_REGISTRY.map((setDef) => ({
 }))
 
 const STATIC_ALL_ACTIONABLES: PaletteItem[] = [...STATIC_SETTING_ITEMS, ...STATIC_COMMAND_ITEMS]
+const MAX_VISIBLE_PALETTE_ROWS = 45
 
 function LayoutGridIcon(props: { size?: number; className?: string }) {
   return (
@@ -292,39 +295,40 @@ const HighlightText: React.FC<HighlightTextProps> = React.memo(({ text, highligh
 HighlightText.displayName = 'HighlightText'
 
 interface CommandPaletteRowProps {
+  index: number
   item: PaletteItem
   isSelected: boolean
   query: string
   isDirty?: boolean
-  onClick: () => void
-  onMouseEnter: () => void
+  onSelectRow: (index: number, item: PaletteItem) => void
+  onHoverRow: (index: number) => void
+  registerRowRef: (index: number, el: HTMLDivElement | null) => void
 }
 
-const CommandPaletteRow = React.memo(
-  React.forwardRef<HTMLDivElement, CommandPaletteRowProps>(
-    ({ item, isSelected, query, isDirty, onClick, onMouseEnter }, ref) => {
-      const isSetting = item.matchType === 'setting'
-      const isSettingOption = item.matchType === 'setting-option'
-      const isCommand = item.matchType === 'command'
-      const isSemantic = item.matchType === 'semantic'
+const CommandPaletteRow: React.FC<CommandPaletteRowProps> = React.memo(
+  ({ index, item, isSelected, query, isDirty, onSelectRow, onHoverRow, registerRowRef }) => {
+    const isSetting = item.matchType === 'setting'
+    const isSettingOption = item.matchType === 'setting-option'
+    const isCommand = item.matchType === 'command'
+    const isSemantic = item.matchType === 'semantic'
 
-      // Resolve setting value on-demand only for this row
-      let settingDisplayVal: string | undefined = undefined
-      if (isSetting && item.settingDef) {
-        const cur = item.settingDef.getValue(useSettingsStore.getState().settings)
-        settingDisplayVal = item.settingDef.formatValue ? item.settingDef.formatValue(cur) : String(cur)
-      }
+    // Resolve setting value on-demand only for this row
+    let settingDisplayVal: string | undefined = undefined
+    if (isSetting && item.settingDef) {
+      const cur = item.settingDef.getValue(useSettingsStore.getState().settings)
+      settingDisplayVal = item.settingDef.formatValue ? item.settingDef.formatValue(cur) : String(cur)
+    }
 
-      const isCurrentMetaCommand = false
+    const isCurrentMetaCommand = false
 
-      return (
-        <div
-          ref={ref}
-          className={`palette-item ${isSelected ? 'active' : ''} ${isCommand || isSetting ? 'is-action' : ''} ${item.disabled ? 'disabled' : ''}`}
-          style={item.disabled ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
-          onClick={onClick}
-          onMouseEnter={onMouseEnter}
-        >
+    return (
+      <div
+        ref={(el) => registerRowRef(index, el)}
+        className={`palette-item ${isSelected ? 'active' : ''} ${isCommand || isSetting ? 'is-action' : ''} ${item.disabled ? 'disabled' : ''}`}
+        style={item.disabled ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+        onClick={() => onSelectRow(index, item)}
+        onMouseEnter={() => onHoverRow(index)}
+      >
           {isSetting ? (
             <SlidersHorizontal size={15} className="item-icon action-icon" />
           ) : isSettingOption ? (
@@ -414,7 +418,6 @@ const CommandPaletteRow = React.memo(
       )
     }
   )
-)
 
 CommandPaletteRow.displayName = 'CommandPaletteRow'
 
@@ -447,6 +450,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     initialQuery = ''
   }) => {
     const [query, setQuery] = useState<string>('')
+    const deferredQuery = useDeferredValue(query)
     const [paletteMode, setPaletteMode] = useState<'notes' | 'commands'>(() =>
       initialQuery.trim().startsWith('>') ? 'commands' : 'notes'
     )
@@ -454,6 +458,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     const [splitRatio, setSplitRatio] = useState<number>(47)
     const [activePromptSetting, setActivePromptSetting] = useState<LuminaSettingDefinition | null>(null)
     const [isPreviewReady, setIsPreviewReady] = useState<boolean>(false)
+
+    const queryRef = useRef(query)
+    queryRef.current = query
+    const paletteModeRef = useRef(paletteMode)
+    paletteModeRef.current = paletteMode
 
     const inputRef = useRef<HTMLInputElement>(null)
     const listRef = useRef<HTMLDivElement>(null)
@@ -509,7 +518,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       const handlePaletteShortcut = (event: Event) => {
         const mode = (event as CustomEvent<{ mode?: 'notes' | 'commands' }>).detail?.mode
         if (mode === 'commands') {
-          if (!query.trimStart().startsWith('>')) {
+          if (!queryRef.current.trimStart().startsWith('>')) {
             setPaletteMode('commands')
             setActivePromptSetting(null)
             setQuery((prev) => `>${prev.replace(/^>\s*/, '')}`)
@@ -519,7 +528,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
             onClose()
           }
         } else if (mode === 'notes') {
-          if (query.trimStart().startsWith('>') || paletteMode !== 'notes') {
+          if (queryRef.current.trimStart().startsWith('>') || paletteModeRef.current !== 'notes') {
             setPaletteMode('notes')
             setActivePromptSetting(null)
             setQuery((prev) => prev.replace(/^>\s*/, ''))
@@ -532,7 +541,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       }
       window.addEventListener('lumina-palette-shortcut', handlePaletteShortcut)
       return () => window.removeEventListener('lumina-palette-shortcut', handlePaletteShortcut)
-    }, [isOpen, paletteMode, query, onClose])
+    }, [isOpen, onClose])
 
     useEffect(() => {
       if (isOpen) {
@@ -562,14 +571,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       return undefined
     }, [isOpen, initialQuery])
 
-    // Lightning-fast instant filtering logic (< 0.05ms)
+    // Non-blocking deferred filtering logic so typing stays at 0ms input latency
     const filtered: PaletteItem[] = useMemo(() => {
-
       // If activePromptSetting is active (e.g. enum or number options picker), list its options
       if (activePromptSetting) {
         if (activePromptSetting.type === 'enum' && activePromptSetting.options) {
           const currentVal = activePromptSetting.getValue(useSettingsStore.getState().settings)
-          const searchLower = query.toLowerCase().trim()
+          const searchLower = deferredQuery.toLowerCase().trim()
           return activePromptSetting.options
             .filter((opt) => !searchLower || opt.label.toLowerCase().includes(searchLower))
             .map((opt) => ({
@@ -588,7 +596,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
           const max = activePromptSetting.max ?? 100
           const step = activePromptSetting.step ?? 1
           const items: PaletteItem[] = []
-          const trimmed = query.trim()
+          const trimmed = deferredQuery.trim()
 
           // If the user typed a custom number in the input box, offer it as a custom action
           if (trimmed !== '') {
@@ -644,7 +652,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         return []
       }
 
-      const rawLower = query.toLowerCase().trim()
+      const rawLower = deferredQuery.toLowerCase().trim()
       const hasInlineCommandPrefix = rawLower.startsWith('>')
       const isCommandMode = hasInlineCommandPrefix
       const cleanQ = hasInlineCommandPrefix ? rawLower.slice(1).trim() : rawLower
@@ -652,7 +660,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       // 1. Ctrl + Shift + P (Settings & Commands Mode ONLY — no notes mixed in)
       if (isCommandMode) {
         if (!cleanQ) {
-          return STATIC_ALL_ACTIONABLES
+          return STATIC_ALL_ACTIONABLES.slice(0, MAX_VISIBLE_PALETTE_ROWS)
         }
 
         const matches: PaletteItem[] = []
@@ -661,7 +669,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
 
         for (let i = 0; i < STATIC_ALL_ACTIONABLES.length; i++) {
           const item = STATIC_ALL_ACTIONABLES[i]
-          const tLower = item.title!.toLowerCase()
+          const tLower = (item.titleLower as string) || item.title!.toLowerCase()
           if (tLower.startsWith(cleanQ)) {
             matches.push({ ...item, score: 320 })
           } else if (tLower.includes(cleanQ)) {
@@ -685,7 +693,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
           }
         }
 
-        return matches.sort((a, b) => (b.score || 0) - (a.score || 0))
+        return matches
+          .sort((a, b) => (b.score || 0) - (a.score || 0))
+          .slice(0, MAX_VISIBLE_PALETTE_ROWS)
       }
 
       // 2. Ctrl + P (Notes Search Mode ONLY — strictly notes, #tags, and @mentions; zero settings/commands)
@@ -732,13 +742,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         return matches.sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 40)
       }
 
-      // Fallback fuzzy + note body snippet search (strictly notes only)
+      // Fallback fuzzy + bounded note body snippet search (strictly notes only)
+      const bodyScanLimit = Math.min(indexedNotes.length, 150)
       for (let i = 0; i < indexedNotes.length; i++) {
         const { item, titleRaw } = indexedNotes[i]
         const res = scoreFuzzy(titleRaw, cleanQ)
         if (res) {
           matches.push({ ...item, score: res.score, matchRanges: res.ranges })
-        } else if (cleanQ.length >= 2) {
+        } else if (cleanQ.length >= 2 && i < bodyScanLimit && matches.length < 25) {
           const body = item.code || item.content || ''
           const idx = body ? body.toLowerCase().indexOf(cleanQ) : -1
           if (idx !== -1) {
@@ -751,7 +762,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       }
 
       return matches.sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 40)
-    }, [query, paletteMode, items, indexedNotes, tags, mentions, activePromptSetting])
+    }, [deferredQuery, items, indexedNotes, tags, mentions, activePromptSetting])
 
     useEffect(() => {
       if (selectedIndex >= filtered.length && filtered.length > 0) {
@@ -963,6 +974,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       window.addEventListener('mouseup', handleMouseUp)
     }
 
+    const handleRowSelect = useCallback(
+      (index: number, item: PaletteItem) => {
+        setSelectedIndex(index)
+        void executeItem(item)
+      },
+      [executeItem]
+    )
+
+    const handleRowHover = useCallback((index: number) => {
+      if (!isKeyboardNavRef.current) {
+        setSelectedIndex(index)
+      }
+    }, [])
+
+    const registerRowRef = useCallback((index: number, el: HTMLDivElement | null) => {
+      itemRefs.current[index] = el
+    }, [])
+
     const selectedItem = filtered[selectedIndex] || null
     const deferredSelectedItem = useDeferredValue(selectedItem)
 
@@ -974,7 +1003,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     if (!isOpen) return null
 
     const isCommandMode = query.trimStart().startsWith('>')
-    const activeHighlightQuery = isCommandMode ? query.trimStart().slice(1).trim() : query
+    const activeHighlightQuery = deferredQuery.trimStart().startsWith('>')
+      ? deferredQuery.trimStart().slice(1).trim()
+      : deferredQuery
 
     return createPortal(
       <div
@@ -1072,22 +1103,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                     filtered.map((item, index) => (
                       <CommandPaletteRow
                         key={item.id || item.action || index}
-                        ref={(el) => {
-                          itemRefs.current[index] = el
-                        }}
+                        index={index}
                         item={item}
                         isSelected={index === selectedIndex}
                         query={activeHighlightQuery}
                         isDirty={Boolean(item.id && dirtySet.has(item.id))}
-                        onClick={() => {
-                          setSelectedIndex(index)
-                          executeItem(item)
-                        }}
-                        onMouseEnter={() => {
-                          if (!isKeyboardNavRef.current) {
-                            setSelectedIndex(index)
-                          }
-                        }}
+                        onSelectRow={handleRowSelect}
+                        onHoverRow={handleRowHover}
+                        registerRowRef={registerRowRef}
                       />
                     ))
                   ) : (

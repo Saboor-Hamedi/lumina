@@ -317,6 +317,8 @@
   gap: 6px;
   flex-wrap: nowrap;
   min-height: 32px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Left cluster */
@@ -324,7 +326,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 1;
+  flex: 1 1 0%;
   min-width: 0;
   overflow: hidden;
   flex-wrap: nowrap;
@@ -371,10 +373,19 @@
   cursor: pointer;
   transition: all 0.15s ease;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   flex-shrink: 1;
   min-width: 0;
   max-width: 90px;
   opacity: 0.65;
+}
+
+.model-pill > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .model-pill:hover {

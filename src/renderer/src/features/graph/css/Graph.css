@@ -6,8 +6,16 @@
   height: 100%;
   position: relative;
   overflow: hidden;
+  border-radius: inherit;
   background: var(--bg-app);
   touch-action: none;
+}
+
+/* Match the parent Island UI bottom-right curve so the docked GraphSidebar never creates a sharp corner */
+[data-modern-ui='true'] .nexus-embedded-graph .nexus-sidebar.lumina-canvas-toolbar-right.is-expanded {
+  border-bottom-right-radius: calc(var(--island-radius, 10px) - 1px);
+  border-right: none;
+  border-bottom: none;
 }
 
 /* Ensure ForceGraph2D canvas is transparent to show theme background */

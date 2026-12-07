@@ -32,11 +32,9 @@
 [data-modern-ui='true'] .app-shell.left-open .shell-sidebar-left {
   background: var(--bg-surface) !important;
   border-width: 1px !important;
-  border-color: var(--border-color) !important;
+  border-color: var(--island-border, var(--border-color)) !important;
   border-radius: var(--island-radius, 10px) !important;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent) !important;
+  box-shadow: var(--island-elevation) !important;
 }
 
 .shell-sidebar-left .unified-sidebar,
@@ -51,9 +49,8 @@
   gap: 0 !important;
 }
 
-/* Sidebar Header Section — exact 28px & --bg-shell match with TitleBar */
-.shell-sidebar-left .sidebar-header-section,
-[data-modern-ui='true'] .shell-sidebar-left .sidebar-header-section {
+/* Sidebar Header Section — matches card surface in Island UI so the floating card reads cleanly */
+.shell-sidebar-left .sidebar-header-section {
   height: 28px !important;
   min-height: 28px !important;
   max-height: 28px !important;
@@ -68,6 +65,10 @@
   align-items: center;
   padding: 0 8px;
   gap: 6px;
+}
+
+[data-modern-ui='true'] .shell-sidebar-left .sidebar-header-section {
+  background: var(--bg-surface) !important;
 }
 
 /* AstroNvim neo-tree Action / New Note Button */

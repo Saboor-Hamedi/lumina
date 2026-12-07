@@ -18,7 +18,7 @@
   container-name: browser-dock;
 }
 
-/* Internal borderless browser tab strip — 28px exact alignment with TitleBar & Lumina header */
+/* Internal borderless browser tab strip — exact 28px height & --bg-shell chrome matching TitleBar */
 .lumina-browser-tabbar {
   display: flex;
   align-items: center;
@@ -27,11 +27,25 @@
   min-height: 28px;
   max-height: 28px;
   padding: 0 6px;
-  background: var(--bg-surface, var(--bg-app));
-  border-bottom: 1px solid color-mix(in srgb, var(--border-dim) 70%, transparent);
+  background: var(--bg-shell);
+  border: none;
+  border-bottom: none;
+  box-shadow: none;
   box-sizing: border-box;
   overflow: hidden;
   flex-shrink: 0;
+}
+
+.lumina-browser-body-island {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--bg-editor, var(--bg-surface, var(--bg-app)));
 }
 
 .lumina-browser-tabs-scroll {
@@ -167,6 +181,8 @@
   gap: 6px;
   height: 36px;
   padding: 0 10px;
+  min-width: 0;
+  overflow: hidden;
   background: var(--bg-surface, var(--bg-app));
   border-bottom: 1px solid color-mix(in srgb, var(--border-dim) 70%, transparent);
   flex-shrink: 0;
@@ -205,8 +221,9 @@
 }
 
 .lumina-browser-omnibox {
-  flex: 1;
+  flex: 1 1 0%;
   min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -229,7 +246,8 @@
 }
 
 .lumina-browser-omnibox-input {
-  flex: 1;
+  flex: 1 1 0%;
+  width: 100%;
   min-width: 0;
   border: none;
   outline: none;
@@ -237,10 +255,16 @@
   color: var(--text-main);
   font-size: 12px;
   font-family: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lumina-browser-omnibox-input::placeholder {
   color: var(--text-faint, var(--text-muted));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Viewport Host (native WebView docks directly over this rect) */
@@ -260,7 +284,7 @@
   background: #ffffff;
 }
 
-/* Browser Dock Status Bar — exact 28px height & --bg-shell chrome matching Main App & Lumina AI */
+/* Browser Dock Status Bar — exact 28px height & borderless chrome matching Main App StatusBar */
 .lumina-browser-statusbar {
   height: 28px;
   min-height: 28px;
@@ -272,9 +296,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 0 6px;
+  padding: 2px 6px 0 6px;
   background: var(--bg-shell);
-  border-top: 1px solid var(--border-dim);
+  border: none;
+  border-top: none;
+  box-shadow: none;
   font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', monospace);
   font-size: 11px;
   line-height: 1;
@@ -513,11 +539,14 @@
   gap: 10px;
   width: 100%;
   max-width: 520px;
+  min-width: 0;
   height: 42px;
   padding: 0 14px;
   border-radius: 11px;
   border: 1px solid var(--border-dim);
   background: var(--bg-panel, var(--bg-surface));
+  box-sizing: border-box;
+  overflow: hidden;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -528,7 +557,8 @@
 }
 
 .lumina-browser-home-search input {
-  flex: 1;
+  flex: 1 1 0%;
+  width: 100%;
   min-width: 0;
   border: none;
   outline: none;
@@ -536,6 +566,15 @@
   color: var(--text-main);
   font-size: 13.5px;
   font-family: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lumina-browser-home-search input::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lumina-browser-bookmarks {

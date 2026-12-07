@@ -1,0 +1,164 @@
+/* ============================================================
+ * Lumina Island UI — Ambient Glow, Flat Chrome & Card Elevation
+ * 100% Theme-Engine Driven — Zero Hardcoded Colors, Zero Blur Cost
+ *
+ * Project standard: please keep files under 700 lines (never beyond 800 lines).
+ * Keep Island visual polish (ambient gradients, card elevation, flat chrome
+ * overrides, and focus rims) isolated here so `shell.css` stays purely layout.
+ * ============================================================ */
+
+[data-modern-ui='true'] {
+  --island-radius: 10px;
+  --island-gap: 6px;
+  --island-border: color-mix(in srgb, var(--border-color) 78%, var(--text-main) 12%);
+  --island-border-focused: color-mix(
+    in srgb,
+    var(--accent-color, var(--text-accent)) 26%,
+    var(--island-border)
+  );
+  /* Three-layer static elevation (contact + lift + top rim highlight) — zero GPU blur cost */
+  --island-elevation:
+    0 1px 2px rgba(0, 0, 0, 0.06),
+    0 6px 18px -6px rgba(0, 0, 0, 0.13),
+    0 14px 28px -14px rgba(0, 0, 0, 0.1),
+    inset 0 1px 0 color-mix(in srgb, var(--text-main) 7%, transparent);
+  --island-elevation-focused:
+    0 1px 3px rgba(0, 0, 0, 0.08),
+    0 8px 22px -6px rgba(0, 0, 0, 0.16),
+    0 16px 32px -14px color-mix(in srgb, var(--accent-color, var(--text-accent)) 16%, rgba(0, 0, 0, 0.12)),
+    inset 0 1px 0 color-mix(in srgb, var(--accent-color, var(--text-accent)) 20%, transparent);
+  /* Smooth multi-stop studio ambient gradient anchored at bottom-left, bottom-center & bottom-right.
+   * Adapts automatically to every light & dark theme with zero runtime animation cost. */
+  --shell-ambient-bg:
+    radial-gradient(
+      ellipse 62% 48% at 0% 100%,
+      color-mix(in srgb, var(--accent-color, var(--text-accent)) 14%, transparent) 0%,
+      color-mix(in srgb, var(--accent-color, var(--text-accent)) 5%, transparent) 42%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 60% 46% at 100% 100%,
+      color-mix(in srgb, var(--text-accent, var(--accent-color)) 12%, transparent) 0%,
+      color-mix(in srgb, var(--text-accent, var(--accent-color)) 4%, transparent) 44%,
+      transparent 74%
+    ),
+    radial-gradient(
+      ellipse 52% 32% at 50% 100%,
+      color-mix(in srgb, var(--accent-color, var(--text-accent)) 7%, transparent) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      180deg,
+      var(--bg-shell) 0%,
+      var(--bg-shell) 50%,
+      color-mix(in srgb, var(--accent-color, var(--text-accent)) 5%, var(--bg-shell)) 100%
+    );
+}
+
+/* Continuous ambient canvas in the exact same positions across Main Window, Lumina AI, and Browser */
+[data-modern-ui='true'] .app-shell,
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active),
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock,
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock,
+[data-modern-ui='true'] .lumina-backdrop-stage.is-active .lumina-isolated-dock,
+[data-modern-ui='true'] .lumina-backdrop-stage.is-active .lumina-browser-dock {
+  background: var(--shell-ambient-bg, var(--bg-shell)) !important;
+}
+
+[data-modern-ui='true'] .shell-body,
+[data-modern-ui='true'] .shell-workbench-column,
+[data-modern-ui='true'] .shell-workbench-row,
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open,
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.closed,
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock-resizer.open {
+  background: transparent !important;
+}
+
+/* Flat, quiet outer shell chrome in Island UI so floating islands pop cleanly across all 3 panes */
+[data-modern-ui='true'] .title-bar,
+[data-modern-ui='true'] .title-bar-inner,
+[data-modern-ui='true'] .lumina-isolated-dock .lumina-session-header,
+[data-modern-ui='true'] .lumina-browser-tabbar {
+  background: var(--bg-shell) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[data-modern-ui='true'] .status-bar,
+[data-modern-ui='true'] .status-bar-body,
+[data-modern-ui='true'] .lumina-dock-statusbar,
+[data-modern-ui='true'] .lumina-browser-statusbar {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+[data-modern-ui='true'] .lumina-isolated-dock .ai-chat-content-root:not(.is-sidebar-docked),
+[data-modern-ui='true'] .lumina-browser-dock .lumina-browser-root {
+  background: transparent !important;
+}
+
+[data-modern-ui='true'] .status-bar-btn:hover,
+[data-modern-ui='true'] .status-bar-item.interactive:hover {
+  background: color-mix(in srgb, var(--text-main) 6%, transparent) !important;
+  border-radius: 5px !important;
+}
+
+[data-modern-ui='true'] .title-bar .ws-switcher-trigger,
+[data-modern-ui='true'] .title-bar .titlebar-sidebar-toggle-btn,
+[data-modern-ui='true'] .title-bar .control-btn {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Preserve red danger hover on `.control-btn.close:hover` */
+[data-modern-ui='true'] .title-bar .ws-switcher-trigger:hover,
+[data-modern-ui='true'] .title-bar .titlebar-sidebar-toggle-btn:hover,
+[data-modern-ui='true'] .title-bar .control-btn:not(.close):hover {
+  background: color-mix(in srgb, var(--text-main) 6%, transparent) !important;
+}
+
+/* Flat ActivityBar icons with sleek 2px outer-edge active bar */
+[data-modern-ui='true'] .lumina-activity-bar .activity-bar-btn,
+[data-modern-ui='true'] .lumina-activity-bar-right .activity-bar-btn {
+  box-shadow: none !important;
+  border: none !important;
+}
+
+[data-modern-ui='true'] .lumina-activity-bar .activity-bar-btn.active,
+[data-modern-ui='true'] .lumina-activity-bar-right .activity-bar-btn.active {
+  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 11%, transparent) !important;
+  box-shadow: none !important;
+}
+
+[data-modern-ui='true'] .lumina-activity-bar:not(.lumina-activity-bar-right) .activity-bar-btn.active::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent-color, var(--text-accent));
+}
+
+[data-modern-ui='true'] .lumina-activity-bar-right .activity-bar-btn.active::before {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 2px 0 0 2px;
+  background: var(--accent-color, var(--text-accent));
+}
+
+/* Subtle accent-tinted border cue on whichever floating island currently has focus */
+[data-modern-ui='true'] .shell-center-workspace:not(:has(.workspace-split-container)):focus-within,
+[data-modern-ui='true'] .app-shell.left-open .shell-sidebar-left:focus-within,
+[data-modern-ui='true'] .app-shell.right-open .shell-sidebar-right:focus-within,
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock:focus-within .chat-container,
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock:focus-within .lumina-browser-body-island {
+  border-color: var(--island-border-focused) !important;
+}

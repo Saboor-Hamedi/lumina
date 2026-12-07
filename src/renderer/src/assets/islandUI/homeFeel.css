@@ -1,0 +1,222 @@
+/* ============================================================================
+ * Lumina Home Feel — Calm Hierarchy, Breathing Room & Progressive Disclosure
+ * 100% Theme-Engine Driven — Zero Hardcoded Colors, Zero GPU Blur Cost
+ *
+ * Project standard: please keep files under 700 lines (never beyond 800 lines).
+ * Consolidates the 5 "feels like home" design layers in one clean module:
+ *   1. Clear Hero (quiet resting chrome + active-surface focus)
+ *   2. Writing Canvas Breathing Room & Typography Warmth
+ *   3. One Consistent Interaction Language (motion, radius, tints, focus rings)
+ *   4. Subtle Personal Rituals (calm Welcome & quiet feedback polish)
+ *   5. Progressive Disclosure (secondary row/tab controls reveal on hover/focus)
+ * ============================================================================ */
+
+/* ─── 3. One Consistent Interaction Language (Shared Design Tokens) ─── */
+:root {
+  --ease-home: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 120ms;
+  --dur-med: 180ms;
+  --dur-panel: 220ms;
+  --radius-control: 6px;
+  --tint-hover: color-mix(in srgb, var(--text-main) 6%, transparent);
+  --tint-active: color-mix(in srgb, var(--accent-color, var(--text-accent)) 12%, transparent);
+}
+
+/* Unified crisp keyboard focus ring across interactive controls */
+.activity-bar-btn:focus-visible,
+.status-bar-btn:focus-visible,
+.title-bar button:focus-visible,
+.welcome-action-row:focus-visible,
+.lumina-browser-icon-btn:focus-visible,
+.lumina-browser-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-color, var(--text-accent)) 36%, transparent);
+}
+
+/* Consistent control corner radius & smooth hover transitions */
+.activity-bar-btn,
+.status-bar-btn,
+.status-bar-item.interactive,
+.lumina-browser-icon-btn,
+.lumina-browser-tab,
+.session-header-btn {
+  border-radius: var(--radius-control);
+  transition:
+    opacity var(--dur-fast) var(--ease-home),
+    color var(--dur-fast) var(--ease-home),
+    background-color var(--dur-fast) var(--ease-home),
+    border-color var(--dur-fast) var(--ease-home);
+}
+
+/* ─── 1. Clear "Hero" (Silence Resting Chrome & Inactive Surfaces) ─── */
+
+/* Quiet outer chrome at rest; crisp 100% contrast on hover, focus, or active state */
+.lumina-activity-bar .activity-bar-btn:not(.active),
+.lumina-activity-bar-right .activity-bar-btn:not(.active) {
+  opacity: 0.62;
+}
+
+.lumina-activity-bar:hover .activity-bar-btn:not(.active),
+.lumina-activity-bar-right:hover .activity-bar-btn:not(.active) {
+  opacity: 0.84;
+}
+
+.lumina-activity-bar .activity-bar-btn:hover,
+.lumina-activity-bar .activity-bar-btn:focus-visible,
+.lumina-activity-bar .activity-bar-btn.active,
+.lumina-activity-bar-right .activity-bar-btn:hover,
+.lumina-activity-bar-right .activity-bar-btn:focus-visible,
+.lumina-activity-bar-right .activity-bar-btn.active {
+  opacity: 1;
+}
+
+.title-bar .title-left,
+.title-bar .title-right,
+.title-bar .title-active-note {
+  opacity: 0.72;
+  transition: opacity var(--dur-med) var(--ease-home);
+}
+
+.title-bar:hover .title-left,
+.title-bar:hover .title-right,
+.title-bar:hover .title-active-note,
+.title-bar:focus-within .title-left,
+.title-bar:focus-within .title-right {
+  opacity: 1;
+}
+
+.status-bar .status-bar-body,
+.lumina-dock-statusbar,
+.lumina-browser-statusbar {
+  opacity: 0.72;
+  transition: opacity var(--dur-med) var(--ease-home);
+}
+
+.status-bar:hover .status-bar-body,
+.lumina-dock-statusbar:hover,
+.lumina-browser-statusbar:hover {
+  opacity: 1;
+}
+
+/* When multiple top-level surfaces (Editor, AI, Browser) are open together,
+   let non-focused panes gently recede so the active workspace is the unmistakable hero */
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-backdrop-frame,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-isolated-dock.is-open,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-browser-dock {
+  transition:
+    opacity var(--dur-med) var(--ease-home),
+    border-color var(--dur-med) var(--ease-home),
+    box-shadow var(--dur-med) var(--ease-home),
+    width var(--dur-panel) var(--ease-home);
+}
+
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='editor'] > .lumina-isolated-dock.is-open .lumina-isolated-dock-body,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='editor'] > .lumina-browser-dock .lumina-browser-root,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='lumina'] > .lumina-backdrop-frame .shell-workbench-row,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='lumina'] > .lumina-browser-dock .lumina-browser-root,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='browser'] > .lumina-backdrop-frame .shell-workbench-row,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='browser'] > .lumina-isolated-dock.is-open .lumina-isolated-dock-body {
+  opacity: 0.9;
+  transition: opacity var(--dur-med) var(--ease-home);
+}
+
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-isolated-dock.is-open:hover .lumina-isolated-dock-body,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-browser-dock:hover .lumina-browser-root,
+.lumina-backdrop-stage[data-multi-surface='true'] .lumina-backdrop-frame:hover .shell-workbench-row {
+  opacity: 1;
+}
+
+/* ─── 2. Writing Canvas Breathing Room & Typography Warmth ─── */
+.markdown-editor .editor-title-input {
+  letter-spacing: -0.024em;
+  line-height: 1.24;
+}
+
+.markdown-editor .cm-header-1,
+.markdown-editor .cm-header-2,
+.markdown-editor .cm-header-3 {
+  letter-spacing: -0.018em;
+}
+
+.markdown-editor .cm-line {
+  line-height: 1.68;
+}
+
+/* Softer secondary metadata so the note title and prose own the room */
+.markdown-editor .note-cover-timestamp {
+  opacity: 0.78;
+  transition: opacity var(--dur-fast) var(--ease-home);
+}
+
+.markdown-editor .note-cover-root:hover .note-cover-timestamp {
+  opacity: 1;
+}
+
+/* ─── 4. Subtle Personal Rituals (Calm Welcome Greeting & Smooth Rhythm) ─── */
+.welcome-greeting-eyebrow {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint, var(--text-muted));
+  margin: 0 0 4px 0;
+  opacity: 0.85;
+}
+
+.welcome-action-row {
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-fast) var(--ease-home),
+    border-color var(--dur-fast) var(--ease-home),
+    color var(--dur-fast) var(--ease-home),
+    transform var(--dur-fast) var(--ease-home);
+}
+
+.welcome-action-row:hover {
+  transform: translateY(-1px);
+}
+
+/* ─── 5. Progressive Disclosure (Power on Demand) ─── */
+
+/* Inactive workspace & browser tabs keep close buttons quiet until hovered */
+.workspace-tab:not(.active) .tab-close-btn,
+.lumina-browser-tab:not(.is-active) .lumina-browser-tab-close {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-home), background-color var(--dur-fast) var(--ease-home);
+}
+
+.workspace-tab:not(.active):hover .tab-close-btn,
+.workspace-tab:not(.active):focus-within .tab-close-btn,
+.lumina-browser-tab:not(.is-active):hover .lumina-browser-tab-close,
+.lumina-browser-tab:not(.is-active):focus-within .lumina-browser-tab-close {
+  opacity: 0.85;
+}
+
+/* Explorer & sidebar secondary row actions reveal cleanly on hover/focus */
+.tree-item .tree-item-actions,
+.sidebar-item .sidebar-item-actions,
+.lumina-session-item .lumina-session-item-actions {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-home);
+}
+
+.tree-item:hover .tree-item-actions,
+.tree-item:focus-within .tree-item-actions,
+.sidebar-item:hover .sidebar-item-actions,
+.sidebar-item:focus-within .sidebar-item-actions,
+.lumina-session-item:hover .lumina-session-item-actions,
+.lumina-session-item:focus-within .lumina-session-item-actions {
+  opacity: 1;
+}
+
+/* Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-med: 0ms;
+    --dur-panel: 0ms;
+  }
+  .welcome-action-row:hover {
+    transform: none;
+  }
+}

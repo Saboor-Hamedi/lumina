@@ -28,12 +28,36 @@
   background: var(--bg-shell, var(--bg-app));
 }
 
-.lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock {
-  border: 1px solid var(--border-color, var(--border-dim));
-  border-radius: 8px;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
+/* Island UI ON without Backdrop: outer dock chrome stays flush with TitleBar & StatusBar;
+   the inner `.chat-container` floats as a crisp elevated 10px card matching Editor & Sidebars */
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  height: 100% !important;
+  margin: 0 !important;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock .ai-chat-content-root:not(.is-sidebar-docked) {
+  background: transparent !important;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock .chat-container {
+  border: 1px solid var(--island-border, var(--border-color, var(--border-dim))) !important;
+  border-radius: var(--island-radius, 10px) !important;
+  box-shadow: var(--island-elevation) !important;
+  overflow: hidden !important;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left .chat-container {
+  width: auto !important;
+  margin-left: 6px !important;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right .chat-container {
+  width: auto !important;
+  margin-right: 6px !important;
 }
 
 /* Normal UI (Island UI OFF): zero gap, zero border, zero rounded corners on Lumina AI dock */
@@ -41,8 +65,8 @@
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
+  height: 100% !important;
+  margin: 0 !important;
 }
 
 [data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open,
@@ -70,15 +94,15 @@
   order: 18;
 }
 
-/* Flush outer edges on both left and right when Backdrop is inactive (zero outer gap, rounded inner corners) */
-.lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
+/* Normal UI: keep outer edges flush with zero outer gap */
+[data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left {
   margin-left: 0;
   border-left: none;
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;
 }
 
-.lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right {
+[data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-right {
   margin-right: 0;
   border-right: none;
   border-top-right-radius: 0 !important;
@@ -192,19 +216,18 @@
   border: none !important;
 }
 
-/* Lumina Dock Header — exact 28px height & --bg-shell color matching TitleBar & Sidebar Header */
+/* Lumina Dock Header — exact 28px height & borderless --bg-shell chrome matching TitleBar */
 .lumina-isolated-dock .lumina-session-header {
   height: 28px !important;
   min-height: 28px !important;
   max-height: 28px !important;
   background: var(--bg-shell) !important;
   border: none !important;
-  border-bottom: 1px solid var(--border-dim) !important;
+  border-bottom: none !important;
   box-shadow: none !important;
 }
 
-/* Lumina Dock Status Bar — exact 28px height & --bg-shell chrome matching Main App StatusBar
-   so the Composer aligns flush with the bottom of the Sidebar and Editor */
+/* Lumina Dock Status Bar — exact 28px height & borderless chrome matching Main App StatusBar */
 .lumina-dock-statusbar {
   position: relative;
   height: 28px;
@@ -217,9 +240,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 0 6px;
+  padding: 2px 6px 0 6px;
   background: var(--bg-shell);
-  border-top: 1px solid var(--border-dim);
+  border: none !important;
+  border-top: none !important;
+  box-shadow: none !important;
   font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', monospace);
   font-size: 11px;
   line-height: 1;

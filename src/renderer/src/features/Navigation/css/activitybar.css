@@ -4,9 +4,7 @@
    ========================================================================== */
 
 .lumina-activity-bar,
-.lumina-activity-bar-right,
-[data-modern-ui='true'] .lumina-activity-bar,
-[data-modern-ui='true'] .lumina-activity-bar-right {
+.lumina-activity-bar-right {
   width: 34px !important;
   min-width: 34px !important;
   max-width: 34px !important;
@@ -34,6 +32,12 @@
     width 200ms cubic-bezier(0.22, 1, 0.36, 1),
     min-width 200ms cubic-bezier(0.22, 1, 0.36, 1),
     max-width 200ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Island UI: transparent rails so the subtle lower-corner ambient gradient softly shows through */
+[data-modern-ui='true'] .lumina-activity-bar,
+[data-modern-ui='true'] .lumina-activity-bar-right {
+  background: transparent !important;
 }
 
 .activity-bar-inner {

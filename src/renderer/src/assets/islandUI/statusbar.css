@@ -40,6 +40,7 @@
 
 [data-modern-ui='true'] .status-bar {
   margin: 0 !important;
+  background: transparent !important;
 }
 
 .status-bar.zen-hidden,
@@ -58,8 +59,7 @@
 }
 
 /* Scrollable container for the rest of the status bar */
-.status-bar-body,
-[data-modern-ui='true'] .status-bar-body {
+.status-bar-body {
   flex: 1 1 0% !important;
   min-width: 0 !important;
   height: 26px !important;
@@ -74,6 +74,10 @@
   -ms-overflow-style: none !important;
   white-space: nowrap !important;
   padding: 0 4px 0 6px !important;
+}
+
+[data-modern-ui='true'] .status-bar-body {
+  background: transparent !important;
 }
 
 .status-bar-body::-webkit-scrollbar,

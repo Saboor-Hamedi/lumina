@@ -16,6 +16,23 @@ export interface SavedNodePosition {
 
 const STORAGE_KEY = 'lumina_graph_node_positions'
 
+function isTauriRuntime(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean((window as any).__TAURI_INTERNALS__ || (window as any).__TAURI__)
+  )
+}
+
+function dataUrlToByteArray(dataUrl: string): number[] {
+  const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl
+  const binary = atob(base64)
+  const bytes = new Array<number>(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return bytes
+}
+
 /**
  * Loads persisted node positions from localStorage.
  */
@@ -102,6 +119,8 @@ export async function exportGraphAsPNG(
     // Create an offscreen composite canvas to draw background + graph
     const width = canvas.width
     const height = canvas.height
+    if (!width || !height) return false
+
     const offscreen = document.createElement('canvas')
     offscreen.width = width
     offscreen.height = height
@@ -115,11 +134,35 @@ export async function exportGraphAsPNG(
     // Draw the graph canvas onto the background
     ctx.drawImage(canvas, 0, 0)
 
-    // Trigger download
     const dataUrl = offscreen.toDataURL('image/png')
-    const link = document.createElement('a')
     const dateStr = new Date().toISOString().slice(0, 10)
-    link.download = filename || `lumina-graph-${dateStr}.png`
+    const finalName = filename
+      ? filename.endsWith('.png')
+        ? filename
+        : `${filename}.png`
+      : `lumina-graph-${dateStr}.png`
+
+    if (isTauriRuntime()) {
+      const { invoke } = await import('@tauri-apps/api/core')
+      const filePath = await invoke<string | null>('export_pick_save_path', {
+        title: 'Export Knowledge Graph as PNG Image',
+        defaultName: finalName,
+        filterName: 'PNG Image',
+        extensions: ['png']
+      })
+      if (!filePath) return false
+      const bytes = dataUrlToByteArray(dataUrl)
+      await invoke('export_write_file', {
+        filePath,
+        content: null,
+        bytes
+      })
+      return true
+    }
+
+    // Browser fallback download
+    const link = document.createElement('a')
+    link.download = finalName
     link.href = dataUrl
     document.body.appendChild(link)
     link.click()
@@ -134,13 +177,13 @@ export async function exportGraphAsPNG(
 /**
  * Exports the 2D knowledge graph as a clean, scalable Vector SVG.
  */
-export function exportGraphAsSVG(
+export async function exportGraphAsSVG(
   graphData: { nodes?: any[]; links?: any[] },
   width: number,
   height: number,
   themeColors?: { rgb: string; hex: string },
   filename?: string
-): boolean {
+): Promise<boolean> {
   if (!graphData?.nodes?.length) return false
 
   try {
@@ -242,11 +285,35 @@ export function exportGraphAsSVG(
 
     svgParts.push('</svg>')
 
-    const blob = new Blob([svgParts.join('\n')], { type: 'image/svg+xml;charset=utf-8' })
+    const svgString = svgParts.join('\n')
+    const dateStr = new Date().toISOString().slice(0, 10)
+    const finalName = filename
+      ? filename.endsWith('.svg')
+        ? filename
+        : `${filename}.svg`
+      : `lumina-graph-${dateStr}.svg`
+
+    if (isTauriRuntime()) {
+      const { invoke } = await import('@tauri-apps/api/core')
+      const filePath = await invoke<string | null>('export_pick_save_path', {
+        title: 'Export Knowledge Graph as SVG Vector',
+        defaultName: finalName,
+        filterName: 'SVG Vector Image',
+        extensions: ['svg']
+      })
+      if (!filePath) return false
+      await invoke('export_write_file', {
+        filePath,
+        content: svgString,
+        bytes: null
+      })
+      return true
+    }
+
+    const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
-    const dateStr = new Date().toISOString().slice(0, 10)
-    link.download = filename || `lumina-graph-${dateStr}.svg`
+    link.download = finalName
     link.href = url
     document.body.appendChild(link)
     link.click()

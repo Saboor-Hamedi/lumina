@@ -15,8 +15,86 @@ import {
   DEFAULT_LINK_CARD_SETTINGS,
   LINK_CARDS_CONFIG_EVENT
 } from '../../features/links/linkCardConfig'
-import { notifySettingSaved, syncSidebarWidthsToStorage } from './SettingStoreDefaults'
+import {
+  mergeSettingsWithDefaults,
+  normalizeCaretStyle,
+  normalizeCaretWidthNumber,
+  notifySettingSaved,
+  syncSidebarWidthsToStorage
+} from './SettingStoreDefaults'
 import type { Settings, SettingStoreGet, SettingStoreSet } from './SettingStoreTypes'
+
+const LINK_CARD_SETTING_KEYS = new Set([
+  'linkCardsEnabled',
+  'linkCardStyle',
+  'linkCardWidth',
+  'linkCardSize',
+  'linkCardThumbnailPosition',
+  'linkCardColumns',
+  'linkCardShowDescription',
+  'youtubeOpenInModal'
+])
+
+/** Applies caret width and style CSS attributes to the root element. */
+function applyCaretDomAttributes(settings: Partial<Settings>): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  const rawStyle = settings.cursor?.caretStyle ?? settings.cursorStyle
+  if (rawStyle !== undefined) {
+    const style = normalizeCaretStyle(rawStyle)
+    root.style.setProperty('--caret-style', style)
+    root.setAttribute('data-caret-style', style)
+  }
+  const rawWidth = settings.cursor?.caretWidth ?? settings.caretWidth
+  if (rawWidth !== undefined && rawWidth !== null) {
+    const widthNum = normalizeCaretWidthNumber(rawWidth)
+    root.style.setProperty('--caret-width', `${widthNum}px`)
+  }
+}
+
+/** Mirrors caret fields into `localStorage('theme-colors')` so theme switches and reloads preserve them. */
+function syncCaretToLocalStorage(cursorPatch: Record<string, any>): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    const existingRaw = localStorage.getItem('theme-colors')
+    const existing = existingRaw ? JSON.parse(existingRaw) : {}
+    localStorage.setItem('theme-colors', JSON.stringify({ ...existing, ...cursorPatch }))
+  } catch {
+    // Ignore storage quota or parse errors
+  }
+}
+
+/** Applies DOM side effects for a set of changed setting keys across single, batch, and external updates. */
+function applySettingDomSideEffects(keys: string[], settings: Settings): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  const keySet = new Set(keys)
+
+  if (keySet.has('theme') && settings.theme) {
+    root.setAttribute('data-theme', settings.theme)
+  }
+  if (keySet.has('modernUi')) {
+    root.setAttribute('data-modern-ui', String(Boolean(settings.modernUi)))
+  }
+  if (keySet.has('fontFamily') && settings.fontFamily) {
+    root.style.setProperty('--font-editor', settings.fontFamily)
+  }
+  if (keySet.has('fontSize') && settings.fontSize) {
+    root.style.setProperty('--font-size-editor', `${settings.fontSize}px`)
+  }
+  if (keySet.has('cursor') || keySet.has('cursorStyle') || keySet.has('caretWidth')) {
+    applyCaretDomAttributes(settings)
+  }
+  if (keys.some((k) => LINK_CARD_SETTING_KEYS.has(k))) {
+    applyLinkCardDomAttributes(settings)
+    if (
+      (keySet.has('linkCardsEnabled') || keySet.has('linkCardColumns')) &&
+      typeof window !== 'undefined'
+    ) {
+      window.dispatchEvent(new CustomEvent(LINK_CARDS_CONFIG_EVENT))
+    }
+  }
+}
 
 /** Creates the persistence, hydration, and reset action slice for `SettingStore`. */
 export const createSettingPersistenceSlice = (set: SettingStoreSet, get: SettingStoreGet) => ({
@@ -28,7 +106,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
         const allSettings = await api.getSetting()
         if (allSettings) {
           const currentSettings = get().settings
-          const mergedSettings: Settings = { ...currentSettings, ...allSettings }
+          const mergedSettings = mergeSettingsWithDefaults(currentSettings, allSettings)
           const activeTheme =
             mergedSettings.theme && mergedSettings.theme !== 'default'
               ? mergedSettings.theme
@@ -51,6 +129,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
             root.setAttribute('data-modern-ui', String(Boolean(mergedSettings.modernUi)))
             root.style.setProperty('--font-editor', mergedSettings.fontFamily)
             root.style.setProperty('--font-size-editor', `${mergedSettings.fontSize}px`)
+            applyCaretDomAttributes(mergedSettings)
           }
 
           if (api && typeof api.onSettingsChanged === 'function') {
@@ -58,7 +137,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
               const unsub = api.onSettingsChanged((newSettings: Partial<Settings>) => {
                 try {
                   const active = get().settings
-                  const updatedParams: Settings = { ...active, ...newSettings }
+                  const updatedParams = mergeSettingsWithDefaults(active, newSettings)
                   set({ settings: updatedParams })
 
                   if (typeof document !== 'undefined') {
@@ -72,7 +151,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
                     applyLinkCardDomAttributes(updatedParams)
                     root.style.setProperty('--font-editor', updatedParams.fontFamily)
                     root.style.setProperty('--font-size-editor', `${updatedParams.fontSize}px`)
-                    root.style.setProperty('--cursor-style', updatedParams.cursorStyle)
+                    applyCaretDomAttributes(updatedParams)
                   }
                 } catch (err) {
                   console.error('[SettingStore] Error applying external settings:', err)
@@ -92,7 +171,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
             const allSettings = await api.getSetting().catch(() => null)
             if (allSettings) {
               const currentDefaults = get().settings
-              const mergedSettings: Settings = { ...currentDefaults, ...allSettings }
+              const mergedSettings = mergeSettingsWithDefaults(currentDefaults, allSettings)
               const activeTheme =
                 mergedSettings.theme && mergedSettings.theme !== 'default'
                   ? mergedSettings.theme
@@ -107,6 +186,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
                 root.setAttribute('data-modern-ui', String(Boolean(mergedSettings.modernUi)))
                 root.style.setProperty('--font-editor', mergedSettings.fontFamily)
                 root.style.setProperty('--font-size-editor', `${mergedSettings.fontSize}px`)
+                applyCaretDomAttributes(mergedSettings)
               }
             }
           }
@@ -121,8 +201,35 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
 
   /** Optimistically updates a single setting, applies DOM/localStorage side effects, and persists via IPC. */
   updateSetting: async (key: string, value: any) => {
+    // Keep top-level cursor keys (`cursorStyle`, `caretWidth`) and nested `cursor` object unified
+    let extraUpdates: Partial<Settings> = {}
+    let persistPayload: Record<string, any> | null = null
+
+    if (key === 'cursorStyle') {
+      const style = normalizeCaretStyle(value)
+      const nextCursor = { ...(get().settings.cursor || {}), caretStyle: style }
+      extraUpdates = { cursorStyle: style, cursor: nextCursor }
+      persistPayload = { cursorStyle: style, cursor: nextCursor }
+      syncCaretToLocalStorage({ caretStyle: style })
+    } else if (key === 'caretWidth') {
+      const widthNum = normalizeCaretWidthNumber(value)
+      const nextCursor = { ...(get().settings.cursor || {}), caretWidth: widthNum }
+      extraUpdates = { caretWidth: widthNum, cursor: nextCursor }
+      persistPayload = { caretWidth: widthNum, cursor: nextCursor }
+      syncCaretToLocalStorage({ caretWidth: widthNum })
+    } else if (key === 'cursor' && value && typeof value === 'object') {
+      const mergedCursor = { ...(get().settings.cursor || {}), ...value }
+      const style = normalizeCaretStyle(mergedCursor.caretStyle ?? get().settings.cursorStyle)
+      const widthNum = normalizeCaretWidthNumber(mergedCursor.caretWidth ?? get().settings.caretWidth)
+      mergedCursor.caretStyle = style
+      mergedCursor.caretWidth = widthNum
+      extraUpdates = { cursor: mergedCursor, cursorStyle: style, caretWidth: widthNum }
+      persistPayload = { cursor: mergedCursor, cursorStyle: style, caretWidth: widthNum }
+      syncCaretToLocalStorage(mergedCursor)
+    }
+
     set((state) => ({
-      settings: { ...state.settings, [key]: value }
+      settings: { ...state.settings, [key]: value, ...extraUpdates }
     }))
 
     // Persist per-workspace theme, accent color, and AI mode profiles automatically
@@ -135,33 +242,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
     }
 
     // Apply specific DOM side effects
-    if (typeof document !== 'undefined') {
-      const root = document.documentElement
-      if (key === 'theme') root.setAttribute('data-theme', value)
-      if (key === 'modernUi') {
-        root.setAttribute('data-modern-ui', String(Boolean(value)))
-      }
-      if (key === 'fontFamily') root.style.setProperty('--font-editor', value)
-      if (key === 'fontSize') root.style.setProperty('--font-size-editor', `${value}px`)
-      if (
-        key === 'linkCardsEnabled' ||
-        key === 'linkCardStyle' ||
-        key === 'linkCardWidth' ||
-        key === 'linkCardSize' ||
-        key === 'linkCardThumbnailPosition' ||
-        key === 'linkCardColumns' ||
-        key === 'linkCardShowDescription' ||
-        key === 'youtubeOpenInModal'
-      ) {
-        applyLinkCardDomAttributes(get().settings)
-        if (
-          (key === 'linkCardsEnabled' || key === 'linkCardColumns') &&
-          typeof window !== 'undefined'
-        ) {
-          window.dispatchEvent(new CustomEvent(LINK_CARDS_CONFIG_EVENT))
-        }
-      }
-    }
+    applySettingDomSideEffects([key, ...Object.keys(extraUpdates)], get().settings)
 
     if (typeof localStorage !== 'undefined') {
       if (key === 'modernUi') localStorage.setItem('lumina_modern_ui', String(Boolean(value)))
@@ -182,7 +263,9 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
 
     try {
       const api = (window as any).api
-      if (api && typeof api.saveSetting === 'function') {
+      if (persistPayload && api && typeof api.saveSettings === 'function') {
+        await api.saveSettings(persistPayload)
+      } else if (api && typeof api.saveSetting === 'function') {
         await api.saveSetting(key, value)
       }
       notifySettingSaved([key])
@@ -212,28 +295,58 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
     }
   },
 
-  /** Batch-updates multiple settings optimistically, syncs localStorage caches, and persists via IPC. */
+  /** Batch-updates multiple settings optimistically, applies DOM/localStorage side effects, and persists via IPC. */
   updateSettings: async (newSettings: Partial<Settings>) => {
+    const normalizedPatch: Partial<Settings> = { ...newSettings }
+    if (
+      normalizedPatch.cursor !== undefined ||
+      normalizedPatch.cursorStyle !== undefined ||
+      normalizedPatch.caretWidth !== undefined
+    ) {
+      const mergedCursor = {
+        ...(get().settings.cursor || {}),
+        ...(normalizedPatch.cursor && typeof normalizedPatch.cursor === 'object'
+          ? normalizedPatch.cursor
+          : {})
+      }
+      if (normalizedPatch.cursorStyle !== undefined) {
+        mergedCursor.caretStyle = normalizeCaretStyle(normalizedPatch.cursorStyle)
+      } else if (mergedCursor.caretStyle !== undefined) {
+        mergedCursor.caretStyle = normalizeCaretStyle(mergedCursor.caretStyle)
+      }
+      if (normalizedPatch.caretWidth !== undefined) {
+        mergedCursor.caretWidth = normalizeCaretWidthNumber(normalizedPatch.caretWidth)
+      } else if (mergedCursor.caretWidth !== undefined) {
+        mergedCursor.caretWidth = normalizeCaretWidthNumber(mergedCursor.caretWidth)
+      }
+      normalizedPatch.cursor = mergedCursor
+      if (mergedCursor.caretStyle !== undefined) normalizedPatch.cursorStyle = mergedCursor.caretStyle
+      if (mergedCursor.caretWidth !== undefined) normalizedPatch.caretWidth = mergedCursor.caretWidth
+      syncCaretToLocalStorage(mergedCursor)
+    }
+
     set((state) => ({
-      settings: { ...state.settings, ...newSettings }
+      settings: { ...state.settings, ...normalizedPatch }
     }))
 
+    applySettingDomSideEffects(Object.keys(normalizedPatch), get().settings)
+
     if (typeof localStorage !== 'undefined') {
-      if (newSettings.modernUi !== undefined) {
-        localStorage.setItem('lumina_modern_ui', String(Boolean(newSettings.modernUi)))
+      if (normalizedPatch.modernUi !== undefined) {
+        localStorage.setItem('lumina_modern_ui', String(Boolean(normalizedPatch.modernUi)))
       }
-      syncSidebarWidthsToStorage(newSettings)
-      if (newSettings.deepSeekKey !== undefined) {
-        if (newSettings.deepSeekKey) {
-          localStorage.setItem('lumina_deepseek_key', String(newSettings.deepSeekKey))
+      syncSidebarWidthsToStorage(normalizedPatch)
+      if (normalizedPatch.deepSeekKey !== undefined) {
+        if (normalizedPatch.deepSeekKey) {
+          localStorage.setItem('lumina_deepseek_key', String(normalizedPatch.deepSeekKey))
         } else {
           localStorage.removeItem('lumina_deepseek_key')
         }
       }
-      if (newSettings.previewModalMaximized !== undefined) {
+      if (normalizedPatch.previewModalMaximized !== undefined) {
         localStorage.setItem(
           'lumina_modal_maximized_preview',
-          String(Boolean(newSettings.previewModalMaximized))
+          String(Boolean(normalizedPatch.previewModalMaximized))
         )
       }
     }
@@ -241,9 +354,9 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
     try {
       const api = (window as any).api
       if (api && api.saveSettings) {
-        await api.saveSettings(newSettings)
+        await api.saveSettings(normalizedPatch)
       }
-      notifySettingSaved(Object.keys(newSettings))
+      notifySettingSaved(Object.keys(normalizedPatch))
     } catch (err) {
       console.error(`Failed to save multiple settings:`, err)
     }

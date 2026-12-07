@@ -21,8 +21,8 @@ export const DEFAULT_APP_BACKDROP_SETTINGS: AppBackdropSettings = {
 }
 
 export const BACKDROP_LIMITS = {
-  padding: { min: 0, max: 36, step: 2 },
-  borderRadius: { min: 0, max: 24, step: 2 },
+  padding: { min: 0, max: 36, step: 1 },
+  borderRadius: { min: 0, max: 24, step: 1 },
   blur: { min: 0, max: 24, step: 1 },
   dim: { min: 0, max: 65, step: 1 }
 } as const

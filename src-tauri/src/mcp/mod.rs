@@ -1,11 +1,16 @@
 //! Model Context Protocol (MCP) subsystem for Lumina.
 //!
 //! Organized into:
-//! - `types`  — Local MCP server config, snippet, and host app status models.
-//! - `server` — Headless `lumina --mcp` Stdio MCP Server powered by `lumina_core`
-//!              plus one-click host app setup for Claude, Antigravity, and Codex.
+//! - `types`     — Local MCP server config, snippet, and host app status models.
+//! - `resources` — Path sandboxing, Markdown normalization, and `resources/*` handlers.
+//! - `tools`     — Tool JSON schemas and `tools/call` vault handlers.
+//! - `host_apps` — Standalone executable sync and Claude/Antigravity/Codex config patching.
+//! - `server`    — Headless `lumina --mcp` Stdio JSON-RPC 2.0 server entry point.
 
+pub mod host_apps;
+pub mod resources;
 pub mod server;
+pub mod tools;
 pub mod types;
 
 use crate::commands::common::{

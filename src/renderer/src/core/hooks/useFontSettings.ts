@@ -142,8 +142,6 @@ export const useFontSettings = (): FontSettings => {
 
   const persistDebounceRef = useRef<any>(null)
   const pendingCursorSaveRef = useRef<(() => void) | null>(null)
-  const caretDebounceRef = useRef<any>(null)
-  const accentDebounceRef = useRef<any>(null)
   const baseColorsRef = useRef<Record<string, any>>(baseColors)
   baseColorsRef.current = baseColors
 
@@ -506,8 +504,10 @@ export const useFontSettings = (): FontSettings => {
           const root = document.documentElement
 
           if (hasCaretKeys) {
-            let caretWidthVal = incoming.caretWidth
-            if (caretWidthVal !== undefined && caretWidthVal !== null) {
+            const refPatch: Record<string, any> = {}
+
+            if (incoming.caretWidth !== undefined && incoming.caretWidth !== null) {
+              let caretWidthVal = incoming.caretWidth
               if (typeof caretWidthVal === 'string' && caretWidthVal.includes('px')) {
                 caretWidthVal = parseInt(caretWidthVal.replace('px', ''), 10)
               } else if (typeof caretWidthVal === 'string') {
@@ -516,33 +516,51 @@ export const useFontSettings = (): FontSettings => {
               if (isNaN(caretWidthVal) || caretWidthVal < 1) {
                 caretWidthVal = parseInt(DEFAULTS.CARET_WIDTH.replace('px', ''), 10)
               }
+              const normalizedWidth = clampCaretWidth(caretWidthVal)
+              root.style.setProperty('--caret-width', normalizedWidth)
+              setCaretWidth(normalizedWidth)
+              refPatch.caretWidth = parseInt(normalizedWidth.replace('px', ''), 10)
             }
 
-            const normalizedWidth = clampCaretWidth(caretWidthVal || DEFAULTS.CARET_WIDTH)
-            const savedCaretStyle = incoming.caretStyle || DEFAULTS.CARET_STYLE
-            const savedCaretColor = incoming.caretColor || ''
-
-            root.style.setProperty('--caret-style', savedCaretStyle)
-            root.setAttribute('data-caret-style', savedCaretStyle || 'smooth')
-            root.style.setProperty('--caret-width', normalizedWidth)
-
-            let finalCaretColor = savedCaretColor
-            if (!finalCaretColor || finalCaretColor.trim() === '') {
-              const activeThemeName =
-                settings?.theme || root.getAttribute('data-theme') || DEFAULTS.THEME
-              const currentTheme = getTheme(activeThemeName)
-              finalCaretColor =
-                currentTheme.colors['--caret-color'] ||
-                currentTheme.colors['--text-accent'] ||
-                '#40bafa'
-            } else if (!finalCaretColor.startsWith('#')) {
-              finalCaretColor = `#${finalCaretColor}`
+            if (incoming.caretStyle !== undefined && incoming.caretStyle !== null) {
+              let savedCaretStyle = String(incoming.caretStyle || DEFAULTS.CARET_STYLE)
+              if (savedCaretStyle === 'bar') savedCaretStyle = 'smooth'
+              if (savedCaretStyle === 'line') savedCaretStyle = 'sharp'
+              root.style.setProperty('--caret-style', savedCaretStyle)
+              root.setAttribute('data-caret-style', savedCaretStyle || 'smooth')
+              setCaretStyle(savedCaretStyle)
+              refPatch.caretStyle = savedCaretStyle
             }
-            root.style.setProperty('--caret-color', finalCaretColor)
 
-            setCaretStyle(savedCaretStyle)
-            setCaretWidth(normalizedWidth)
-            setCaretColor(savedCaretColor || '')
+            if (incoming.caretColor !== undefined && incoming.caretColor !== null) {
+              const savedCaretColor = String(incoming.caretColor || '')
+              let finalCaretColor = savedCaretColor
+              if (!finalCaretColor || finalCaretColor.trim() === '') {
+                const activeThemeName =
+                  settings?.theme || root.getAttribute('data-theme') || DEFAULTS.THEME
+                const currentTheme = getTheme(activeThemeName)
+                finalCaretColor =
+                  currentTheme.colors['--caret-color'] ||
+                  currentTheme.colors['--text-accent'] ||
+                  '#40bafa'
+              } else if (!finalCaretColor.startsWith('#')) {
+                finalCaretColor = `#${finalCaretColor}`
+              }
+              root.style.setProperty('--caret-color', finalCaretColor)
+              setCaretColor(savedCaretColor)
+              refPatch.caretColor = savedCaretColor
+            }
+
+            if (Object.keys(refPatch).length > 0) {
+              const nextMerged = { ...baseColorsRef.current, ...refPatch }
+              baseColorsRef.current = nextMerged
+              setBaseColors(nextMerged)
+              try {
+                localStorage.setItem('theme-colors', JSON.stringify(nextMerged))
+              } catch {
+                // ignore storage quota errors
+              }
+            }
           }
 
           if (hasAccentKey) {
@@ -619,18 +637,23 @@ export const useFontSettings = (): FontSettings => {
     }
 
     const handleCaretUpdate = (e: any) => {
-      if (e.detail) {
-        if (e.detail.caretStyle !== undefined) setCaretStyle(e.detail.caretStyle)
-        if (e.detail.caretWidth !== undefined) setCaretWidth(e.detail.caretWidth)
-        if (e.detail.caretColor !== undefined) setCaretColor(e.detail.caretColor)
-      } else {
-        const root = document.documentElement
-        const cs = root.style.getPropertyValue('--caret-style')
-        const cw = root.style.getPropertyValue('--caret-width')
-        const cc = root.style.getPropertyValue('--caret-color')
-        if (cs) setCaretStyle(cs.trim())
-        if (cw) setCaretWidth(cw.trim())
-        if (cc) setCaretColor(cc.trim())
+      if (!e.detail) return
+      const patch: Record<string, any> = {}
+      if (e.detail.caretStyle !== undefined) {
+        setCaretStyle(e.detail.caretStyle)
+        patch.caretStyle = e.detail.caretStyle
+      }
+      if (e.detail.caretWidth !== undefined) {
+        const normalized = clampCaretWidth(e.detail.caretWidth)
+        setCaretWidth(normalized)
+        patch.caretWidth = parseInt(normalized.replace('px', ''), 10)
+      }
+      if (e.detail.caretColor !== undefined) {
+        setCaretColor(e.detail.caretColor)
+        patch.caretColor = e.detail.caretColor
+      }
+      if (Object.keys(patch).length > 0) {
+        baseColorsRef.current = { ...baseColorsRef.current, ...patch }
       }
     }
     window.addEventListener('caret-style-update', handleCaretUpdate)
@@ -831,8 +854,8 @@ export const useFontSettings = (): FontSettings => {
 
           const cursorSettings: any = {
             caretWidth: caretWidthValue,
-            caretStyle: merged.caretStyle,
-            caretColor: merged.caretColor,
+            caretStyle: merged.caretStyle || DEFAULTS.CARET_STYLE,
+            caretColor: merged.caretColor ?? '',
             editorFontFamily: merged.editorFontFamily,
             editorFontSize: merged.editorFontSize,
             previewFontFamily: merged.previewFontFamily,
@@ -843,9 +866,21 @@ export const useFontSettings = (): FontSettings => {
           }
 
           const api = (window as any).api
-          api?.saveSetting?.('cursor', cursorSettings)?.catch?.((err: any) => {
-            console.warn('[useFontSettings] Failed to save cursor settings asynchronously:', err)
-          })
+          if (api?.saveSettings) {
+            api
+              .saveSettings({
+                cursor: cursorSettings,
+                cursorStyle: cursorSettings.caretStyle,
+                caretWidth: cursorSettings.caretWidth
+              })
+              ?.catch?.((err: any) => {
+                console.warn('[useFontSettings] Failed to save cursor settings asynchronously:', err)
+              })
+          } else {
+            api?.saveSetting?.('cursor', cursorSettings)?.catch?.((err: any) => {
+              console.warn('[useFontSettings] Failed to save cursor settings asynchronously:', err)
+            })
+          }
         } catch (err) {
           console.warn('[useFontSettings] Failed to save cursor settings asynchronously:', err)
         }
@@ -901,20 +936,8 @@ export const useFontSettings = (): FontSettings => {
       setCaretWidth(normalized)
       applyCaretStyles(normalized, caretColor || '')
 
-      let widthNumber: any = width
-      if (typeof width === 'string') {
-        widthNumber = parseInt(width.replace('px', ''), 10)
-      }
-      if (isNaN(widthNumber)) {
-        widthNumber = parseInt(normalized.replace('px', ''), 10)
-      }
-      if (isNaN(widthNumber) || widthNumber < 1) {
-        widthNumber = 2
-      }
-      if (caretDebounceRef.current) clearTimeout(caretDebounceRef.current)
-      caretDebounceRef.current = setTimeout(() => {
-        persistTheme({ caretWidth: widthNumber })
-      }, 50)
+      const widthNumber = parseInt(normalized.replace('px', ''), 10)
+      persistTheme({ caretWidth: isNaN(widthNumber) ? 2 : widthNumber })
 
       window.dispatchEvent(
         new CustomEvent('caret-style-update', { detail: { caretWidth: normalized } })
@@ -950,11 +973,8 @@ export const useFontSettings = (): FontSettings => {
         )
       }
 
-      if (caretDebounceRef.current) clearTimeout(caretDebounceRef.current)
-      caretDebounceRef.current = setTimeout(() => {
-        setCaretColor(rawColor)
-        persistTheme({ caretColor: rawColor })
-      }, 50)
+      setCaretColor(rawColor)
+      persistTheme({ caretColor: rawColor })
 
       window.dispatchEvent(
         new CustomEvent('caret-style-update', { detail: { caretColor: rawColor } })
@@ -994,10 +1014,6 @@ export const useFontSettings = (): FontSettings => {
       }
       window.dispatchEvent(new CustomEvent('theme-accent-changed', { detail: { color: rawColor } }))
 
-      if (accentDebounceRef.current) {
-        clearTimeout(accentDebounceRef.current)
-        accentDebounceRef.current = null
-      }
       setThemeAccentColor(rawColor)
       persistTheme({ themeAccentColor: rawColor || null })
     },

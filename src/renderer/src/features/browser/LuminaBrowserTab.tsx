@@ -276,40 +276,41 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
         onCloseDock={onCloseDock}
       />
 
-      <LuminaBrowserToolbar
-        activeTabUrl={activeTab?.url}
-        activeEngineLabel={activeEngineLabel}
-        activeDomain={activeDomain}
-        activePanel={activePanel}
-        isPageLoading={isPageLoading}
-        addressInput={addressInput}
-        omniboxRef={omniboxRef}
-        matchingAccountsCount={matchingAccounts.length}
-        historyCount={history.length}
-        onAddressChange={setAddressInput}
-        onOmniboxSubmit={handleOmniboxSubmit}
-        onHistoryNav={handleHistoryNav}
-        onGoHome={handleGoHome}
-        onTogglePanel={(panel) => setActivePanel((p) => (p === panel ? 'none' : panel))}
-        onOpenExternal={handleOpenExternal}
-        onOpenContextMenu={setToolbarMenu}
-      />
+      <div className="lumina-browser-body-island">
+        <LuminaBrowserToolbar
+          activeTabUrl={activeTab?.url}
+          activeEngineLabel={activeEngineLabel}
+          activeDomain={activeDomain}
+          activePanel={activePanel}
+          isPageLoading={isPageLoading}
+          addressInput={addressInput}
+          omniboxRef={omniboxRef}
+          matchingAccountsCount={matchingAccounts.length}
+          historyCount={history.length}
+          onAddressChange={setAddressInput}
+          onOmniboxSubmit={handleOmniboxSubmit}
+          onHistoryNav={handleHistoryNav}
+          onGoHome={handleGoHome}
+          onTogglePanel={(panel) => setActivePanel((p) => (p === panel ? 'none' : panel))}
+          onOpenExternal={handleOpenExternal}
+          onOpenContextMenu={setToolbarMenu}
+        />
 
-      {statusNotice && <div className="lumina-browser-notice">{statusNotice}</div>}
+        {statusNotice && <div className="lumina-browser-notice">{statusNotice}</div>}
 
-      {/* Thin 2px animated loading bar directly above the WebView */}
-      <div
-        className={`lumina-browser-load-track${isPageLoading ? ' is-loading' : ''}`}
-        aria-hidden={!isPageLoading}
-      >
-        <div className="lumina-browser-load-bar" />
-      </div>
+        {/* Thin 2px animated loading bar directly above the WebView */}
+        <div
+          className={`lumina-browser-load-track${isPageLoading ? ' is-loading' : ''}`}
+          aria-hidden={!isPageLoading}
+        >
+          <div className="lumina-browser-load-bar" />
+        </div>
 
-      {/* Viewport host */}
-      <div
-        ref={viewportRef}
-        className={`lumina-browser-viewport${activeTab?.url && activePanel === 'none' ? ' is-web-active' : ''}`}
-      >
+        {/* Viewport host */}
+        <div
+          ref={viewportRef}
+          className={`lumina-browser-viewport${activeTab?.url && activePanel === 'none' ? ' is-web-active' : ''}`}
+        >
         {activePanel === 'history' ? (
           <LuminaBrowserHistoryPanel
             history={history}
@@ -352,6 +353,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
           />
         ) : null}
+        </div>
       </div>
 
       <LuminaBrowserStatusBar

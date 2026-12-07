@@ -1,6 +1,9 @@
 /* ============================================================
- * Lumina Floating-Card "Islands" Shell Architecture
+ * Lumina Floating-Card "Islands" Shell Layout Architecture
  * 100% Theme-Engine Driven — Zero Hardcoded Colors
+ *
+ * Project standard: please keep files under 700 lines (never beyond 800 lines).
+ * Visual elevation, ambient gradients, and flat chrome polish live in `ambient.css`.
  * ============================================================ */
 
 .lumina-app,
@@ -21,8 +24,7 @@ html:not([data-native-opacity='true']) .lumina-app {
   opacity: var(--app-opacity, 1);
 }
 
-.app-shell,
-[data-modern-ui='true'] .app-shell {
+.app-shell {
   display: flex;
   flex-direction: column;
   flex: 1 1 0%;
@@ -37,8 +39,7 @@ html:not([data-native-opacity='true']) .lumina-app {
   overflow: hidden;
 }
 
-.shell-body,
-[data-modern-ui='true'] .shell-body {
+.shell-body {
   display: flex;
   flex-direction: row;
   flex: 1 1 0%;
@@ -63,7 +64,7 @@ html:not([data-native-opacity='true']) .lumina-app {
 }
 
 [data-modern-ui='true'] .shell-workbench-column {
-  background: var(--bg-shell);
+  background: transparent !important;
   padding: 0 !important;
   gap: 0 !important;
   transition: padding 200ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -135,9 +136,9 @@ html:not([data-native-opacity='true']) .lumina-app {
   transition: none !important;
 }
 
-/* Modern UI ON (Islands Architecture): recessed --bg-shell canvas behind floating 10px cards */
+/* Modern UI ON (Islands Architecture): transparent canvas so the subtle ambient gradient shows through */
 [data-modern-ui='true'] .shell-workbench-row {
-  background: var(--bg-shell) !important;
+  background: transparent !important;
   border: none !important;
   border-radius: 0 !important;
   overflow: hidden !important;
@@ -145,12 +146,12 @@ html:not([data-native-opacity='true']) .lumina-app {
   z-index: 1;
 }
 
-/* Activity Bars: Slim borderless strips sitting directly on --bg-shell */
+/* Activity Bars: Slim borderless flat strips letting the lower ambient gradient softly show through */
 [data-modern-ui='true'] .lumina-activity-bar,
 [data-modern-ui='true'] .lumina-activity-bar-right {
   border-radius: 0 !important;
   border: none !important;
-  background: var(--bg-shell) !important;
+  background: transparent !important;
   box-shadow: none !important;
   margin: 0 !important;
   height: 100%;
@@ -230,7 +231,7 @@ html:not([data-native-opacity='true']) .lumina-app {
   box-sizing: border-box;
 }
 
-/* Single-Pane Center Editor Floating Card (10px radius, 1px theme border + subtle island elevation) */
+/* Single-Pane Center Editor Floating Card (10px radius, crisp border + clean island pop) */
 [data-modern-ui='true'] .shell-center-workspace {
   flex: 1 1 0%;
   display: flex;
@@ -238,14 +239,19 @@ html:not([data-native-opacity='true']) .lumina-app {
   min-height: 0;
   min-width: 0;
   border-radius: var(--island-radius, 10px) !important;
-  border: 1px solid var(--border-color) !important;
+  border: 1px solid var(--island-border, var(--border-color)) !important;
   background: var(--bg-surface) !important;
+  background-clip: padding-box;
+  isolation: isolate;
   overflow: hidden;
   box-sizing: border-box;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent) !important;
+  box-shadow: var(--island-elevation) !important;
   transition: none !important;
+}
+
+/* Keep scrollable children & scrollbar corners from bleeding over the bottom-right island radius */
+[data-modern-ui='true'] .shell-center-workspace ::-webkit-scrollbar-corner {
+  background: transparent !important;
 }
 
 /* Multi-Pane Split Mode: Each split leaf becomes its own 10px floating island separated by 6px --bg-shell gaps */
@@ -260,7 +266,7 @@ html:not([data-native-opacity='true']) .lumina-app {
 [data-modern-ui='true'] .welcome-page,
 [data-modern-ui='true'] .welcome-container {
   border: none;
-  border-radius: 0;
+  border-radius: inherit;
   background: transparent;
   overflow: hidden;
   flex: 1 1 0%;

@@ -33,11 +33,9 @@
 
 [data-modern-ui='true'] .app-shell.right-open .shell-sidebar-right {
   border-width: 1px !important;
-  border-color: var(--border-color) !important;
+  border-color: var(--island-border, var(--border-color)) !important;
   border-radius: var(--island-radius, 10px) !important;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent) !important;
+  box-shadow: var(--island-elevation) !important;
 }
 
 .shell-sidebar-right .inspector-panel,
@@ -52,9 +50,8 @@
   gap: 0 !important;
 }
 
-/* Header Tabs: Docked top with 1px bottom border — exact 28px & --bg-shell match with TitleBar & Sidebar */
-.shell-sidebar-right .panel-header-tabs,
-[data-modern-ui='true'] .shell-sidebar-right .panel-header-tabs {
+/* Header Tabs: Matches card surface in Island UI so the right sidebar floats as one crisp island */
+.shell-sidebar-right .panel-header-tabs {
   height: 28px !important;
   min-height: 28px !important;
   max-height: 28px !important;
@@ -67,6 +64,10 @@
   overflow: hidden;
   display: flex;
   align-items: stretch;
+}
+
+[data-modern-ui='true'] .shell-sidebar-right .panel-header-tabs {
+  background: var(--bg-surface) !important;
 }
 
 /* Inspector Tabs: Unified bufferline tab feel */

@@ -56,6 +56,76 @@ function readCachedSidebarWidth(storageKey: string, min: number, max: number, fa
   }
 }
 
+/** Normalizes a caret width value (number or `'3px'` string) to a clamped integer in `[1, 10]`. */
+export function normalizeCaretWidthNumber(raw: unknown, fallback = 2): number {
+  if (raw === undefined || raw === null || raw === '') return fallback
+  const parsed =
+    typeof raw === 'number' ? raw : parseInt(String(raw).replace('px', '').trim(), 10)
+  if (isNaN(parsed) || parsed < 1) return fallback
+  return Math.max(1, Math.min(10, Math.round(parsed)))
+}
+
+/** Normalizes legacy caret style aliases (`bar` -> `smooth`, `line` -> `sharp`). */
+export function normalizeCaretStyle(raw: unknown, fallback = 'smooth'): string {
+  if (typeof raw !== 'string' || !raw.trim()) return fallback
+  const trimmed = raw.trim()
+  if (trimmed === 'bar') return 'smooth'
+  if (trimmed === 'line') return 'sharp'
+  return trimmed
+}
+
+/** Deep-merges persisted settings onto defaults so partial nested objects never lose required keys. */
+export function mergeSettingsWithDefaults(base: Settings, incoming: Partial<Settings>): Settings {
+  const mergedCursor = {
+    ...(base.cursor || {}),
+    ...(incoming.cursor && typeof incoming.cursor === 'object' ? incoming.cursor : {})
+  }
+  const resolvedCaretStyle = normalizeCaretStyle(
+    mergedCursor.caretStyle ?? incoming.cursorStyle ?? base.cursorStyle
+  )
+  const resolvedCaretWidth = normalizeCaretWidthNumber(
+    mergedCursor.caretWidth ?? incoming.caretWidth ?? base.caretWidth
+  )
+  mergedCursor.caretStyle = resolvedCaretStyle
+  mergedCursor.caretWidth = resolvedCaretWidth
+
+  return {
+    ...base,
+    ...incoming,
+    cursorStyle: resolvedCaretStyle,
+    caretWidth: resolvedCaretWidth,
+    cursor: mergedCursor,
+    sidebar: {
+      ...base.sidebar,
+      ...(incoming.sidebar && typeof incoming.sidebar === 'object' ? incoming.sidebar : {})
+    },
+    rightSidebar: {
+      ...base.rightSidebar,
+      ...(incoming.rightSidebar && typeof incoming.rightSidebar === 'object'
+        ? incoming.rightSidebar
+        : {})
+    },
+    zenMode: {
+      ...base.zenMode,
+      ...(incoming.zenMode && typeof incoming.zenMode === 'object' ? incoming.zenMode : {})
+    },
+    appBackdrop: {
+      ...DEFAULT_APP_BACKDROP_SETTINGS,
+      ...(base.appBackdrop || {}),
+      ...(incoming.appBackdrop && typeof incoming.appBackdrop === 'object'
+        ? incoming.appBackdrop
+        : {})
+    },
+    sidebarCollapsedSections: {
+      ...base.sidebarCollapsedSections,
+      ...(incoming.sidebarCollapsedSections &&
+      typeof incoming.sidebarCollapsedSections === 'object'
+        ? incoming.sidebarCollapsedSections
+        : {})
+    }
+  }
+}
+
 /** Mirrors sidebar widths to `localStorage` so subsequent launches hydrate without flicker. */
 export function syncSidebarWidthsToStorage(settings: Partial<Settings>): void {
   if (typeof localStorage === 'undefined') return
@@ -77,6 +147,16 @@ export function createInitialSettings(): Settings {
     showLineNumbers: false,
     autoSave: true,
     cursorStyle: 'smooth',
+    caretWidth: 2,
+    cursor: {
+      caretWidth: 2,
+      caretStyle: 'smooth',
+      caretColor: '',
+      editorFontFamily: 'JetBrains Mono',
+      editorFontSize: 12,
+      previewFontFamily: 'JetBrains Mono',
+      previewFontSize: 12
+    },
     smoothScrolling: true,
     sidebarCollapsedSections: {
       pinned: false,

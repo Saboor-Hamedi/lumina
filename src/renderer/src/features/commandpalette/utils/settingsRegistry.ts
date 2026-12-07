@@ -163,7 +163,7 @@ export const SETTINGS_REGISTRY: LuminaSettingDefinition[] = [
       { label: 'Block', value: 'block' },
       { label: 'Sharp Line', value: 'sharp' }
     ],
-    getValue: (s) => s.cursorStyle || 'smooth',
+    getValue: (s) => s.cursor?.caretStyle || s.cursorStyle || 'smooth',
     setValue: async (val) => {
       await useSettingsStore.getState().updateSetting('cursorStyle', val)
     },
@@ -181,7 +181,11 @@ export const SETTINGS_REGISTRY: LuminaSettingDefinition[] = [
     max: 10,
     step: 1,
     settingsTab: 'look-and-feel',
-    getValue: (s) => s.caretWidth || 2,
+    getValue: (s) => {
+      const raw = s.cursor?.caretWidth ?? s.caretWidth ?? 2
+      const parsed = typeof raw === 'number' ? raw : parseInt(String(raw).replace('px', ''), 10)
+      return isNaN(parsed) ? 2 : parsed
+    },
     setValue: async (val) => {
       const num = parseInt(val, 10)
       if (!isNaN(num) && num >= 1 && num <= 10) {

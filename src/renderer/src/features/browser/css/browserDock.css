@@ -37,13 +37,37 @@
   overflow: hidden;
 }
 
-/* Without Backdrop, match `.lumina-isolated-dock` identically across Windows & macOS */
-.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
-  border: 1px solid var(--border-color, var(--border-dim));
-  border-radius: 8px;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
+/* Island UI ON without Backdrop: outer dock chrome stays flush with TitleBar & StatusBar;
+   the inner `.lumina-browser-body-island` floats as a crisp elevated 10px card matching Editor & Sidebars */
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock {
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  height: 100% !important;
+  margin: 0 !important;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock .lumina-browser-root {
+  background: transparent !important;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock .lumina-browser-body-island {
+  border: 1px solid var(--island-border, var(--border-color, var(--border-dim))) !important;
+  border-radius: var(--island-radius, 10px) !important;
+  box-shadow: var(--island-elevation) !important;
+  background: var(--bg-editor, var(--bg-surface, var(--bg-app)));
+  overflow: hidden;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left .lumina-browser-body-island {
+  width: auto;
+  margin-left: 6px;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right .lumina-browser-body-island {
+  width: auto;
+  margin-right: 6px;
 }
 
 /* Normal UI (Island UI OFF): zero gap, zero border, zero rounded corners on Browser dock & tabs */
@@ -51,8 +75,8 @@
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
+  height: 100% !important;
+  margin: 0 !important;
 }
 
 [data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock-resizer.open {
@@ -73,15 +97,15 @@
   border-bottom: none;
 }
 
-/* Flush outer edges on both left and right when Backdrop is inactive (zero outer gap, rounded inner corners) */
-.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
+/* Normal UI: keep outer edges flush with zero outer gap */
+[data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-left {
   margin-left: 0;
   border-left: none;
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;
 }
 
-.lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
+[data-modern-ui='false'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock.side-right {
   margin-right: 0;
   border-right: none;
   border-top-right-radius: 0 !important;

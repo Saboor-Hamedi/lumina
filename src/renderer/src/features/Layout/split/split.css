@@ -48,16 +48,14 @@
   overflow: hidden;
 }
 
-/* Islands Mode: Each split leaf pane is an elevated 10px floating card */
+/* Islands Mode: Each split leaf pane is a crisp elevated 10px floating card */
 [data-modern-ui='true'] .workspace-split-container .workspace-pane {
   background: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--island-border, var(--border-color));
   border-radius: var(--island-radius, 10px);
   overflow: hidden;
   box-sizing: border-box;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.08),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 4%, transparent);
+  box-shadow: var(--island-elevation);
 }
 
 .workspace-pane.is-split {
@@ -81,9 +79,7 @@
 
 [data-modern-ui='true'] .workspace-split-container .workspace-pane.is-split.is-focused {
   border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 36%, var(--border-color));
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 color-mix(in srgb, var(--accent-color, var(--text-accent)) 14%, transparent);
+  box-shadow: var(--island-elevation-focused);
 }
 
 .workspace-pane-body {
