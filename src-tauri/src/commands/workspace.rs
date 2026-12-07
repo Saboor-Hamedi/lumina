@@ -213,6 +213,7 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
         // so renaming never drops body content, YAML properties, or createdAt timestamps.
         let mut old_full_to_remove: Option<std::path::PathBuf> = None;
         let mut old_disk_raw: Option<String> = None;
+        let mut is_case_only_rename = false;
         if let Some(old_rel) = obj
             .get("relativePath")
             .or_else(|| obj.get("id"))
@@ -229,6 +230,7 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
                         && old_full.is_file()
                     {
                         old_disk_raw = fs::read_to_string(&old_full).ok();
+                        is_case_only_rename = old_norm.eq_ignore_ascii_case(&rel_path);
                         old_full_to_remove = Some(old_full);
                     }
                 }
@@ -236,6 +238,22 @@ pub async fn save_snippet(snippet: Value) -> Result<Value, String> {
         }
 
         let full_path = safe_join_workspace(&ws_path, &rel_path)?;
+
+        // Guard against silently overwriting a different existing file during rename/move.
+        // Case-only renames on Windows/macOS (e.g. `notes.md` -> `Notes.md`) are allowed and
+        // renamed in-place before writing so we never remove the newly written file.
+        if let Some(ref old_full) = old_full_to_remove {
+            if is_case_only_rename {
+                fs::rename(old_full, &full_path).map_err(|e| e.to_string())?;
+                old_full_to_remove = None;
+            } else if full_path.exists() {
+                return Err(format!(
+                    "A file named \"{}\" already exists in this folder.",
+                    file_name
+                ));
+            }
+        }
+
         if let Some(parent) = full_path.parent() {
             let _ = fs::create_dir_all(parent);
         }
@@ -507,7 +525,17 @@ pub async fn rename_folder(old_path: String, new_path: String) -> Result<bool, S
         let dst = safe_join_workspace(&ws_path, &new_path)?;
         ensure_not_workspace_root(&ws_path, &src)?;
         ensure_not_workspace_root(&ws_path, &dst)?;
+        let old_norm = old_path.replace('\\', "/");
+        let new_norm = new_path.replace('\\', "/");
+        let is_case_only = old_norm.eq_ignore_ascii_case(&new_norm);
         if src.exists() {
+            if !is_case_only && dst.exists() {
+                let target_name = dst
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or(&new_norm);
+                return Err(format!("A folder named \"{}\" already exists.", target_name));
+            }
             if let Some(parent) = dst.parent() {
                 let _ = fs::create_dir_all(parent);
             }
@@ -525,7 +553,17 @@ fn move_file_sync(old_rel_path: String, new_rel_path: String) -> Result<Value, S
     let dst = safe_join_workspace(&ws_path, &new_rel_path)?;
     ensure_not_workspace_root(&ws_path, &src)?;
     ensure_not_workspace_root(&ws_path, &dst)?;
+    let old_norm = old_rel_path.replace('\\', "/");
+    let new_norm = new_rel_path.replace('\\', "/");
+    let is_case_only = old_norm.eq_ignore_ascii_case(&new_norm);
     if src.exists() {
+        if !is_case_only && dst.exists() {
+            let target_name = dst
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(&new_norm);
+            return Err(format!("A file named \"{}\" already exists.", target_name));
+        }
         if let Some(parent) = dst.parent() {
             let _ = fs::create_dir_all(parent);
         }
@@ -534,9 +572,155 @@ fn move_file_sync(old_rel_path: String, new_rel_path: String) -> Result<Value, S
     }
     Ok(json!({
         "success": true,
-        "newRelPath": new_rel_path.replace('\\', "/"),
+        "newRelPath": new_norm,
         "migratedImages": []
     }))
+}
+
+/// Replaces the YAML frontmatter `id:` field in a copied markdown file so duplicated
+/// notes never share an ID with their source note during workspace scans.
+fn rewrite_copied_markdown_id(raw: &str, new_id: &str) -> String {
+    let normalized = raw.replace("\r\n", "\n");
+    if !normalized.starts_with("---\n") {
+        return raw.to_string();
+    }
+    let rest = &normalized[4..];
+    let Some(end_idx) = rest.find("\n---") else {
+        return raw.to_string();
+    };
+    let fm_block = &rest[..end_idx];
+    let after_fm = &rest[end_idx..];
+
+    let mut replaced = false;
+    let mut next_lines = Vec::new();
+    for line in fm_block.lines() {
+        if !replaced && line.trim_start().starts_with("id:") {
+            next_lines.push(format!("id: \"{}\"", new_id));
+            replaced = true;
+        } else {
+            next_lines.push(line.to_string());
+        }
+    }
+    if !replaced {
+        return raw.to_string();
+    }
+    format!("---\n{}{}", next_lines.join("\n"), after_fm)
+}
+
+fn copy_dir_recursive(ws_path: &Path, src: &Path, dst: &Path) -> Result<usize, String> {
+    fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    let mut copied_files: usize = 0;
+    let entries = fs::read_dir(src).map_err(|e| e.to_string())?;
+    let salt = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+
+    for entry in entries {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let src_child = entry.path();
+        let dst_child = dst.join(entry.file_name());
+        let file_type = entry.file_type().map_err(|e| e.to_string())?;
+        if file_type.is_dir() {
+            copied_files += copy_dir_recursive(ws_path, &src_child, &dst_child)?;
+        } else if file_type.is_file() {
+            let is_md = src_child
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.eq_ignore_ascii_case("md"))
+                .unwrap_or(false);
+            if is_md {
+                if let Ok(raw) = fs::read_to_string(&src_child) {
+                    let dst_rel = dst_child
+                        .strip_prefix(ws_path)
+                        .unwrap_or(&dst_child)
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    let new_id = format!(
+                        "note-{:032x}",
+                        lumina_core::scanner::md5_hash(&format!("{}:{}:{}", dst_rel, salt, copied_files))
+                    );
+                    let updated = rewrite_copied_markdown_id(&raw, &new_id);
+                    fs::write(&dst_child, updated).map_err(|e| e.to_string())?;
+                } else {
+                    fs::copy(&src_child, &dst_child).map_err(|e| e.to_string())?;
+                }
+            } else {
+                fs::copy(&src_child, &dst_child).map_err(|e| e.to_string())?;
+            }
+            copied_files += 1;
+        }
+    }
+    Ok(copied_files)
+}
+
+#[tauri::command]
+pub async fn copy_file(old_rel_path: String, new_rel_path: String) -> Result<Value, String> {
+    run_blocking(move || {
+        let ws_path = resolve_workspace_path();
+        let src = safe_join_workspace(&ws_path, &old_rel_path)?;
+        let dst = safe_join_workspace(&ws_path, &new_rel_path)?;
+        ensure_not_workspace_root(&ws_path, &src)?;
+        ensure_not_workspace_root(&ws_path, &dst)?;
+        if !src.exists() || !src.is_file() {
+            return Err("Source file does not exist.".to_string());
+        }
+        if dst.exists() {
+            let target_name = dst
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(&new_rel_path);
+            return Err(format!("A file named \"{}\" already exists.", target_name));
+        }
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::copy(&src, &dst).map_err(|e| e.to_string())?;
+        mark_internal_workspace_write();
+        Ok(json!({
+            "success": true,
+            "newRelPath": new_rel_path.replace('\\', "/")
+        }))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn copy_folder(src_rel_path: String, dst_rel_path: String) -> Result<Value, String> {
+    run_blocking(move || {
+        let ws_path = resolve_workspace_path();
+        let src = safe_join_workspace(&ws_path, &src_rel_path)?;
+        let dst = safe_join_workspace(&ws_path, &dst_rel_path)?;
+        ensure_not_workspace_root(&ws_path, &src)?;
+        ensure_not_workspace_root(&ws_path, &dst)?;
+        if !src.exists() || !src.is_dir() {
+            return Err("Source folder does not exist.".to_string());
+        }
+        let src_norm = src_rel_path.replace('\\', "/").trim_matches('/').to_string();
+        let dst_norm = dst_rel_path.replace('\\', "/").trim_matches('/').to_string();
+        if dst_norm.eq_ignore_ascii_case(&src_norm)
+            || dst_norm
+                .to_lowercase()
+                .starts_with(&format!("{}/", src_norm.to_lowercase()))
+        {
+            return Err("Cannot copy a folder into itself.".to_string());
+        }
+        if dst.exists() {
+            let target_name = dst
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(&dst_norm);
+            return Err(format!("A folder named \"{}\" already exists.", target_name));
+        }
+        let copied_files = copy_dir_recursive(&ws_path, &src, &dst)?;
+        mark_internal_workspace_write();
+        Ok(json!({
+            "success": true,
+            "newRelPath": dst_norm,
+            "copiedFiles": copied_files
+        }))
+    })
+    .await
 }
 
 #[tauri::command]

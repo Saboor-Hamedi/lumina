@@ -1,6 +1,7 @@
-import { startTransition, useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { useSettingsStore } from '../../../core/store/SettingStore'
+import { renameFolderItem } from '../../../core/hooks/renameNote'
 import { revealSnippetFolders } from '../utils/explorerSelectionHelper'
 import { markExplorerPerf } from '../utils/explorerPerf'
 
@@ -217,19 +218,7 @@ export function useExplorerOperations({
       setCreatingValue('')
     }
 
-    const handleTriggerNewCanvas = () => {
-      let targetFolderId = lastClickedFolder
-      if (targetFolderId === null) {
-        const activeSnippet = snippets.find((s) => s.id === selectedSnippetId)
-        targetFolderId = activeSnippet?.folderId || ''
-      }
-
-      if (targetFolderId) {
-        setExpandedFolders((prev) => new Set(prev).add(targetFolderId!))
-      }
-      setCreating({ type: 'canvas', parentId: targetFolderId || null })
-      setCreatingValue('')
-    }
+    // Note: `trigger-new-canvas` is handled globally by `useLayoutEvents.ts`.
 
     const handleRevealFolder = (e: Event) => {
       const detail = (e as CustomEvent).detail
@@ -534,32 +523,36 @@ export function useExplorerOperations({
       setRenamingValue('')
 
       try {
-        const parts = currentRenamingFolder.split('/')
-        parts[parts.length - 1] = sanitizedName
-        const newPath = parts.join('/')
-
-        if (newPath !== currentRenamingFolder) {
-          await (window as any).api.renameFolder(currentRenamingFolder, newPath)
-          await useWorkspaceStore.getState().migrateFolderColor(currentRenamingFolder, newPath)
-          setExpandedFolders((prev) => {
-            const next = new Set(prev)
-            if (next.has(currentRenamingFolder)) {
-              next.delete(currentRenamingFolder)
-              next.add(newPath)
-            }
-            return next
-          })
-          await loadWorkspace()
-        }
-      } catch (err) {
-        console.error('Rename failed:', err)
+        await renameFolderItem({
+          folderId: currentRenamingFolder,
+          newName: sanitizedName,
+          showToast: (message, type) => {
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message, type } }))
+          },
+          // Migrate the renamed folder AND any expanded nested subfolders (e.g. `A/sub` -> `B/sub`)
+          onMigrateExpandedFolders: (oldPath, newPath) => {
+            setExpandedFolders((prev) => {
+              const next = new Set<string>()
+              for (const entry of prev) {
+                if (entry === oldPath) {
+                  next.add(newPath)
+                } else if (entry.startsWith(`${oldPath}/`)) {
+                  next.add(`${newPath}${entry.slice(oldPath.length)}`)
+                } else {
+                  next.add(entry)
+                }
+              }
+              return next
+            })
+          }
+        })
       } finally {
         setTimeout(() => {
           isSubmittingRenameRef.current = false
         }, 150)
       }
     },
-    [renamingFolder, renamingValue, loadWorkspace, setExpandedFolders]
+    [renamingFolder, renamingValue, setExpandedFolders]
   )
 
   return {

@@ -15,6 +15,7 @@ import { getHighlightRegex } from '../../../core/utils/searchRanker'
 import { useContextMenu } from '../hooks/useContextMenu'
 import { isSnippetActive } from '../../Explorer/utils/explorerSelectionHelper'
 import { useUnsaved, UnsavedIndicator } from '../../../core/hooks/unsave'
+import { renameNote } from '../../../core/hooks/renameNote'
 import { summarizeNotes } from '../../AI/services/summarizeNotes'
 
 import IconPicker from '../../Icons/IconPicker'
@@ -151,89 +152,23 @@ export const SidebarItem: React.FC<SidebarItemProps> = ({
     if (isRenamingInFlightRef.current) return
     isRenamingInFlightRef.current = true
     try {
-    const trimmed = renameValue.trim()
-    if (trimmed && trimmed !== snippet.title) {
-      const api = (window as any).api
-      if (snippet.type === 'image') {
-        const ext = snippet.ext || (snippet.fileName ? `.${snippet.fileName.split('.').pop()}` : '')
-        let targetFileName = trimmed
-        if (ext && !targetFileName.toLowerCase().endsWith(ext.toLowerCase())) {
-          targetFileName = `${targetFileName}${ext}`
-        }
-        const normFolder = (snippet.folderId || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
-        const oldRel = snippet.relativePath || (normFolder ? `${normFolder}/${snippet.fileName}` : snippet.fileName)
-        const newRel = normFolder ? `${normFolder}/${targetFileName}` : targetFileName
-        if (oldRel !== newRel) {
-          try {
-            await api?.moveFile?.(oldRel, newRel)
-            const loadWorkspace = (useWorkspaceStore.getState() as any).loadWorkspace
-            await loadWorkspace?.()
-
-            const freshSnippets = (useWorkspaceStore.getState() as any).notes || []
-            const newSnippet = freshSnippets.find(
-              (s: any) => s.relativePath === newRel || (s.fileName === targetFileName && (s.folderId || '') === (snippet.folderId || ''))
-            )
-
-            if (newSnippet) {
-              useWorkspaceStore.setState((state: any) => {
-                const nextTabs = state.openTabs.map((tid: string) => (tid === snippet.id ? newSnippet.id : tid))
-                const nextActiveId = state.activeTabId === snippet.id ? newSnippet.id : state.activeTabId
-                const nextPinned = state.pinnedTabIds.map((pid: string) => (pid === snippet.id ? newSnippet.id : pid))
-                const nextSelected = state.selectedNote?.id === snippet.id ? newSnippet : state.selectedNote
-                return {
-                  openTabs: nextTabs,
-                  activeTabId: nextActiveId,
-                  pinnedTabIds: nextPinned,
-                  selectedNote: nextSelected
-                }
-              })
+      const trimmed = renameValue.trim()
+      if (trimmed && trimmed !== snippet.title) {
+        // Delegate to the unified rename engine so unsaved drafts, collision guards,
+        // and multi-pane media tab migrations behave identically to the Rename modal.
+        await renameNote({
+          renameModal: { isOpen: false, item: snippet, newName: trimmed },
+          saveNote: saveSnippet,
+          setSelectedNote: (next) => {
+            if (useWorkspaceStore.getState().selectedNote?.id === snippet.id) {
+              useWorkspaceStore.getState().setSelectedNote(next)
             }
-          } catch (err) {
-            console.error('Failed to rename image:', err)
+          },
+          showToast: (message, type) => {
+            window.dispatchEvent(new CustomEvent('show-toast', { detail: { message, type } }))
           }
-        }
-      } else if (snippet.type === 'pdf') {
-        const base = trimmed.replace(/\.[^/.]+$/, '').trim() || 'Untitled'
-        const targetFileName = `${base}.pdf`
-        const normFolder = (snippet.folderId || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
-        const oldRel = snippet.relativePath || (normFolder ? `${normFolder}/${snippet.fileName}` : snippet.fileName)
-        const newRel = normFolder ? `${normFolder}/${targetFileName}` : targetFileName
-        if (oldRel !== newRel) {
-          try {
-            await api?.moveFile?.(oldRel, newRel)
-            const loadWorkspace = (useWorkspaceStore.getState() as any).loadWorkspace
-            await loadWorkspace?.()
-
-            const freshSnippets = (useWorkspaceStore.getState() as any).notes || []
-            const newSnippet = freshSnippets.find(
-              (s: any) =>
-                s.relativePath === newRel ||
-                (s.fileName === targetFileName && (s.folderId || '') === (snippet.folderId || ''))
-            )
-
-            if (newSnippet) {
-              useWorkspaceStore.setState((state: any) => {
-                const nextTabs = state.openTabs.map((tid: string) => (tid === snippet.id ? newSnippet.id : tid))
-                const nextActiveId = state.activeTabId === snippet.id ? newSnippet.id : state.activeTabId
-                const nextPinned = state.pinnedTabIds.map((pid: string) => (pid === snippet.id ? newSnippet.id : pid))
-                const nextSelected =
-                  state.selectedNote?.id === snippet.id ? newSnippet : state.selectedNote
-                return {
-                  openTabs: nextTabs,
-                  activeTabId: nextActiveId,
-                  pinnedTabIds: nextPinned,
-                  selectedNote: nextSelected
-                }
-              })
-            }
-          } catch (err) {
-            console.error('Failed to rename PDF:', err)
-          }
-        }
-      } else {
-        await saveSnippet({ ...snippet, title: trimmed })
+        })
       }
-    }
     } finally {
       setIsRenaming(false)
       setTimeout(() => {

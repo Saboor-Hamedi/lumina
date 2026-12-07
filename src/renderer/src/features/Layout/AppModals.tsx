@@ -29,7 +29,7 @@ import { VoiceCapsule } from '../voice'
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 import { useLuminaDockStore } from '../AI/store/luminaDockStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
-import { renameNote } from '../../core/hooks/renameNote'
+import { renameNote, renameFolderItem } from '../../core/hooks/renameNote'
 import { openSidebarView, clearModalActivityItem } from '../Navigation/sidebarViewStore'
 import Settings from '../Settings/Settings'
 import { CommandPalette } from '../commandpalette/CommandPalette'
@@ -249,22 +249,11 @@ export const AppModals: React.FC<AppModalsProps> = ({
         onClose={() => setRenameModal({ isOpen: false, item: null, newName: '' })}
         onRename={async (newName: string) => {
           if (renameModal.item?.type === 'folder') {
-            const folderId = renameModal.item.id
-            const parentPath = folderId.includes('/')
-              ? folderId.substring(0, folderId.lastIndexOf('/'))
-              : ''
-            const newFolderPath = parentPath ? `${parentPath}/${newName}` : newName
-            if (newFolderPath !== folderId) {
-              try {
-                await (window as any).api.renameFolder(folderId, newFolderPath)
-                await useWorkspaceStore.getState().migrateFolderColor(folderId, newFolderPath)
-                useWorkspaceStore.getState().setSelectedFolder(newFolderPath)
-                await loadWorkspace()
-              } catch (err) {
-                console.error('Failed to rename folder:', err)
-                showToast('❌ Failed to rename folder', 'error')
-              }
-            }
+            await renameFolderItem({
+              folderId: renameModal.item.id,
+              newName,
+              showToast
+            })
             setRenameModal({ isOpen: false, item: null, newName: '' })
           } else {
             renameNote({

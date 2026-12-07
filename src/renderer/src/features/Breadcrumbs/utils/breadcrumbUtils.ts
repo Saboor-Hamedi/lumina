@@ -13,7 +13,7 @@ export interface SnippetItem {
   title?: string
   fileName?: string
   code?: string
-  tags?: string[]
+  tags?: string | string[]
   [key: string]: unknown
 }
 
@@ -278,7 +278,7 @@ export function createUntitledSnippet(
     relativePath,
     code: '',
     folderId: normFolder,
-    tags: []
+    tags: ''
   }
 }
 

@@ -45,6 +45,13 @@ export function useEditorState({
   const isMountedRef = useRef<boolean>(true)
   const isSavingRef = useRef<boolean>(false)
   const isSyncingExternalRef = useRef<boolean>(false)
+  // Monotonic edit counter + follow-up queue prevent edits made during an in-flight
+  // save from having their dirty flag cleared or losing an explicit Ctrl+S request.
+  const editVersionRef = useRef<number>(0)
+  const pendingSaveRef = useRef<{ queued: boolean; isManual: boolean }>({
+    queued: false,
+    isManual: false
+  })
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
   const handleSaveRef = useRef<((isManual?: boolean) => Promise<void>) | null>(null)
   const snippetRef = useRef<Snippet | null>(snippet)
@@ -67,11 +74,22 @@ export function useEditorState({
       return
     }
 
-    if (isSavingRef.current) return
+    if (isSavingRef.current) {
+      // Queue a follow-up save so manual Ctrl+S or edits during auto-save are never dropped.
+      pendingSaveRef.current = {
+        queued: true,
+        isManual: pendingSaveRef.current.isManual || isManual
+      }
+      return
+    }
+
+    let shouldFlushFollowUp = false
+    let followUpManual = false
 
     try {
       isSavingRef.current = true
       setIsSaving(true)
+      const saveVersion = editVersionRef.current
       const code = editorHandleRef.current.getMarkdown()
 
       const snippetToSave: Snippet = {
@@ -94,11 +112,20 @@ export function useEditorState({
         if (updatedSnippet && typeof updatedSnippet === 'object' && 'title' in updatedSnippet && updatedSnippet.title && updatedSnippet.title !== title) {
           setTitle(updatedSnippet.title)
         }
-        setIsDirty(false)
-        setDirty(snippet.id, false)
+
+        // Only clear dirty state if no newer edits arrived while this save was in flight.
+        if (editVersionRef.current === saveVersion) {
+          setIsDirty(false)
+          setDirty(snippet.id, false)
+        } else {
+          pendingSaveRef.current = {
+            queued: true,
+            isManual: pendingSaveRef.current.isManual || isManual
+          }
+        }
 
         // Only show "Saved" toast for explicit manual saves (Ctrl + S), never for background Auto-Save
-        if (isManual) {
+        if (isManual && editVersionRef.current === saveVersion) {
           const currentSettings = (useSettingsStore.getState() as any).settings
           if (
             currentSettings?.notificationsEnabled !== false &&
@@ -114,7 +141,20 @@ export function useEditorState({
       isSavingRef.current = false
       if (isMountedRef.current) {
         setIsSaving(false)
+        if (pendingSaveRef.current.queued) {
+          shouldFlushFollowUp = true
+          followUpManual = pendingSaveRef.current.isManual
+          pendingSaveRef.current = { queued: false, isManual: false }
+        }
       }
+    }
+
+    if (shouldFlushFollowUp && isMountedRef.current) {
+      queueMicrotask(() => {
+        if (isMountedRef.current && handleSaveRef.current) {
+          void handleSaveRef.current(followUpManual)
+        }
+      })
     }
   }, [snippet?.id, title, onSave, setDirty, editorHandleRef, showToast])
 
@@ -125,6 +165,7 @@ export function useEditorState({
     (newContent: string) => {
       if (snippet?.isOversized || isSyncingExternalRef.current) return
 
+      editVersionRef.current += 1
       latestCodeRef.current = newContent
       setIsDirty(true)
       if (snippet?.id) {
@@ -160,6 +201,8 @@ export function useEditorState({
     if (!isSameFile) {
       // Tab switched: React key on AtomicCodeMirrorEditor handles remount
       const initialCode = snippet?.code ?? ''
+      editVersionRef.current = 0
+      pendingSaveRef.current = { queued: false, isManual: false }
       prevIncomingCodeRef.current = initialCode
       lastSavedCodeRef.current = initialCode
       latestCodeRef.current = initialCode
@@ -304,6 +347,7 @@ export function useEditorState({
         const snippetToSave: Snippet = {
           ...snippetRef.current,
           code: codeToSave ?? '',
+          title: titleStateRef.current.trim() || snippetRef.current.title || 'Untitled',
           timestamp: Date.now()
         }
         const saveAction = wsState.saveNote || wsState.saveSnippet
@@ -341,9 +385,16 @@ export function useEditorState({
       if (currentDoc !== code) {
         const minimalChange = computeMinimalChange(currentDoc, code)
         if (minimalChange.from !== minimalChange.to || minimalChange.insert.length > 0) {
-          view.dispatch({
-            changes: minimalChange
-          })
+          // Guard with `isSyncingExternalRef` so accepting external content doesn't
+          // trigger `handleMarkdownChange` and immediately re-mark the note as dirty.
+          isSyncingExternalRef.current = true
+          try {
+            view.dispatch({
+              changes: minimalChange
+            })
+          } finally {
+            isSyncingExternalRef.current = false
+          }
         }
       }
     } else {

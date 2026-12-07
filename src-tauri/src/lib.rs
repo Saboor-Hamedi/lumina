@@ -182,6 +182,8 @@ pub fn run() {
             rename_folder,
             move_file,
             move_files,
+            copy_file,
+            copy_folder,
             delete_folder,
             bulk_delete,
             select_workspace,

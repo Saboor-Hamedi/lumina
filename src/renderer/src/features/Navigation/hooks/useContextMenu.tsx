@@ -115,9 +115,106 @@ export function useContextMenu({ item, type, callbacks }: UseContextMenuProps) {
       e?.stopPropagation()
       if (!clipboard?.item) return
 
+      const normalizeFolder = (f?: string | null): string =>
+        String(f || '')
+          .replace(/\\/g, '/')
+          .replace(/^\/+|\/+$/g, '')
+
+      const showErrorToast = (message: string) => {
+        window.dispatchEvent(
+          new CustomEvent('show-toast', { detail: { message, type: 'error' } })
+        )
+      }
+
       try {
-        const targetFolderId =
-          effectiveType === 'folder' ? item : effectiveType === 'file' ? item.folderId : null
+        const targetFolderId = normalizeFolder(
+          effectiveType === 'folder' ? item : effectiveType === 'file' ? item?.folderId : ''
+        )
+        const api = (window as any).api
+        const wsState = useWorkspaceStore.getState()
+
+        // 1. Folder Copy / Paste
+        if (clipboard.item.itemType === 'folder') {
+          const srcFolder = normalizeFolder(clipboard.item.folderId)
+          if (!srcFolder) return
+
+          if (
+            targetFolderId.toLowerCase() === srcFolder.toLowerCase() ||
+            targetFolderId.toLowerCase().startsWith(`${srcFolder.toLowerCase()}/`)
+          ) {
+            showErrorToast('Cannot paste a folder inside itself.')
+            callbacks.onClose?.()
+            return
+          }
+
+          const existingFolders = new Set(
+            (wsState.folders || []).map((f: string) => normalizeFolder(f).toLowerCase())
+          )
+          const srcBase = srcFolder.split('/').pop() || 'Folder'
+          let candidateName = `${srcBase} (Copy)`
+          let dstFolder = targetFolderId ? `${targetFolderId}/${candidateName}` : candidateName
+          let counter = 2
+          while (existingFolders.has(dstFolder.toLowerCase())) {
+            candidateName = `${srcBase} (Copy ${counter++})`
+            dstFolder = targetFolderId ? `${targetFolderId}/${candidateName}` : candidateName
+          }
+
+          if (clipboard.action === 'copy') {
+            if (!api?.copyFolder) {
+              showErrorToast('Folder copy is unavailable in this environment.')
+            } else {
+              await api.copyFolder(srcFolder, dstFolder)
+              await loadWorkspace?.()
+            }
+          }
+          callbacks.onClose?.()
+          return
+        }
+
+        // 2. Binary Media (PDF / Image) Copy & Cut / Paste
+        if (clipboard.item.type === 'pdf' || clipboard.item.type === 'image') {
+          const srcFolder = normalizeFolder(clipboard.item.folderId)
+          const fileName = clipboard.item.fileName || ''
+          const oldRel =
+            clipboard.item.relativePath || (srcFolder ? `${srcFolder}/${fileName}` : fileName)
+          if (!oldRel || !fileName) {
+            callbacks.onClose?.()
+            return
+          }
+
+          const dotIdx = fileName.lastIndexOf('.')
+          const stem = dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName
+          const ext = dotIdx > 0 ? fileName.slice(dotIdx) : ''
+          const existingFiles = new Set(
+            snippets
+              .filter((s: any) => normalizeFolder(s.folderId).toLowerCase() === targetFolderId.toLowerCase())
+              .map((s: any) => String(s.fileName || '').toLowerCase())
+          )
+
+          if (clipboard.action === 'copy') {
+            let nextFileName = `${stem} (Copy)${ext}`
+            let counter = 2
+            while (existingFiles.has(nextFileName.toLowerCase())) {
+              nextFileName = `${stem} (Copy ${counter++})${ext}`
+            }
+            const newRel = targetFolderId ? `${targetFolderId}/${nextFileName}` : nextFileName
+            await api?.copyFile?.(oldRel, newRel)
+            await loadWorkspace?.()
+          } else if (clipboard.action === 'cut') {
+            if (srcFolder.toLowerCase() !== targetFolderId.toLowerCase()) {
+              const newRel = targetFolderId ? `${targetFolderId}/${fileName}` : fileName
+              await api?.moveFile?.(oldRel, newRel)
+              await loadWorkspace?.()
+            }
+            setClipboard(null)
+          }
+          callbacks.onClose?.()
+          return
+        }
+
+        // 3. Standard Note & Canvas Copy / Cut / Paste
+        const liveDraft = wsState.drafts?.[clipboard.item.id]
+        const liveCode = liveDraft !== undefined ? liveDraft : clipboard.item.code
 
         if (clipboard.action === 'copy') {
           const generateId = () => {
@@ -125,34 +222,56 @@ export function useContextMenu({ item, type, callbacks }: UseContextMenuProps) {
             return Math.random().toString(36).substring(2, 15)
           }
 
-          let newTitle = `${clipboard.item.title || 'Note'} (Copy)`
-          let counter = 1
-          while (snippets.some((s: any) => s.title === newTitle && s.folderId === targetFolderId)) {
-            newTitle = `${clipboard.item.title || 'Note'} (Copy ${++counter})`
+          const baseTitle = (clipboard.item.title || 'Note').trim()
+          let newTitle = `${baseTitle} (Copy)`
+          let counter = 2
+          const hasTitleCollision = (candidate: string) =>
+            snippets.some(
+              (s: any) =>
+                normalizeFolder(s.folderId).toLowerCase() === targetFolderId.toLowerCase() &&
+                String(s.title || '').toLowerCase() === candidate.toLowerCase()
+            )
+          while (hasTitleCollision(newTitle)) {
+            newTitle = `${baseTitle} (Copy ${counter++})`
           }
 
+          // Strip original file path metadata so backend `save_snippet` creates a new file
+          // instead of treating the copy as a rename and deleting the source note.
+          const {
+            relativePath: _oldRel,
+            fileName: _oldFileName,
+            filePath: _oldFilePath,
+            ...restItem
+          } = clipboard.item
+
           const newSnippet = {
-            ...clipboard.item,
+            ...restItem,
             id: generateId(),
             title: newTitle,
+            code: liveCode,
             folderId: targetFolderId,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
           }
           await saveSnippet(newSnippet)
         } else if (clipboard.action === 'cut') {
-          await saveSnippet({
-            ...clipboard.item,
-            folderId: targetFolderId
-          })
+          const srcFolder = normalizeFolder(clipboard.item.folderId)
+          if (srcFolder.toLowerCase() !== targetFolderId.toLowerCase()) {
+            await saveSnippet({
+              ...clipboard.item,
+              code: liveCode,
+              folderId: targetFolderId
+            })
+          }
           setClipboard(null)
         }
-      } catch (err) {
-        console.error('Failed to paste note:', err)
+      } catch (err: any) {
+        console.error('Failed to paste item:', err)
+        showErrorToast(err?.message || 'Failed to paste item.')
       }
       callbacks.onClose?.()
     },
-    [clipboard, effectiveType, item, snippets, saveSnippet, setClipboard, callbacks]
+    [clipboard, effectiveType, item, snippets, saveSnippet, setClipboard, loadWorkspace, callbacks]
   )
 
   const handleDefaultImport = useCallback(async () => {
@@ -346,10 +465,6 @@ export function useContextMenu({ item, type, callbacks }: UseContextMenuProps) {
           shortcut: 'Enter',
           icon: <ExternalLink size={14} />,
           onClick: () => {
-            const api = (window as any).api
-            if (api?.openFile) {
-              api.openFile()
-            }
             callbacks.onOpen?.()
             callbacks.onClose?.()
           }

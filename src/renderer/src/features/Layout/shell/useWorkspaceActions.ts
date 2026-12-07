@@ -47,22 +47,26 @@ export function useWorkspaceActions({
   const handleOpenOrCreateCanvasTabRef = useRef<() => void>(() => {})
 
   const handleNew = useCallback(async () => {
+    let reservedId: string | null = null
     try {
       const ws = useWorkspaceStore.getState() as any
       const targetFolder: string = ws?.selectedFolder || selectedSnippet?.folderId || ''
 
       const notes: any[] = ws?.notes || []
       const newSnippet: any = createUntitledSnippet(targetFolder, notes)
+      reservedId = newSnippet.id
 
       // Reserve the unique Untitled filename immediately in store so rapid Ctrl+N presses
       // can never collide on the same filename before disk persistence finishes.
       useWorkspaceStore.setState((state: any) => {
         const currentNotes = state.notes || []
         if (currentNotes.some((n: any) => n.id === newSnippet.id)) return state
-        return { notes: [...currentNotes, newSnippet] }
+        const nextNotes = [...currentNotes, newSnippet]
+        return { notes: nextNotes, snippets: nextNotes }
       })
 
       const saved = (await saveSnippet(newSnippet)) || newSnippet
+      reservedId = null
 
       // Activate the new note exactly like an explorer click: expand target
       // folder without marking it selected, then select the note in the tree
@@ -86,12 +90,20 @@ export function useWorkspaceActions({
         window.dispatchEvent(new CustomEvent('focus-editor-start'))
       }, 50)
     } catch (error) {
+      // Roll back the optimistic reservation if disk persistence fails
+      if (reservedId) {
+        useWorkspaceStore.setState((state: any) => {
+          const nextNotes = (state.notes || []).filter((n: any) => n.id !== reservedId)
+          return { notes: nextNotes, snippets: nextNotes }
+        })
+      }
       console.error('[MainLayout] Failed to create new note:', error)
       showToast('Failed to create note. Please try again.', 'error')
     }
   }, [selectedSnippet, saveSnippet, setSelectedSnippet, setActiveTab, setShowPalette, showToast])
 
   const handleNewCanvas = useCallback(async () => {
+    let reservedId: string | null = null
     try {
       const existingNotes: any[] = useWorkspaceStore.getState().notes || []
       const takenPaths = new Set<string>()
@@ -143,19 +155,28 @@ export function useWorkspaceActions({
         isLearned: false
       }
       // Reserve path immediately in store so rapid creates never collide
+      reservedId = newSnippet.id
       useWorkspaceStore.setState((state: any) => {
         const currentNotes = state.notes || []
         if (currentNotes.some((n: any) => n.id === newSnippet.id)) return state
-        return { notes: [...currentNotes, newSnippet] }
+        const nextNotes = [...currentNotes, newSnippet]
+        return { notes: nextNotes, snippets: nextNotes }
       })
 
       // Persist first so the tab mounts once with its final canonical hash ID
       // (avoids mid-edit CanvasView remount when ID migrates from fileName -> note-<hash>)
       const saved = (await saveSnippet(newSnippet)) || newSnippet
+      reservedId = null
       setSelectedSnippet(saved)
       setActiveTab('files')
       setShowPalette(false)
     } catch (error) {
+      if (reservedId) {
+        useWorkspaceStore.setState((state: any) => {
+          const nextNotes = (state.notes || []).filter((n: any) => n.id !== reservedId)
+          return { notes: nextNotes, snippets: nextNotes }
+        })
+      }
       console.error('[MainLayout] Failed to create new canvas:', error)
       showToast('Failed to create canvas. Please try again.', 'error')
     }

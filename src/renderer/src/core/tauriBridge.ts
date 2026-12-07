@@ -722,6 +722,10 @@ export function initTauriBridge(): void {
     moveFile: (oldRelPath: string, newRelPath: string) =>
       invoke('move_file', { oldRelPath, newRelPath }),
     moveFiles: (moves: any[]) => invoke('move_files', { moves }),
+    copyFile: (oldRelPath: string, newRelPath: string) =>
+      invoke('copy_file', { oldRelPath, newRelPath }),
+    copyFolder: (srcRelPath: string, dstRelPath: string) =>
+      invoke('copy_folder', { srcRelPath, dstRelPath }),
     deleteFolder: (path: string) => invoke('delete_folder', { path }),
     bulkDelete: ({ folderIds, snippetIds }: { folderIds?: string[]; snippetIds?: string[] }) =>
       invoke('bulk_delete', { folderIds, snippetIds }),
