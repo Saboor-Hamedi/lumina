@@ -3,6 +3,9 @@
  *
  * Workspace synchronization (`loadWorkspace`), note CRUD (`saveNote`, `deleteNote`),
  * draft/dirty state, folder colors, and backward-compatible aliases for `workspaceStore`.
+ *
+ * Project standard: please keep files under 700 lines (and never go beyond 800 lines).
+ * If this slice starts getting close, split new note/folder logic into a sibling module.
  */
 
 import { useSettingsStore } from './SettingStore'
@@ -23,9 +26,13 @@ import {
   type WorkspaceStoreSet
 } from './workspaceStoreTypes'
 
+/** Creates the note/folder CRUD, draft/dirty tracking, and vault sync slice for `workspaceStore`. */
 export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: WorkspaceStoreGet) => ({
+  /** Replaces the in-memory notes list (and legacy `snippets` mirror). */
   setNotes: (notes: WorkspaceNote[]) => set({ notes, snippets: notes }),
+  /** Sets the currently selected folder path in the File Explorer. */
   setSelectedFolder: (selectedFolder: string | null) => set({ selectedFolder }),
+  /** Stores the active cut/copy item payload for Explorer context menu paste actions. */
   setClipboard: (clipboard: any) => set({ clipboard }),
 
   // Backward-compatible aliases
@@ -33,14 +40,18 @@ export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: Workspace
   saveSnippet: (note: Partial<WorkspaceNote> & { id: string }) => get().saveNote(note),
   deleteSnippet: (id: string, skipConfirm?: boolean) => get().deleteNote(id, skipConfirm),
 
+  /** Toggles the workspace loading indicator. */
   setLoading: (isLoading: boolean) => set({ isLoading }),
+  /** Updates the sidebar/workspace search query string. */
   setSearchQuery: (query: string) => set({ searchQuery: query }),
 
+  /** Caches unsaved live editor text for a note so renames and switches don't lose edits. */
   setDraft: (id: string, code: string) =>
     set((state) => ({
       drafts: { ...state.drafts, [id]: code }
     })),
 
+  /** Registers a folder path and all of its ancestor folders in the store. */
   addFolder: (folderPath: string) => {
     if (!folderPath || typeof folderPath !== 'string') return
     const normalized = folderPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
@@ -59,6 +70,7 @@ export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: Workspace
     })
   },
 
+  /** Marks or clears a note ID in `dirtyNoteIds` to drive unsaved-changes indicators. */
   setDirty: (id: string, isDirty: boolean) =>
     set((state) => {
       const currentDirty = state.dirtyNoteIds || []
@@ -307,6 +319,10 @@ export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: Workspace
     return get().loadWorkspace()
   },
 
+  /**
+   * Persists a note to disk via IPC, updates wiki-links across other notes on title change,
+   * clears its draft/dirty state, and migrates open tabs if the backend returns a canonical ID.
+   */
   saveNote: async (note: Partial<WorkspaceNote> & { id: string }) => {
     if (!note) {
       console.error('[WorkspaceStore] Cannot save: note is null or undefined')
@@ -460,6 +476,10 @@ export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: Workspace
     }
   },
 
+  /**
+   * Optimistically removes a note from store, tabs, drafts, and split panes, then deletes
+   * it on disk (reloading the workspace if the backend delete fails).
+   */
   deleteNote: async (id: string, skipConfirm: boolean = false) => {
     if (!id) {
       console.error('[WorkspaceStore] Cannot delete: ID is missing')
@@ -554,6 +574,7 @@ export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: Workspace
     }
   },
 
+  /** Persists a custom accent color (or resets it when null) for a folder in settings. */
   setFolderColor: async (folderId: string, color: string | null) => {
     try {
       const persistedColors = (await (window as any).api?.getSetting?.('folderColors')) || {}
@@ -575,6 +596,7 @@ export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: Workspace
     }
   },
 
+  /** Migrates saved folder colors for a renamed folder and any nested subfolders. */
   migrateFolderColor: async (oldFolderId: string, newFolderId: string) => {
     if (!oldFolderId || !newFolderId || oldFolderId === newFolderId) return
     try {
@@ -609,6 +631,7 @@ export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: Workspace
     }
   },
 
+  /** Updates the cached cursor/text selection state for a note in memory. */
   updateNoteSelection: (id: string, selection: any) => {
     set((state: WorkspaceStoreState): any => {
       const allNotes = state.notes || []

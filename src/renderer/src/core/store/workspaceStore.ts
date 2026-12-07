@@ -5,9 +5,13 @@
  * Composes modular slices while preserving 100% of public exports and state shape:
  *
  * - `workspaceStoreTypes.ts`       — Shared types, virtual tab constants, and pure layout helpers
- * - `workspaceStoreTabs.ts`        — Tabs, virtual tabs, session restore, and split-pane layout actions
+ * - `workspaceStoreTabs.ts`        — Primary tabs, virtual tabs, and session restore
+ * - `workspaceStorePanes.ts`       — Multi-pane split-tree layout and per-pane tab actions
  * - `workspaceStoreNotes.ts`       — Note/folder CRUD, drafts, dirty state, folder colors, and sync
  * - `workspaceStorePersistence.ts` — Debounced settings persistence and `beforeunload` flush
+ *
+ * Project standard: please keep files under 700 lines (and never go beyond 800 lines).
+ * If a slice starts getting close, split new logic into a clean sibling module.
  */
 
 import { create } from 'zustand'
@@ -23,6 +27,7 @@ import {
   type WorkspaceStoreState
 } from './workspaceStoreTypes'
 import { createWorkspaceTabsSlice } from './workspaceStoreTabs'
+import { createWorkspacePanesSlice } from './workspaceStorePanes'
 import { createWorkspaceNotesSlice } from './workspaceStoreNotes'
 import { attachWorkspacePersistence } from './workspaceStorePersistence'
 
@@ -79,7 +84,8 @@ export const useWorkspaceStore = create<WorkspaceStoreState>((set, get) => ({
   clipboard: null,
 
   // Composed Action Slices
-  ...createWorkspaceTabsSlice(set, get),
+  ...createWorkspaceTabsSlice(set),
+  ...createWorkspacePanesSlice(set, get),
   ...createWorkspaceNotesSlice(set, get)
 }))
 

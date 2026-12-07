@@ -3,6 +3,9 @@
  *
  * Shared types, virtual tab constants, pure layout/tab helpers, and runtime
  * coordination state used across the modular `workspaceStore` slices.
+ *
+ * Project standard: please keep files under 700 lines (and never go beyond 800 lines).
+ * If this file starts getting close, split new helpers into a clean sibling module.
  */
 
 import {
@@ -22,6 +25,7 @@ export const LUMINA_TAB_ID = '__lumina__'
 export const BROWSER_TAB_ID = '__lumina_browser__'
 export const RELEASE_NOTES_TAB_ID = 'release-notes'
 
+/** Returns true for built-in non-note tabs (Graph, Lumina, Browser, Release Notes). */
 export const isVirtualTabId = (id: string | null | undefined): boolean =>
   id === GRAPH_TAB_ID ||
   id === LUMINA_TAB_ID ||
@@ -36,6 +40,7 @@ export const ensureLuminaTab = (tabs: string[]): string[] => {
   return Array.from(new Set(tabs)).filter((id) => id !== LUMINA_TAB_ID)
 }
 
+/** Builds a normalized lowercase relative path key for deduplicating and remapping notes. */
 export const normalizeNotePathKey = (n: Partial<WorkspaceNote> | null | undefined): string => {
   if (!n) return ''
   const raw =
@@ -179,6 +184,7 @@ export const workspaceRuntime = {
   paneIdCounter: 1
 }
 
+/** Returns the blank initial workspace state before the first async vault scan finishes. */
 export const getInitialWorkspaceSession = () => ({
   notes: [] as WorkspaceNote[],
   folders: [] as string[],
@@ -189,6 +195,7 @@ export const getInitialWorkspaceSession = () => ({
   isLoading: true
 })
 
+/** Finds a real workspace note by ID, returning null for missing or virtual tab IDs. */
 export const resolveNoteById = (
   notes: WorkspaceNote[],
   id: string | null
@@ -197,6 +204,7 @@ export const resolveNoteById = (
   return notes.find((n) => n.id === id) || null
 }
 
+/** Removes a closed tab ID and picks the best neighboring tab to become active next. */
 export const computeTabsAfterClose = (
   tabs: string[],
   currentActiveId: string | null,
@@ -214,6 +222,7 @@ export const computeTabsAfterClose = (
   return { nextTabs, nextActiveId }
 }
 
+/** Allocates the next unique pane ID (`'secondary'`, then `'pane-2'`, `'pane-3'`, ...). */
 export const nextGeneratedPaneId = (
   panes: Record<WorkspacePaneId, PaneState>
 ): WorkspacePaneId => {
@@ -222,6 +231,10 @@ export const nextGeneratedPaneId = (
   return `pane-${workspaceRuntime.paneIdCounter}`
 }
 
+/**
+ * Derives legacy root tab/split fields (`openTabs`, `activeTabId`, `secondaryTabs`,
+ * `selectedNote`, etc.) from the canonical `panes` + `splitTree` state so all consumers stay in sync.
+ */
 export const buildSyncedPaneFields = (
   panes: Record<WorkspacePaneId, PaneState>,
   splitTree: SplitTreeNode,
@@ -251,6 +264,10 @@ export const buildSyncedPaneFields = (
   }
 }
 
+/**
+ * Validates a persisted split layout against the current vault's note IDs,
+ * dropping missing tabs/empty non-primary panes and falling back to single-pane mode if invalid.
+ */
 export const sanitizeRestoredSplitLayout = (
   rawLayout: any,
   noteIdSet: Set<string>,
