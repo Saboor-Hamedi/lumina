@@ -42,6 +42,9 @@ pub(super) fn get_setting_sync(key: Option<String>) -> Result<Value, String> {
         if let Some(note_appearance) = app_cfg.get("noteAppearance") {
             obj.insert("noteAppearance".to_string(), note_appearance.clone());
         }
+        if let Some(recorder_webcam) = app_cfg.get("recorderWebcam") {
+            obj.insert("recorderWebcam".to_string(), recorder_webcam.clone());
+        }
         if let Some(ws) = app_cfg.get("workspace").and_then(|v| v.as_object()) {
             for k in [
                 "pinnedFolders",
@@ -121,6 +124,10 @@ fn save_settings_sync(new_settings: Value) -> Result<bool, String> {
             }
             if k == "noteAppearance" {
                 cfg_obj.insert("noteAppearance".to_string(), v.clone());
+                continue;
+            }
+            if k == "recorderWebcam" {
+                cfg_obj.insert("recorderWebcam".to_string(), v.clone());
                 continue;
             }
             if k == "theme" {

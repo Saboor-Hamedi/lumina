@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
+  Camera,
+  CameraOff,
   GripHorizontal,
   Keyboard,
   Mic,
@@ -16,8 +18,7 @@ import {
 } from 'lucide-react'
 import { useEscapeKeyHandler } from '../../core/shortcuts/useKeyboardShortcuts'
 import { KeystrokeOverlay } from './KeystrokeOverlay'
-import { RecordingReviewModal } from './RecordingReviewModal'
-import { ShortsStudioModal, type ShortsStudioSource } from './ShortsStudioModal'
+import type { ShortsStudioSource } from './ShortsStudioModal'
 import {
   DEFAULT_AUDIO_ENHANCEMENT,
   type AudioEnhancementSettings
@@ -35,7 +36,16 @@ import {
   type RecorderQuality,
   type RecordingDraftMeta
 } from './utils/recorderTypes'
+import { WebcamTrackRecorder } from './utils/webcamOverlay'
 import './css/recorder.css'
+
+const RecordingReviewModal = React.lazy(() => import('./RecordingReviewModal'))
+const ShortsStudioModal = React.lazy(() =>
+  import('./ShortsStudioModal').then((m) => ({ default: m.ShortsStudioModal }))
+)
+const WebcamBubble = React.lazy(() =>
+  import('./WebcamBubble').then((m) => ({ default: m.WebcamBubble }))
+)
 
 const QUALITY_OPTIONS: readonly { value: RecorderQuality; label: string }[] = [
   { value: '1080p', label: '1080p' },
@@ -78,6 +88,7 @@ export const LuminaRecorder: React.FC = () => {
   const elapsedMs = useRecorderStore((s) => s.elapsedMs)
   const isMicMuted = useRecorderStore((s) => s.isMicMuted)
   const options = useRecorderStore((s) => s.options)
+  const webcam = useRecorderStore((s) => s.webcam)
   const lastClip = useRecorderStore((s) => s.lastClip)
   const recoverableDrafts = useRecorderStore((s) => s.recoverableDrafts)
   const error = useRecorderStore((s) => s.error)
@@ -88,12 +99,16 @@ export const LuminaRecorder: React.FC = () => {
   const setElapsedMs = useRecorderStore((s) => s.setElapsedMs)
   const setMicMuted = useRecorderStore((s) => s.setMicMuted)
   const patchOptions = useRecorderStore((s) => s.patchOptions)
+  const patchWebcam = useRecorderStore((s) => s.patchWebcam)
+  const hydrateWebcamFromAppConfig = useRecorderStore((s) => s.hydrateWebcamFromAppConfig)
   const setLastClip = useRecorderStore((s) => s.setLastClip)
   const setRecoverableDrafts = useRecorderStore((s) => s.setRecoverableDrafts)
   const removeRecoverableDraft = useRecorderStore((s) => s.removeRecoverableDraft)
   const setError = useRecorderStore((s) => s.setError)
 
   const engineRef = useRef<LuminaRecorderEngine | null>(null)
+  const webcamStreamRef = useRef<MediaStream | null>(null)
+  const webcamRecorderRef = useRef<WebcamTrackRecorder | null>(null)
   const dockRef = useRef<HTMLDivElement | null>(null)
   const videoFileInputRef = useRef<HTMLInputElement | null>(null)
   const shortsOwnsUrlRef = useRef<boolean>(false)
@@ -108,6 +123,7 @@ export const LuminaRecorder: React.FC = () => {
 
   const [dockOffset, setDockOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [isDraggingDock, setIsDraggingDock] = useState<boolean>(false)
+  const [isDockMinimized, setIsDockMinimized] = useState<boolean>(false)
   const [countdownVal, setCountdownVal] = useState<number>(0)
   const [audioLevel, setAudioLevel] = useState<number>(0)
   const [processingPercent, setProcessingPercent] = useState<number>(0)
@@ -162,6 +178,9 @@ export const LuminaRecorder: React.FC = () => {
     }
     setIsDraggingDock(true)
 
+    let dragRafId = 0
+    let pendingOffset: { x: number; y: number } | null = null
+
     const onMove = (ev: PointerEvent) => {
       const drag = dragStateRef.current
       if (!drag) return
@@ -174,14 +193,24 @@ export const LuminaRecorder: React.FC = () => {
       const maxOffsetX = Math.max(0, vw / 2 - drag.halfW - 8)
       const minOffsetY = -(vh - drag.height - 18 - TITLEBAR_SAFE_TOP)
       const maxOffsetY = 10
-
-      setDockOffset({
+      pendingOffset = {
         x: Math.max(-maxOffsetX, Math.min(maxOffsetX, rawX)),
         y: Math.max(Math.min(minOffsetY, 0), Math.min(maxOffsetY, rawY))
-      })
+      }
+
+      if (!dragRafId) {
+        dragRafId = requestAnimationFrame(() => {
+          dragRafId = 0
+          if (pendingOffset) setDockOffset(pendingOffset)
+        })
+      }
     }
 
     const onUp = () => {
+      if (dragRafId) {
+        cancelAnimationFrame(dragRafId)
+        dragRafId = 0
+      }
       dragStateRef.current = null
       setIsDraggingDock(false)
       window.removeEventListener('pointermove', onMove)
@@ -194,23 +223,29 @@ export const LuminaRecorder: React.FC = () => {
     window.addEventListener('pointercancel', onUp)
   }
 
-  // Check for crash-recovered or unsaved recording drafts on startup
+  // Defer startup draft scan & webcam hydration slightly so they never contend with
+  // SettingStore.init() or workspace boot on startup/reload.
   useEffect(() => {
     let cancelled = false
-    void listRecoverableDrafts().then((drafts) => {
-      if (cancelled || drafts.length === 0) return
-      setRecoverableDrafts(drafts)
-      const latest = drafts[0]
-      dispatchToast(
-        `Recovered unsaved recording (${formatDuration(latest.durationMs)} · ${formatBytes(latest.sizeBytes)}). Open Recorder to save it.`,
-        'warning',
-        6000
-      )
-    })
+    const timer = setTimeout(() => {
+      if (cancelled) return
+      void hydrateWebcamFromAppConfig()
+      void listRecoverableDrafts().then((drafts) => {
+        if (cancelled || drafts.length === 0) return
+        setRecoverableDrafts(drafts)
+        const latest = drafts[0]
+        dispatchToast(
+          `Recovered unsaved recording (${formatDuration(latest.durationMs)} · ${formatBytes(latest.sizeBytes)}). Open Recorder to save it.`,
+          'warning',
+          6000
+        )
+      })
+    }, 350)
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [setRecoverableDrafts])
+  }, [hydrateWebcamFromAppConfig, setRecoverableDrafts])
 
   const cancelPreparedCapture = useCallback(() => {
     engineRef.current?.dispose()
@@ -241,14 +276,19 @@ export const LuminaRecorder: React.FC = () => {
         }
       })
 
-      const clip = await engine.stop()
+      const [clip, webcamTrack] = await Promise.all([
+        engine.stop(),
+        webcamRecorderRef.current ? webcamRecorderRef.current.stop() : Promise.resolve(null)
+      ])
+      webcamRecorderRef.current = null
       clearInterval(progressTimer)
       setProcessingPercent(100)
       setAudioLevel(0)
 
       if (clip) {
+        const enrichedClip = webcamTrack ? { ...clip, webcamTrack } : clip
         setClipSaved(false)
-        setLastClip(clip)
+        setLastClip(enrichedClip)
         setStatus('idle')
         setOpen(true)
         dispatchToast(
@@ -276,6 +316,14 @@ export const LuminaRecorder: React.FC = () => {
     }
     try {
       await engine.beginRecording()
+      const liveCam = webcamStreamRef.current
+      const camCfg = useRecorderStore.getState().webcam
+      if (camCfg.enabled && liveCam) {
+        const camRec = new WebcamTrackRecorder()
+        camRec.start(liveCam, camCfg.cleanScreenCapture)
+        webcamRecorderRef.current = camRec
+      }
+      setIsDockMinimized(true)
       setStatus('recording')
     } catch (err) {
       engine.dispose()
@@ -399,6 +447,8 @@ export const LuminaRecorder: React.FC = () => {
     return () => {
       engineRef.current?.dispose()
       engineRef.current = null
+      webcamRecorderRef.current?.dispose()
+      webcamRecorderRef.current = null
     }
   }, [])
 
@@ -406,7 +456,9 @@ export const LuminaRecorder: React.FC = () => {
 
   const dismissCurrentClip = useCallback(
     (closePanel: boolean) => {
-      if (lastClip?.draftSessionId && clipSaved) {
+      // Explicit user close / new recording discards the draft cleanly so next launch
+      // never mistakes an intentional close for a crash recovery.
+      if (lastClip?.draftSessionId) {
         void discardRecordingDraft(lastClip.draftSessionId)
         removeRecoverableDraft(lastClip.draftSessionId)
       }
@@ -415,7 +467,7 @@ export const LuminaRecorder: React.FC = () => {
       setAudioEnhancement(DEFAULT_AUDIO_ENHANCEMENT)
       if (closePanel) setOpen(false)
     },
-    [clipSaved, lastClip?.draftSessionId, removeRecoverableDraft, setLastClip, setOpen]
+    [lastClip?.draftSessionId, removeRecoverableDraft, setLastClip, setOpen]
   )
 
   // LIFO Escape handling: cancels countdown or closes recorder dock without exiting Zen Mode
@@ -436,9 +488,11 @@ export const LuminaRecorder: React.FC = () => {
     if (!engine) return
     if (status === 'recording') {
       engine.pause()
+      webcamRecorderRef.current?.pause()
       setStatus('paused')
     } else if (status === 'paused') {
       engine.resume()
+      webcamRecorderRef.current?.resume()
       setStatus('recording')
     }
   }
@@ -474,9 +528,30 @@ export const LuminaRecorder: React.FC = () => {
     status !== 'countdown' &&
     !(lastClip && !isLive && status !== 'saving')
 
+  const handleWebcamStreamChange = useCallback((stream: MediaStream | null) => {
+    webcamStreamRef.current = stream
+  }, [])
+
+  const handleWebcamError = useCallback((msg: string) => {
+    dispatchToast(msg, 'warning', 4000)
+  }, [])
+
   return (
     <>
       <KeystrokeOverlay active={status === 'recording' && options.showKeystrokes} />
+
+      {webcam.enabled && (
+        <Suspense fallback={null}>
+          <WebcamBubble
+            config={webcam}
+            isRecording={isLive}
+            suppressed={Boolean(lastClip && !isLive && status !== 'saving') || Boolean(shortsSource)}
+            onPatch={patchWebcam}
+            onStreamChange={handleWebcamStreamChange}
+            onError={handleWebcamError}
+          />
+        </Suspense>
+      )}
 
       {status === 'countdown' && countdownVal > 0 && (
         <div
@@ -520,6 +595,50 @@ export const LuminaRecorder: React.FC = () => {
                   style={{ width: `${Math.max(8, processingPercent)}%` }}
                 />
               </div>
+            </div>
+          ) : isDockMinimized ? (
+            <div
+              className="lumina-recorder-mini-btn lumina-recorder-draggable"
+              role="region"
+              aria-label="Minimized recorder controls"
+              onPointerDown={handleDockPointerDown}
+              onDoubleClick={() => setIsDockMinimized(false)}
+              title="Drag to move · Click to expand recorder"
+            >
+              <GripHorizontal size={12} className="lumina-recorder-grip" aria-hidden="true" />
+              <button
+                type="button"
+                className="lumina-recorder-mini-expand"
+                onClick={() => setIsDockMinimized(false)}
+                aria-label="Expand recorder controls"
+              >
+                {isLive ? (
+                  <>
+                    <span
+                      className={`lumina-recorder-dot${status === 'paused' ? ' is-paused' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span className="lumina-recorder-timer">{formatDuration(elapsedMs)}</span>
+                  </>
+                ) : (
+                  <>
+                    <Video size={13} />
+                    <span>Rec</span>
+                  </>
+                )}
+              </button>
+              {isLive && (
+                <button
+                  type="button"
+                  className="lumina-recorder-icon-btn"
+                  onClick={() => void stopRecording()}
+                  title="Stop recording"
+                  aria-label="Stop recording"
+                  style={{ width: 22, height: 22 }}
+                >
+                  <Square size={10} fill="currentColor" />
+                </button>
+              )}
             </div>
           ) : isLive ? (
             <div
@@ -567,12 +686,32 @@ export const LuminaRecorder: React.FC = () => {
 
               <button
                 type="button"
+                className={`lumina-recorder-icon-btn${webcam.enabled ? ' is-accent' : ''}`}
+                onClick={() => patchWebcam({ enabled: !webcam.enabled })}
+                title={webcam.enabled ? 'Turn off webcam' : 'Turn on webcam'}
+                aria-label={webcam.enabled ? 'Turn off webcam' : 'Turn on webcam'}
+              >
+                {webcam.enabled ? <Camera size={14} /> : <CameraOff size={14} />}
+              </button>
+
+              <button
+                type="button"
                 className="lumina-recorder-icon-btn"
                 onClick={handleTogglePause}
                 title={status === 'paused' ? 'Resume recording' : 'Pause recording'}
                 aria-label={status === 'paused' ? 'Resume recording' : 'Pause recording'}
               >
                 {status === 'paused' ? <Play size={14} /> : <Pause size={14} />}
+              </button>
+
+              <button
+                type="button"
+                className="lumina-recorder-icon-btn"
+                onClick={() => setIsDockMinimized(true)}
+                title="Minimize to small button"
+                aria-label="Minimize recorder bar"
+              >
+                <span style={{ fontSize: 13, lineHeight: 1 }}>—</span>
               </button>
 
               <button
@@ -596,7 +735,6 @@ export const LuminaRecorder: React.FC = () => {
                 <div className="lumina-recorder-title">
                   <GripHorizontal size={13} className="lumina-recorder-grip" aria-hidden="true" />
                   <Video size={14} />
-                  <span>Lumina Recorder</span>
                 </div>
                 <div className="lumina-shorts-header-actions">
                   <button
@@ -608,6 +746,15 @@ export const LuminaRecorder: React.FC = () => {
                     aria-label="Open saved video in Shorts Studio"
                   >
                     <Smartphone size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="lumina-recorder-icon-btn"
+                    onClick={() => setIsDockMinimized(true)}
+                    title="Minimize to small button"
+                    aria-label="Minimize recorder"
+                  >
+                    <span style={{ fontSize: 13, lineHeight: 1 }}>—</span>
                   </button>
                   <button
                     type="button"
@@ -692,6 +839,16 @@ export const LuminaRecorder: React.FC = () => {
                   <Keyboard size={13} />
                   <span>Keystrokes</span>
                 </button>
+
+                <button
+                  type="button"
+                  className={`lumina-recorder-chip${webcam.enabled ? ' is-active' : ''}`}
+                  onClick={() => patchWebcam({ enabled: !webcam.enabled })}
+                  aria-pressed={webcam.enabled}
+                >
+                  {webcam.enabled ? <Camera size={13} /> : <CameraOff size={13} />}
+                  <span>Webcam</span>
+                </button>
               </div>
 
               <div className="lumina-recorder-quality-row">
@@ -739,49 +896,55 @@ export const LuminaRecorder: React.FC = () => {
 
       {/* Custom Recording Review Modal (stays inside modal, never forces fullscreen) */}
       {lastClip && !isLive && status !== 'saving' && !shortsSource && (
-        <RecordingReviewModal
-          clip={lastClip}
-          clipSaved={clipSaved}
-          audioEnhancement={audioEnhancement}
-          onChangeAudioEnhancement={setAudioEnhancement}
-          onSaved={(path) => {
-            setClipSaved(true)
-            if (lastClip.draftSessionId) {
-              void discardRecordingDraft(lastClip.draftSessionId)
-              removeRecoverableDraft(lastClip.draftSessionId)
-            }
-            dispatchToast(`Saved recording to ${path}`, 'success', 4500)
-          }}
-          onOpenShorts={() => {
-            if (!lastClip.url) return
-            shortsOwnsUrlRef.current = false
-            setShortsSource({
-              url: lastClip.url,
-              filename: lastClip.filename,
-              durationMs: lastClip.durationMs,
-              draftSessionId: lastClip.draftSessionId
-            })
-          }}
-          onNewRecording={() => dismissCurrentClip(false)}
-          onClose={() => dismissCurrentClip(true)}
-        />
+        <Suspense fallback={null}>
+          <RecordingReviewModal
+            clip={lastClip}
+            clipSaved={clipSaved}
+            audioEnhancement={audioEnhancement}
+            onChangeAudioEnhancement={setAudioEnhancement}
+            onSaved={(path) => {
+              setClipSaved(true)
+              if (lastClip.draftSessionId) {
+                void discardRecordingDraft(lastClip.draftSessionId)
+                removeRecoverableDraft(lastClip.draftSessionId)
+              }
+              dispatchToast(`Saved recording to ${path}`, 'success', 4500)
+            }}
+            onOpenShorts={() => {
+              if (!lastClip.url) return
+              shortsOwnsUrlRef.current = false
+              setShortsSource({
+                url: lastClip.url,
+                filename: lastClip.filename,
+                durationMs: lastClip.durationMs,
+                draftSessionId: lastClip.draftSessionId,
+                telemetry: lastClip.telemetry,
+                webcamTrack: lastClip.webcamTrack
+              })
+            }}
+            onNewRecording={() => dismissCurrentClip(false)}
+            onClose={() => dismissCurrentClip(true)}
+          />
+        </Suspense>
       )}
 
       {shortsSource && (
-        <ShortsStudioModal
-          source={shortsSource}
-          audioEnhancement={audioEnhancement}
-          onChangeAudioEnhancement={setAudioEnhancement}
-          onClose={closeShortsStudio}
-          onExported={(path, engine) => {
-            dispatchToast(
-              `Exported 9:16 Short (${engine === 'ffmpeg' ? 'FFmpeg MP4' : '1080×1920'}) to ${path}`,
-              'success',
-              5000
-            )
-            closeShortsStudio()
-          }}
-        />
+        <Suspense fallback={null}>
+          <ShortsStudioModal
+            source={shortsSource}
+            audioEnhancement={audioEnhancement}
+            onChangeAudioEnhancement={setAudioEnhancement}
+            onClose={closeShortsStudio}
+            onExported={(path, engine) => {
+              dispatchToast(
+                `Exported 9:16 Short (${engine === 'ffmpeg' ? 'FFmpeg MP4' : '1080×1920'}) to ${path}`,
+                'success',
+                5000
+              )
+              closeShortsStudio()
+            }}
+          />
+        </Suspense>
       )}
     </>
   )

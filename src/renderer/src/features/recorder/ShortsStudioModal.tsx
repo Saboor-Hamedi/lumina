@@ -4,10 +4,14 @@ import {
   Download,
   Eye,
   EyeOff,
+  FastForward,
+  Maximize2,
+  Minimize2,
   Minus,
   Pause,
   Play,
   Plus,
+  Rewind,
   RotateCcw,
   Scissors,
   Smartphone,
@@ -18,17 +22,29 @@ import {
 } from 'lucide-react'
 import { useEscapeKeyHandler } from '../../core/shortcuts/useKeyboardShortcuts'
 import { formatDuration } from './utils/recorderTypes'
+import { useRecorderStore } from './utils/recorderStore'
+import {
+  DEFAULT_WEBCAM_CONFIG,
+  type RecordedWebcamTrack,
+  type WebcamOverlayConfig
+} from './utils/webcamOverlay'
+import { StudioWebcamControls } from './StudioWebcamControls'
 import {
   DEFAULT_AUDIO_ENHANCEMENT,
+  DEFAULT_CINEMATIC_SETTINGS,
   DEFAULT_SHORT_CONFIG,
   SHORTS_BACKDROPS,
   applyAudioDspSettings,
   checkFfmpegAvailable,
   createAudioDspChain,
   exportShortVideo,
+  getAspectDimensions,
   renderShortFrame,
   type AudioDspChainNodes,
   type AudioEnhancementSettings,
+  type CinematicAspectRatio,
+  type CinematicSettings,
+  type RecordingTelemetry,
   type ShortStudioConfig
 } from './utils/shortsStudio'
 
@@ -37,6 +53,8 @@ export interface ShortsStudioSource {
   filename: string
   durationMs?: number
   draftSessionId?: string
+  telemetry?: RecordingTelemetry
+  webcamTrack?: RecordedWebcamTrack
 }
 
 export interface ShortsStudioModalProps {
@@ -60,8 +78,11 @@ const SMART_PRESETS: readonly {
   { id: 'right', label: 'Right', patch: { mode: 'focus-crop', zoom: 1.15, focusX: 0.88, focusY: 0.5 } }
 ]
 
-const PREVIEW_W = 540
-const PREVIEW_H = 960
+const ASPECT_OPTIONS: readonly { id: CinematicAspectRatio; label: string }[] = [
+  { id: '16:9', label: '16:9' },
+  { id: '9:16', label: '9:16' },
+  { id: '1:1', label: '1:1' }
+]
 
 function activePresetFor(config: ShortStudioConfig): SmartPresetId {
   if (config.mode === 'studio-frame') return 'studio'
@@ -84,12 +105,22 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   const [currentSec, setCurrentSec] = useState<number>(0)
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [ffmpegReady, setFfmpegReady] = useState<boolean>(false)
-  const [config, setConfig] = useState<ShortStudioConfig>(() => ({
-    ...DEFAULT_SHORT_CONFIG,
-    showSafeZones: false,
-    startSec: 0,
-    endSec: Math.min(60, Math.max(1, initialDurSec))
-  }))
+  const [config, setConfig] = useState<ShortStudioConfig>(() => {
+    const storeCam = useRecorderStore.getState().webcam
+    return {
+      ...DEFAULT_SHORT_CONFIG,
+      showSafeZones: false,
+      startSec: 0,
+      endSec: Math.min(60, Math.max(1, initialDurSec)),
+      webcam: source.webcamTrack
+        ? {
+            ...DEFAULT_WEBCAM_CONFIG,
+            ...storeCam,
+            enabled: Boolean(source.webcamTrack.cleanScreenCapture)
+          }
+        : undefined
+    }
+  })
   const [localAudio, setLocalAudio] = useState<AudioEnhancementSettings>(DEFAULT_AUDIO_ENHANCEMENT)
   const audio = audioEnhancement ?? localAudio
 
@@ -108,8 +139,11 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   const [exporting, setExporting] = useState<{ percent: number; stage: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showTitleInput, setShowTitleInput] = useState<boolean>(false)
+  const [isMaximized, setIsMaximized] = useState<boolean>(false)
+  const [isMinimized, setIsMinimized] = useState<boolean>(false)
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const webcamVideoRef = useRef<HTMLVideoElement | null>(null)
   const audioNodesRef = useRef<AudioDspChainNodes | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
@@ -143,15 +177,38 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
     }
   }, [])
 
+  const aspectRatio: CinematicAspectRatio = config.aspectRatio ?? '9:16'
+  const { previewW, previewH } = getAspectDimensions(aspectRatio)
+  const cinematic: CinematicSettings = config.cinematic ?? DEFAULT_CINEMATIC_SETTINGS
+  const clickCount = source.telemetry?.clicks?.length ?? 0
+
+  const patchCinematic = useCallback((patch: Partial<CinematicSettings>) => {
+    setConfig((prev) => ({
+      ...prev,
+      cinematic: { ...(prev.cinematic ?? DEFAULT_CINEMATIC_SETTINGS), ...patch }
+    }))
+  }, [])
+
+  const patchStudioWebcam = useCallback((patch: Partial<WebcamOverlayConfig>) => {
+    setConfig((prev) => ({
+      ...prev,
+      webcam: { ...(prev.webcam ?? DEFAULT_WEBCAM_CONFIG), ...patch }
+    }))
+  }, [])
+
   const drawPreview = useCallback(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    renderShortFrame(ctx, videoRef.current, PREVIEW_W, PREVIEW_H, configRef.current, {
-      includeSafeZones: true
+    const dims = getAspectDimensions(configRef.current.aspectRatio ?? '9:16')
+    renderShortFrame(ctx, videoRef.current, dims.previewW, dims.previewH, configRef.current, {
+      includeSafeZones: (configRef.current.aspectRatio ?? '9:16') === '9:16',
+      timeSec: videoRef.current?.currentTime ?? configRef.current.startSec,
+      telemetry: source.telemetry,
+      webcamVideo: webcamVideoRef.current
     })
-  }, [])
+  }, [source.telemetry])
 
   useEffect(() => {
     drawPreview()
@@ -160,15 +217,28 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   useEffect(() => {
     if (!isPlaying) return
     let rafId = 0
-    const tick = () => {
+    let lastDrawMs = 0
+    let lastUiSyncMs = 0
+    const tick = (now: number) => {
       const video = videoRef.current
       if (video) {
         const { startSec, endSec } = configRef.current
         if (video.currentTime >= endSec || video.ended) {
           video.currentTime = startSec
+          if (webcamVideoRef.current) {
+            webcamVideoRef.current.currentTime = startSec
+          }
         }
-        setCurrentSec(video.currentTime)
-        drawPreview()
+        // Throttle canvas preview redraw to ~30fps (matching recorded video)
+        if (now - lastDrawMs >= 32) {
+          lastDrawMs = now
+          drawPreview()
+        }
+        // Throttle React playhead state updates to ~10Hz so controls never lag
+        if (now - lastUiSyncMs >= 100) {
+          lastUiSyncMs = now
+          setCurrentSec(video.currentTime)
+        }
       }
       rafId = requestAnimationFrame(tick)
     }
@@ -219,10 +289,15 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
     }
     if (isPlaying) {
       video.pause()
+      webcamVideoRef.current?.pause()
       setIsPlaying(false)
     } else {
       if (video.currentTime < config.startSec || video.currentTime >= config.endSec) {
         video.currentTime = config.startSec
+      }
+      if (webcamVideoRef.current) {
+        webcamVideoRef.current.currentTime = video.currentTime
+        void webcamVideoRef.current.play().catch(() => {})
       }
       void video
         .play()
@@ -238,9 +313,37 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
       if (videoRef.current) {
         videoRef.current.currentTime = clamped
       }
+      if (webcamVideoRef.current) {
+        webcamVideoRef.current.currentTime = clamped
+      }
     },
     [durationSec]
   )
+
+  const skipBy = useCallback(
+    (deltaSec: number) => {
+      const base = videoRef.current?.currentTime ?? currentSec
+      seekTo(Math.max(configRef.current.startSec, Math.min(configRef.current.endSec, base + deltaSec)))
+    },
+    [currentSec, seekTo]
+  )
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isMinimized) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        skipBy(-5)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        skipBy(5)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isMinimized, skipBy])
 
   // Direct drag-to-pan + cursor-anchored wheel-to-zoom on the 9:16 preview (works in Studio & Crop modes)
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -360,7 +463,9 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
     try {
       const result = await exportShortVideo({
         sourceUrl: source.url,
+        webcamUrl: source.webcamTrack?.url,
         draftSessionId: source.draftSessionId,
+        telemetry: source.telemetry,
         config,
         audioEnhancement: audio,
         useFfmpegFastPath: ffmpegReady,
@@ -390,6 +495,45 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   const usingFfmpegFast =
     ffmpegReady && Boolean(source.draftSessionId) && config.hookTitle.trim().length === 0
 
+  if (isMinimized) {
+    return (
+      <div
+        className="lumina-recorder-dock"
+        style={{ transform: 'translate3d(-50%, 0, 0)' }}
+        data-testid="lumina-shorts-studio-minimized"
+      >
+        <div className="lumina-recorder-mini-btn">
+          <button
+            type="button"
+            className="lumina-recorder-mini-expand"
+            onClick={() => setIsMinimized(false)}
+            title="Restore Cinematic Studio"
+            aria-label="Restore Cinematic Studio"
+          >
+            <Smartphone size={13} />
+            <span>{exporting ? `Exporting ${exporting.percent}%` : `Studio · ${aspectRatio}`}</span>
+          </button>
+          <button
+            type="button"
+            className="lumina-recorder-icon-btn"
+            onClick={() => {
+              if (exporting) {
+                abortRef.current?.abort()
+              } else {
+                onClose()
+              }
+            }}
+            title="Close Studio"
+            aria-label="Close Studio"
+            style={{ width: 22, height: 22 }}
+          >
+            <X size={12} />
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       className="lumina-shorts-backdrop"
@@ -401,14 +545,42 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
       aria-label="Lumina Shorts Studio"
       data-testid="lumina-shorts-studio"
     >
-      <div className="lumina-shorts-modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`lumina-shorts-modal${isMaximized ? ' is-maximized' : ''}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="lumina-shorts-header">
           <div className="lumina-recorder-title">
             <Smartphone size={15} />
-            <span>Shorts Studio</span>
-            <span className="lumina-recorder-badge">9:16</span>
+            <span>Cinematic Studio</span>
+            <span className="lumina-recorder-badge">{aspectRatio}</span>
           </div>
           <div className="lumina-shorts-header-actions">
+            <button
+              type="button"
+              className="lumina-recorder-icon-btn"
+              onClick={() => {
+                if (isPlaying && videoRef.current) {
+                  videoRef.current.pause()
+                  webcamVideoRef.current?.pause()
+                  setIsPlaying(false)
+                }
+                setIsMinimized(true)
+              }}
+              aria-label="Minimize studio"
+              title="Minimize studio"
+            >
+              <Minus size={14} />
+            </button>
+            <button
+              type="button"
+              className="lumina-recorder-icon-btn"
+              onClick={() => setIsMaximized((v) => !v)}
+              aria-label={isMaximized ? 'Restore studio size' : 'Maximize studio'}
+              title={isMaximized ? 'Restore size' : 'Maximize'}
+            >
+              {isMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
             <button
               type="button"
               className={`lumina-recorder-icon-btn${config.showSafeZones ? ' is-accent' : ''}`}
@@ -449,14 +621,48 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
           style={{ display: 'none' }}
         />
 
+        {source.webcamTrack && (
+          <video
+            ref={webcamVideoRef}
+            src={source.webcamTrack.url}
+            preload="auto"
+            muted
+            playsInline
+            onLoadedData={drawPreview}
+            onSeeked={drawPreview}
+            style={{ display: 'none' }}
+          />
+        )}
+
         <div className="lumina-shorts-body">
           {/* Left: Clean 9:16 Phone Preview + Play Overlay */}
           <div className="lumina-shorts-stage">
-            <div className="lumina-shorts-phone-frame">
+            <div
+              className="lumina-shorts-phone-frame"
+              style={
+                aspectRatio === '16:9'
+                  ? {
+                      aspectRatio: '16 / 9',
+                      width: '100%',
+                      maxWidth: isMaximized ? '580px' : '260px',
+                      height: 'auto'
+                    }
+                  : aspectRatio === '1:1'
+                    ? {
+                        aspectRatio: '1 / 1',
+                        width: '100%',
+                        maxWidth: isMaximized ? '440px' : '220px',
+                        height: 'auto'
+                      }
+                    : isMaximized
+                      ? { width: 'auto', height: '100%', maxHeight: 'min(540px, calc(100vh - 170px))' }
+                      : undefined
+              }
+            >
               <canvas
                 ref={canvasRef}
-                width={PREVIEW_W}
-                height={PREVIEW_H}
+                width={previewW}
+                height={previewH}
                 className="lumina-shorts-canvas is-pannable"
                 onPointerDown={handleCanvasPointerDown}
                 onPointerMove={handleCanvasPointerMove}
@@ -498,19 +704,116 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                className="lumina-shorts-play-fab"
-                onClick={handleTogglePlay}
-                aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
-              >
-                {isPlaying ? <Pause size={14} /> : <Play size={14} />}
-              </button>
+              <div className="lumina-shorts-transport-pill" aria-label="Playback controls">
+                <button
+                  type="button"
+                  className="lumina-shorts-transport-btn"
+                  onClick={() => skipBy(-5)}
+                  title="Back 5 seconds (Left Arrow)"
+                  aria-label="Back 5 seconds"
+                >
+                  <Rewind size={12} />
+                </button>
+                <button
+                  type="button"
+                  className="lumina-shorts-transport-btn is-primary"
+                  onClick={handleTogglePlay}
+                  aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
+                >
+                  {isPlaying ? <Pause size={13} /> : <Play size={13} style={{ marginLeft: 1 }} />}
+                </button>
+                <button
+                  type="button"
+                  className="lumina-shorts-transport-btn"
+                  onClick={() => skipBy(5)}
+                  title="Forward 5 seconds (Right Arrow)"
+                  aria-label="Forward 5 seconds"
+                >
+                  <FastForward size={12} />
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Right: Smart Minimal Controls */}
           <div className="lumina-shorts-controls">
+            <div className="lumina-shorts-section">
+              <div className="lumina-shorts-label-row">
+                <span className="lumina-shorts-label">Aspect Ratio</span>
+                {clickCount > 0 && (
+                  <span className="lumina-shorts-micro-hint">
+                    {clickCount} {clickCount === 1 ? 'click' : 'clicks'} tracked
+                  </span>
+                )}
+              </div>
+              <div className="lumina-shorts-preset-row cols-3" role="group" aria-label="Aspect ratio">
+                {ASPECT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`lumina-shorts-preset-pill${aspectRatio === opt.id ? ' is-active' : ''}`}
+                    onClick={() => setConfig((prev) => ({ ...prev, aspectRatio: opt.id }))}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="lumina-shorts-section">
+              <div className="lumina-shorts-label-row">
+                <span className="lumina-shorts-label">Cinematic Stage</span>
+              </div>
+              <div className="lumina-shorts-preset-row cols-3" role="group" aria-label="Cinematic options">
+                <button
+                  type="button"
+                  className={`lumina-shorts-preset-pill${cinematic.tilt3D ? ' is-active' : ''}`}
+                  onClick={() => patchCinematic({ tilt3D: !cinematic.tilt3D })}
+                >
+                  3D Tilt
+                </button>
+                <button
+                  type="button"
+                  className={`lumina-shorts-preset-pill${cinematic.autoZoom ? ' is-active' : ''}`}
+                  onClick={() => patchCinematic({ autoZoom: !cinematic.autoZoom })}
+                >
+                  Auto-Zoom
+                </button>
+                <button
+                  type="button"
+                  className={`lumina-shorts-preset-pill${cinematic.clickRipples ? ' is-active' : ''}`}
+                  onClick={() => patchCinematic({ clickRipples: !cinematic.clickRipples })}
+                  title="Show glowing click rings where you clicked during recording"
+                >
+                  Click Ripples
+                </button>
+              </div>
+              {cinematic.autoZoom && (
+                <div className="lumina-shorts-label-row" style={{ marginTop: 6 }}>
+                  <span className="lumina-shorts-micro-hint">Zoom intensity</span>
+                  <input
+                    type="range"
+                    min={1.25}
+                    max={2.1}
+                    step={0.05}
+                    value={cinematic.autoZoomStrength}
+                    onChange={(e) => patchCinematic({ autoZoomStrength: parseFloat(e.target.value) })}
+                    aria-label="Auto-zoom intensity"
+                    style={{ width: 110 }}
+                  />
+                  <span className="lumina-shorts-micro-hint">{cinematic.autoZoomStrength.toFixed(2)}×</span>
+                </div>
+              )}
+            </div>
+
+            {source.webcamTrack && (
+              <StudioWebcamControls
+                config={config.webcam ?? DEFAULT_WEBCAM_CONFIG}
+                wasBakedLive={!source.webcamTrack.cleanScreenCapture}
+                onPatch={patchStudioWebcam}
+              />
+            )}
+
             <div className="lumina-shorts-section">
               <div className="lumina-shorts-label-row">
                 <span className="lumina-shorts-label">Framing</span>

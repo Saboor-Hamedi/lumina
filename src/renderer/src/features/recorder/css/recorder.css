@@ -54,12 +54,41 @@
 }
 
 .lumina-recorder-panel {
-  width: 288px;
+  width: 268px;
   max-width: calc(100vw - 24px);
-  padding: 10px 12px;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
+}
+
+/* Compact draggable mini-pill when recorder dock is minimized */
+.lumina-recorder-mini-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-panel) 95%, transparent);
+  border: 1px solid var(--border-dim);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.lumina-recorder-mini-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 2px;
+  cursor: pointer;
 }
 
 .lumina-recorder-header {
@@ -592,7 +621,7 @@
 }
 
 .lumina-shorts-modal {
-  width: 560px;
+  width: 620px;
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 56px);
   display: flex;
@@ -606,6 +635,19 @@
   color: var(--text-main);
   overflow: hidden;
   animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1), height 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-shorts-modal.is-maximized {
+  width: min(960px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 76px));
+  max-height: calc(100vh - 76px);
+}
+
+.lumina-shorts-modal.is-maximized .lumina-shorts-body {
+  flex: 1 1 0%;
+  grid-template-columns: 1fr 320px;
+  align-items: center;
 }
 
 .lumina-shorts-header {
@@ -769,7 +811,7 @@
 
 .lumina-shorts-preset-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   padding: 3px;
   border-radius: 9px;
@@ -777,14 +819,22 @@
   border: 1px solid var(--border-dim);
 }
 
+.lumina-shorts-preset-row.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .lumina-shorts-preset-pill {
   height: 26px;
+  padding: 0 6px;
   border: none;
   border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 }
@@ -1120,6 +1170,32 @@
   color: var(--text-main);
   overflow: hidden;
   animation: recorderSlideUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1), height 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lumina-review-modal.is-maximized {
+  width: min(960px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 76px));
+  max-height: calc(100vh - 76px);
+}
+
+.lumina-review-modal.is-maximized .lumina-review-body {
+  flex: 1 1 0%;
+}
+
+.lumina-review-modal.is-maximized .lumina-review-player {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.lumina-review-modal.is-maximized .lumina-review-video-stage {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
+.lumina-review-modal.is-maximized .lumina-review-video {
+  height: 100%;
+  max-height: 100%;
 }
 
 .lumina-review-body {
@@ -1134,12 +1210,92 @@
 .lumina-review-player {
   display: flex;
   flex-direction: column;
-  margin: -14px -14px 0 -14px;
-  border-radius: 0;
+  border-radius: 12px;
   overflow: hidden;
-  border: none;
-  border-bottom: 1px solid var(--border-dim);
+  border: 1px solid color-mix(in srgb, var(--border-dim) 90%, rgba(255, 255, 255, 0.08));
   background: #07080d;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+/* Studio Transport Pill (-5s / Play / +5s) */
+.lumina-shorts-transport-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(15, 17, 24, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  z-index: 3;
+}
+
+.lumina-shorts-transport-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.14s ease, transform 0.12s ease;
+}
+
+.lumina-shorts-transport-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.lumina-shorts-transport-btn.is-primary {
+  width: 30px;
+  height: 30px;
+  background: rgba(99, 102, 241, 0.85);
+  color: #ffffff;
+}
+
+.lumina-shorts-transport-btn.is-primary:hover {
+  background: rgba(129, 140, 248, 0.95);
+  transform: scale(1.06);
+}
+
+.lumina-review-video-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #07080d;
+  cursor: pointer;
+}
+
+.lumina-review-center-play {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 17, 24, 0.72);
+  backdrop-filter: blur(10px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.lumina-review-center-play:hover {
+  transform: scale(1.08);
+  background: rgba(99, 102, 241, 0.85);
 }
 
 .lumina-review-video {

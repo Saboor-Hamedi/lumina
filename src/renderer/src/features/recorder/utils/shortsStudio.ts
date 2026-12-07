@@ -1,6 +1,28 @@
 import { saveRecordedClipWithPicker } from './recorderEngine'
 import { buildRecordingFilename, selectSupportedMimeType } from './recorderTypes'
 import { patchWebmBlobDuration } from './webmDuration'
+import {
+  DEFAULT_CINEMATIC_SETTINGS,
+  drawPerspective3DCard,
+  evaluateCinematicFrame,
+  getAspectDimensions,
+  getReusableCardBuffer,
+  type CinematicAspectRatio,
+  type CinematicSettings,
+  type RecordingTelemetry
+} from './cinematicCamera'
+import {
+  drawWebcamOverlay,
+  type WebcamOverlayConfig
+} from './webcamOverlay'
+
+export {
+  DEFAULT_CINEMATIC_SETTINGS,
+  getAspectDimensions,
+  type CinematicAspectRatio,
+  type CinematicSettings,
+  type RecordingTelemetry
+}
 
 export type ShortLayoutMode = 'studio-frame' | 'focus-crop'
 
@@ -55,6 +77,7 @@ export const SHORTS_BACKDROPS: readonly ShortBackdropPreset[] = [
 
 export interface ShortStudioConfig {
   mode: ShortLayoutMode
+  aspectRatio?: CinematicAspectRatio
   backdropId: string
   /** 1.0 .. 2.2 (used in focus-crop mode) */
   zoom: number
@@ -66,10 +89,13 @@ export interface ShortStudioConfig {
   endSec: number
   hookTitle: string
   showSafeZones: boolean
+  cinematic?: CinematicSettings
+  webcam?: WebcamOverlayConfig
 }
 
 export const DEFAULT_SHORT_CONFIG: ShortStudioConfig = {
   mode: 'studio-frame',
+  aspectRatio: '9:16',
   backdropId: 'midnight-violet',
   zoom: 1.0,
   focusX: 0.5,
@@ -77,7 +103,8 @@ export const DEFAULT_SHORT_CONFIG: ShortStudioConfig = {
   startSec: 0,
   endSec: 60,
   hookTitle: '',
-  showSafeZones: true
+  showSafeZones: true,
+  cinematic: { ...DEFAULT_CINEMATIC_SETTINGS }
 }
 
 export interface ShortFrameRect {
@@ -151,13 +178,16 @@ export function computeShortFrameLayout(
 
   // studio-frame: crisp rounded card over studio backdrop with interactive zoom & pan
   const zoom = clamp(config.zoom, 1, 2.5)
-  const padX = dstW * 0.045
+  const isLandscapeOrSquare = dstW >= dstH
+  const padX = dstW * (isLandscapeOrSquare ? 0.065 : 0.045)
   const maxW = dstW - padX * 2
   const srcAspect = safeSrcW / safeSrcH
-  const baseDh = Math.min(maxW / srcAspect, dstH * 0.56)
-  // As user zooms in, let the Studio card smoothly grow taller (up to 72% of Short height) with zero distortion
+  const baseDh = isLandscapeOrSquare
+    ? Math.min(maxW / srcAspect, dstH * 0.84)
+    : Math.min(maxW / srcAspect, dstH * 0.56)
+  // As user zooms in, let the Studio card smoothly grow taller with zero distortion
   const zoomT = clamp((zoom - 1) / 0.85, 0, 1)
-  const maxTallDh = dstH * 0.72
+  const maxTallDh = isLandscapeOrSquare ? dstH * 0.9 : dstH * 0.72
   const dh = baseDh + (maxTallDh - baseDh) * zoomT
   const dw = Math.min(maxW, dh * srcAspect * zoom)
   const cardAspect = dw / Math.max(1, dh)
@@ -180,9 +210,9 @@ export function computeShortFrameLayout(
   const sx = (safeSrcW - sw) * fx
   const sy = (safeSrcH - sh) * fy
   const dx = (dstW - dw) / 2
-  // Shift slightly above center to stay cleanly above TikTok/Shorts bottom UI
-  const dy = (dstH - dh) / 2 - dstH * 0.035
-  const cornerRadius = Math.round(dstW * 0.026)
+  // Shift slightly above center only in vertical 9:16 Shorts to clear TikTok/Shorts bottom UI
+  const dy = isLandscapeOrSquare ? (dstH - dh) / 2 : (dstH - dh) / 2 - dstH * 0.035
+  const cornerRadius = Math.round(Math.min(dstW, dstH) * 0.022)
 
   return {
     sx,
@@ -248,7 +278,12 @@ export function renderShortFrame(
   dstW: number,
   dstH: number,
   config: ShortStudioConfig,
-  renderOptions: { includeSafeZones?: boolean } = {}
+  renderOptions: {
+    includeSafeZones?: boolean
+    timeSec?: number
+    telemetry?: RecordingTelemetry
+    webcamVideo?: HTMLVideoElement | null
+  } = {}
 ): void {
   const backdrop = getShortBackdrop(config.backdropId)
 
@@ -264,54 +299,178 @@ export function renderShortFrame(
   }
   ctx.fillRect(0, 0, dstW, dstH)
 
-  // Subtle ambient studio glow behind the video card
+  // Animated multi-orb studio aurora glow behind the floating video card
   if (config.mode === 'studio-frame' && typeof ctx.createRadialGradient === 'function') {
+    const t = renderOptions.timeSec ?? 0
+    const driftX = Math.sin(t * 0.45) * dstW * 0.08
+    const driftY = Math.cos(t * 0.38) * dstH * 0.05
     const glow = ctx.createRadialGradient(
-      dstW * 0.5,
-      dstH * 0.44,
-      dstW * 0.05,
-      dstW * 0.5,
-      dstH * 0.44,
-      dstW * 0.65
+      dstW * 0.5 + driftX,
+      dstH * 0.44 + driftY,
+      dstW * 0.04,
+      dstW * 0.5 + driftX,
+      dstH * 0.44 + driftY,
+      Math.max(dstW, dstH) * 0.65
     )
-    glow.addColorStop(0, 'rgba(255, 255, 255, 0.08)')
+    glow.addColorStop(0, 'rgba(139, 92, 246, 0.16)')
+    glow.addColorStop(0.45, 'rgba(56, 189, 248, 0.08)')
     glow.addColorStop(1, 'rgba(255, 255, 255, 0)')
     ctx.fillStyle = glow
     ctx.fillRect(0, 0, dstW, dstH)
   }
 
+  // Evaluate deterministic cinematic camera (auto-zoom, 3D tilt, intro reveal, click ripples)
+  const useCinematic = Boolean(config.cinematic) && typeof renderOptions.timeSec === 'number'
+  const camera = useCinematic
+    ? evaluateCinematicFrame(
+        renderOptions.timeSec ?? config.startSec,
+        config.startSec,
+        renderOptions.telemetry,
+        config.cinematic,
+        { zoom: config.zoom, focusX: config.focusX, focusY: config.focusY }
+      )
+    : null
+
   // 2. Draw video frame
   const srcW = video?.videoWidth || 1920
   const srcH = video?.videoHeight || 1080
-  const rect = computeShortFrameLayout(srcW, srcH, dstW, dstH, config)
+  const rect = computeShortFrameLayout(srcW, srcH, dstW, dstH, {
+    mode: config.mode,
+    zoom: camera ? camera.zoom : config.zoom,
+    focusX: camera ? camera.focusX : config.focusX,
+    focusY: camera ? camera.focusY : config.focusY
+  })
 
   if (video && video.readyState >= 2) {
-    ctx.save()
-    if (rect.cornerRadius > 0) {
-      // Soft elevation shadow
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.52)'
-      ctx.shadowBlur = dstW * 0.045
-      ctx.shadowOffsetY = dstW * 0.018
-      drawRoundedRectPath(ctx, rect.dx, rect.dy, rect.dw, rect.dh, rect.cornerRadius)
-      ctx.fillStyle = '#000000'
-      ctx.fill()
+    const useTrue3D =
+      Boolean(camera) && config.mode === 'studio-frame' && Boolean(config.cinematic?.tilt3D)
+    // Supersample offscreen card up to 2x (capped at source video resolution) so the 3D
+    // perspective pass samples crisp native pixels instead of double-downsampling text.
+    const supersample = useTrue3D
+      ? Math.max(1, Math.min(2, srcW / Math.max(1, rect.dw), srcH / Math.max(1, rect.dh)))
+      : 1
+    const cardBuffer = useTrue3D
+      ? getReusableCardBuffer(rect.dw * supersample, rect.dh * supersample)
+      : null
+    const cardCtx = cardBuffer?.getContext('2d') ?? null
 
-      // Clip & draw video cleanly inside rounded card
-      ctx.shadowColor = 'transparent'
-      drawRoundedRectPath(ctx, rect.dx, rect.dy, rect.dw, rect.dh, rect.cornerRadius)
-      ctx.clip()
-    }
-    ctx.drawImage(video, rect.sx, rect.sy, rect.sw, rect.sh, rect.dx, rect.dy, rect.dw, rect.dh)
-    ctx.restore()
+    if (useTrue3D && cardBuffer && cardCtx && camera) {
+      const scaledRadius = rect.cornerRadius * supersample
+      cardCtx.clearRect(0, 0, cardBuffer.width, cardBuffer.height)
+      cardCtx.save()
+      cardCtx.imageSmoothingEnabled = true
+      if ('imageSmoothingQuality' in cardCtx) {
+        cardCtx.imageSmoothingQuality = 'high'
+      }
+      drawRoundedRectPath(cardCtx, 0, 0, cardBuffer.width, cardBuffer.height, scaledRadius)
+      cardCtx.clip()
+      cardCtx.drawImage(
+        video,
+        rect.sx,
+        rect.sy,
+        rect.sw,
+        rect.sh,
+        0,
+        0,
+        cardBuffer.width,
+        cardBuffer.height
+      )
 
-    if (rect.cornerRadius > 0) {
+      // Dual-ring pro click ripples baked cleanly inside the 3D card surface
+      if (camera.ripples.length > 0) {
+        for (const ripple of camera.ripples) {
+          const px = ((ripple.x * srcW - rect.sx) / Math.max(1, rect.sw)) * cardBuffer.width
+          const py = ((ripple.y * srcH - rect.sy) / Math.max(1, rect.sh)) * cardBuffer.height
+          const alpha = (1 - ripple.progress) * 0.9
+          const maxR = Math.min(cardBuffer.width, cardBuffer.height) * 0.065
+          const rOuter = maxR * (0.2 + 0.8 * (1 - Math.pow(1 - ripple.progress, 2)))
+          const rInner = rOuter * 0.48
+          cardCtx.save()
+          cardCtx.beginPath()
+          cardCtx.arc(px, py, rOuter, 0, Math.PI * 2)
+          cardCtx.strokeStyle = `rgba(96, 165, 250, ${alpha.toFixed(3)})`
+          cardCtx.lineWidth = Math.max(2, Math.min(dstW, dstH) * 0.004 * supersample)
+          cardCtx.stroke()
+          cardCtx.beginPath()
+          cardCtx.arc(px, py, rInner, 0, Math.PI * 2)
+          cardCtx.fillStyle = `rgba(191, 219, 254, ${(alpha * 0.45).toFixed(3)})`
+          cardCtx.fill()
+          cardCtx.restore()
+        }
+      }
+
+      // Crisp double-ring glass bezel highlight
+      drawRoundedRectPath(
+        cardCtx,
+        0.5 * supersample,
+        0.5 * supersample,
+        cardBuffer.width - supersample,
+        cardBuffer.height - supersample,
+        scaledRadius
+      )
+      cardCtx.strokeStyle = 'rgba(255, 255, 255, 0.24)'
+      cardCtx.lineWidth = Math.max(1.5, Math.min(dstW, dstH) * 0.0028 * supersample)
+      cardCtx.stroke()
+      cardCtx.restore()
+
+      drawPerspective3DCard(ctx, cardBuffer, rect.dx, rect.dy, rect.dw, rect.dh, camera, dstW, dstH)
+    } else {
       ctx.save()
-      drawRoundedRectPath(ctx, rect.dx, rect.dy, rect.dw, rect.dh, rect.cornerRadius)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)'
-      ctx.lineWidth = Math.max(1, dstW * 0.0025)
-      ctx.stroke()
+      if (rect.cornerRadius > 0) {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.56)'
+        ctx.shadowBlur = Math.min(dstW, dstH) * 0.055
+        ctx.shadowOffsetY = Math.min(dstW, dstH) * 0.024
+        drawRoundedRectPath(ctx, rect.dx, rect.dy, rect.dw, rect.dh, rect.cornerRadius)
+        ctx.fillStyle = '#000000'
+        ctx.fill()
+
+        ctx.shadowColor = 'transparent'
+        drawRoundedRectPath(ctx, rect.dx, rect.dy, rect.dw, rect.dh, rect.cornerRadius)
+        ctx.clip()
+      }
+      ctx.drawImage(video, rect.sx, rect.sy, rect.sw, rect.sh, rect.dx, rect.dy, rect.dw, rect.dh)
+
+      if (camera && camera.ripples.length > 0) {
+        for (const ripple of camera.ripples) {
+          const px = rect.dx + ((ripple.x * srcW - rect.sx) / Math.max(1, rect.sw)) * rect.dw
+          const py = rect.dy + ((ripple.y * srcH - rect.sy) / Math.max(1, rect.sh)) * rect.dh
+          const alpha = (1 - ripple.progress) * 0.88
+          const maxR = Math.min(dstW, dstH) * 0.045
+          const r = maxR * (0.2 + 0.8 * (1 - Math.pow(1 - ripple.progress, 2)))
+          ctx.save()
+          ctx.beginPath()
+          ctx.arc(px, py, r, 0, Math.PI * 2)
+          ctx.strokeStyle = `rgba(96, 165, 250, ${alpha.toFixed(3)})`
+          ctx.lineWidth = Math.max(2, Math.min(dstW, dstH) * 0.004)
+          ctx.stroke()
+          ctx.fillStyle = `rgba(147, 197, 253, ${(alpha * 0.28).toFixed(3)})`
+          ctx.fill()
+          ctx.restore()
+        }
+      }
       ctx.restore()
+
+      if (rect.cornerRadius > 0) {
+        ctx.save()
+        drawRoundedRectPath(ctx, rect.dx, rect.dy, rect.dw, rect.dh, rect.cornerRadius)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
+        ctx.lineWidth = Math.max(1, Math.min(dstW, dstH) * 0.0022)
+        ctx.stroke()
+        ctx.restore()
+      }
     }
+  }
+
+  // 2b. Optional Picture-in-Picture / Full-Screen Webcam Overlay (with auto-shrink on zoom)
+  if (renderOptions.webcamVideo && config.webcam?.enabled) {
+    drawWebcamOverlay(
+      ctx,
+      renderOptions.webcamVideo,
+      dstW,
+      dstH,
+      config.webcam,
+      camera ? camera.zoom : config.zoom
+    )
   }
 
   // 3. Optional Hook Title in upper safe zone
@@ -485,7 +644,9 @@ export function createAudioDspChain(
 
 export interface ShortExportParams {
   sourceUrl: string
+  webcamUrl?: string
   draftSessionId?: string
+  telemetry?: RecordingTelemetry
   config: ShortStudioConfig
   audioEnhancement?: AudioEnhancementSettings
   useFfmpegFastPath: boolean
@@ -497,10 +658,11 @@ export type ShortExportResult =
   | { status: 'saved'; path: string; engine: 'ffmpeg' | 'canvas' }
   | { status: 'cancelled' }
 
-function buildShortFilename(ext: 'mp4' | 'webm'): string {
+function buildShortFilename(ext: 'mp4' | 'webm', aspect: CinematicAspectRatio = '9:16'): string {
+  const tag = aspect === '16:9' ? '16x9' : aspect === '1:1' ? '1x1' : '9x16'
   return buildRecordingFilename(ext === 'mp4' ? 'video/mp4' : 'video/webm').replace(
     'lumina-recording-',
-    'lumina-short-9x16-'
+    `lumina-studio-${tag}-`
   )
 }
 
@@ -512,27 +674,41 @@ function buildShortFilename(ext: 'mp4' | 'webm'): string {
 export async function exportShortVideo(params: ShortExportParams): Promise<ShortExportResult> {
   const {
     sourceUrl,
+    webcamUrl,
     draftSessionId,
+    telemetry,
     config,
     audioEnhancement = DEFAULT_AUDIO_ENHANCEMENT,
     useFfmpegFastPath,
     onProgress,
     signal
   } = params
+  const aspect: CinematicAspectRatio = config.aspectRatio ?? '9:16'
+  const { exportW, exportH } = getAspectDimensions(aspect)
+  const hasWebcamOverlay = Boolean(webcamUrl && config.webcam?.enabled)
+  const hasCinematicMotion = Boolean(
+    hasWebcamOverlay ||
+      (config.cinematic &&
+        (config.cinematic.tilt3D ||
+          (config.cinematic.autoZoom && (telemetry?.clicks?.length ?? 0) > 0) ||
+          (config.cinematic.clickRipples && (telemetry?.clicks?.length ?? 0) > 0)))
+  )
   const effectiveVolumeGain = audioEnhancement.isMuted
     ? 0
     : Math.max(0, Math.min(2.5, audioEnhancement.volumePct / 100))
 
-  // Fast Path: Rust FFmpeg MP4 export for disk-backed recordings without custom Canvas hook text
+  // Fast Path: Rust FFmpeg MP4 export for static 9:16 disk-backed recordings without Canvas motion/text
   if (
     useFfmpegFastPath &&
     isTauriRuntime() &&
     draftSessionId &&
+    aspect === '9:16' &&
+    !hasCinematicMotion &&
     config.hookTitle.trim().length === 0
   ) {
     const { invoke } = await import('@tauri-apps/api/core')
     const targetPath = await invoke<string | null>('pick_recording_save_path', {
-      defaultName: buildShortFilename('mp4'),
+      defaultName: buildShortFilename('mp4', aspect),
       extension: 'mp4'
     })
     if (!targetPath) return { status: 'cancelled' }
@@ -560,12 +736,12 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     return { status: 'saved', path: savedPath, engine: 'ffmpeg' }
   }
 
-  // Universal Canvas 1080x1920 + WebAudio Renderer
-  onProgress?.(2, 'Preparing 1080×1920 Short canvas…')
+  // Universal Cinematic Canvas + WebAudio Renderer
+  onProgress?.(2, `Preparing ${exportW}×${exportH} Studio canvas…`)
 
   const canvas = document.createElement('canvas')
-  canvas.width = SHORTS_WIDTH
-  canvas.height = SHORTS_HEIGHT
+  canvas.width = exportW
+  canvas.height = exportH
   const ctx = canvas.getContext('2d')
   if (!ctx) {
     throw new Error('2D canvas context unavailable for Short export.')
@@ -607,6 +783,37 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     video.addEventListener('seeked', onSeeked)
     video.currentTime = startSec
   })
+
+  // Optional synchronized webcam video element for PiP / Full-Screen compositing
+  let webcamVideo: HTMLVideoElement | null = null
+  if (hasWebcamOverlay && webcamUrl) {
+    const camEl = document.createElement('video')
+    camEl.src = webcamUrl
+    camEl.muted = true
+    camEl.playsInline = true
+    camEl.preload = 'auto'
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const onReady = () => {
+          camEl.removeEventListener('loadeddata', onReady)
+          camEl.removeEventListener('error', onErr)
+          resolve()
+        }
+        const onErr = () => {
+          camEl.removeEventListener('loadeddata', onReady)
+          camEl.removeEventListener('error', onErr)
+          reject(new Error('Webcam track failed to load'))
+        }
+        camEl.addEventListener('loadeddata', onReady)
+        camEl.addEventListener('error', onErr)
+        camEl.load()
+      })
+      camEl.currentTime = startSec
+      webcamVideo = camEl
+    } catch {
+      webcamVideo = null
+    }
+  }
 
   // Capture canvas stream + optional video audio
   const canvasStream = canvas.captureStream(30)
@@ -697,6 +904,12 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     video.pause()
     video.removeAttribute('src')
     video.load()
+    if (webcamVideo) {
+      webcamVideo.pause()
+      webcamVideo.removeAttribute('src')
+      webcamVideo.load()
+      webcamVideo = null
+    }
     combined.getTracks().forEach((t) => t.stop())
     if (audioCtx) {
       audioCtx.close().catch(() => {})
@@ -735,11 +948,14 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
 
     const drawLoop = () => {
       if (aborted) return
-      renderShortFrame(ctx, video, SHORTS_WIDTH, SHORTS_HEIGHT, config, {
-        includeSafeZones: false
+      renderShortFrame(ctx, video, exportW, exportH, config, {
+        includeSafeZones: false,
+        timeSec: video.currentTime,
+        telemetry,
+        webcamVideo
       })
       const progressed = clamp((video.currentTime - startSec) / totalSec, 0, 1)
-      onProgress?.(Math.min(94, Math.round(5 + progressed * 89)), 'Rendering 1080×1920 Short…')
+      onProgress?.(Math.min(94, Math.round(5 + progressed * 89)), `Rendering ${exportW}×${exportH} Studio…`)
 
       if (video.currentTime >= endSec || video.ended) {
         if (recorder.state !== 'inactive') recorder.stop()
@@ -749,6 +965,9 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     }
 
     recorder.start(500)
+    if (webcamVideo) {
+      void webcamVideo.play().catch(() => {})
+    }
     void video
       .play()
       .then(() => {
@@ -768,7 +987,7 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
   const durationMs = Math.round(totalSec * 1000)
   const finalBlob = await patchWebmBlobDuration(renderedBlob, durationMs)
   const ext: 'mp4' | 'webm' = finalBlob.type.toLowerCase().includes('mp4') ? 'mp4' : 'webm'
-  const filename = buildShortFilename(ext)
+  const filename = buildShortFilename(ext, aspect)
 
   onProgress?.(96, 'Saving Short to disk…')
   const saveResult = await saveRecordedClipWithPicker(

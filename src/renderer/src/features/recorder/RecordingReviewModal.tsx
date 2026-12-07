@@ -2,11 +2,17 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AudioLines,
   Download,
+  FastForward,
   HardDrive,
+  Maximize2,
+  Minimize2,
+  Minus,
   Pause,
   Play,
+  Rewind,
   RotateCcw,
   Smartphone,
+  Video,
   Volume2,
   VolumeX,
   Wind,
@@ -66,6 +72,8 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
     clip.durationMs > 0 ? clip.durationMs / 1000 : 0
   )
   const [speedIdx, setSpeedIdx] = useState(0)
+  const [isMaximized, setIsMaximized] = useState(false)
+  const [isMinimized, setIsMinimized] = useState(false)
 
   // Real-time Studio Audio Enhancement controls (lifted to LuminaRecorder so switching to Short preserves them)
   const [localAudio, setLocalAudio] = useState<AudioEnhancementSettings>(DEFAULT_AUDIO_ENHANCEMENT)
@@ -176,13 +184,41 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
     }
   }
 
-  const handleSeek = (sec: number) => {
-    const clamped = Math.max(0, Math.min(durationSec || 0, sec))
-    setCurrentSec(clamped)
-    if (videoRef.current) {
-      videoRef.current.currentTime = clamped
+  const handleSeek = useCallback(
+    (sec: number) => {
+      const clamped = Math.max(0, Math.min(durationSec || 0, sec))
+      setCurrentSec(clamped)
+      if (videoRef.current) {
+        videoRef.current.currentTime = clamped
+      }
+    },
+    [durationSec]
+  )
+
+  const skipBy = useCallback(
+    (deltaSec: number) => {
+      const base = videoRef.current?.currentTime ?? currentSec
+      handleSeek(base + deltaSec)
+    },
+    [currentSec, handleSeek]
+  )
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isMinimized) return
+      const tag = (e.target as HTMLElement | null)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        skipBy(-5)
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        skipBy(5)
+      }
     }
-  }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [isMinimized, skipBy])
 
   const handleSave = async () => {
     if (saveProgress) return
@@ -245,6 +281,56 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
 
   const progressPct = durationSec > 0 ? Math.min(100, (currentSec / durationSec) * 100) : 0
 
+  if (isMinimized) {
+    return (
+      <div
+        className="lumina-recorder-dock"
+        style={{ transform: 'translate3d(-50%, 0, 0)' }}
+        data-testid="lumina-recorder-review-minimized"
+      >
+        <div className="lumina-recorder-mini-btn">
+          <button
+            type="button"
+            className="lumina-recorder-mini-expand"
+            onClick={() => setIsMinimized(false)}
+            title="Restore recording review"
+            aria-label="Restore recording review"
+          >
+            <Video size={13} />
+            <span>
+              {formatDuration(clip.durationMs)} · {formatBytes(clip.sizeBytes)}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="lumina-recorder-icon-btn"
+            onClick={() => {
+              setIsMinimized(false)
+              void handleSave()
+            }}
+            title="Save video"
+            aria-label="Save video"
+            style={{ width: 22, height: 22 }}
+          >
+            <Download size={12} />
+          </button>
+          <button
+            type="button"
+            className="lumina-recorder-icon-btn"
+            onClick={() => {
+              if (!saveProgress) onClose()
+            }}
+            title="Close review"
+            aria-label="Close review"
+            style={{ width: 22, height: 22 }}
+          >
+            <X size={12} />
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       className="lumina-shorts-backdrop"
@@ -256,44 +342,101 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
       aria-label="Recording Review"
       data-testid="lumina-recorder-review-modal"
     >
-      <div className="lumina-review-modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className={`lumina-review-modal${isMaximized ? ' is-maximized' : ''}`}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="lumina-shorts-header">
           <div className="lumina-recorder-title">
+            <Video size={15} />
             <span>{clip.recovered ? 'Recovered Recording' : 'Recording Review'}</span>
             <span className="lumina-recorder-badge">
               {formatDuration(clip.durationMs)} · {formatBytes(clip.sizeBytes)}
             </span>
           </div>
-          <button
-            type="button"
-            className="lumina-recorder-icon-btn"
-            onClick={() => {
-              if (!saveProgress) onClose()
-            }}
-            aria-label="Close review"
-          >
-            <X size={15} />
-          </button>
+          <div className="lumina-shorts-header-actions">
+            <button
+              type="button"
+              className="lumina-recorder-icon-btn"
+              onClick={() => {
+                if (videoRef.current && !videoRef.current.paused) {
+                  videoRef.current.pause()
+                  setIsPlaying(false)
+                }
+                setIsMinimized(true)
+              }}
+              title="Minimize review"
+              aria-label="Minimize review"
+            >
+              <Minus size={14} />
+            </button>
+            <button
+              type="button"
+              className="lumina-recorder-icon-btn"
+              onClick={() => setIsMaximized((v) => !v)}
+              title={isMaximized ? 'Restore size' : 'Maximize review'}
+              aria-label={isMaximized ? 'Restore review size' : 'Maximize review'}
+            >
+              {isMaximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
+            <button
+              type="button"
+              className="lumina-recorder-icon-btn"
+              onClick={() => {
+                if (!saveProgress) onClose()
+              }}
+              aria-label="Close review"
+            >
+              <X size={15} />
+            </button>
+          </div>
         </div>
 
         <div className="lumina-review-body">
           {/* Embedded Custom Player — stays cleanly inside modal, never forces OS fullscreen */}
           {clip.url ? (
             <div className="lumina-review-player">
-              <video
-                ref={videoRef}
-                className="lumina-review-video"
-                src={clip.url}
-                playsInline
-                disablePictureInPicture
-                preload="metadata"
-                onClick={handleTogglePlay}
-                onLoadedMetadata={handleMetadata}
-                onTimeUpdate={(e) => setCurrentSec(e.currentTarget.currentTime)}
-                onEnded={() => setIsPlaying(false)}
-              />
+              <div className="lumina-review-video-stage" onClick={handleTogglePlay}>
+                <video
+                  ref={videoRef}
+                  className="lumina-review-video"
+                  src={clip.url}
+                  playsInline
+                  disablePictureInPicture
+                  preload="metadata"
+                  onLoadedMetadata={handleMetadata}
+                  onTimeUpdate={(e) => setCurrentSec(e.currentTarget.currentTime)}
+                  onPlay={() => setIsPlaying(true)}
+                  onPause={() => setIsPlaying(false)}
+                  onEnded={() => setIsPlaying(false)}
+                />
+                {!isPlaying && (
+                  <button
+                    type="button"
+                    className="lumina-review-center-play"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleTogglePlay()
+                    }}
+                    aria-label="Play video"
+                    title="Click to play"
+                  >
+                    <Play size={22} fill="currentColor" style={{ marginLeft: 2 }} />
+                  </button>
+                )}
+              </div>
 
               <div className="lumina-review-controls">
+                <button
+                  type="button"
+                  className="lumina-recorder-icon-btn"
+                  onClick={() => skipBy(-5)}
+                  title="Back 5 seconds (Left Arrow)"
+                  aria-label="Back 5 seconds"
+                >
+                  <Rewind size={13} />
+                </button>
+
                 <button
                   type="button"
                   className="lumina-recorder-icon-btn"
@@ -301,6 +444,16 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
                   aria-label={isPlaying ? 'Pause' : 'Play'}
                 >
                   {isPlaying ? <Pause size={15} /> : <Play size={15} />}
+                </button>
+
+                <button
+                  type="button"
+                  className="lumina-recorder-icon-btn"
+                  onClick={() => skipBy(5)}
+                  title="Forward 5 seconds (Right Arrow)"
+                  aria-label="Forward 5 seconds"
+                >
+                  <FastForward size={13} />
                 </button>
 
                 <span className="lumina-review-time">

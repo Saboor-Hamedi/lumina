@@ -465,7 +465,13 @@ export function useContextMenu({ item, type, callbacks }: UseContextMenuProps) {
           shortcut: 'Enter',
           icon: <ExternalLink size={14} />,
           onClick: () => {
-            callbacks.onOpen?.()
+            if (callbacks.onOpen) {
+              callbacks.onOpen()
+            } else {
+              const api = (window as any).api
+              const filePath = (item?.folderId ? `${item.folderId}/` : '') + (item?.fileName || '')
+              api?.openFile?.(filePath)
+            }
             callbacks.onClose?.()
           }
         },

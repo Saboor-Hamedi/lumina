@@ -1,3 +1,6 @@
+import type { RecordingTelemetry } from './cinematicCamera'
+import type { RecordedWebcamTrack } from './webcamOverlay'
+
 export type RecorderStatus =
   | 'idle'
   | 'selecting'
@@ -41,11 +44,15 @@ export interface RecordedClip {
   draftSessionId?: string
   /** True when restored from a previous crashed or closed session */
   recovered?: boolean
+  /** Lightweight cursor & click telemetry captured during recording for cinematic auto-zoom & ripples */
+  telemetry?: RecordingTelemetry
+  /** Optional synchronized webcam track for non-destructive Studio PiP / Full-Screen editing */
+  webcamTrack?: RecordedWebcamTrack
 }
 
 export const DEFAULT_RECORDER_OPTIONS: RecorderOptions = {
   includeMic: true,
-  includeSystemAudio: false,
+  includeSystemAudio: true,
   showKeystrokes: true,
   quality: '1080p',
   countdownSeconds: 3

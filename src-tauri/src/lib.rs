@@ -11,6 +11,35 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     static BLUR_TRIM_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+    // Auto-select Lumina's own window for internal tab capture so WebView2 never interrupts
+    // recording with the "Allow http://localhost:5173 to see this tab?" browser prompt.
+    // Set at process startup so every WebView2 instance (main, browser, export, live-voice)
+    // shares identical environment arguments with zero HRESULT mismatch.
+    #[cfg(target_os = "windows")]
+    {
+        let mut merged = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
+        let mut changed = false;
+        for flag in [
+            "--auto-accept-this-tab-capture",
+            "--auto-select-tab-capture-source-by-title=Lumina",
+        ] {
+            if !merged.contains(flag) {
+                if !merged.trim().is_empty() {
+                    merged.push(' ');
+                }
+                merged.push_str(flag);
+                changed = true;
+            }
+        }
+        if changed {
+            // SAFETY: Called once on the main thread at process startup before any worker threads
+            // or WebView2 environments are created.
+            unsafe {
+                std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", merged);
+            }
+        }
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
         .on_window_event(|window, event| {

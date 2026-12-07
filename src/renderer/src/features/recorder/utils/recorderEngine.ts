@@ -8,6 +8,7 @@ import {
   type RecordingDraftMeta
 } from './recorderTypes'
 import { patchWebmBlobDuration } from './webmDuration'
+import { CursorTelemetryRecorder } from './cinematicCamera'
 
 interface ExtendedDisplayMediaOptions extends DisplayMediaStreamOptions {
   preferCurrentTab?: boolean
@@ -34,6 +35,16 @@ function isTauriRuntime(): boolean {
 async function invokeTauri<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const { invoke } = await import('@tauri-apps/api/core')
   return invoke<T>(cmd, args)
+}
+
+async function filePathToAssetUrl(filePath?: string | null): Promise<string | null> {
+  if (!filePath || !isTauriRuntime()) return null
+  try {
+    const { convertFileSrc } = await import('@tauri-apps/api/core')
+    return typeof convertFileSrc === 'function' ? convertFileSrc(filePath) : null
+  } catch {
+    return null
+  }
 }
 
 function uint8ToBase64(bytes: Uint8Array): string {
@@ -85,6 +96,7 @@ export class LuminaRecorderEngine {
   private diskWriteChain: Promise<void> = Promise.resolve()
   private stopPromiseResolver: ((clip: RecordedClip | null) => void) | null = null
   private callbacks: RecorderEngineCallbacks = {}
+  private telemetryRecorder: CursorTelemetryRecorder | null = null
 
   /**
    * Stage 1: Request OS screen/window permission & microphone immediately.
@@ -279,6 +291,11 @@ export class LuminaRecorderEngine {
     }
 
     // 1000ms timeslice flushes to disk every second so at most 1s can be lost on a hard crash
+    this.telemetryRecorder = new CursorTelemetryRecorder(
+      () => this.getElapsedMs(),
+      () => this.pausedAt !== null
+    )
+    this.telemetryRecorder.start()
     this.mediaRecorder.start(1000)
   }
 
@@ -295,6 +312,8 @@ export class LuminaRecorderEngine {
     const filename = this.filename || buildRecordingFilename(mimeType)
     const rawChunks = this.chunks
     const totalBytesFallback = this.totalRecordedBytes
+    const telemetry = this.telemetryRecorder?.stop()
+    this.telemetryRecorder = null
 
     this.cleanupStreams()
 
@@ -302,6 +321,7 @@ export class LuminaRecorderEngine {
     await this.diskWriteChain
 
     let finalSizeBytes = totalBytesFallback
+    let finalizedFilePath: string | null = null
     if (draftId) {
       try {
         const meta = await invokeTauri<RecordingDraftMeta>('finalize_recording_draft', {
@@ -309,6 +329,7 @@ export class LuminaRecorderEngine {
           durationMs: elapsed
         })
         finalSizeBytes = meta.sizeBytes || finalSizeBytes
+        finalizedFilePath = meta.filePath || null
       } catch {
         // Keep whatever bytes were already streamed
       }
@@ -327,6 +348,12 @@ export class LuminaRecorderEngine {
       }
     }
 
+    // For large disk-backed recordings (> 80 MB), stream directly from disk via Tauri asset URL
+    // so the user can always play, scrub, and open Studio with zero extra RAM.
+    if (!previewUrl && finalizedFilePath) {
+      previewUrl = await filePathToAssetUrl(finalizedFilePath)
+    }
+
     const clip: RecordedClip | null =
       finalSizeBytes > 0
         ? {
@@ -336,7 +363,10 @@ export class LuminaRecorderEngine {
             mimeType,
             durationMs: elapsed,
             sizeBytes: finalSizeBytes,
-            ...(draftId ? { draftSessionId: draftId } : {})
+            ...(draftId ? { draftSessionId: draftId } : {}),
+            ...(telemetry && (telemetry.clicks.length > 0 || telemetry.samples.length > 0)
+              ? { telemetry }
+              : {})
           }
         : null
 
@@ -553,6 +583,11 @@ export async function loadDraftAsClip(meta: RecordingDraftMeta): Promise<Recorde
     } catch {
       // Fall back to metadata-only clip (still saves natively from disk)
     }
+  }
+
+  // Stream large recovered disk drafts directly from disk via Tauri asset URL (zero RAM copy)
+  if (!url && meta.filePath) {
+    url = await filePathToAssetUrl(meta.filePath)
   }
 
   return {

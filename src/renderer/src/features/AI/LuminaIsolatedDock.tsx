@@ -21,7 +21,7 @@ const LuminaChatContent = React.lazy(() =>
   }))
 )
 
-const COLLAPSED_RAIL_WIDTH = 38
+const COLLAPSED_RAIL_WIDTH = 0
 const NARROW_VIEWPORT_COLLAPSE_PX = 820
 
 export const LuminaIsolatedDock: React.FC = () => {
@@ -347,12 +347,12 @@ export const LuminaIsolatedDock: React.FC = () => {
       )}
 
       {/* Exact sidebar-resizer gap & knob sitting directly between main window and Lumina */}
-      {!isActivelyFloating && (
+      {!isActivelyFloating && isOpen && (
         <div
-          className={`sidebar-resizer lumina-dock-resizer side-${side} ${isOpen ? 'open' : 'closed'}${isResizing ? ' is-resizing' : ''}`}
+          className={`sidebar-resizer lumina-dock-resizer side-${side} open${isResizing ? ' is-resizing' : ''}`}
           onPointerDown={handleResizePointerDown}
           onDoubleClick={() => isOpen && setWidth(LUMINA_DOCK_DEFAULT_WIDTH)}
-          title={isOpen ? 'Drag to resize • Double-click to reset' : undefined}
+          title="Drag to resize • Double-click to reset"
           aria-hidden="true"
         >
           <div className="resizer-knob">
@@ -385,7 +385,7 @@ export const LuminaIsolatedDock: React.FC = () => {
         aria-label="Lumina AI Panel"
       >
         <div
-          className={`lumina-isolated-rail${isOpen ? ' is-hidden' : ''}`}
+          className={`lumina-isolated-rail side-${side}${isOpen ? ' is-hidden' : ''}`}
           onPointerDown={handleDragPointerDown}
           title={`Click to open Lumina (${shortcutLabel}) • Drag to move left/right`}
           aria-hidden={isOpen}
@@ -402,7 +402,7 @@ export const LuminaIsolatedDock: React.FC = () => {
               aria-label="Open Lumina AI"
               data-testid="lumina-dock-open-btn"
             >
-              {side === 'right' ? <PanelRightOpen size={15} /> : <PanelLeftOpen size={15} />}
+              {side === 'right' ? <PanelRightOpen size={14} /> : <PanelLeftOpen size={14} />}
             </button>
           </ToolTip>
         </div>

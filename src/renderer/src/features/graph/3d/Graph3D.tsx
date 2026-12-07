@@ -324,6 +324,7 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
   // Boost precision trackpad pinch zoom (wheel + ctrlKey) for Three.js TrackballControls
   useEffect(() => {
     let attachedEl: HTMLElement | null = null
+    let attachedRenderer: any = null
     let retryTimer: ReturnType<typeof setTimeout> | null = null
 
     const handleWheel = (e: WheelEvent) => {
@@ -357,7 +358,11 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     }
 
     const tryAttach = (attemptsLeft: number) => {
-      const domEl = internalRef.current?.renderer?.()?.domElement as HTMLElement | undefined
+      const renderer = internalRef.current?.renderer?.()
+      if (renderer) {
+        attachedRenderer = renderer
+      }
+      const domEl = renderer?.domElement as HTMLElement | undefined
       if (domEl) {
         attachedEl = domEl
         domEl.addEventListener('wheel', handleWheel, { capture: true, passive: false })
@@ -372,6 +377,21 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       if (retryTimer) clearTimeout(retryTimer)
       if (attachedEl) {
         attachedEl.removeEventListener('wheel', handleWheel, { capture: true })
+      }
+      // Dispose the WebGL renderer and release GPU context only on real unmount.
+      // Under React 19 StrictMode double-effect invocation, the canvas remains connected
+      // to the document (`domElement.isConnected === true`), so skipping disposal there
+      // prevents killing the live WebGL context while still freeing GPU memory on real unmount.
+      const renderer = attachedRenderer ?? internalRef.current?.renderer?.()
+      if (renderer && renderer.domElement?.isConnected !== true) {
+        try {
+          renderer.dispose?.()
+          if (typeof renderer.forceContextLoss === 'function') {
+            renderer.forceContextLoss()
+          }
+        } catch {
+          // Ignore disposal errors during teardown
+        }
       }
     }
   }, [])
