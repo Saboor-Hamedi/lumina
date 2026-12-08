@@ -1,7 +1,32 @@
-export { LuminaRecorder } from './LuminaRecorder'
-export { KeystrokeOverlay, type KeystrokeOverlayProps } from './KeystrokeOverlay'
-export { RecordingReviewModal, type RecordingReviewModalProps } from './RecordingReviewModal'
-export { ShortsStudioModal, type ShortsStudioModalProps, type ShortsStudioSource } from './ShortsStudioModal'
+export { LuminaRecordingDock, LuminaRecordingDock as LuminaRecorder } from './LuminaRecordingDock'
+export {
+  LuminaKeystrokeOverlay,
+  LuminaKeystrokeOverlay as KeystrokeOverlay,
+  type LuminaKeystrokeOverlayProps,
+  type LuminaKeystrokeOverlayProps as KeystrokeOverlayProps
+} from './LuminaKeystrokeOverlay'
+export {
+  LuminaRecordingReviewModal,
+  LuminaRecordingReviewModal as RecordingReviewModal,
+  type LuminaRecordingReviewModalProps,
+  type LuminaRecordingReviewModalProps as RecordingReviewModalProps
+} from './LuminaRecordingReviewModal'
+export {
+  LuminaShortsStudioModal,
+  LuminaShortsStudioModal as ShortsStudioModal,
+  type LuminaShortsStudioModalProps,
+  type LuminaShortsStudioModalProps as ShortsStudioModalProps,
+  type LuminaShortsStudioSource,
+  type LuminaShortsStudioSource as ShortsStudioSource
+} from './LuminaShortsStudioModal'
+export {
+  LuminaWebcamBubble,
+  type LuminaWebcamBubbleProps
+} from './LuminaWebcamBubble'
+export {
+  LuminaStudioWebcamControls,
+  type LuminaStudioWebcamControlsProps
+} from './LuminaStudioWebcamControls'
 export { TOGGLE_RECORDER_EVENT, useRecorderStore } from './utils/recorderStore'
 export {
   DEFAULT_SHORT_CONFIG,

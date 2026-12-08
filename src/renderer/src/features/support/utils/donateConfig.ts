@@ -1,8 +1,8 @@
-export const DONATE_MIN_AMOUNT = 5
+export const DONATE_MIN_AMOUNT = 2
 export const DONATE_MAX_AMOUNT = 100
 export const DONATE_DEFAULT_AMOUNT = 10
 
-export const DONATE_PRESETS: readonly number[] = [5, 10, 25, 50, 100] as const
+export const DONATE_PRESETS: readonly number[] = [2, 5, 10, 25, 50, 100] as const
 
 export const PAYPAL_HANDLE = 'saboor10'
 export const PAYPAL_BASE_URL = `https://paypal.me/${PAYPAL_HANDLE}`
@@ -35,7 +35,7 @@ export const SUPPORT_PILLARS: readonly SupportPillar[] = [
 ] as const
 
 /**
- * Clamp a donation amount to a whole USD integer within [$5, $100].
+ * Clamp a donation amount to a whole USD integer within [$2, $100].
  */
 export function clampDonateAmount(raw: number): number {
   if (!Number.isFinite(raw)) return DONATE_DEFAULT_AMOUNT

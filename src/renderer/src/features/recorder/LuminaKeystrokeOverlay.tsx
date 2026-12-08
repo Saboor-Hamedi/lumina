@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 
-export interface KeystrokeOverlayProps {
+export interface LuminaKeystrokeOverlayProps {
   active: boolean
 }
 
@@ -36,7 +36,7 @@ function formatKeyLabel(e: KeyboardEvent): string | null {
   return parts.join(' + ')
 }
 
-export const KeystrokeOverlay: React.FC<KeystrokeOverlayProps> = ({ active }) => {
+export const LuminaKeystrokeOverlay: React.FC<LuminaKeystrokeOverlayProps> = ({ active }) => {
   const [label, setLabel] = useState<string | null>(null)
 
   useEffect(() => {
@@ -70,4 +70,4 @@ export const KeystrokeOverlay: React.FC<KeystrokeOverlayProps> = ({ active }) =>
   )
 }
 
-export default KeystrokeOverlay
+export default LuminaKeystrokeOverlay

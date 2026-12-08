@@ -28,7 +28,7 @@ import {
   type RecordedWebcamTrack,
   type WebcamOverlayConfig
 } from './utils/webcamOverlay'
-import { StudioWebcamControls } from './StudioWebcamControls'
+import { LuminaStudioWebcamControls } from './LuminaStudioWebcamControls'
 import {
   DEFAULT_AUDIO_ENHANCEMENT,
   DEFAULT_CINEMATIC_SETTINGS,
@@ -48,7 +48,7 @@ import {
   type ShortStudioConfig
 } from './utils/shortsStudio'
 
-export interface ShortsStudioSource {
+export interface LuminaShortsStudioSource {
   url: string
   filename: string
   durationMs?: number
@@ -57,8 +57,8 @@ export interface ShortsStudioSource {
   webcamTrack?: RecordedWebcamTrack
 }
 
-export interface ShortsStudioModalProps {
-  source: ShortsStudioSource
+export interface LuminaShortsStudioModalProps {
+  source: LuminaShortsStudioSource
   audioEnhancement?: AudioEnhancementSettings
   onChangeAudioEnhancement?: (next: AudioEnhancementSettings) => void
   onClose: () => void
@@ -91,7 +91,7 @@ function activePresetFor(config: ShortStudioConfig): SmartPresetId {
   return 'center'
 }
 
-export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
+export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = ({
   source,
   audioEnhancement,
   onChangeAudioEnhancement,
@@ -635,229 +635,246 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
         )}
 
         <div className="lumina-shorts-body">
-          {/* Left: Clean 9:16 Phone Preview + Play Overlay */}
+          {/* Left Island Pane: Unobstructed Preview Canvas + Transport Progress Bar underneath */}
           <div className="lumina-shorts-stage">
-            <div
-              className="lumina-shorts-phone-frame"
-              style={
-                aspectRatio === '16:9'
-                  ? {
-                      aspectRatio: '16 / 9',
-                      width: '100%',
-                      maxWidth: isMaximized ? '580px' : '260px',
-                      height: 'auto'
-                    }
-                  : aspectRatio === '1:1'
+            <div className="lumina-shorts-stage-viewport">
+              <div
+                className="lumina-shorts-phone-frame"
+                style={
+                  aspectRatio === '16:9'
                     ? {
-                        aspectRatio: '1 / 1',
+                        aspectRatio: '16 / 9',
                         width: '100%',
-                        maxWidth: isMaximized ? '440px' : '220px',
+                        maxWidth: isMaximized ? '540px' : '244px',
                         height: 'auto'
                       }
-                    : isMaximized
-                      ? { width: 'auto', height: '100%', maxHeight: 'min(540px, calc(100vh - 170px))' }
-                      : undefined
-              }
-            >
-              <canvas
-                ref={canvasRef}
-                width={previewW}
-                height={previewH}
-                className="lumina-shorts-canvas is-pannable"
-                onPointerDown={handleCanvasPointerDown}
-                onPointerMove={handleCanvasPointerMove}
-                onPointerUp={handleCanvasPointerUp}
-                onPointerCancel={handleCanvasPointerUp}
-                onWheel={handleCanvasWheel}
-                onDoubleClick={handleCanvasDoubleClick}
-                title="Scroll to zoom · Drag to pan · Double-click to reset"
+                    : aspectRatio === '1:1'
+                      ? {
+                          aspectRatio: '1 / 1',
+                          width: '100%',
+                          maxWidth: isMaximized ? '400px' : '210px',
+                          height: 'auto'
+                        }
+                      : isMaximized
+                        ? { width: 'auto', height: '100%', maxHeight: 'min(490px, calc(100vh - 210px))' }
+                        : undefined
+                }
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={previewW}
+                  height={previewH}
+                  className="lumina-shorts-canvas is-pannable"
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerCancel={handleCanvasPointerUp}
+                  onWheel={handleCanvasWheel}
+                  onDoubleClick={handleCanvasDoubleClick}
+                  title="Scroll to zoom · Drag to pan · Double-click to reset"
+                />
+              </div>
+            </div>
+
+            {/* Clean Transport & Progress Bar directly under the video (matches Recording Review) */}
+            <div className="lumina-shorts-player-bar" aria-label="Playback controls">
+              <button
+                type="button"
+                className="lumina-recorder-icon-btn"
+                onClick={() => skipBy(-5)}
+                title="Back 5 seconds (Left Arrow)"
+                aria-label="Back 5 seconds"
+              >
+                <Rewind size={13} />
+              </button>
+              <button
+                type="button"
+                className="lumina-recorder-icon-btn"
+                onClick={handleTogglePlay}
+                aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
+              >
+                {isPlaying ? <Pause size={14} /> : <Play size={14} />}
+              </button>
+              <button
+                type="button"
+                className="lumina-recorder-icon-btn"
+                onClick={() => skipBy(5)}
+                title="Forward 5 seconds (Right Arrow)"
+                aria-label="Forward 5 seconds"
+              >
+                <FastForward size={13} />
+              </button>
+              <span className="lumina-review-time">{formatDuration(currentSec * 1000)}</span>
+              <input
+                type="range"
+                className="lumina-review-scrubber"
+                min={0}
+                max={Math.max(0.1, durationSec)}
+                step={0.05}
+                value={currentSec}
+                onChange={(e) => seekTo(parseFloat(e.target.value))}
+                aria-label="Seek preview"
               />
-              <div className="lumina-shorts-zoom-pill" aria-label="Zoom controls">
-                <button
-                  type="button"
-                  className="lumina-shorts-zoom-btn"
-                  onClick={() => adjustZoom(-0.15)}
-                  disabled={config.zoom <= 1}
-                  aria-label="Zoom out"
-                >
-                  <Minus size={11} />
-                </button>
-                <span className="lumina-shorts-zoom-val">{config.zoom.toFixed(1)}×</span>
-                <button
-                  type="button"
-                  className="lumina-shorts-zoom-btn"
-                  onClick={() => adjustZoom(0.15)}
-                  disabled={config.zoom >= 2.5}
-                  aria-label="Zoom in"
-                >
-                  <Plus size={11} />
-                </button>
-                {config.zoom > 1.01 && (
-                  <button
-                    type="button"
-                    className="lumina-shorts-zoom-btn"
-                    onClick={handleCanvasDoubleClick}
-                    aria-label="Reset zoom"
-                    title="Reset zoom"
-                  >
-                    <RotateCcw size={10} />
-                  </button>
-                )}
-              </div>
-              <div className="lumina-shorts-transport-pill" aria-label="Playback controls">
-                <button
-                  type="button"
-                  className="lumina-shorts-transport-btn"
-                  onClick={() => skipBy(-5)}
-                  title="Back 5 seconds (Left Arrow)"
-                  aria-label="Back 5 seconds"
-                >
-                  <Rewind size={12} />
-                </button>
-                <button
-                  type="button"
-                  className="lumina-shorts-transport-btn is-primary"
-                  onClick={handleTogglePlay}
-                  aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
-                >
-                  {isPlaying ? <Pause size={13} /> : <Play size={13} style={{ marginLeft: 1 }} />}
-                </button>
-                <button
-                  type="button"
-                  className="lumina-shorts-transport-btn"
-                  onClick={() => skipBy(5)}
-                  title="Forward 5 seconds (Right Arrow)"
-                  aria-label="Forward 5 seconds"
-                >
-                  <FastForward size={12} />
-                </button>
-              </div>
+              <span className="lumina-review-time">{formatDuration(durationSec * 1000)}</span>
             </div>
           </div>
 
-          {/* Right: Smart Minimal Controls */}
+          {/* Right: Two-Panel Lumina Inspector Cards */}
           <div className="lumina-shorts-controls">
-            <div className="lumina-shorts-section">
-              <div className="lumina-shorts-label-row">
-                <span className="lumina-shorts-label">Aspect Ratio</span>
-                {clickCount > 0 && (
-                  <span className="lumina-shorts-micro-hint">
-                    {clickCount} {clickCount === 1 ? 'click' : 'clicks'} tracked
-                  </span>
+            <div className="lumina-shorts-card">
+              <div className="lumina-shorts-section">
+                <div className="lumina-shorts-label-row">
+                  <span className="lumina-shorts-label">Aspect Ratio</span>
+                  {clickCount > 0 && (
+                    <span className="lumina-shorts-micro-hint">
+                      {clickCount} {clickCount === 1 ? 'click' : 'clicks'} tracked
+                    </span>
+                  )}
+                </div>
+                <div className="lumina-shorts-preset-row cols-3" role="group" aria-label="Aspect ratio">
+                  {ASPECT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={`lumina-shorts-preset-pill${aspectRatio === opt.id ? ' is-active' : ''}`}
+                      onClick={() => setConfig((prev) => ({ ...prev, aspectRatio: opt.id }))}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lumina-shorts-section">
+                <div className="lumina-shorts-label-row">
+                  <span className="lumina-shorts-label">Cinematic Stage</span>
+                </div>
+                <div className="lumina-shorts-preset-row cols-3" role="group" aria-label="Cinematic options">
+                  <button
+                    type="button"
+                    className={`lumina-shorts-preset-pill${cinematic.tilt3D ? ' is-active' : ''}`}
+                    onClick={() => patchCinematic({ tilt3D: !cinematic.tilt3D })}
+                  >
+                    3D Tilt
+                  </button>
+                  <button
+                    type="button"
+                    className={`lumina-shorts-preset-pill${cinematic.autoZoom ? ' is-active' : ''}`}
+                    onClick={() => patchCinematic({ autoZoom: !cinematic.autoZoom })}
+                  >
+                    Auto-Zoom
+                  </button>
+                  <button
+                    type="button"
+                    className={`lumina-shorts-preset-pill${cinematic.clickRipples ? ' is-active' : ''}`}
+                    onClick={() => patchCinematic({ clickRipples: !cinematic.clickRipples })}
+                    title="Show glowing click rings where you clicked during recording"
+                  >
+                    Click Ripples
+                  </button>
+                </div>
+                {cinematic.autoZoom && (
+                  <div className="lumina-shorts-label-row" style={{ marginTop: 6 }}>
+                    <span className="lumina-shorts-micro-hint">Zoom intensity</span>
+                    <input
+                      type="range"
+                      min={1.25}
+                      max={2.1}
+                      step={0.05}
+                      value={cinematic.autoZoomStrength}
+                      onChange={(e) => patchCinematic({ autoZoomStrength: parseFloat(e.target.value) })}
+                      aria-label="Auto-zoom intensity"
+                      style={{ width: 110 }}
+                    />
+                    <span className="lumina-shorts-micro-hint">{cinematic.autoZoomStrength.toFixed(2)}×</span>
+                  </div>
                 )}
               </div>
-              <div className="lumina-shorts-preset-row cols-3" role="group" aria-label="Aspect ratio">
-                {ASPECT_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    className={`lumina-shorts-preset-pill${aspectRatio === opt.id ? ' is-active' : ''}`}
-                    onClick={() => setConfig((prev) => ({ ...prev, aspectRatio: opt.id }))}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            <div className="lumina-shorts-section">
-              <div className="lumina-shorts-label-row">
-                <span className="lumina-shorts-label">Cinematic Stage</span>
+              {source.webcamTrack && (
+                <LuminaStudioWebcamControls
+                  config={config.webcam ?? DEFAULT_WEBCAM_CONFIG}
+                  wasBakedLive={!source.webcamTrack.cleanScreenCapture}
+                  onPatch={patchStudioWebcam}
+                />
+              )}
+
+              <div className="lumina-shorts-section">
+                <div className="lumina-shorts-label-row">
+                  <span className="lumina-shorts-label">Framing & Zoom</span>
+                  <div className="lumina-shorts-inline-zoom" aria-label="Zoom controls">
+                    <button
+                      type="button"
+                      className="lumina-shorts-zoom-btn"
+                      onClick={() => adjustZoom(-0.15)}
+                      disabled={config.zoom <= 1}
+                      aria-label="Zoom out"
+                    >
+                      <Minus size={11} />
+                    </button>
+                    <span className="lumina-shorts-zoom-val">{config.zoom.toFixed(1)}×</span>
+                    <button
+                      type="button"
+                      className="lumina-shorts-zoom-btn"
+                      onClick={() => adjustZoom(0.15)}
+                      disabled={config.zoom >= 2.5}
+                      aria-label="Zoom in"
+                    >
+                      <Plus size={11} />
+                    </button>
+                    {config.zoom > 1.01 && (
+                      <button
+                        type="button"
+                        className="lumina-shorts-zoom-btn"
+                        onClick={handleCanvasDoubleClick}
+                        aria-label="Reset zoom"
+                        title="Reset zoom"
+                      >
+                        <RotateCcw size={10} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="lumina-shorts-preset-row" role="group" aria-label="Framing preset">
+                  {SMART_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`lumina-shorts-preset-pill${currentPreset === preset.id ? ' is-active' : ''}`}
+                      aria-pressed={currentPreset === preset.id}
+                      onClick={() => setConfig((prev) => ({ ...prev, ...preset.patch }))}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="lumina-shorts-preset-row cols-3" role="group" aria-label="Cinematic options">
-                <button
-                  type="button"
-                  className={`lumina-shorts-preset-pill${cinematic.tilt3D ? ' is-active' : ''}`}
-                  onClick={() => patchCinematic({ tilt3D: !cinematic.tilt3D })}
-                >
-                  3D Tilt
-                </button>
-                <button
-                  type="button"
-                  className={`lumina-shorts-preset-pill${cinematic.autoZoom ? ' is-active' : ''}`}
-                  onClick={() => patchCinematic({ autoZoom: !cinematic.autoZoom })}
-                >
-                  Auto-Zoom
-                </button>
-                <button
-                  type="button"
-                  className={`lumina-shorts-preset-pill${cinematic.clickRipples ? ' is-active' : ''}`}
-                  onClick={() => patchCinematic({ clickRipples: !cinematic.clickRipples })}
-                  title="Show glowing click rings where you clicked during recording"
-                >
-                  Click Ripples
-                </button>
-              </div>
-              {cinematic.autoZoom && (
-                <div className="lumina-shorts-label-row" style={{ marginTop: 6 }}>
-                  <span className="lumina-shorts-micro-hint">Zoom intensity</span>
-                  <input
-                    type="range"
-                    min={1.25}
-                    max={2.1}
-                    step={0.05}
-                    value={cinematic.autoZoomStrength}
-                    onChange={(e) => patchCinematic({ autoZoomStrength: parseFloat(e.target.value) })}
-                    aria-label="Auto-zoom intensity"
-                    style={{ width: 110 }}
-                  />
-                  <span className="lumina-shorts-micro-hint">{cinematic.autoZoomStrength.toFixed(2)}×</span>
+
+              {config.mode === 'studio-frame' && (
+                <div className="lumina-shorts-section">
+                  <span className="lumina-shorts-label">Backdrop</span>
+                  <div className="lumina-shorts-swatches" role="radiogroup" aria-label="Short backdrop">
+                    {SHORTS_BACKDROPS.map((bg) => (
+                      <button
+                        key={bg.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={config.backdropId === bg.id}
+                        aria-label={bg.label}
+                        title={bg.label}
+                        className={`lumina-shorts-swatch${config.backdropId === bg.id ? ' is-active' : ''}`}
+                        style={{
+                          background: `linear-gradient(135deg, ${bg.stops[0]}, ${bg.stops[1]}, ${bg.stops[2]})`
+                        }}
+                        onClick={() => setConfig((prev) => ({ ...prev, backdropId: bg.id }))}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
 
-            {source.webcamTrack && (
-              <StudioWebcamControls
-                config={config.webcam ?? DEFAULT_WEBCAM_CONFIG}
-                wasBakedLive={!source.webcamTrack.cleanScreenCapture}
-                onPatch={patchStudioWebcam}
-              />
-            )}
-
-            <div className="lumina-shorts-section">
-              <div className="lumina-shorts-label-row">
-                <span className="lumina-shorts-label">Framing</span>
-                <span className="lumina-shorts-micro-hint">
-                  Scroll to zoom · Drag to pan
-                </span>
-              </div>
-              <div className="lumina-shorts-preset-row" role="group" aria-label="Framing preset">
-                {SMART_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className={`lumina-shorts-preset-pill${currentPreset === preset.id ? ' is-active' : ''}`}
-                    aria-pressed={currentPreset === preset.id}
-                    onClick={() => setConfig((prev) => ({ ...prev, ...preset.patch }))}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {config.mode === 'studio-frame' && (
-              <div className="lumina-shorts-section">
-                <span className="lumina-shorts-label">Backdrop</span>
-                <div className="lumina-shorts-swatches" role="radiogroup" aria-label="Short backdrop">
-                  {SHORTS_BACKDROPS.map((bg) => (
-                    <button
-                      key={bg.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={config.backdropId === bg.id}
-                      aria-label={bg.label}
-                      title={bg.label}
-                      className={`lumina-shorts-swatch${config.backdropId === bg.id ? ' is-active' : ''}`}
-                      style={{
-                        background: `linear-gradient(135deg, ${bg.stops[0]}, ${bg.stops[1]}, ${bg.stops[2]})`
-                      }}
-                      onClick={() => setConfig((prev) => ({ ...prev, backdropId: bg.id }))}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+            <div className="lumina-shorts-card">
 
             {/* Feather-light optional title (hidden until clicked so zero visual weight) */}
             <div className="lumina-shorts-title-slot">
@@ -1084,6 +1101,7 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
                 </button>
               )}
             </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1091,4 +1109,4 @@ export const ShortsStudioModal: React.FC<ShortsStudioModalProps> = ({
   )
 }
 
-export default ShortsStudioModal
+export default LuminaShortsStudioModal

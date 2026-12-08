@@ -1,5 +1,5 @@
 /* ============================================================================
- * Lumina Donate Module (`features/donate/donate.css`)
+ * Lumina Support Module (`features/support/css/support.css`)
  * Native Islands UI (`--bg-shell` outer frame + `--bg-surface` floating islands)
  * Borderless · 100% Theme-Engine Driven across all 50 themes
  * ============================================================================ */
@@ -256,7 +256,7 @@
 /* Preset Amount Chips */
 .donate-presets {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
 }
 

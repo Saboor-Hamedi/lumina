@@ -2,10 +2,12 @@
 
 .lumina-webcam-bubble {
   position: fixed;
-  z-index: 9700;
+  z-index: 9500;
   overflow: visible;
   cursor: grab;
   user-select: none;
+  touch-action: none;
+  will-change: transform;
   transition:
     left 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
@@ -35,7 +37,7 @@
 .lumina-webcam-bubble.shape-fullscreen {
   border-radius: 14px;
   cursor: default;
-  z-index: 9700;
+  z-index: 9500;
 }
 
 .lumina-webcam-bubble.has-shadow {

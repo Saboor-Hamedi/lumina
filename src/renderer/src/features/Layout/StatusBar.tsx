@@ -37,7 +37,7 @@ import ToolTip from '../../components/atoms/ToolTip'
 import CapsLock from '../../components/capsLock'
 import StatusbarMenu from './StatusbarMenu'
 import StatusBarErrorIndicator from './StatusBarErrorIndicator'
-import { DonateButton } from '../donate'
+import { LuminaSupportButton } from '../support'
 
 export interface StatusBarProps {
   /** Toggle right inspector sidebar */
@@ -269,7 +269,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </ToolTip>
         )
       case 'donate':
-        return <DonateButton />
+        return <LuminaSupportButton />
       case 'errors':
         return <StatusBarErrorIndicator />
       default:

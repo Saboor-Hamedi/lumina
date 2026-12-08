@@ -33,7 +33,7 @@ import {
   type AudioEnhancementSettings
 } from './utils/shortsStudio'
 
-export interface RecordingReviewModalProps {
+export interface LuminaRecordingReviewModalProps {
   clip: RecordedClip
   clipSaved: boolean
   audioEnhancement?: AudioEnhancementSettings
@@ -53,7 +53,7 @@ function isTauriRuntime(): boolean {
   )
 }
 
-export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
+export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProps> = ({
   clip,
   clipSaved,
   audioEnhancement,
@@ -629,4 +629,4 @@ export const RecordingReviewModal: React.FC<RecordingReviewModalProps> = ({
   )
 }
 
-export default RecordingReviewModal
+export default LuminaRecordingReviewModal

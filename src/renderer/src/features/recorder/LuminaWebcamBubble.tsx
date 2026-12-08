@@ -20,11 +20,13 @@ import {
 } from './utils/webcamOverlay'
 import './css/webcam.css'
 
-export interface WebcamBubbleProps {
+export interface LuminaWebcamBubbleProps {
   config: WebcamOverlayConfig
   isRecording: boolean
   /** Hide live bubble when Review or Studio modal is open so it never sits behind modals */
   suppressed?: boolean
+  /** Bottom viewport clearance (px) reserved for LuminaRecordingDock when webcam is expanded */
+  dockClearanceBottom?: number
   onPatch: (patch: Partial<WebcamOverlayConfig>) => void
   onStreamChange: (stream: MediaStream | null) => void
   onError?: (message: string) => void
@@ -36,14 +38,16 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v))
 }
 
-export const WebcamBubble: React.FC<WebcamBubbleProps> = ({
+export const LuminaWebcamBubble: React.FC<LuminaWebcamBubbleProps> = ({
   config,
   isRecording,
   suppressed = false,
+  dockClearanceBottom = 28,
   onPatch,
   onStreamChange,
   onError
 }) => {
+  const bubbleRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const lastNonFullscreenShapeRef = useRef<Exclude<WebcamShape, 'fullscreen'>>('circle')
@@ -133,10 +137,12 @@ export const WebcamBubble: React.FC<WebcamBubbleProps> = ({
   const minSide = Math.min(viewport.w, viewport.h)
   const basePx = Math.round(clamp(config.size, 0.12, 0.45) * minSide)
 
-  // Expanded webcam matches titlebar-safe recording modal bounds (never under TitleBar)
+  // Expanded webcam stays titlebar-safe at top AND reserves clearance above LuminaRecordingDock at bottom
   const titlebarSafeTop = 48
+  const safeBottom = Math.max(28, dockClearanceBottom)
+  const availableExpandedH = Math.max(200, viewport.h - titlebarSafeTop - safeBottom)
   const expandedMaxW = Math.max(320, Math.min(920, viewport.w - 48))
-  const expandedMaxH = Math.max(220, Math.min(620, viewport.h - titlebarSafeTop - 28))
+  const expandedMaxH = Math.min(620, availableExpandedH)
   const expandedW = Math.round(Math.min(expandedMaxW, expandedMaxH * (16 / 9)))
   const expandedH = Math.round(expandedW * (9 / 16))
 
@@ -156,7 +162,7 @@ export const WebcamBubble: React.FC<WebcamBubbleProps> = ({
     ? Math.round((viewport.w - boxW) / 2)
     : Math.round(clamp(config.posX * viewport.w - boxW / 2, margin, Math.max(margin, viewport.w - boxW - margin)))
   const topPx = isFullscreen
-    ? Math.round(titlebarSafeTop + Math.max(0, (viewport.h - titlebarSafeTop - 24 - boxH) / 2))
+    ? Math.round(titlebarSafeTop + Math.max(0, (availableExpandedH - boxH) / 2))
     : Math.round(clamp(config.posY * viewport.h - boxH / 2, titlebarSafeTop, Math.max(titlebarSafeTop, viewport.h - boxH - margin)))
 
   const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -164,34 +170,67 @@ export const WebcamBubble: React.FC<WebcamBubbleProps> = ({
     if ((e.target as HTMLElement).closest('button, .lumina-webcam-toolbar, .lumina-webcam-resize-handle')) {
       return
     }
+    const el = bubbleRef.current
+    if (!el) return
     e.preventDefault()
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // Ignore synthetic events in tests
+    }
+
     const startX = e.clientX
     const startY = e.clientY
-    const origPosX = config.posX
-    const origPosY = config.posY
+    const minDx = margin - leftPx
+    const maxDx = Math.max(margin, viewport.w - boxW - margin) - leftPx
+    const minDy = titlebarSafeTop - topPx
+    const maxDy = Math.max(titlebarSafeTop, viewport.h - boxH - margin) - topPx
+    let lastDx = 0
+    let lastDy = 0
     setIsDragging(true)
 
-    let rafId = 0
-    let pending: { posX: number; posY: number } | null = null
-
     const onMove = (ev: PointerEvent) => {
-      const nextX = clamp(origPosX + (ev.clientX - startX) / Math.max(1, viewport.w), 0.06, 0.94)
-      const nextY = clamp(origPosY + (ev.clientY - startY) / Math.max(1, viewport.h), 0.08, 0.92)
-      pending = { posX: nextX, posY: nextY }
-      if (!rafId) {
-        rafId = requestAnimationFrame(() => {
-          rafId = 0
-          if (pending) onPatch(pending)
-        })
-      }
+      lastDx = clamp(ev.clientX - startX, minDx, maxDx)
+      lastDy = clamp(ev.clientY - startY, minDy, maxDy)
+      // Direct GPU transform — zero React re-renders during drag for instant 120fps feel
+      el.style.transform = `translate3d(${lastDx}px, ${lastDy}px, 0)`
     }
 
     const onUp = () => {
-      if (rafId) cancelAnimationFrame(rafId)
-      setIsDragging(false)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
+      try {
+        el.releasePointerCapture(e.pointerId)
+      } catch {
+        // Ignore if capture was already released
+      }
+
+      if (Math.abs(lastDx) > 0.5 || Math.abs(lastDy) > 0.5) {
+        const finalLeft = Math.round(leftPx + lastDx)
+        const finalTop = Math.round(topPx + lastDy)
+        // Lock final pixel coordinates BEFORE clearing transform while transition: none is active
+        el.style.left = `${finalLeft}px`
+        el.style.top = `${finalTop}px`
+        el.style.transform = ''
+
+        const finalCenterX = finalLeft + boxW / 2
+        const finalCenterY = finalTop + boxH / 2
+        onPatch({
+          posX: Number(clamp(finalCenterX / Math.max(1, viewport.w), 0, 1).toFixed(4)),
+          posY: Number(clamp(finalCenterY / Math.max(1, viewport.h), 0, 1).toFixed(4))
+        })
+
+        // Keep .is-dragging (transition: none) until React commits the new left/top
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            setIsDragging(false)
+          })
+        })
+      } else {
+        el.style.transform = ''
+        setIsDragging(false)
+      }
     }
 
     window.addEventListener('pointermove', onMove, { passive: true })
@@ -282,6 +321,7 @@ export const WebcamBubble: React.FC<WebcamBubbleProps> = ({
 
   return (
     <div
+      ref={bubbleRef}
       className={[
         'lumina-webcam-bubble',
         `shape-${config.shape}`,

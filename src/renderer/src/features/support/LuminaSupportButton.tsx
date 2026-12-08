@@ -1,18 +1,19 @@
 import React, { useState, useCallback } from 'react'
 import { Heart } from 'lucide-react'
 import ToolTip from '../../components/atoms/ToolTip'
-import DonateModal from './DonateModal'
-import './donate.css'
+import LuminaSupportModal from './LuminaSupportModal'
+import './css/support.css'
 
-export interface DonateButtonProps {
+export interface LuminaSupportButtonProps {
   className?: string
 }
+export type DonateButtonProps = LuminaSupportButtonProps
 
 /**
- * Self-contained Status Bar Donate Button & Borderless Modal trigger.
- * Keeps the entire donation flow isolated inside `features/donate/`.
+ * Self-contained Status Bar Support Button & Borderless Modal trigger.
+ * Keeps the entire support/donation flow isolated inside `features/support/`.
  */
-export const DonateButton: React.FC<DonateButtonProps> = ({ className = '' }) => {
+export const LuminaSupportButton: React.FC<LuminaSupportButtonProps> = ({ className = '' }) => {
   const [isOpen, setIsOpen] = useState(false)
 
   const handleOpen = useCallback((e: React.MouseEvent) => {
@@ -40,9 +41,10 @@ export const DonateButton: React.FC<DonateButtonProps> = ({ className = '' }) =>
         </button>
       </ToolTip>
 
-      <DonateModal isOpen={isOpen} onClose={handleClose} />
+      <LuminaSupportModal isOpen={isOpen} onClose={handleClose} />
     </>
   )
 }
 
-export default React.memo(DonateButton)
+export const DonateButton = LuminaSupportButton
+export default React.memo(LuminaSupportButton)

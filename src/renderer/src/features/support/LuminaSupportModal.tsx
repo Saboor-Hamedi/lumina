@@ -14,14 +14,15 @@ import {
   buildBuyMeACoffeeUrl,
   buildSaweriaUrl,
   openDonateUrl
-} from './donateConfig'
-import { generateQrMatrix } from './qrCode'
-import './donate.css'
+} from './utils/donateConfig'
+import { generateQrMatrix } from './utils/qrCode'
+import './css/support.css'
 
-export interface DonateModalProps {
+export interface LuminaSupportModalProps {
   isOpen: boolean
   onClose: () => void
 }
+export type DonateModalProps = LuminaSupportModalProps
 
 type DonateProvider = 'paypal' | 'bmc' | 'saweria'
 
@@ -55,7 +56,7 @@ const QR_CAPTIONS: Record<DonateProvider, string> = {
     'Scan with your phone Camera (not bank scanner) to open Saweria & pay via QRIS (BCA, Mandiri, GoPay, OVO, DANA).'
 }
 
-export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => {
+export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, onClose }) => {
   const [amount, setAmount] = useState<number>(DONATE_DEFAULT_AMOUNT)
   const [inputValue, setInputValue] = useState<string>(String(DONATE_DEFAULT_AMOUNT))
   const [validationHint, setValidationHint] = useState<string | null>(null)
@@ -460,4 +461,5 @@ export const DonateModal: React.FC<DonateModalProps> = ({ isOpen, onClose }) => 
   )
 }
 
-export default React.memo(DonateModal)
+export const DonateModal = LuminaSupportModal
+export default React.memo(LuminaSupportModal)

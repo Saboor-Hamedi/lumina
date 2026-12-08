@@ -9,7 +9,7 @@ import { useZenWindowDrag } from './core/hooks/useZenWindowDrag'
 import { markWindowResizing } from './core/tauriBridge'
 import { LuminaLiveVoiceBar } from './features/voice'
 import { AppBackdrop } from './features/backdrop'
-import { LuminaRecorder } from './features/recorder'
+import { LuminaRecordingDock } from './features/recorder'
 import './assets/globalErrorHandler.css'
 
 interface AppErrorData {
@@ -113,7 +113,7 @@ function App() {
             <MainLayout />
           </GlobalErrorHandler>
           <LuminaLiveVoiceBar />
-          <LuminaRecorder />
+          <LuminaRecordingDock />
         </div>
       </AppBackdrop>
     </GlobalErrorHandler>

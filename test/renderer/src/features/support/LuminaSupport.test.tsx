@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import {
-  DonateButton,
-  DonateModal,
+  LuminaSupportButton as DonateButton,
+  LuminaSupportModal as DonateModal,
   DONATE_MIN_AMOUNT,
   DONATE_MAX_AMOUNT,
   buildPayPalUrl,
@@ -11,7 +11,7 @@ import {
   buildSaweriaUrl,
   clampDonateAmount,
   generateQrMatrix
-} from '../../../../../src/renderer/src/features/donate'
+} from '../../../../../src/renderer/src/features/support'
 
 describe('Donate feature', () => {
   const openExternalMock = vi.fn().mockResolvedValue(undefined)
@@ -29,8 +29,9 @@ describe('Donate feature', () => {
   })
 
   describe('donateConfig helpers', () => {
-    it('clamps amounts between $5 and $100', () => {
+    it('clamps amounts between $2 and $100', () => {
       expect(clampDonateAmount(1)).toBe(DONATE_MIN_AMOUNT)
+      expect(clampDonateAmount(2)).toBe(2)
       expect(clampDonateAmount(5)).toBe(5)
       expect(clampDonateAmount(37.4)).toBe(37)
       expect(clampDonateAmount(100)).toBe(100)
@@ -40,7 +41,8 @@ describe('Donate feature', () => {
 
     it('builds valid PayPal, Buy Me a Coffee, and Saweria URLs', () => {
       expect(buildPayPalUrl(15)).toBe('https://paypal.me/saboor10/15USD')
-      expect(buildPayPalUrl(2)).toBe('https://paypal.me/saboor10/5USD')
+      expect(buildPayPalUrl(2)).toBe('https://paypal.me/saboor10/2USD')
+      expect(buildPayPalUrl(1)).toBe('https://paypal.me/saboor10/2USD')
       expect(buildPayPalUrl(500)).toBe('https://paypal.me/saboor10/100USD')
       expect(buildBuyMeACoffeeUrl()).toBe('https://buymeacoffee.com/saboorhamedi')
       expect(buildSaweriaUrl()).toBe('https://saweria.co/saboorhamedi')
@@ -59,8 +61,12 @@ describe('Donate feature', () => {
       expect(screen.getByTestId('donate-bmc-btn')).toBeInTheDocument()
     })
 
-    it('lets users pick presets or enter custom amounts between $5 and $100', () => {
+    it('lets users pick presets or enter custom amounts between $2 and $100', () => {
       render(<DonateModal isOpen={true} onClose={vi.fn()} />)
+
+      // Click $2 minimum preset
+      fireEvent.click(screen.getByTestId('donate-preset-2'))
+      expect(screen.getByTestId('donate-paypal-btn')).toHaveTextContent('Donate $2 via PayPal')
 
       // Click $25 preset
       fireEvent.click(screen.getByTestId('donate-preset-25'))
@@ -71,11 +77,11 @@ describe('Donate feature', () => {
       fireEvent.change(input, { target: { value: '42' } })
       expect(screen.getByTestId('donate-paypal-btn')).toHaveTextContent('Donate $42 via PayPal')
 
-      // Below minimum shows hint and clamps to $5 on blur
-      fireEvent.change(input, { target: { value: '2' } })
-      expect(screen.getByTestId('donate-validation-hint')).toHaveTextContent('Minimum donation is $5')
+      // Below minimum shows hint and clamps to $2 on blur
+      fireEvent.change(input, { target: { value: '1' } })
+      expect(screen.getByTestId('donate-validation-hint')).toHaveTextContent('Minimum donation is $2')
       fireEvent.blur(input)
-      expect(input.value).toBe('5')
+      expect(input.value).toBe('2')
 
       // Above maximum shows hint and clamps to $100 on blur
       fireEvent.change(input, { target: { value: '150' } })

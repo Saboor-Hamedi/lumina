@@ -310,7 +310,7 @@ describe('LuminaRecorder feature', () => {
     const centerBtn = screen.getByRole('button', { name: 'Center' })
     fireEvent.click(centerBtn)
     expect(centerBtn).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText(/drag to pan/i)).toBeInTheDocument()
+    expect(screen.getByLabelText('Seek preview')).toBeInTheDocument()
 
     // Toggle Safe Zones icon button on & off
     const safeZoneBtn = screen.getByRole('button', { name: /toggle tiktok and shorts safe zones/i })

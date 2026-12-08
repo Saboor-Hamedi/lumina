@@ -9,7 +9,7 @@ import {
   type WebcamShape
 } from './utils/webcamOverlay'
 
-export interface StudioWebcamControlsProps {
+export interface LuminaStudioWebcamControlsProps {
   config: WebcamOverlayConfig
   wasBakedLive: boolean
   onPatch: (patch: Partial<WebcamOverlayConfig>) => void
@@ -36,7 +36,7 @@ const BORDER_OPTIONS: readonly { id: WebcamBorderStyle; label: string }[] = [
   { id: 'none', label: 'None' }
 ]
 
-export const StudioWebcamControls: React.FC<StudioWebcamControlsProps> = ({
+export const LuminaStudioWebcamControls: React.FC<LuminaStudioWebcamControlsProps> = ({
   config,
   wasBakedLive,
   onPatch
