@@ -32,7 +32,9 @@
   "include": [
     "src/shared/**/*",
     "src/renderer/src/**/*",
-    "test/**/*"
+    "test/**/*",
+    "e2e/**/*",
+    "playwright.config.ts"
   ],
   "exclude": [
     "node_modules",

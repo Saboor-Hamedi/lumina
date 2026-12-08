@@ -1,11 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import React from 'react'
+import PropTypes from 'prop-types'
 import { render } from '@testing-library/react'
 import { useComposerTextarea } from '../../../../../../src/renderer/src/features/AI/hooks/useComposerTextarea'
 
 function TestComponent({ input, isSidebar, isLoading }) {
   const textareaRef = useComposerTextarea({ input, isSidebar, isLoading })
   return <textarea ref={textareaRef} value={input} readOnly data-testid="composer-textarea" />
+}
+
+TestComponent.propTypes = {
+  input: PropTypes.string.isRequired,
+  isSidebar: PropTypes.bool.isRequired,
+  isLoading: PropTypes.bool.isRequired
 }
 
 describe('useComposerTextarea hook', () => {

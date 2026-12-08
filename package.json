@@ -31,7 +31,10 @@
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest --watch",
-    "test:all": "npm run typecheck && npm run test:rust && npm run test:run",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:install": "playwright install chromium",
+    "test:all": "npm run typecheck && npm run test:rust && npm run test:run && npm run test:e2e",
     "publish": "node scripts/publish.mjs",
     "publish:win": "tauri build",
     "publish:mac": "tauri build --target universal-apple-darwin",
@@ -88,6 +91,7 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tauri-apps/cli": "^2.12.6",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",

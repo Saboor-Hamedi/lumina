@@ -19,3 +19,8 @@ plan.md
 # Rust build artifacts
 target/
 crates/**/target/
+
+# Playwright (e2e) artifacts
+test-results/
+playwright-report/
+playwright/.cache/
