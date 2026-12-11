@@ -68,13 +68,23 @@ export function getOrderedOpenSurfaces(): FocusableSurface[] {
 
 function resolveCurrentSurface(): FocusableSurface {
   if (typeof document === 'undefined') return 'editor'
+  const stageAttr = document
+    .querySelector('.lumina-backdrop-stage')
+    ?.getAttribute('data-active-surface')
+
+  // When a native child WebView (embedded browser) owns OS focus, `document.hasFocus()`
+  // is false while `document.activeElement` in the main window may still point to a
+  // previously focused Editor/Lumina element. Trust `data-active-surface` in that case.
+  if (typeof document.hasFocus === 'function' && !document.hasFocus()) {
+    if (stageAttr === 'browser' || stageAttr === 'lumina' || stageAttr === 'editor') {
+      return stageAttr
+    }
+  }
+
   const activeEl = document.activeElement as HTMLElement | null
   if (activeEl?.closest?.('.lumina-browser-dock')) return 'browser'
   if (activeEl?.closest?.('.lumina-isolated-dock')) return 'lumina'
 
-  const stageAttr = document
-    .querySelector('.lumina-backdrop-stage')
-    ?.getAttribute('data-active-surface')
   if (stageAttr === 'browser' || stageAttr === 'lumina' || stageAttr === 'editor') {
     return stageAttr
   }
@@ -141,6 +151,10 @@ export function focusSurface(
     const activeTab = browserState.tabs.find((t) => t.id === browserState.activeTabId)
     const api = (window as any).api
     if (activeTab?.url && api && typeof api.browserFocusActive === 'function') {
+      const activeEl = document.activeElement as HTMLElement | null
+      if (activeEl && !activeEl.closest?.('.lumina-browser-dock')) {
+        activeEl.blur()
+      }
       void api.browserFocusActive().catch(() => {})
       return
     }
@@ -201,11 +215,14 @@ export function focusSurface(
   }
 }
 
-export function switchSurfaceFocus(direction: 'left' | 'right'): boolean {
+export function switchSurfaceFocus(
+  direction: 'left' | 'right',
+  explicitCurrent?: FocusableSurface
+): boolean {
   const ordered = getOrderedOpenSurfaces()
   if (ordered.length <= 1) return false
 
-  const current = resolveCurrentSurface()
+  const current = explicitCurrent ?? resolveCurrentSurface()
   saveCursorForSurface(current)
 
   const idx = ordered.indexOf(current)

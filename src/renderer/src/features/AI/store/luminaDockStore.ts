@@ -43,6 +43,8 @@ interface LuminaDockState {
   width: number
   /** True while holding Alt+Shift+Arrow so CSS width transition yields to 60fps RAF glide */
   isKeyboardResizing: boolean
+  /** True while mouse-resizing or dragging the Lumina dock so sibling native WebViews stay hidden */
+  isMouseInteracting: boolean
   open: () => void
   close: () => void
   toggle: () => void
@@ -50,6 +52,7 @@ interface LuminaDockState {
   toggleSide: () => void
   setWidth: (width: number, immediatePersist?: boolean) => void
   setKeyboardResizing: (active: boolean) => void
+  setMouseInteracting: (active: boolean) => void
   settleKeyboardResize: () => void
   syncWidthFromSettings: (width: number) => void
   nudgeWidth: (direction: 'left' | 'right', stepPx?: number) => boolean
@@ -59,6 +62,7 @@ export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
   isOpen: true,
   width: readInitialWidth(),
   isKeyboardResizing: false,
+  isMouseInteracting: false,
 
   open: () => set({ isOpen: true }),
   close: () => set({ isOpen: false }),
@@ -66,6 +70,11 @@ export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
   setKeyboardResizing: (active) => {
     if (get().isKeyboardResizing !== active) {
       set({ isKeyboardResizing: active })
+    }
+  },
+  setMouseInteracting: (active) => {
+    if (get().isMouseInteracting !== active) {
+      set({ isMouseInteracting: active })
     }
   },
 

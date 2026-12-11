@@ -86,6 +86,7 @@ interface BrowserStoreState {
   setDockSide: (side: BrowserDockSide) => void
   setDockWidth: (width: number) => void
   setKeyboardResizing: (active: boolean) => void
+  settleKeyboardResize: () => void
   nudgeDockWidth: (direction: 'left' | 'right', stepPx?: number) => boolean
   hydrateFromSettings: () => void
   openTab: (url: string, title?: string) => string
@@ -128,7 +129,7 @@ let historyPersistTimer: ReturnType<typeof setTimeout> | null = null
 function persistBrowserConfig(
   state: Pick<
     BrowserStoreState,
-    'searchEngine' | 'zoomMode' | 'zoomFactor' | 'dockSide' | 'dockWidth' | 'history' | 'savedAccounts'
+    'isDockOpen' | 'searchEngine' | 'zoomMode' | 'zoomFactor' | 'dockSide' | 'dockWidth' | 'history' | 'savedAccounts'
   >,
   immediate = false
 ): void {
@@ -140,6 +141,7 @@ function persistBrowserConfig(
           searchEngine: state.searchEngine,
           zoomMode: state.zoomMode,
           zoomFactor: state.zoomFactor,
+          dockOpen: state.isDockOpen,
           dockSide: state.dockSide,
           dockWidth: state.dockWidth,
           // Keep SQLite (`lumina-browser-history.db`) as the single source of truth for history
@@ -182,7 +184,7 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
   savedAccounts: [],
   hydrated: false,
 
-  openDock: () =>
+  openDock: () => {
     set((state) => {
       const cfg = useSettingsStore.getState().settings?.browser
       const savedSide: BrowserDockSide =
@@ -199,16 +201,30 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
         dockSide: savedSide,
         dockWidth: resolveBalancedBrowserDockWidth(savedWidth)
       }
-    }),
+    })
+    persistBrowserConfig(get(), true)
+  },
 
   closeDock: () => {
+    if (keyboardResizeSettleTimer) {
+      clearTimeout(keyboardResizeSettleTimer)
+      keyboardResizeSettleTimer = null
+    }
+    set({ isDockOpen: false, isKeyboardResizing: false })
+    persistBrowserConfig(get(), true)
     // Hide (and put WebView2 into low-memory mode) instead of destroying the process,
     // so reopening Lumina Browser is instant with zero cold-start freeze.
     const api = typeof window !== 'undefined' ? (window as any).api : null
     if (api?.browserHideAll) {
       Promise.resolve(api.browserHideAll()).catch(() => {})
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          if (!get().isDockOpen) {
+            Promise.resolve(api.browserHideAll()).catch(() => {})
+          }
+        })
+      }
     }
-    set({ isDockOpen: false, isKeyboardResizing: false })
   },
 
   toggleDock: () => {
@@ -238,6 +254,25 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
     }
   },
 
+  settleKeyboardResize: () => {
+    if (keyboardResizeSettleTimer) {
+      clearTimeout(keyboardResizeSettleTimer)
+      keyboardResizeSettleTimer = null
+    }
+    const { isDockOpen, dockWidth, isKeyboardResizing } = get()
+    if (isKeyboardResizing) {
+      set({ isKeyboardResizing: false })
+    }
+    if (isDockOpen && dockWidth <= BROWSER_DOCK_CLOSE_THRESHOLD) {
+      get().closeDock()
+      set({ dockWidth: BROWSER_DOCK_MIN_WIDTH })
+      return
+    }
+    if (isDockOpen && dockWidth >= BROWSER_DOCK_MIN_WIDTH) {
+      persistBrowserConfig(get(), true)
+    }
+  },
+
   nudgeDockWidth: (direction, stepPx = BROWSER_DOCK_RESIZE_STEP) => {
     if (!get().isDockOpen) return false
     const luminaSide =
@@ -247,25 +282,14 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
     const isExpanding = (growsRight && direction === 'right') || (!growsRight && direction === 'left')
 
     const maxW = resolveMaxBrowserDockWidth()
-    const current = Math.round(Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(maxW, get().dockWidth)))
+    const current = Math.round(Math.max(BROWSER_DOCK_CLOSE_THRESHOLD, Math.min(maxW, get().dockWidth)))
 
     const notifyBoundsAndSettle = () => {
-      if (typeof window !== 'undefined') {
-        requestAnimationFrame(() => {
-          window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
-        })
-      }
       if (keyboardResizeSettleTimer) clearTimeout(keyboardResizeSettleTimer)
       keyboardResizeSettleTimer = setTimeout(() => {
         keyboardResizeSettleTimer = null
-        if (get().isKeyboardResizing) {
-          set({ isKeyboardResizing: false })
-        }
-        persistBrowserConfig(get(), true)
-        if (typeof window !== 'undefined') {
-          window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
-        }
-      }, 180)
+        get().settleKeyboardResize()
+      }, 220)
     }
 
     if (isExpanding) {
@@ -277,7 +301,23 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
       return true
     }
 
-    const nextRaw = Math.max(BROWSER_DOCK_MIN_WIDTH, Math.round(current - stepPx))
+    // Glide smoothly all the way down to close threshold (~120px) and close cleanly,
+    // matching Lumina AI's Shift+Alt+Arrow collapse behavior.
+    const nextRaw = Math.round(current - stepPx)
+    if (nextRaw <= BROWSER_DOCK_CLOSE_THRESHOLD) {
+      if (keyboardResizeSettleTimer) {
+        clearTimeout(keyboardResizeSettleTimer)
+        keyboardResizeSettleTimer = null
+      }
+      get().closeDock()
+      set({ dockWidth: BROWSER_DOCK_MIN_WIDTH, isKeyboardResizing: false })
+      const api = typeof window !== 'undefined' ? (window as any).api : null
+      if (api?.browserFocusMain) {
+        Promise.resolve(api.browserFocusMain()).catch(() => {})
+      }
+      return true
+    }
+
     if (nextRaw !== current) {
       set({ dockWidth: nextRaw, isKeyboardResizing: true })
       notifyBoundsAndSettle()
@@ -291,17 +331,22 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
       set({ hydrated: true })
       return
     }
+    const alreadyHydrated = get().hydrated
+    const nextOpen =
+      !alreadyHydrated && typeof cfg.dockOpen === 'boolean' ? cfg.dockOpen : get().isDockOpen
     const nextSide: BrowserDockSide =
-      cfg.dockSide === 'left' || cfg.dockSide === 'between' || cfg.dockSide === 'right'
+      !alreadyHydrated &&
+      (cfg.dockSide === 'left' || cfg.dockSide === 'between' || cfg.dockSide === 'right')
         ? cfg.dockSide
         : get().dockSide
     const nextWidth =
-      typeof cfg.dockWidth === 'number' && Number.isFinite(cfg.dockWidth)
+      !alreadyHydrated && typeof cfg.dockWidth === 'number' && Number.isFinite(cfg.dockWidth)
         ? Math.round(
             Math.max(BROWSER_DOCK_MIN_WIDTH, Math.min(resolveMaxBrowserDockWidth(), cfg.dockWidth))
           )
         : get().dockWidth
     set({
+      isDockOpen: nextOpen,
       searchEngine: cfg.searchEngine || get().searchEngine,
       zoomMode: cfg.zoomMode === 'manual' ? 'manual' : 'auto',
       zoomFactor:

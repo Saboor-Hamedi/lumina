@@ -114,7 +114,7 @@ export const LuminaBrowserDock: React.FC = () => {
       window.clearTimeout(settleTimer)
       window.removeEventListener('resize', rebalance)
     }
-  }, [isOpen, luminaOpen, luminaWidth, luminaSide, setDockWidth])
+  }, [isOpen, side, luminaOpen, luminaWidth, luminaSide, setDockWidth])
 
   // Live width during mouse resize
   const [liveWidth, setLiveWidth] = useState<number | null>(null)
@@ -356,9 +356,9 @@ export const LuminaBrowserDock: React.FC = () => {
                 </div>
               }
             >
-              {/* Keep native WebView live and rendering at 60fps during both drag and resize */}
+              {/* Keep native child WebView live during resize; hide only while floating-dragging between slots */}
               <LuminaBrowserTab
-                isSelected={true}
+                isSelected={!isActivelyFloating}
                 onHeaderPointerDown={handleDragPointerDown}
                 onCloseDock={closeDock}
               />

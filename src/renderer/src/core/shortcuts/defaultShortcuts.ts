@@ -13,6 +13,7 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'globalSearch', label: 'Global Search', defaultKey: 'Ctrl + Shift + F', category: 'General' },
   { id: 'toggleTheme', label: 'Toggle Theme', defaultKey: 'Ctrl + T', category: 'General' },
   { id: 'aiChat', label: 'AI Chat', defaultKey: 'Ctrl + Shift + \\', category: 'General' },
+  { id: 'toggleBrowser', label: 'Toggle Lumina Browser', defaultKey: 'Shift + Alt + \\', category: 'General' },
   { id: 'canvasDrawer', label: 'Spatial Canvas', defaultKey: 'Ctrl + Shift + ;', category: 'General' },
   { id: 'voiceDictation', label: 'Voice Dictation', defaultKey: 'Shift + Alt + V', category: 'General' },
   { id: 'liveVoice', label: 'In-Editor Live Voice', defaultKey: 'Ctrl + Shift + L', category: 'General' },
@@ -212,6 +213,7 @@ export function matchesShortcutEvent(e: KeyboardEvent, shortcutStr: string): boo
   else if (code === 'Equal') actualKey = '='
   else if (code === 'BracketLeft') actualKey = '['
   else if (code === 'BracketRight') actualKey = ']'
+  else if (code === 'Backslash') actualKey = '\\'
   else if (code === 'Quote') actualKey = "'"
   else actualKey = canonicalMainKey(e.key || '')
 

@@ -486,13 +486,14 @@
   }
 
   .lumina-browser-bookmarks {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
     gap: 6px;
   }
 
   .lumina-browser-bookmark-card {
-    padding: 6px 8px;
-    font-size: 11px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    gap: 6px;
   }
 
   .lumina-browser-tab {
@@ -506,6 +507,29 @@
   }
 }
 
+@container browser-dock (max-width: 280px) {
+  .lumina-browser-home {
+    padding: 12px 8px;
+    gap: 10px;
+  }
+
+  .lumina-browser-bookmarks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .lumina-browser-bookmark-card {
+    padding: 6px 7px;
+    font-size: 11px;
+    gap: 5px;
+  }
+
+  .lumina-browser-bang-hint {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
 /* Clean New Tab Start Page */
 .lumina-browser-home {
   position: absolute;
@@ -513,10 +537,12 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   padding: 24px;
   gap: 20px;
   overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
 .lumina-browser-home-brand {
@@ -579,16 +605,20 @@
 
 .lumina-browser-bookmarks {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 148px));
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
   gap: 8px;
   width: 100%;
   max-width: 468px;
+  min-width: 0;
+  flex-shrink: 0;
 }
 
 .lumina-browser-bookmark-card {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   padding: 9px 11px;
   border-radius: 9px;
   border: 1px solid color-mix(in srgb, var(--border-dim) 75%, transparent);
@@ -597,7 +627,15 @@
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  flex-shrink: 0;
   transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+.lumina-browser-bookmark-card span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lumina-browser-bookmark-card:hover {

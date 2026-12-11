@@ -29,7 +29,7 @@ pub fn run() {
                     tauri::WindowEvent::Resized(size) => {
                         commands::sync_in_app_browser_with_main(window.app_handle(), false);
                         if size.width > 0 && size.height > 0 {
-                            commands::sync_browser_tabs_with_main(window.app_handle());
+                            commands::clamp_browser_tabs_to_window(window.app_handle(), *size);
                         }
                     }
                     tauri::WindowEvent::Destroyed => {

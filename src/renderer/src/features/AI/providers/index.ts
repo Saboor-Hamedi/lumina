@@ -35,7 +35,7 @@ export class AIProviderFactory {
 
   static getAvailableProviders(): ProviderMeta[] {
     return [
-      { id: 'deepseek', name: 'DeepSeek' },
+      { id: 'deepseek', name: 'Lumina AI (Built-in)' },
       { id: 'openrouter', name: 'OpenRouter' },
       { id: 'openai', name: 'OpenAI' },
       { id: 'anthropic', name: 'Anthropic' },
@@ -84,12 +84,10 @@ export function resolveProviderConfig(settingsObj: Record<string, any> = {}): Re
     // model after switching providers. Ollama has its own explicit selection.
     activeModel = settingsObj.ollamaModel || 'llama3'
   } else if (providerType === 'deepseek') {
-    if (!activeModel) {
-      const savedDeepSeekModel = settingsObj.deepSeekModel
-      activeModel = ['deepseek-chat', 'deepseek-reasoner'].includes(savedDeepSeekModel) ||
-        !isKnownModel(savedDeepSeekModel)
-        ? defaultForProvider
-        : savedDeepSeekModel
+    // Built-in managed Lumina AI: authenticated via device/guest/user session on the proxy.
+    apiKey = 'lumina-managed'
+    if (!activeModel || (activeModel !== 'deepseek-chat' && activeModel !== 'deepseek-reasoner')) {
+      activeModel = 'deepseek-chat'
     }
   }
 

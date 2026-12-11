@@ -28,6 +28,7 @@ export const LuminaIsolatedDock: React.FC = () => {
   const isOpen = useLuminaDockStore((s) => s.isOpen)
   const storeWidth = useLuminaDockStore((s) => s.width)
   const isKeyboardResizing = useLuminaDockStore((s) => s.isKeyboardResizing)
+  const setMouseInteracting = useLuminaDockStore((s) => s.setMouseInteracting)
   const open = useLuminaDockStore((s) => s.open)
   const close = useLuminaDockStore((s) => s.close)
   const setSide = useLuminaDockStore((s) => s.setSide)
@@ -165,6 +166,7 @@ export const LuminaIsolatedDock: React.FC = () => {
 
       const nextSide: LuminaDockSide = e.clientX < window.innerWidth / 2 ? 'left' : 'right'
       setDragTargetSide(nextSide)
+      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
     }
 
     const onUp = (e: PointerEvent) => {
@@ -178,6 +180,7 @@ export const LuminaIsolatedDock: React.FC = () => {
       }
       setIsDragging(false)
       setDragFloatRect(null)
+      requestAnimationFrame(() => window.dispatchEvent(new Event('lumina-browser-bounds-dirty')))
     }
 
     document.body.style.cursor = 'grabbing'
@@ -224,6 +227,7 @@ export const LuminaIsolatedDock: React.FC = () => {
         Math.max(COLLAPSED_RAIL_WIDTH, Math.min(maxW, rawNext))
       )
       setLiveWidth(visualWidth)
+      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
     }
 
     const onUp = () => {
@@ -317,6 +321,11 @@ export const LuminaIsolatedDock: React.FC = () => {
     typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
   const shortcutLabel = isMac ? '⌘⇧\\' : 'Ctrl+Shift+\\'
   const isActivelyFloating = isDragging && dragFloatRect !== null
+
+  useEffect(() => {
+    setMouseInteracting(isResizing || isActivelyFloating)
+    return () => setMouseInteracting(false)
+  }, [isResizing, isActivelyFloating, setMouseInteracting])
 
   const collapseAction = (
     <ToolTip text={`Collapse Lumina (${shortcutLabel})`} position="bottom">

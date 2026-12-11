@@ -7,6 +7,7 @@ import { AI_MODEL_CATALOG, getDefaultModel, getProviderModels } from '../AI/prov
 import { discoverGeminiChatModels } from '../AI/providers/LuminaGeminiProvider'
 import { discoverOpenRouterModels } from '../AI/providers/OpenRouterProvider'
 import { OpenRouterSettingsSection } from './components/OpenRouterSettingsSection'
+import { LuminaProSettingsSection } from './components/LuminaProSettingsSection'
 
 interface ApiKeyInputProps {
   value: string
@@ -155,10 +156,6 @@ export const SettingAssistant: React.FC = () => {
         return
       }
       const currentSettings = useSettingsStore.getState().settings
-      const availableModels = {
-        ...(currentSettings.aiAvailableModelsByProvider || {}),
-        [provider]: models.map((model: { id: string }) => model.id)
-      }
       const savedModel = currentSettings.aiModelsByProvider?.[provider] ||
         (currentSettings.activeModelProvider === provider ? currentSettings.activeModel : null) ||
         (provider === 'deepseek' && !['deepseek-chat', 'deepseek-reasoner'].includes(currentSettings.deepSeekModel)
@@ -167,6 +164,21 @@ export const SettingAssistant: React.FC = () => {
       const selected = models.some((model: { id: string }) => model.id === savedModel)
         ? savedModel
         : models.find((model: { id: string }) => model.id === getDefaultModel(provider))?.id || models[0]?.id
+      // Keep the full OpenRouter catalog (400+ models) in memory (`cloudModels`) and persist
+      // a compact list in `app_config.json` so saving settings never freezes the UI thread.
+      const persistedModelIds =
+        provider === 'openrouter'
+          ? Array.from(
+              new Set([
+                ...(selected ? [selected] : []),
+                ...models.slice(0, 40).map((model: { id: string }) => model.id)
+              ])
+            )
+          : models.map((model: { id: string }) => model.id)
+      const availableModels = {
+        ...(currentSettings.aiAvailableModelsByProvider || {}),
+        [provider]: persistedModelIds
+      }
       if (selected) {
         const nextModelMap = { ...(currentSettings.aiModelsByProvider || {}), [provider]: selected }
         updateSettings({
@@ -380,7 +392,7 @@ export const SettingAssistant: React.FC = () => {
             value={settings.activeProvider || 'deepseek'}
             ariaLabel="Primary AI Brain"
             options={[
-              { value: 'deepseek', label: 'DeepSeek (Default)' },
+              { value: 'deepseek', label: 'Lumina AI (Built-in)' },
               { value: 'openrouter', label: 'OpenRouter (Free & All Models)' },
               { value: 'openai', label: 'OpenAI' },
               { value: 'anthropic', label: 'Anthropic (Claude)' },
@@ -412,58 +424,12 @@ export const SettingAssistant: React.FC = () => {
         </div>
       </section>
 
-      {/* DeepSeek Configuration */}
+      {/* Built-in Managed Lumina AI (Polar.sh Pro + Guest/Free/Admin metering; DeepSeek BYOK hidden) */}
       {(settings.activeProvider === 'deepseek' || !settings.activeProvider) && (
-        <section style={{ marginTop: '24px', animation: 'fadeIn 0.3s' }}>
-          <h3>DeepSeek Configuration</h3>
-          <div className="settings-row">
-            <div className="row-info">
-              <div className="row-label">Connect an AI (optional)</div>
-              <div className="row-hint">
-                Paste your key here (starts with sk-...){' '}
-                <a
-                  href="https://platform.deepseek.com/"
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ color: 'var(--text-accent)' }}
-                >
-                  Where do I find this?
-                </a>
-              </div>
-            </div>
-            <ApiKeyInput
-              value={settings.deepSeekKey || ''}
-              onChange={(next) => updateSetting('deepSeekKey', next)}
-              placeholder="sk-..."
-              ariaLabel="DeepSeek API key"
-            />
-          </div>
-          <div className="settings-row">
-            <div className="row-info">
-              <div className="row-label">Model</div>
-            </div>
-            <div className="settings-model-controls">
-              <SettingSelect
-                value={selectedModelFor('deepseek')}
-                ariaLabel="DeepSeek Model"
-                options={modelsFor('deepseek').map((model) => ({ value: model.id, label: model.name }))}
-                onChange={(val) => selectCloudModel('deepseek', val)}
-                disabled={!modelsFor('deepseek').length}
-              />
-              <button
-                type="button"
-                onClick={() => fetchCloudModels('deepseek', settings.deepSeekKey || '')}
-                disabled={!settings.deepSeekKey || cloudModelLoading}
-                className="settings-action-btn"
-                title="Refresh models from DeepSeek"
-              >
-                <RefreshCw size={12} className={cloudModelLoading ? 'spin' : ''} />
-                <span>{cloudModelLoading ? 'Loading…' : 'Refresh'}</span>
-              </button>
-            </div>
-          </div>
-          {cloudModelError && <div className="settings-row"><div className="row-hint" role="status">{cloudModelError}. The saved catalog is still available.</div></div>}
-        </section>
+        <LuminaProSettingsSection
+          selectedModel={selectedModelFor('deepseek')}
+          onSelectModel={(val) => selectCloudModel('deepseek', val)}
+        />
       )}
 
       {/* OpenRouter Configuration */}

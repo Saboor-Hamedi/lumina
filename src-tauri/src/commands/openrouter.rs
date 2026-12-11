@@ -1,22 +1,27 @@
 //! OpenRouter OAuth 2.0 PKCE loopback login command.
 //!
 //! Opens the user's default browser to OpenRouter's authorization page,
-//! listens briefly on an ephemeral `127.0.0.1` loopback port for the redirect,
-//! validates the CSRF `state` token, and exchanges the authorization code for
-//! the user's personal OpenRouter API key.
+//! listens on an ephemeral local loopback port for the redirect (via Lumina's
+//! branded HTTPS callback relay when deployed, or `http://localhost:<port>/callback`
+//! fallback), validates the CSRF `state` token, responds immediately so the
+//! browser tab never hangs, refocuses Lumina, and exchanges the authorization
+//! code for the user's personal OpenRouter API key.
 
 use crate::commands::common::run_blocking;
 use lumina_core::{
-    build_openrouter_auth_url, exchange_openrouter_code, generate_pkce_pair, generate_state_token,
-    parse_callback_request_line,
+    build_openrouter_auth_url_for_callback, exchange_openrouter_code, generate_pkce_pair,
+    generate_state_token, parse_callback_request_line, probe_openrouter_relay,
 };
 use serde::Serialize;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
+use tauri::Manager;
 
 const LOGIN_TIMEOUT_SECS: u64 = 180;
+const DEFAULT_RELAY_CALLBACK_BASE: &str = "https://share.luminatabula.com/auth/openrouter";
 
 static ACTIVE_LOGIN_SESSION: AtomicU64 = AtomicU64::new(0);
 
@@ -27,6 +32,12 @@ pub struct OpenRouterOAuthResult {
     pub key: Option<String>,
     pub cancelled: bool,
     pub error: Option<String>,
+}
+
+enum CallbackOutcome {
+    Code(String),
+    Cancelled(String),
+    Error(String),
 }
 
 fn open_browser_url(url: &str) -> Result<(), String> {
@@ -42,6 +53,14 @@ fn open_browser_url(url: &str) -> Result<(), String> {
     #[cfg(not(target_os = "windows"))]
     {
         open::that(url).map_err(|e| format!("Failed to open browser: {e}"))
+    }
+}
+
+fn focus_main_window(app: &tauri::AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
     }
 }
 
@@ -71,22 +90,134 @@ fn send_html_response(stream: &mut TcpStream, status: &str, title: &str, subtitl
          .badge{{width:40px;height:40px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;\
          justify-content:center;background:rgba(34,197,94,0.14);color:#22c55e;font-size:20px;}}\
          h1{{margin:0 0 8px;font-size:18px;font-weight:600;}}\
-         p{{margin:0;font-size:13.5px;color:#9aa3b2;line-height:1.5;}}</style></head>\
-         <body><div class=\"card\"><div class=\"badge\">&#10003;</div><h1>{title}</h1><p>{subtitle}</p></div>\
-         <script>setTimeout(function(){{try{{window.close()}}catch(e){{}}}},1800);</script></body></html>"
+         p{{margin:0 0 18px;font-size:13.5px;color:#9aa3b2;line-height:1.5;}}\
+         button{{padding:9px 18px;border-radius:8px;border:none;background:#8b5cf6;color:#fff;font-size:13px;font-weight:600;cursor:pointer;}}</style></head>\
+         <body><div class=\"card\"><div class=\"badge\">&#10003;</div><h1>{title}</h1><p>{subtitle}</p>\
+         <button type=\"button\" onclick=\"window.close()\">Close Tab</button></div>\
+         <script>setTimeout(function(){{try{{window.close()}}catch(e){{}}}},1200);</script></body></html>"
     );
     let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     let _ = stream.write_all(response.as_bytes());
     let _ = stream.flush();
     // Graceful half-close so the browser receives the full HTML without a TCP RST.
     let _ = stream.shutdown(Shutdown::Write);
-    std::thread::sleep(Duration::from_millis(150));
 }
 
-fn run_openrouter_oauth_login() -> OpenRouterOAuthResult {
+fn handle_callback_connection(
+    mut stream: TcpStream,
+    expected_state: String,
+    tx: mpsc::Sender<CallbackOutcome>,
+) {
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+
+    let request_line = {
+        let mut reader = BufReader::new(&stream);
+        let mut line = String::new();
+        if reader.read_line(&mut line).is_err() || line.trim().is_empty() {
+            return;
+        }
+        drain_http_headers(&mut reader);
+        line
+    };
+
+    let trimmed = request_line.trim();
+    if trimmed.starts_with("OPTIONS ") {
+        let _ = stream.write_all(
+            b"HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+        let _ = stream.flush();
+        let _ = stream.shutdown(Shutdown::Write);
+        return;
+    }
+
+    let Ok(params) = parse_callback_request_line(trimmed) else {
+        send_html_response(
+            &mut stream,
+            "400 Bad Request",
+            "Invalid request",
+            "Please restart sign-in from Lumina.",
+        );
+        return;
+    };
+
+    // Ignore stray browser requests such as /favicon.ico.
+    if params.path != "/callback" {
+        let _ = stream.write_all(
+            b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
+        let _ = stream.flush();
+        return;
+    }
+
+    if params.state.as_deref() != Some(expected_state.as_str()) {
+        send_html_response(
+            &mut stream,
+            "400 Bad Request",
+            "Sign-in verification failed",
+            "State token mismatch. Please close this tab and try again from Lumina.",
+        );
+        let _ = tx.send(CallbackOutcome::Error(
+            "OpenRouter sign-in state verification failed".to_string(),
+        ));
+        return;
+    }
+
+    if let Some(err) = params.error {
+        send_html_response(
+            &mut stream,
+            "200 OK",
+            "Sign-in cancelled",
+            "You can close this tab and return to Lumina.",
+        );
+        let _ = tx.send(CallbackOutcome::Cancelled(format!(
+            "OpenRouter returned error: {err}"
+        )));
+        return;
+    }
+
+    let Some(code) = params.code else {
+        send_html_response(
+            &mut stream,
+            "400 Bad Request",
+            "Missing authorization code",
+            "Please close this tab and try signing in again from Lumina.",
+        );
+        let _ = tx.send(CallbackOutcome::Error(
+            "OpenRouter callback did not contain a code".to_string(),
+        ));
+        return;
+    };
+
+    // Respond immediately (<1ms) BEFORE running the HTTPS token exchange so the
+    // browser tab finishes loading instantaneously instead of spinning.
+    send_html_response(
+        &mut stream,
+        "200 OK",
+        "Connected to Lumina",
+        "OpenRouter is now linked to your Lumina AI assistant. You can close this tab.",
+    );
+    let _ = tx.send(CallbackOutcome::Code(code));
+}
+
+fn resolve_callback_url(port: u16, state: &str) -> String {
+    let relay_base = std::env::var("LUMINA_OPENROUTER_CALLBACK_BASE")
+        .ok()
+        .map(|v| v.trim().trim_end_matches('/').to_string())
+        .filter(|v| v.starts_with("https://"))
+        .unwrap_or_else(|| DEFAULT_RELAY_CALLBACK_BASE.to_string());
+
+    if probe_openrouter_relay(&relay_base) {
+        format!("{relay_base}?port={port}&state={state}")
+    } else {
+        format!("http://localhost:{port}/callback?state={state}")
+    }
+}
+
+fn run_openrouter_oauth_login(app: tauri::AppHandle) -> OpenRouterOAuthResult {
     let session_id = ACTIVE_LOGIN_SESSION.fetch_add(1, Ordering::SeqCst) + 1;
 
     let pkce = match generate_pkce_pair() {
@@ -145,7 +276,8 @@ fn run_openrouter_oauth_login() -> OpenRouterOAuthResult {
         };
     }
 
-    let auth_url = match build_openrouter_auth_url(port, &expected_state, &pkce.challenge) {
+    let callback_url = resolve_callback_url(port, &expected_state);
+    let auth_url = match build_openrouter_auth_url_for_callback(&callback_url, &pkce.challenge) {
         Ok(u) => u,
         Err(e) => {
             return OpenRouterOAuthResult {
@@ -166,7 +298,10 @@ fn run_openrouter_oauth_login() -> OpenRouterOAuthResult {
         };
     }
 
+    let (tx, rx) = mpsc::channel::<CallbackOutcome>();
     let deadline = Instant::now() + Duration::from_secs(LOGIN_TIMEOUT_SECS);
+    let mut outcome: Option<CallbackOutcome> = None;
+
     while Instant::now() < deadline {
         if ACTIVE_LOGIN_SESSION.load(Ordering::SeqCst) != session_id {
             return OpenRouterOAuthResult {
@@ -177,115 +312,30 @@ fn run_openrouter_oauth_login() -> OpenRouterOAuthResult {
             };
         }
 
+        if let Ok(received) = rx.try_recv() {
+            outcome = Some(received);
+            break;
+        }
+
         match listener.accept() {
-            Ok((mut stream, _)) => {
-                let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-                let request_line = {
-                    let mut reader = BufReader::new(&stream);
-                    let mut line = String::new();
-                    if reader.read_line(&mut line).is_err() {
-                        continue;
-                    }
-                    // Drain all remaining HTTP headers before responding so closing
-                    // the socket never triggers a TCP RST (ERR_CONNECTION_RESET).
-                    drain_http_headers(&mut reader);
-                    line
-                };
-
-                let Ok(params) = parse_callback_request_line(request_line.trim()) else {
-                    send_html_response(
-                        &mut stream,
-                        "400 Bad Request",
-                        "Invalid request",
-                        "Please restart sign-in from Lumina.",
-                    );
-                    continue;
-                };
-
-                // Ignore stray browser requests such as /favicon.ico.
-                if params.path != "/callback" {
-                    let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-                    continue;
-                }
-
-                if params.state.as_deref() != Some(expected_state.as_str()) {
-                    send_html_response(
-                        &mut stream,
-                        "400 Bad Request",
-                        "Sign-in verification failed",
-                        "State token mismatch. Please close this tab and try again from Lumina.",
-                    );
-                    return OpenRouterOAuthResult {
-                        ok: false,
-                        key: None,
-                        cancelled: false,
-                        error: Some("OpenRouter sign-in state verification failed".to_string()),
-                    };
-                }
-
-                if let Some(err) = params.error {
-                    send_html_response(
-                        &mut stream,
-                        "200 OK",
-                        "Sign-in cancelled",
-                        "You can close this tab and return to Lumina.",
-                    );
-                    return OpenRouterOAuthResult {
-                        ok: false,
-                        key: None,
-                        cancelled: true,
-                        error: Some(format!("OpenRouter returned error: {err}")),
-                    };
-                }
-
-                let Some(code) = params.code else {
-                    send_html_response(
-                        &mut stream,
-                        "400 Bad Request",
-                        "Missing authorization code",
-                        "Please close this tab and try signing in again from Lumina.",
-                    );
-                    return OpenRouterOAuthResult {
-                        ok: false,
-                        key: None,
-                        cancelled: false,
-                        error: Some("OpenRouter callback did not contain a code".to_string()),
-                    };
-                };
-
-                match exchange_openrouter_code(&code, &pkce.verifier) {
-                    Ok(key) => {
-                        send_html_response(
-                            &mut stream,
-                            "200 OK",
-                            "Connected to Lumina",
-                            "OpenRouter is now linked to your Lumina AI assistant. You can close this tab.",
-                        );
-                        return OpenRouterOAuthResult {
-                            ok: true,
-                            key: Some(key),
-                            cancelled: false,
-                            error: None,
-                        };
-                    }
-                    Err(err) => {
-                        send_html_response(
-                            &mut stream,
-                            "502 Bad Gateway",
-                            "Could not finish sign-in",
-                            "Please close this tab and try again from Lumina.",
-                        );
-                        return OpenRouterOAuthResult {
-                            ok: false,
-                            key: None,
-                            cancelled: false,
-                            error: Some(err),
-                        };
-                    }
-                }
+            Ok((stream, _)) => {
+                // Handle each socket on a short-lived thread so Chromium's idle speculative
+                // preconnect sockets NEVER stall the accept loop waiting for a read timeout.
+                let state_clone = expected_state.clone();
+                let tx_clone = tx.clone();
+                std::thread::spawn(move || {
+                    handle_callback_connection(stream, state_clone, tx_clone);
+                });
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(100));
+                match rx.recv_timeout(Duration::from_millis(60)) {
+                    Ok(received) => {
+                        outcome = Some(received);
+                        break;
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
             }
             Err(e) => {
                 return OpenRouterOAuthResult {
@@ -298,17 +348,53 @@ fn run_openrouter_oauth_login() -> OpenRouterOAuthResult {
         }
     }
 
-    OpenRouterOAuthResult {
-        ok: false,
-        key: None,
-        cancelled: false,
-        error: Some("Sign-in timed out. Please try again.".to_string()),
+    drop(listener);
+
+    let Some(outcome) = outcome else {
+        return OpenRouterOAuthResult {
+            ok: false,
+            key: None,
+            cancelled: false,
+            error: Some("Sign-in timed out. Please try again.".to_string()),
+        };
+    };
+
+    match outcome {
+        CallbackOutcome::Cancelled(err) => OpenRouterOAuthResult {
+            ok: false,
+            key: None,
+            cancelled: true,
+            error: Some(err),
+        },
+        CallbackOutcome::Error(err) => OpenRouterOAuthResult {
+            ok: false,
+            key: None,
+            cancelled: false,
+            error: Some(err),
+        },
+        CallbackOutcome::Code(code) => {
+            focus_main_window(&app);
+            match exchange_openrouter_code(&code, &pkce.verifier) {
+                Ok(key) => OpenRouterOAuthResult {
+                    ok: true,
+                    key: Some(key),
+                    cancelled: false,
+                    error: None,
+                },
+                Err(err) => OpenRouterOAuthResult {
+                    ok: false,
+                    key: None,
+                    cancelled: false,
+                    error: Some(err),
+                },
+            }
+        }
     }
 }
 
 #[tauri::command]
-pub async fn openrouter_oauth_login() -> Result<OpenRouterOAuthResult, String> {
-    run_blocking(|| Ok(run_openrouter_oauth_login())).await
+pub async fn openrouter_oauth_login(app: tauri::AppHandle) -> Result<OpenRouterOAuthResult, String> {
+    run_blocking(move || Ok(run_openrouter_oauth_login(app))).await
 }
 
 #[tauri::command]

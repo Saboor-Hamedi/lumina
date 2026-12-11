@@ -1,6 +1,23 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "headers": [
+    {
+      "source": "/api/pro/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "Access-Control-Allow-Methods", "value": "GET, POST, OPTIONS" },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Content-Type, Authorization, X-Lumina-Device-Id, X-Lumina-Guest-Id"
+        }
+      ]
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/auth/openrouter",
+      "destination": "/api/openrouter-callback"
+    },
     {
       "source": "/s/:id",
       "destination": "/api/serve?id=:id&trailing=0"

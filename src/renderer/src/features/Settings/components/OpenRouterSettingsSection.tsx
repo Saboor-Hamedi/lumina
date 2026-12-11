@@ -87,7 +87,6 @@ export const OpenRouterSettingsSection: React.FC<OpenRouterSettingsSectionProps>
       if (!mountedRef.current) return
       if (res?.ok && res?.key) {
         onApiKeyChange(res.key)
-        onRefreshModels(res.key, true)
         window.dispatchEvent(
           new CustomEvent('show-toast', {
             detail: { message: 'Connected to OpenRouter', type: 'success', duration: 2400 }

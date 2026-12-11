@@ -115,8 +115,60 @@ export function resolveBrowserInput(
   return preset.template.replace('{q}', encodeURIComponent(trimmed))
 }
 
+const LOCAL_DEMO_SITE_RE =
+  /^http:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/([a-z0-9][a-z0-9-]{0,63})(?:\/(.*))?$/i
+
+const LUMINA_SITE_DISPLAY_RE = /^lumina:\/\/site\/([a-z0-9][a-z0-9-]{0,63})(?:\/(.*))?$/i
+
+/**
+ * Parses a local Lumina demo-site preview URL (`http://127.0.0.1:<port>/<slug>/index.html`)
+ * into its site slug and optional sub-path. Returns null for non-site URLs (e.g. OAuth callbacks).
+ */
+export function parseLocalSitePreviewUrl(url: string): { slug: string; path: string } | null {
+  if (!url) return null
+  const trimmed = url.trim()
+  const match = trimmed.match(LOCAL_DEMO_SITE_RE)
+  if (!match) return null
+  const slug = match[2]
+  if (!slug || slug.toLowerCase() === 'callback' || slug.toLowerCase() === 'oauth2callback') {
+    return null
+  }
+  const rawPath = (match[3] || '').split('?')[0].split('#')[0]
+  const cleanPath = rawPath === 'index.html' ? '' : rawPath
+  return { slug, path: cleanPath }
+}
+
+/**
+ * Parses a display-only `lumina://site/<slug>` omnibox input into its slug and optional path.
+ */
+export function parseLuminaSiteDisplayUrl(input: string): { slug: string; path: string } | null {
+  if (!input) return null
+  const match = input.trim().match(LUMINA_SITE_DISPLAY_RE)
+  if (!match) return null
+  return { slug: match[1], path: (match[2] || '').replace(/^\/+/, '') }
+}
+
+/**
+ * Formats a browser URL for display in the omnibox: replaces raw local loopback demo-site
+ * preview URLs (`http://127.0.0.1:55796/my-site/index.html`) with `lumina://site/my-site`.
+ */
+export function formatBrowserDisplayUrl(url: string): string {
+  if (!url) return ''
+  const localSite = parseLocalSitePreviewUrl(url)
+  if (localSite) {
+    return localSite.path
+      ? `lumina://site/${localSite.slug}/${localSite.path}`
+      : `lumina://site/${localSite.slug}`
+  }
+  return url
+}
+
 export function extractDisplayHost(url: string): string {
   if (!url) return 'New Tab'
+  const localSite = parseLocalSitePreviewUrl(url)
+  if (localSite) {
+    return `lumina://site/${localSite.slug}`
+  }
   try {
     return new URL(url).hostname.replace(/^www\./i, '') || url
   } catch {
@@ -139,7 +191,7 @@ export function getFaviconUrl(url: string): string | null {
   if (!url) return null
   try {
     const host = new URL(url).hostname
-    if (!host || host === 'localhost') return null
+    if (!host || host === 'localhost' || host === '127.0.0.1') return null
     return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`
   } catch {
     return null

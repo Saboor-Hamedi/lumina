@@ -18,17 +18,21 @@ use std::sync::Mutex;
 #[cfg(not(target_os = "macos"))]
 use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
+#[cfg(not(target_os = "windows"))]
+use tauri::Rect;
 use tauri::{
     webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder},
-    Emitter, Manager, PhysicalPosition, PhysicalSize, Rect, WebviewUrl,
+    Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl,
 };
 
 const BROWSER_VIEW_LABEL: &str = "lumina-btab-main";
 const BROWSER_KEY_HOST: &str = "lumina-browser-key.invalid";
 
-/// Strictly keyboard-only forwarder (zero CSS/theme touches, zero pointer/focus navigations)
-/// so Alt+Shift+ArrowLeft/Right and Ctrl/Cmd +/-/0 work from inside external websites
-/// without ever interfering with link clicks or page redirects.
+/// Strictly keyboard-only forwarder for non-Windows platforms (macOS/Linux) so
+/// Alt+Shift+ArrowLeft/Right, Alt+ArrowLeft/Right, and Ctrl/Cmd +/-/0 work from inside
+/// external websites. On Windows, WebView2's native `AcceleratorKeyPressed` handles these
+/// directly at the controller level (before page inputs, iframes, and built-in accelerators).
+#[cfg(not(target_os = "windows"))]
 const BROWSER_SHORTCUT_BRIDGE_SCRIPT: &str = r#"(function() {
   if (window !== window.top) return;
   window.addEventListener('keydown', function(e) {
@@ -38,11 +42,17 @@ const BROWSER_SHORTCUT_BRIDGE_SCRIPT: &str = r#"(function() {
         e.stopPropagation();
         var action = e.key === 'ArrowLeft' ? 'resize-left' : 'resize-right';
         try { window.location.assign('https://lumina-browser-key.invalid/' + action); } catch (_) {}
+      } else if (e.code === 'Backslash' || e.key === '\\' || e.key === '|') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+        try { window.location.assign('https://lumina-browser-key.invalid/toggle-browser'); } catch (_) {}
       }
     } else if (e.altKey && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         e.stopPropagation();
+        if (e.repeat) return;
         var fAction = e.key === 'ArrowLeft' ? 'focus-left' : 'focus-right';
         try { window.location.assign('https://lumina-browser-key.invalid/' + fAction); } catch (_) {}
       }
@@ -122,7 +132,7 @@ pub fn close_browser_views_sync(app: &tauri::AppHandle) {
 }
 
 /// Re-applies the active embedded browser's exact viewport bounds and Z-order
-/// whenever `main` is resized, maximized/restored, or refocused.
+/// whenever `main` is refocused.
 pub fn sync_browser_tabs_with_main(app: &tauri::AppHandle) {
     let snapshot = LAST_ACTIVE_BOUNDS
         .lock()
@@ -140,16 +150,49 @@ pub fn sync_browser_tabs_with_main(app: &tauri::AppHandle) {
     }
 }
 
+/// Immediately clamps the currently applied physical WebView rect if `main` shrinks
+/// faster than the renderer's next `ResizeObserver` frame, without ever recomputing
+/// from stale logical viewport bounds.
+pub fn clamp_browser_tabs_to_window(app: &tauri::AppHandle, new_size: PhysicalSize<u32>) {
+    if new_size.width == 0 || new_size.height == 0 {
+        return;
+    }
+    let current = LAST_APPLIED_PHYSICAL.lock().ok().and_then(|g| *g);
+    let Some((x, y, w, h, radius)) = current else {
+        return;
+    };
+    let clamped_x = x.clamp(0, new_size.width.saturating_sub(1) as i32);
+    let clamped_y = y.clamp(0, new_size.height.saturating_sub(1) as i32);
+    let max_w = new_size.width.saturating_sub(clamped_x as u32).max(1);
+    let max_h = new_size.height.saturating_sub(clamped_y as u32).max(1);
+    let clamped_w = w.min(max_w);
+    let clamped_h = h.min(max_h);
+    if (clamped_x, clamped_y, clamped_w, clamped_h) == (x, y, w, h) {
+        return;
+    }
+    if let Some(webview) = app.get_webview(BROWSER_VIEW_LABEL) {
+        apply_webview_bounds_and_visibility(
+            app,
+            &webview,
+            PhysicalPosition::new(clamped_x, clamped_y),
+            PhysicalSize::new(clamped_w, clamped_h),
+            radius,
+            true,
+        );
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn apply_windows_child_bounds_and_zorder(
     app: &tauri::AppHandle,
     webview: &tauri::Webview,
     pos: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
+    bring_to_front: bool,
 ) {
     use windows::Win32::Foundation::{HWND, RECT};
     use windows::Win32::UI::WindowsAndMessaging::{
-        SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_SHOWWINDOW,
+        SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOZORDER, SWP_SHOWWINDOW,
     };
     let main_hwnd_raw = app
         .get_window("main")
@@ -166,15 +209,12 @@ fn apply_windows_child_bounds_and_zorder(
         let mut child_hwnd = HWND::default();
         if controller.ParentWindow(&mut child_hwnd).is_ok() && !child_hwnd.is_invalid() {
             if main_hwnd_raw != Some(child_hwnd.0 as isize) {
-                let _ = SetWindowPos(
-                    child_hwnd,
-                    Some(HWND_TOP),
-                    x,
-                    y,
-                    w,
-                    h,
-                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
-                );
+                let (insert_after, flags) = if bring_to_front {
+                    (Some(HWND_TOP), SWP_NOACTIVATE | SWP_SHOWWINDOW)
+                } else {
+                    (None, SWP_NOACTIVATE | SWP_NOZORDER)
+                };
+                let _ = SetWindowPos(child_hwnd, insert_after, x, y, w, h, flags);
                 let _ = controller.SetBounds(RECT {
                     left: 0,
                     top: 0,
@@ -199,6 +239,7 @@ fn apply_windows_child_bounds_and_zorder(
     _webview: &tauri::Webview,
     _pos: PhysicalPosition<i32>,
     _size: PhysicalSize<u32>,
+    _bring_to_front: bool,
 ) {}
 
 /// Clips the child WebView's bottom-left and bottom-right corners to match the Lumina
@@ -326,16 +367,125 @@ fn apply_webview_zoom(webview: &tauri::Webview, zoom: f64) {
 
 #[cfg(target_os = "windows")]
 fn attach_native_focus_listener(app: &tauri::AppHandle, webview: &tauri::Webview) {
-    use webview2_com::FocusChangedEventHandler;
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Settings3, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+        COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
+    };
+    use webview2_com::{AcceleratorKeyPressedEventHandler, FocusChangedEventHandler};
+    use windows::core::Interface;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetKeyState, VK_ADD, VK_CONTROL, VK_LEFT, VK_MENU, VK_OEM_5, VK_OEM_MINUS, VK_OEM_PLUS,
+        VK_RIGHT, VK_SHIFT, VK_SUBTRACT,
+    };
+
     let focus_app = app.clone();
+    let key_app = app.clone();
     let _ = webview.with_webview(move |platform_wv| unsafe {
         let controller = platform_wv.controller();
-        let mut token = Default::default();
-        let handler = FocusChangedEventHandler::create(Box::new(move |_, _| {
+
+        // Disable WebView2's built-in browser accelerators (Alt+Left/Right history nav, etc.)
+        // so Lumina's surface focus & dock resize shortcuts work reliably even inside inputs.
+        if let Ok(core) = controller.CoreWebView2() {
+            if let Ok(settings) = core.Settings() {
+                if let Ok(settings3) = settings.cast::<ICoreWebView2Settings3>() {
+                    let _ = settings3.SetAreBrowserAcceleratorKeysEnabled(false);
+                }
+            }
+        }
+
+        let mut focus_token = Default::default();
+        let focus_handler = FocusChangedEventHandler::create(Box::new(move |_, _| {
             let _ = focus_app.emit_to("main", "lumina-browser:focus", serde_json::json!({}));
             Ok(())
         }));
-        let _ = controller.add_GotFocus(&handler, &mut token);
+        let _ = controller.add_GotFocus(&focus_handler, &mut focus_token);
+
+        let mut accel_token = Default::default();
+        let accel_handler = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else {
+                return Ok(());
+            };
+            let mut kind = Default::default();
+            if args.KeyEventKind(&mut kind).is_err() {
+                return Ok(());
+            }
+            if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
+                && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN
+            {
+                return Ok(());
+            }
+
+            let mut vkey: u32 = 0;
+            if args.VirtualKey(&mut vkey).is_err() {
+                return Ok(());
+            }
+
+            let alt = (GetKeyState(VK_MENU.0 as i32) as u16 & 0x8000) != 0;
+            let shift = (GetKeyState(VK_SHIFT.0 as i32) as u16 & 0x8000) != 0;
+            let ctrl = (GetKeyState(VK_CONTROL.0 as i32) as u16 & 0x8000) != 0;
+
+            let mut status = Default::default();
+            let is_repeat = args
+                .PhysicalKeyStatus(&mut status)
+                .map(|_| status.WasKeyDown.as_bool())
+                .unwrap_or(false);
+
+            let action: Option<&'static str> = if alt && shift && !ctrl {
+                if vkey == VK_LEFT.0 as u32 {
+                    Some("resize-left")
+                } else if vkey == VK_RIGHT.0 as u32 {
+                    Some("resize-right")
+                } else if vkey == VK_OEM_5.0 as u32 {
+                    if is_repeat {
+                        let _ = args.SetHandled(true);
+                        return Ok(());
+                    }
+                    Some("toggle-browser")
+                } else {
+                    None
+                }
+            } else if alt && !shift && !ctrl {
+                if vkey == VK_LEFT.0 as u32 {
+                    if is_repeat {
+                        let _ = args.SetHandled(true);
+                        return Ok(());
+                    }
+                    Some("focus-left")
+                } else if vkey == VK_RIGHT.0 as u32 {
+                    if is_repeat {
+                        let _ = args.SetHandled(true);
+                        return Ok(());
+                    }
+                    Some("focus-right")
+                } else {
+                    None
+                }
+            } else if ctrl && !alt {
+                if vkey == VK_OEM_PLUS.0 as u32 || vkey == VK_ADD.0 as u32 {
+                    Some("zoom-in")
+                } else if vkey == VK_OEM_MINUS.0 as u32 || vkey == VK_SUBTRACT.0 as u32 {
+                    Some("zoom-out")
+                } else if vkey == 0x30 || vkey == 0x60 {
+                    // '0' or Numpad 0
+                    Some("zoom-reset")
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            if let Some(act) = action {
+                let _ = args.SetHandled(true);
+                let _ = key_app.emit_to(
+                    "main",
+                    "lumina-browser:shortcut",
+                    serde_json::json!({ "action": act }),
+                );
+            }
+            Ok(())
+        }));
+        let _ = controller.add_AcceleratorKeyPressed(&accel_handler, &mut accel_token);
     });
 }
 
@@ -398,17 +548,27 @@ fn apply_webview_bounds_and_visibility(
         return;
     }
 
-    let _ = webview.set_bounds(Rect {
-        position: pos.into(),
-        size: size.into(),
-    });
+    #[cfg(target_os = "windows")]
+    {
+        if !was_visible {
+            let _ = webview.show();
+            set_webview_memory_level(webview, false);
+        }
+        // Apply exact physical HWND + WebView2 controller bounds atomically on Windows
+        // so resizing left/right never suffers from wry's logical<->physical round-trip drift.
+        apply_windows_child_bounds_and_zorder(app, webview, pos, size, !was_visible);
+    }
 
-    // Only call show(), Z-order bring-to-front, and memory-level restore on hidden -> visible
-    // transitions, never on every resize/drag frame.
-    if !was_visible {
-        let _ = webview.show();
-        set_webview_memory_level(webview, false);
-        apply_windows_child_bounds_and_zorder(app, webview, pos, size);
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = webview.set_bounds(Rect {
+            position: pos.into(),
+            size: size.into(),
+        });
+        if !was_visible {
+            let _ = webview.show();
+            set_webview_memory_level(webview, false);
+        }
     }
 
     // Only update the GDI/CALayer rounded-corner clip when size or radius actually changed
@@ -463,15 +623,34 @@ fn compute_physical_bounds(
 
     let (scale_x, scale_y) = match (inner, bounds.viewport_width, bounds.viewport_height) {
         (Some(sz), Some(vw), Some(vh)) if vw >= 50.0 && vh >= 50.0 => {
-            ((sz.width as f64 / vw).max(0.5), (sz.height as f64 / vh).max(0.5))
+            let sx = (sz.width as f64 / vw).max(0.5);
+            let sy = (sz.height as f64 / vh).max(0.5);
+            // If a rapid window resize made `inner_size` and `viewport_width` momentarily
+            // out of sync (non-uniform X vs Y scale), use the consistent axis / fallback
+            // so the WebView never stretches or jumps sideways.
+            if (sx - sy).abs() > 0.08 {
+                let s = if (sx - fallback_scale).abs() <= (sy - fallback_scale).abs() {
+                    sx
+                } else {
+                    sy
+                };
+                (s, s)
+            } else {
+                (sx, sy)
+            }
         }
         _ => (fallback_scale, fallback_scale),
     };
 
-    let mut x = (bounds.x.max(0.0) * scale_x).round() as i32;
-    let mut y = (bounds.y.max(0.0) * scale_y).round() as i32;
-    let mut w = (bounds.width.max(1.0) * scale_x).round() as u32;
-    let mut h = (bounds.height.max(1.0) * scale_y).round() as u32;
+    let raw_left = (bounds.x.max(0.0) * scale_x).ceil() as i32;
+    let raw_top = (bounds.y.max(0.0) * scale_y).ceil() as i32;
+    let raw_right = ((bounds.x.max(0.0) + bounds.width.max(1.0)) * scale_x).floor() as i32;
+    let raw_bottom = ((bounds.y.max(0.0) + bounds.height.max(1.0)) * scale_y).floor() as i32;
+
+    let mut x = raw_left.max(0);
+    let mut y = raw_top.max(0);
+    let mut w = (raw_right - x).max(1) as u32;
+    let mut h = (raw_bottom - y).max(1) as u32;
 
     if let Some(sz) = inner {
         if sz.width > 0 && sz.height > 0 {
@@ -585,7 +764,6 @@ pub async fn browser_sync_tab(
 
     #[allow(unused_mut)]
     let mut builder = WebviewBuilder::new(BROWSER_VIEW_LABEL, WebviewUrl::External(parsed))
-        .initialization_script(BROWSER_SHORTCUT_BRIDGE_SCRIPT)
         .on_navigation(move |nav_url| {
             if nav_url.host_str() == Some(BROWSER_KEY_HOST) {
                 let action = nav_url.path().trim_matches('/');
@@ -597,6 +775,7 @@ pub async fn browser_sync_tab(
                         | "resize-right"
                         | "focus-left"
                         | "focus-right"
+                        | "toggle-browser"
                         | "zoom-in"
                         | "zoom-out"
                         | "zoom-reset"
@@ -661,6 +840,11 @@ pub async fn browser_sync_tab(
             }
             NewWindowResponse::Deny
         });
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        builder = builder.initialization_script(BROWSER_SHORTCUT_BRIDGE_SCRIPT);
+    }
 
     #[cfg(not(target_os = "macos"))]
     if let Some(profile_dir) = resolve_profile_dir(&app) {

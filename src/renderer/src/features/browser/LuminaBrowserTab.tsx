@@ -19,7 +19,9 @@ import { useBrowserStore } from './utils/browserStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import {
   BROWSER_SEARCH_ENGINES,
+  formatBrowserDisplayUrl,
   normalizeDomain,
+  parseLuminaSiteDisplayUrl,
   type BrowserSavedAccount
 } from './utils/browserUrl'
 import {
@@ -77,10 +79,11 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   const saveAccount = useBrowserStore((s) => s.saveAccount)
   const deleteAccount = useBrowserStore((s) => s.deleteAccount)
 
-  // Re-hydrate once settings finish loading from app-config.json
+  // Re-hydrate ONCE when settings finish loading from app-config.json
+  // (never re-run on subsequent settings updates, or live dockWidth resizes bounce back!)
   const persistedBrowserCfg = useSettingsStore((s) => s.settings?.browser)
   useEffect(() => {
-    if (!hydrated || persistedBrowserCfg) {
+    if (!hydrated && persistedBrowserCfg) {
       hydrateFromSettings()
     }
   }, [hydrated, persistedBrowserCfg, hydrateFromSettings])
@@ -89,7 +92,9 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   const activeTabCurrentId = activeTab?.id || ''
   const activeTabCurrentUrl = activeTab?.url || ''
 
-  const [addressInput, setAddressInput] = useState(activeTabCurrentUrl)
+  const [addressInput, setAddressInput] = useState(() =>
+    formatBrowserDisplayUrl(activeTabCurrentUrl)
+  )
   const [activePanel, setActivePanel] = useState<BrowserPanelMode>('none')
   const [statusNotice, setStatusNotice] = useState<string | null>(null)
   const [toolbarMenu, setToolbarMenu] = useState<{ x: number; y: number } | null>(null)
@@ -130,7 +135,7 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
 
   // Sync omnibox text when switching tabs or when the active tab navigates
   useEffect(() => {
-    setAddressInput(activeTabCurrentUrl)
+    setAddressInput(formatBrowserDisplayUrl(activeTabCurrentUrl))
   }, [activeTabCurrentId, activeTabCurrentUrl])
 
   const activeEngineLabel =
@@ -155,11 +160,31 @@ export const LuminaBrowserTab: React.FC<LuminaBrowserTabProps> = ({
   const handleNavigate = useCallback(
     (raw: string) => {
       if (!activeTab) return
+      const displaySite = parseLuminaSiteDisplayUrl(raw)
+      if (displaySite) {
+        const api = (window as any)?.api
+        if (typeof api?.getDemoSitePreviewUrl === 'function') {
+          void Promise.resolve(api.getDemoSitePreviewUrl(displaySite.slug))
+            .then((previewUrl: string) => {
+              if (!previewUrl) return
+              const targetUrl = displaySite.path
+                ? previewUrl.replace(/\/index\.html$/, `/${displaySite.path}`)
+                : previewUrl
+              const resolved = navigateTab(activeTab.id, targetUrl)
+              if (!resolved) return
+              setActivePanel('none')
+              beginPageLoad()
+              setAddressInput(formatBrowserDisplayUrl(resolved))
+            })
+            .catch(() => {})
+          return
+        }
+      }
       const resolved = navigateTab(activeTab.id, raw)
       if (!resolved) return
       setActivePanel('none')
       beginPageLoad()
-      setAddressInput(resolved)
+      setAddressInput(formatBrowserDisplayUrl(resolved))
     },
     [activeTab, beginPageLoad, navigateTab]
   )

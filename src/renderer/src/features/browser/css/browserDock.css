@@ -21,8 +21,7 @@
   background: var(--bg-surface, var(--bg-app));
   overflow: hidden;
   box-sizing: border-box;
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: width;
+  transition: none;
 }
 
 /* Fixed minimum inner width so curtain-collapsing glides cleanly without squishing controls */

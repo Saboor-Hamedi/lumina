@@ -261,11 +261,40 @@ const handleGlobalKeyUp = (e: KeyboardEvent): void => {
   }
 }
 
+// Single singleton listener for shortcuts forwarded from embedded Lumina Browser WebViews
+// so multiple mounted `useKeyboardShortcuts` hooks never fire `switchSurfaceFocus` / `nudgeDockWidth`
+// multiple times for a single keypress.
+let browserShortcutListenerInitialized = false
+function ensureBrowserShortcutListener(): void {
+  if (browserShortcutListenerInitialized) return
+  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return
+  browserShortcutListenerInitialized = true
+  void import('@tauri-apps/api/event')
+    .then(async ({ listen }) => {
+      await listen<{ action?: string }>('lumina-browser:shortcut', (ev) => {
+        const action = ev.payload?.action
+        if (action === 'resize-left' || action === 'resize-right') {
+          const dir: 'left' | 'right' = action === 'resize-left' ? 'left' : 'right'
+          useBrowserStore.getState().nudgeDockWidth(dir, 16)
+        } else if (action === 'focus-left' || action === 'focus-right') {
+          const dir: 'left' | 'right' = action === 'focus-left' ? 'left' : 'right'
+          switchSurfaceFocus(dir, 'browser')
+        } else if (action === 'toggle-browser') {
+          useBrowserStore.getState().toggleDock()
+        }
+      })
+    })
+    .catch(() => {
+      browserShortcutListenerInitialized = false
+    })
+}
+
 // Single singleton listeners for Escape stack + bare Alt guard (capture) and Zen Mode fallback exit (bubble)
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', handleGlobalKeyDown, { capture: true })
   window.addEventListener('keyup', handleGlobalKeyUp, { capture: true })
   window.addEventListener('keydown', handleZenModeEscapeBubble, false)
+  ensureBrowserShortcutListener()
 }
 
 /**
@@ -487,7 +516,7 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
       }
       glideDir = null
       useLuminaDockStore.getState().settleKeyboardResize()
-      useBrowserStore.getState().setKeyboardResizing(false)
+      useBrowserStore.getState().settleKeyboardResize()
     }
 
     const startDockResizeGlide = (dir: 'left' | 'right', target: 'lumina' | 'browser'): void => {
@@ -551,28 +580,7 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
       }
     }
 
-    // Listen for Alt+Shift+ArrowLeft/Right forwarded from inside embedded Lumina Browser WebViews
-    let unlistenBrowserShortcut: (() => void) | null = null
-    let disposedBrowserShortcut = false
-    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
-      import('@tauri-apps/api/event')
-        .then(async ({ listen }) => {
-          if (disposedBrowserShortcut) return
-          const un = await listen<{ action?: string }>('lumina-browser:shortcut', (ev) => {
-            const action = ev.payload?.action
-            if (action === 'resize-left' || action === 'resize-right') {
-              const dir: 'left' | 'right' = action === 'resize-left' ? 'left' : 'right'
-              useBrowserStore.getState().nudgeDockWidth(dir, 16)
-            } else if (action === 'focus-left' || action === 'focus-right') {
-              const dir: 'left' | 'right' = action === 'focus-left' ? 'left' : 'right'
-              switchSurfaceFocus(dir)
-            }
-          })
-          if (disposedBrowserShortcut) un()
-          else unlistenBrowserShortcut = un
-        })
-        .catch(() => {})
-    }
+    ensureBrowserShortcutListener()
 
     const handleOtherKeys = (e: KeyboardEvent): void => {
       // Never trigger any shortcut if user is currently recording a new shortcut
@@ -977,6 +985,21 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
+      // Toggle Lumina Browser (default: Shift + Alt + \; customizable in Settings → Shortcuts)
+      if (matchesShortcut(e, getKey('toggleBrowser'))) {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
+        const now = Date.now()
+        const win = window as unknown as { __lastBrowserToggleDispatch?: number }
+        if (win.__lastBrowserToggleDispatch && now - win.__lastBrowserToggleDispatch < 250) {
+          return
+        }
+        win.__lastBrowserToggleDispatch = now
+        useBrowserStore.getState().toggleDock()
+        return
+      }
+
       // Split Editor (Vertical / Horizontal)
       if (matchesShortcut(e, getKey('splitVertical'))) {
         e.preventDefault()
@@ -1084,8 +1107,6 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
     window.addEventListener('keyup', handleKeyUp, { capture: true })
     window.addEventListener('blur', stopDockResizeGlide)
     return () => {
-      disposedBrowserShortcut = true
-      if (unlistenBrowserShortcut) unlistenBrowserShortcut()
       stopDockResizeGlide()
       window.removeEventListener('keydown', handleOtherKeys, { capture: true })
       window.removeEventListener('keyup', handleKeyUp, { capture: true })

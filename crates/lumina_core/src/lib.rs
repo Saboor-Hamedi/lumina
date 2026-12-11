@@ -19,8 +19,8 @@ pub use browser_history::{
 };
 pub use graph::{build_graph_data_impl, GraphData, GraphLink, GraphNode, NoteInput};
 pub use openrouter_oauth::{
-    build_openrouter_auth_url, exchange_openrouter_code, generate_pkce_pair, generate_state_token,
-    parse_callback_request_line,
+    build_openrouter_auth_url, build_openrouter_auth_url_for_callback, exchange_openrouter_code,
+    generate_pkce_pair, generate_state_token, parse_callback_request_line, probe_openrouter_relay,
 };
 pub use metadata_store::{workspace_metadata_db_path, NoteMetadataEntry, NoteMetadataStore};
 pub use scanner::{scan_vault_impl, ScanResult, ScannedNote};

@@ -87,6 +87,7 @@ export const LuminaBrowserHome: React.FC<LuminaBrowserHomeProps> = ({
           <Search size={16} className="lumina-browser-omnibox-icon" />
           <input
             type="text"
+            className="lumina-browser-home-input"
             value={homeQuery}
             onChange={(e) => {
               setHomeQuery(e.target.value)

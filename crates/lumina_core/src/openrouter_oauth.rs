@@ -57,13 +57,47 @@ pub fn build_openrouter_auth_url(
     code_challenge: &str,
 ) -> Result<String, String> {
     let callback_url = format!("http://127.0.0.1:{callback_port}/callback?state={state}");
+    build_openrouter_auth_url_for_callback(&callback_url, code_challenge)
+}
+
+/// Build the OpenRouter browser authorization URL using a custom callback URL
+/// (e.g. a branded HTTPS relay `https://share.luminatabula.com/auth/openrouter?port=...&state=...`
+/// or `http://localhost:<port>/callback?state=...`).
+pub fn build_openrouter_auth_url_for_callback(
+    callback_url: &str,
+    code_challenge: &str,
+) -> Result<String, String> {
     let mut url = reqwest::Url::parse(OPENROUTER_AUTH_BASE)
         .map_err(|e| format!("Failed to build OpenRouter auth URL: {e}"))?;
     url.query_pairs_mut()
-        .append_pair("callback_url", &callback_url)
+        .append_pair("callback_url", callback_url)
         .append_pair("code_challenge", code_challenge)
         .append_pair("code_challenge_method", "S256");
     Ok(url.to_string())
+}
+
+/// Checks quickly (1.2s timeout) whether the branded HTTPS OAuth callback relay
+/// (e.g. `https://share.luminatabula.com/auth/openrouter`) is deployed and reachable.
+pub fn probe_openrouter_relay(relay_base: &str) -> bool {
+    let ping_url = if relay_base.contains('?') {
+        format!("{relay_base}&ping=1")
+    } else {
+        format!("{relay_base}?ping=1")
+    };
+    let Ok(client) = reqwest::blocking::Client::builder()
+        .connect_timeout(Duration::from_millis(900))
+        .timeout(Duration::from_millis(1200))
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("Lumina-Desktop/1.0")
+        .build()
+    else {
+        return false;
+    };
+    client
+        .get(&ping_url)
+        .send()
+        .map(|r| r.status().is_success())
+        .unwrap_or(false)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,7 +154,8 @@ pub fn exchange_openrouter_code(code: &str, code_verifier: &str) -> Result<Strin
     }
 
     let client = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(20))
+        .connect_timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(15))
         .redirect(reqwest::redirect::Policy::none())
         .user_agent("Lumina-Desktop/1.0")
         .build()

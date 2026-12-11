@@ -1,8 +1,12 @@
 import { BaseProvider } from './BaseProvider'
 import type { ProviderConfig } from '../types/ai.types'
 import { resolveDeepSeekMaxTokens } from '../types/tokenConfig'
-import { getDefaultModel } from './modelCatalog'
 import type { ChatMessageParam, ChatStreamOptions } from './BaseProvider'
+import {
+  buildLuminaProAuthHeaders,
+  getLuminaProChatUrl,
+  LUMINA_PRO_QUOTA_EVENT
+} from '../../../core/luminaProClient'
 
 function toDeepSeekTools(tools: Record<string, any> = {}) {
   return Object.entries(tools).flatMap(([name, tool]) => {
@@ -36,27 +40,25 @@ function serializeDeepSeekToolResult(result: unknown): string {
 }
 
 /**
- * DeepSeek AI Provider.
- * Streams chat completions and multi-step tool calls using DeepSeek's
- * OpenAI-compatible SSE endpoint (`https://api.deepseek.com/chat/completions`).
+ * Managed Lumina AI Provider (internally id `'deepseek'`, backed by Lumina's
+ * server-side proxy at `https://share.luminatabula.com/api/pro/chat`).
+ *
+ * Users never supply a DeepSeek API key: guests get a starter trial, signed-in
+ * accounts get 250k tokens, Polar Pro subscribers get 5M/mo, and admins are unlimited.
  */
 export class DeepSeekProvider extends BaseProvider {
   constructor(config: ProviderConfig = {}) {
     super(config)
-    this.baseUrl = 'https://api.deepseek.com/chat/completions'
-    this.defaultModel = getDefaultModel('deepseek') || 'deepseek-flash'
+    this.baseUrl = getLuminaProChatUrl()
+    this.defaultModel = 'deepseek-chat'
     this.id = 'deepseek'
-    this.name = 'DeepSeek'
+    this.name = 'Lumina AI'
   }
 
   async *chatStream(
     messages: ChatMessageParam[],
     options: ChatStreamOptions = {}
   ): AsyncGenerator<string, void, unknown> {
-    if (!this.config.apiKey) {
-      throw new Error('Missing DeepSeek API Key')
-    }
-
     const sdkTools = (options.tools || {}) as Record<string, any>
     const dsTools = toDeepSeekTools(sdkTools)
     const onToolActivity = options.onToolActivity as
@@ -72,7 +74,8 @@ export class DeepSeekProvider extends BaseProvider {
     const maxSteps = 30
 
     for (let step = 0; step < maxSteps; step++) {
-      const modelId = options.model || this.defaultModel
+      const requestedModel = options.model || this.defaultModel
+      const modelId = requestedModel === 'deepseek-reasoner' ? 'deepseek-reasoner' : 'deepseek-chat'
       const bodyPayload: Record<string, any> = {
         model: modelId,
         messages: conversation,
@@ -87,19 +90,43 @@ export class DeepSeekProvider extends BaseProvider {
         bodyPayload.tool_choice = 'auto'
       }
 
-      const response = await fetch(this.baseUrl, {
+      const authHeaders = buildLuminaProAuthHeaders()
+      const response = await fetch(getLuminaProChatUrl(), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${this.config.apiKey}`
+          ...authHeaders
         },
         body: JSON.stringify(bodyPayload),
         signal: options.signal
       })
 
       if (!response.ok) {
-        const errorText = await response.text()
-        throw new Error(`DeepSeek API Error (${response.status}): ${errorText}`)
+        const errorText = await response.text().catch(() => '')
+        let parsedErr: { error?: string; code?: string; tier?: string } | null = null
+        try {
+          parsedErr = JSON.parse(errorText)
+        } catch {
+          parsedErr = null
+        }
+
+        if (response.status === 402 || parsedErr?.code === 'QUOTA_EXCEEDED') {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent(LUMINA_PRO_QUOTA_EVENT, {
+                detail: { tier: parsedErr?.tier || 'guest' }
+              })
+            )
+          }
+          throw new Error(
+            parsedErr?.error ||
+              'Lumina AI token limit reached. Upgrade to Lumina Pro in Settings → AI Assistant to continue.'
+          )
+        }
+
+        throw new Error(
+          parsedErr?.error || `Lumina AI error (${response.status}): ${errorText.slice(0, 200)}`
+        )
       }
 
       let assistantContent = ''

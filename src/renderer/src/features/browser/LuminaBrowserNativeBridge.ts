@@ -49,14 +49,57 @@ export interface NativeBrowserApi {
   openExternal?: (url: string) => Promise<void>
 }
 
-const OVERLAY_SELECTOR =
-  '.modal-overlay, [role="dialog"], [aria-modal="true"], .command-palette-overlay, .native-dropdown-menu, .settings-modal-overlay, .quick-switcher-overlay, .context-menu, .backdrop-popover, .image-lightbox-overlay'
+// Full modals / dialogs / drawers / lightboxes: always hide the native OS WebView while open
+// so modals and their dimmed backdrops never render underneath the child WebView2 HWND.
+const FULL_MODAL_SELECTOR = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[aria-modal="true"]',
+  '.modal-overlay',
+  '.modal-container',
+  '.nexus-overlay',
+  '.settings-overlay',
+  '.settings-modal-overlay',
+  '.guide-modal-overlay',
+  '.lumina-side-drawer-overlay',
+  '.export-overlay',
+  '.email-compose-overlay',
+  '.explorer-modal-overlay',
+  '.calender-center-alert-overlay',
+  '.external-drop-overlay',
+  '.shortcut-modal-overlay',
+  '.icon-modal-overlay',
+  '.command-palette-overlay',
+  '.quick-switcher-overlay',
+  '.inline-lumina-overlay',
+  '.inline-lumina-modal',
+  '.image-lightbox-overlay',
+  '.mermaid-lightbox-overlay',
+  '.mermaid-lightbox-card'
+].join(', ')
 
-const BACKDROP_WRAPPER_SELECTOR =
-  '.command-palette-overlay, .modal-overlay, .settings-modal-overlay, .quick-switcher-overlay, .image-lightbox-overlay'
-
-const DIALOG_INNER_SELECTOR =
-  '.command-palette-container, [role="dialog"], [aria-modal="true"]'
+// Non-modal menus & floating popovers: hide the native OS WebView only when their rect
+// actually intersects the browser viewport.
+const FLOATING_OVERLAP_SELECTOR = [
+  '.context-menu',
+  '.native-dropdown-menu',
+  '.setting-dropdown-menu',
+  '.calender-dropdown-menu',
+  '.bc-dropdown-card',
+  '.bc-outline-dropdown-card',
+  '.lumina-backdrop-popover',
+  '.lumina-analytics-dropdown',
+  '.lumina-session-menu',
+  '.studio-dropdown-menu',
+  '.lumina-term-profile-dropdown',
+  '.vault-stats-popover',
+  '.email-dropdown-container',
+  '.accent-dropdown-menu',
+  '.lumina-recorder-panel',
+  '.lumina-recorder-preview',
+  '.lumina-recorder-countdown',
+  '[role="menu"]'
+].join(', ')
 
 /** Returns true when two DOM rects intersect with non-zero area. */
 function rectsOverlap(a: DOMRect, b: DOMRect): boolean {
@@ -64,26 +107,46 @@ function rectsOverlap(a: DOMRect, b: DOMRect): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 }
 
+function isVisibleOverlayElement(el: HTMLElement): boolean {
+  if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return false
+  if (el.closest('[hidden], [aria-hidden="true"]')) return false
+  const style = window.getComputedStyle(el)
+  // Do NOT reject `opacity: 0` here: modals and Mermaid/Image lightboxes start at opacity 0
+  // on mount and fade in via CSS transition without triggering another MutationObserver event.
+  if (style.display === 'none' || style.visibility === 'hidden') {
+    return false
+  }
+  const rect = el.getBoundingClientRect()
+  return rect.width > 0 && rect.height > 0
+}
+
 /**
- * Checks whether any modal, menu, or popover currently overlaps the browser viewport
- * so we know when to temporarily hide the native OS WebView underneath it.
+ * Checks whether any modal, dialog, menu, or popover currently needs to render above
+ * the native OS WebView so we temporarily hide the child WebView2 HWND underneath it.
  */
 function hasBlockingOverlayInDom(viewportEl: HTMLElement | null): boolean {
   if (typeof document === 'undefined') return false
-  const matches = document.querySelectorAll(OVERLAY_SELECTOR)
-  if (matches.length === 0) return false
+
+  // 1. Any visible modal dialog / lightbox hides the native WebView immediately.
+  const modals = document.querySelectorAll(FULL_MODAL_SELECTOR)
+  for (let i = 0; i < modals.length; i++) {
+    const el = modals[i] as HTMLElement
+    if (el.closest('.lumina-browser-dock') && !el.matches('.context-menu')) continue
+    if (isVisibleOverlayElement(el)) {
+      return true
+    }
+  }
+
+  // 2. Non-modal dropdowns/popovers hide the native WebView when overlapping its rect.
+  const floating = document.querySelectorAll(FLOATING_OVERLAP_SELECTOR)
+  if (floating.length === 0) return false
   const vpRect = viewportEl?.getBoundingClientRect()
   if (!vpRect || vpRect.width < 10 || vpRect.height < 10) return true
 
-  for (let i = 0; i < matches.length; i++) {
-    const el = matches[i] as HTMLElement
-    // For full-screen backdrop overlays (like Command Palette), only hide the WebView
-    // when the actual dialog box overlaps the browser viewport — otherwise keep the
-    // webpage live without putting a blank layer over the browser.
-    const target = el.matches(BACKDROP_WRAPPER_SELECTOR)
-      ? ((el.querySelector(DIALOG_INNER_SELECTOR) || el.firstElementChild || el) as HTMLElement)
-      : el
-    if (rectsOverlap(target.getBoundingClientRect(), vpRect)) {
+  for (let i = 0; i < floating.length; i++) {
+    const el = floating[i] as HTMLElement
+    if (!isVisibleOverlayElement(el)) continue
+    if (rectsOverlap(el.getBoundingClientRect(), vpRect)) {
       return true
     }
   }
@@ -138,6 +201,7 @@ export function useBrowserNativeWebview({
   const lastBoundsKeyRef = useRef<string>('')
   // Strict single-in-flight IPC backpressure so rapid drag/resize frames during heavy
   // navigations (e.g. YouTube) coalesce cleanly instead of flooding the Win32 UI thread.
+  const mountedRef = useRef<boolean>(true)
   const ipcInFlightRef = useRef<boolean>(false)
   const pendingBoundsRef = useRef<{
     tabId: string
@@ -273,8 +337,14 @@ export function useBrowserNativeWebview({
     }
     check()
     const observer = new MutationObserver(scheduleCheck)
-    // Observe direct portal children on document.body only (zero subtree scanning overhead)
-    observer.observe(document.body, { childList: true, subtree: false })
+    // Observe the full DOM subtree (rAF-coalesced) so modals/popovers rendered inside `#root`
+    // as well as portals on `document.body` and class-toggled lightboxes are all caught immediately.
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']
+    })
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
       observer.disconnect()
@@ -288,16 +358,37 @@ export function useBrowserNativeWebview({
     const rect = el.getBoundingClientRect()
     const dockEl = el.closest('.lumina-browser-dock') as HTMLElement | null
     const dockRect = dockEl?.getBoundingClientRect()
+    const islandEl = el.closest('.lumina-browser-body-island') as HTMLElement | null
+    const islandRect = islandEl?.getBoundingClientRect()
     const maxW = typeof window !== 'undefined' ? window.innerWidth : rect.right
     const maxH = typeof window !== 'undefined' ? window.innerHeight : rect.bottom
 
-    // Intersect viewport rect with its clipping `.lumina-browser-dock` container (inset by 1px border)
-    // so `.lumina-browser-dock-inner`'s min-width: 320px can NEVER let the native WebView spill out
-    // over the ActivityBar or Editor while resizing inward.
-    const clippedLeft = dockRect ? Math.max(rect.left, dockRect.left + 1) : rect.left
-    const clippedTop = dockRect ? Math.max(rect.top, dockRect.top + 1) : rect.top
-    const clippedRight = dockRect ? Math.min(rect.right, dockRect.right - 1) : rect.right
-    const clippedBottom = dockRect ? Math.min(rect.bottom, dockRect.bottom - 1) : rect.bottom
+    // Intersect viewport rect with both `.lumina-browser-dock` (inset 1px) and
+    // `.lumina-browser-body-island` (inset by its border width) so the native WebView
+    // can NEVER spill past the browser card border or over adjacent docks/editor.
+    let clippedLeft = rect.left
+    let clippedTop = rect.top
+    let clippedRight = rect.right
+    let clippedBottom = rect.bottom
+
+    if (dockRect) {
+      clippedLeft = Math.max(clippedLeft, dockRect.left + 1)
+      clippedTop = Math.max(clippedTop, dockRect.top + 1)
+      clippedRight = Math.min(clippedRight, dockRect.right - 1)
+      clippedBottom = Math.min(clippedBottom, dockRect.bottom - 1)
+    }
+
+    if (islandEl && islandRect) {
+      const style = window.getComputedStyle(islandEl)
+      const bl = parseFloat(style.borderLeftWidth) || 0
+      const bt = parseFloat(style.borderTopWidth) || 0
+      const br = parseFloat(style.borderRightWidth) || 0
+      const bb = parseFloat(style.borderBottomWidth) || 0
+      clippedLeft = Math.max(clippedLeft, islandRect.left + bl)
+      clippedTop = Math.max(clippedTop, islandRect.top + bt)
+      clippedRight = Math.min(clippedRight, islandRect.right - br)
+      clippedBottom = Math.min(clippedBottom, islandRect.bottom - bb)
+    }
 
     const x = Math.max(0, Math.ceil(clippedLeft))
     const y = Math.max(0, Math.ceil(clippedTop))
@@ -307,8 +398,6 @@ export function useBrowserNativeWebview({
     const height = bottom - y
     if (width < 24 || height < 24) return null
 
-    // The 28px `.lumina-browser-statusbar` owns the dock's rounded bottom corners,
-    // so the native WebView sits cleanly above it with zero corner clipping overhead.
     return { x, y, width, height, viewportWidth: maxW, viewportHeight: maxH, bottomRadius: 0 }
   }, [viewportRef])
 
@@ -318,6 +407,10 @@ export function useBrowserNativeWebview({
 
   /** Drains the latest queued bounds update one IPC call at a time to avoid flooding the UI thread. */
   const flushPendingBounds = useCallback(() => {
+    if (!mountedRef.current || !useBrowserStore.getState().isDockOpen) {
+      pendingBoundsRef.current = null
+      return
+    }
     if (ipcInFlightRef.current) return
     const next = pendingBoundsRef.current
     if (!next) return
@@ -333,6 +426,11 @@ export function useBrowserNativeWebview({
       .catch(() => {})
       .finally(() => {
         ipcInFlightRef.current = false
+        if (!mountedRef.current || !useBrowserStore.getState().isDockOpen) {
+          pendingBoundsRef.current = null
+          api.browserHideAll().catch(() => {})
+          return
+        }
         if (pendingBoundsRef.current) {
           flushPendingBounds()
         }
@@ -342,6 +440,10 @@ export function useBrowserNativeWebview({
   /** Measures the viewport and queues a bounds/zoom IPC update only when geometry actually changed. */
   const sendBoundsIfChanged = useCallback(
     (tabId: string, force = false) => {
+      if (!mountedRef.current || !useBrowserStore.getState().isDockOpen) {
+        pendingBoundsRef.current = null
+        return
+      }
       const api = getNativeBrowserApi()
       if (!api) return
       const bounds = measureViewportBounds()
@@ -373,7 +475,16 @@ export function useBrowserNativeWebview({
       pendingBoundsRef.current = null
       if (lastBoundsKeyRef.current !== '') {
         lastBoundsKeyRef.current = ''
-        api.browserHideAll().catch(() => {})
+        ipcInFlightRef.current = true
+        api
+          .browserHideAll()
+          .catch(() => {})
+          .finally(() => {
+            ipcInFlightRef.current = false
+            if (pendingBoundsRef.current) {
+              flushPendingBounds()
+            }
+          })
       }
       return
     }
@@ -424,84 +535,161 @@ export function useBrowserNativeWebview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shouldShowWebview, activeTabId, activeTabUrl, measureViewportBounds])
 
-  // Track viewport geometry changes ONLY while the embedded WebView is visible (~30fps throttle)
+  // Track viewport geometry changes at locked 60fps while the embedded WebView is visible
+  // (single-in-flight IPC coalescing in `flushPendingBounds` prevents flooding the UI thread)
   useEffect(() => {
     if (!nativeApi || !shouldShowWebview || !activeTabId) return
     const el = viewportRef.current
     if (!el) return
 
     let rafId = 0
-    let trailingTimer: ReturnType<typeof setTimeout> | null = null
-    let lastSentTs = 0
-    const THROTTLE_MS = 32
+    let transitionRafId = 0
+    let transitionStopTs = 0
+    let settleTimer1: ReturnType<typeof setTimeout> | null = null
+    let settleTimer2: ReturnType<typeof setTimeout> | null = null
 
     const flush = () => {
       rafId = 0
-      lastSentTs = performance.now()
       sendBoundsIfChanged(activeTabId, false)
     }
 
-    const scheduleSync = () => {
-      const now = performance.now()
-      if (now - lastSentTs >= THROTTLE_MS) {
-        if (trailingTimer) {
-          clearTimeout(trailingTimer)
-          trailingTimer = null
-        }
-        if (!rafId) {
-          rafId = requestAnimationFrame(flush)
-        }
-      } else if (!trailingTimer) {
-        trailingTimer = setTimeout(() => {
-          trailingTimer = null
-          if (!rafId) {
-            rafId = requestAnimationFrame(flush)
-          }
-        }, THROTTLE_MS - (now - lastSentTs))
-      }
-    }
-
-    let maximizeSettleTimer: ReturnType<typeof setTimeout> | null = null
-    const handleWindowResize = () => {
-      scheduleSync()
-      if (maximizeSettleTimer) clearTimeout(maximizeSettleTimer)
-      // Catch delayed `data-window-maximized` attribute updates so bottomRadius clips cleanly
-      maximizeSettleTimer = setTimeout(() => {
-        maximizeSettleTimer = null
-        scheduleSync()
-      }, 120)
-    }
-
     const flushImmediate = () => {
-      if (trailingTimer) {
-        clearTimeout(trailingTimer)
-        trailingTimer = null
-      }
       if (!rafId) {
         rafId = requestAnimationFrame(flush)
       }
     }
 
-    const ro = new ResizeObserver(flushImmediate)
+    const scheduleSettleChecks = () => {
+      if (settleTimer1) clearTimeout(settleTimer1)
+      if (settleTimer2) clearTimeout(settleTimer2)
+      settleTimer1 = setTimeout(() => {
+        settleTimer1 = null
+        sendBoundsIfChanged(activeTabId, false)
+      }, 90)
+      settleTimer2 = setTimeout(() => {
+        settleTimer2 = null
+        sendBoundsIfChanged(activeTabId, false)
+      }, 260)
+    }
+
+    // Track every frame during CSS layout transitions (e.g. Lumina AI or Browser dock width
+    // transitions) so the native WebView stays welded inside the dock with zero detach/lag.
+    const runTransitionLoop = (now: number) => {
+      transitionRafId = 0
+      sendBoundsIfChanged(activeTabId, false)
+      if (now < transitionStopTs) {
+        transitionRafId = requestAnimationFrame(runTransitionLoop)
+      }
+    }
+
+    const trackTransitionFrames = (durationMs = 300) => {
+      const targetStop = performance.now() + durationMs
+      if (targetStop > transitionStopTs) {
+        transitionStopTs = targetStop
+      }
+      if (!transitionRafId) {
+        transitionRafId = requestAnimationFrame(runTransitionLoop)
+      }
+    }
+
+    const handleWindowResize = () => {
+      // Measure & dispatch immediately on the resize event frame (no 32ms lag)
+      sendBoundsIfChanged(activeTabId, false)
+      flushImmediate()
+      // Catch delayed Windows Snap / maximize / restore settle frames
+      scheduleSettleChecks()
+    }
+
+    const handleTransitionEvent = (e: TransitionEvent) => {
+      if (
+        e.propertyName === 'width' ||
+        e.propertyName === 'margin-left' ||
+        e.propertyName === 'margin-right' ||
+        e.propertyName === 'padding' ||
+        e.propertyName === 'transform'
+      ) {
+        trackTransitionFrames(320)
+      }
+    }
+
+    const handleTransitionEnd = (e: TransitionEvent) => {
+      if (
+        e.propertyName === 'width' ||
+        e.propertyName === 'margin-left' ||
+        e.propertyName === 'margin-right' ||
+        e.propertyName === 'padding' ||
+        e.propertyName === 'transform'
+      ) {
+        flushImmediate()
+      }
+    }
+
+    // Observe the viewport, its dock, the backdrop stage, and sibling panels so any
+    // x/y shift caused by Lumina AI or Editor resizing immediately re-locks WebView bounds
+    // on the same frame (no extra rAF frame delay).
+    const ro = new ResizeObserver(() => {
+      sendBoundsIfChanged(activeTabId, false)
+    })
     ro.observe(el)
+    const dockEl = el.closest('.lumina-browser-dock')
+    const stageEl = el.closest('.lumina-backdrop-stage')
+    const luminaEl = stageEl?.querySelector('.lumina-isolated-dock')
+    const frameEl = stageEl?.querySelector('.lumina-backdrop-frame')
+    if (dockEl) ro.observe(dockEl)
+    if (stageEl) ro.observe(stageEl)
+    if (luminaEl) ro.observe(luminaEl)
+    if (frameEl) ro.observe(frameEl)
+
+    // Watch attribute changes that shift dock geometry without triggering ResizeObserver
+    // (e.g. flex `order` slot jumps, Island UI toggle, Backdrop toggle, maximize state).
+    const attrObserver = new MutationObserver(() => {
+      flushImmediate()
+      scheduleSettleChecks()
+    })
+    if (dockEl) {
+      attrObserver.observe(dockEl, { attributes: true, attributeFilter: ['style', 'class', 'data-side'] })
+    }
+    if (typeof document !== 'undefined' && document.documentElement) {
+      attrObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-modern-ui', 'data-window-maximized', 'data-app-backdrop']
+      })
+    }
+
+    stageEl?.addEventListener('transitionrun', handleTransitionEvent as EventListener, true)
+    stageEl?.addEventListener('transitionstart', handleTransitionEvent as EventListener, true)
+    stageEl?.addEventListener('transitionend', handleTransitionEnd as EventListener, true)
+
+    const handleBoundsDirty = () => {
+      sendBoundsIfChanged(activeTabId, false)
+      flushImmediate()
+    }
 
     window.addEventListener('resize', handleWindowResize)
-    window.addEventListener('focus', scheduleSync)
-    window.addEventListener('lumina-browser-bounds-dirty', flushImmediate)
+    window.addEventListener('focus', flushImmediate)
+    window.addEventListener('lumina-browser-bounds-dirty', handleBoundsDirty)
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
-      if (trailingTimer) clearTimeout(trailingTimer)
-      if (maximizeSettleTimer) clearTimeout(maximizeSettleTimer)
+      if (transitionRafId) cancelAnimationFrame(transitionRafId)
+      if (settleTimer1) clearTimeout(settleTimer1)
+      if (settleTimer2) clearTimeout(settleTimer2)
       ro.disconnect()
+      attrObserver.disconnect()
+      stageEl?.removeEventListener('transitionrun', handleTransitionEvent as EventListener, true)
+      stageEl?.removeEventListener('transitionstart', handleTransitionEvent as EventListener, true)
+      stageEl?.removeEventListener('transitionend', handleTransitionEnd as EventListener, true)
       window.removeEventListener('resize', handleWindowResize)
-      window.removeEventListener('focus', scheduleSync)
-      window.removeEventListener('lumina-browser-bounds-dirty', flushImmediate)
+      window.removeEventListener('focus', flushImmediate)
+      window.removeEventListener('lumina-browser-bounds-dirty', handleBoundsDirty)
     }
   }, [activeTabId, nativeApi, sendBoundsIfChanged, shouldShowWebview, viewportRef])
 
   // Ensure embedded WebViews are hidden when this workspace tab unmounts
   useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
+      pendingBoundsRef.current = null
       lastBoundsKeyRef.current = ''
       const api = getNativeBrowserApi()
       if (api) api.browserHideAll().catch(() => {})
