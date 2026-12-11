@@ -91,7 +91,7 @@ async function checkAndIncrementDailyRateLimit(ip: string): Promise<{
       addRandomSuffix: false,
       allowOverwrite: true,
       contentType: 'application/json; charset=utf-8'
-    })
+    } as Parameters<typeof put>[2])
   } catch {
     // Non-fatal
   }
