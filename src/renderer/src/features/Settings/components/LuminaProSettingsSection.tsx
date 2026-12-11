@@ -4,6 +4,7 @@ import SettingSelect from './SettingSelect'
 import {
   createLuminaProCheckout,
   fetchLuminaProStatus,
+  toUserFriendlyProError,
   type LuminaProStatus
 } from '../../../core/luminaProClient'
 
@@ -99,7 +100,12 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
     } catch (err: any) {
       if (!mountedRef.current) return
       if (!silent) {
-        setErrorMsg(err?.message || 'Could not reach Lumina AI service.')
+        setErrorMsg(
+          toUserFriendlyProError(
+            err,
+            'Lumina AI is temporarily unavailable. Please try again in a moment.'
+          )
+        )
       }
     } finally {
       if (mountedRef.current && !silent) setLoadingStatus(false)
@@ -165,7 +171,12 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
       }
     } catch (err: any) {
       if (!mountedRef.current) return
-      setErrorMsg(err?.message || 'Could not start checkout. Please try again.')
+      setErrorMsg(
+        toUserFriendlyProError(
+          err,
+          'Checkout is temporarily unavailable. Please try again in a moment.'
+        )
+      )
     } finally {
       if (mountedRef.current) setStartingCheckout(false)
     }

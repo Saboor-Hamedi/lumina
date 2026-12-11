@@ -131,6 +131,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ ok: true, event: eventType, result })
   } catch (err: any) {
     console.error('[lumina-pro] webhook error:', err)
-    return res.status(500).json({ error: err?.message || 'Webhook processing failed' })
+    return res.status(500).json({ error: 'Webhook processing failed' })
   }
 }

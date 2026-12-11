@@ -119,6 +119,20 @@ export function buildLuminaProAuthHeaders(supabaseJwt?: string | null): Record<s
   return headers
 }
 
+/**
+ * Never surface raw server diagnostics, environment variable names, stack traces,
+ * or HTTP/JSON dumps to end users in production.
+ */
+export function toUserFriendlyProError(raw: unknown, fallback: string): string {
+  const msg = typeof raw === 'string' ? raw.trim() : raw instanceof Error ? raw.message.trim() : ''
+  if (!msg) return fallback
+  const looksInternal =
+    /environment variable|supabase|polar|deepseek|postgres|rpc|sql|econn|enotfound|stack|^\s*\{|\(\d{3}\)/i.test(
+      msg
+    )
+  return looksInternal ? fallback : msg
+}
+
 export async function fetchLuminaProStatus(
   supabaseJwt?: string | null
 ): Promise<LuminaProStatus> {
@@ -132,8 +146,7 @@ export async function fetchLuminaProStatus(
   })
 
   if (!res.ok) {
-    const text = await res.text().catch(() => '')
-    throw new Error(`Could not check Lumina AI status (${res.status}): ${text.slice(0, 140)}`)
+    throw new Error('Lumina AI is temporarily unavailable. Please try again in a moment.')
   }
 
   const data = (await res.json()) as LuminaProStatus
@@ -170,7 +183,12 @@ export async function createLuminaProCheckout(email?: string): Promise<{
   }
 
   if (!res.ok || !data?.checkoutUrl) {
-    throw new Error(data?.error || `Could not start checkout (${res.status})`)
+    throw new Error(
+      toUserFriendlyProError(
+        data?.error,
+        'Checkout is temporarily unavailable. Please try again in a moment.'
+      )
+    )
   }
 
   return {

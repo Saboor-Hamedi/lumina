@@ -62,7 +62,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
 
   try {
-    const deepseekKey = requireEnv('DEEPSEEK_API_KEY_POLAR')
+    const deepseekKey = requireEnv('DEEPSEEK_API_KEY_POLAR', 'DEEPSEEK_API_KEY')
     const bearer = extractBearerToken(req)
     const deviceId = sanitizeDeviceId(req.headers['x-lumina-device-id'])
     const rawGuestId = String(req.headers['x-lumina-guest-id'] || '').trim()
@@ -120,9 +120,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (!upstream.ok) {
       const errText = await upstream.text().catch(() => '')
-      return res.status(upstream.status).json({
-        error: `Lumina AI upstream error (${upstream.status})`,
-        detail: errText.slice(0, 300)
+      console.error('[lumina-pro] upstream error:', upstream.status, errText.slice(0, 300))
+      return res.status(503).json({
+        error: 'Lumina AI is temporarily busy. Please try again in a moment.'
       })
     }
 
@@ -206,7 +206,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (err: any) {
     console.error('[lumina-pro] chat proxy error:', err)
     if (!res.headersSent) {
-      return res.status(500).json({ error: err?.message || 'Lumina AI proxy error' })
+      return res
+        .status(503)
+        .json({ error: 'Lumina AI is temporarily unavailable. Please try again in a moment.' })
     }
     res.end()
   }

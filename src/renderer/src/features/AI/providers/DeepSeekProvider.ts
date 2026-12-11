@@ -125,7 +125,7 @@ export class DeepSeekProvider extends BaseProvider {
         }
 
         throw new Error(
-          parsedErr?.error || `Lumina AI error (${response.status}): ${errorText.slice(0, 200)}`
+          'Lumina AI is temporarily unavailable. Please try again in a moment, or switch providers in Settings.'
         )
       }
 

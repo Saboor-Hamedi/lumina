@@ -92,15 +92,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const polarText = await polarRes.text()
     if (!polarRes.ok) {
-      return res.status(502).json({
-        error: `Polar checkout creation failed (${polarRes.status})`,
-        detail: polarText.slice(0, 300)
+      console.error('[lumina-pro] polar checkout failed:', polarRes.status, polarText.slice(0, 300))
+      return res.status(503).json({
+        error: 'Checkout is temporarily unavailable. Please try again in a moment.'
       })
     }
 
     const polarData = JSON.parse(polarText) as { id?: string; url?: string }
     if (!polarData?.url) {
-      return res.status(502).json({ error: 'Polar did not return a checkout URL' })
+      console.error('[lumina-pro] polar checkout missing url')
+      return res
+        .status(503)
+        .json({ error: 'Checkout is temporarily unavailable. Please try again in a moment.' })
     }
 
     return res.status(200).json({
@@ -110,6 +113,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     })
   } catch (err: any) {
     console.error('[lumina-pro] checkout error:', err)
-    return res.status(500).json({ error: err?.message || 'Failed to create checkout session' })
+    return res
+      .status(503)
+      .json({ error: 'Checkout is temporarily unavailable. Please try again in a moment.' })
   }
 }

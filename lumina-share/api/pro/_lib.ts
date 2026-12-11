@@ -33,12 +33,43 @@ export function getEnv(name: string): string {
   return (process.env[name] || '').trim()
 }
 
-export function requireEnv(name: string): string {
-  const val = getEnv(name)
+export function getFirstEnv(...names: string[]): string {
+  for (const name of names) {
+    const val = getEnv(name)
+    if (val) return val
+  }
+  return ''
+}
+
+export function requireEnv(name: string, ...aliases: string[]): string {
+  const val = getFirstEnv(name, ...aliases)
   if (!val) {
     throw new Error(`Missing required environment variable: ${name}`)
   }
   return val
+}
+
+export function getSupabaseUrl(): string {
+  return requireEnv('SUPABASE_URL', 'VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL').replace(
+    /\/+$/,
+    ''
+  )
+}
+
+export function getSupabaseServiceKey(): string {
+  return requireEnv('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_KEY')
+}
+
+function buildSupabaseServiceHeaders(serviceKey: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: serviceKey
+  }
+  // Supabase's new `sb_secret_...` keys are NOT JWTs and must only be sent in `apikey`,
+  // whereas legacy `service_role` JWTs (`eyJ...`) should be sent in both headers.
+  if (!serviceKey.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${serviceKey}`
+  }
+  return headers
 }
 
 export function getClientIp(req: VercelRequest): string {
@@ -58,7 +89,11 @@ export function sha256Hex(input: string): string {
 }
 
 export function hashIpForGuestLimit(ip: string): string {
-  const salt = getEnv('SUPABASE_SERVICE_ROLE_KEY').slice(0, 16) || 'lumina-guest-salt'
+  const salt =
+    getFirstEnv('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_KEY').slice(
+      0,
+      16
+    ) || 'lumina-guest-salt'
   return sha256Hex(`lumina-guest-ip:${salt}:${ip}`)
 }
 
@@ -109,14 +144,13 @@ export async function supabaseRpc<T = unknown>(
   fnName: string,
   params: Record<string, unknown>
 ): Promise<T> {
-  const baseUrl = requireEnv('SUPABASE_URL').replace(/\/+$/, '')
-  const serviceKey = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
+  const baseUrl = getSupabaseUrl()
+  const serviceKey = getSupabaseServiceKey()
   const res = await fetch(`${baseUrl}/rest/v1/rpc/${fnName}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`
+      ...buildSupabaseServiceHeaders(serviceKey)
     },
     body: JSON.stringify(params)
   })
@@ -138,12 +172,9 @@ export async function supabaseRest<T = unknown>(
     prefer?: string
   } = {}
 ): Promise<T> {
-  const baseUrl = requireEnv('SUPABASE_URL').replace(/\/+$/, '')
-  const serviceKey = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
-  const headers: Record<string, string> = {
-    apikey: serviceKey,
-    Authorization: `Bearer ${serviceKey}`
-  }
+  const baseUrl = getSupabaseUrl()
+  const serviceKey = getSupabaseServiceKey()
+  const headers: Record<string, string> = buildSupabaseServiceHeaders(serviceKey)
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json'
   }
@@ -171,8 +202,8 @@ export async function verifySupabaseUserJwt(
 ): Promise<{ id: string; email: string } | null> {
   const token = bearerToken.trim()
   if (!token || token.startsWith(DEVICE_TOKEN_PREFIX)) return null
-  const baseUrl = getEnv('SUPABASE_URL').replace(/\/+$/, '')
-  const serviceKey = getEnv('SUPABASE_SERVICE_ROLE_KEY')
+  const baseUrl = getFirstEnv('SUPABASE_URL', 'VITE_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL').replace(/\/+$/, '')
+  const serviceKey = getFirstEnv('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY', 'SUPABASE_SERVICE_KEY')
   if (!baseUrl || !serviceKey) return null
 
   try {

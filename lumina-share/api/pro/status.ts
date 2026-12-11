@@ -139,6 +139,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     })
   } catch (err: any) {
     console.error('[lumina-pro] status error:', err)
-    return res.status(500).json({ error: err?.message || 'Failed to check entitlement status' })
+    return res
+      .status(503)
+      .json({ error: 'Lumina AI is temporarily unavailable. Please try again shortly.' })
   }
 }
