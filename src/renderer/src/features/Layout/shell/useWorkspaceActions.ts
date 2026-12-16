@@ -123,22 +123,12 @@ export function useWorkspaceActions({
       }
 
       const defaultCanvasData = {
-        nodes: [
-          {
-            id: `node-${Date.now()}`,
-            type: 'text',
-            title: 'Idea Board',
-            text: 'Welcome to Lumina Canvas! Double-click to add ideas or connect cards.',
-            x: 120,
-            y: 120,
-            width: 260,
-            height: 160,
-            color: 'default'
-          }
-        ],
-        edges: [],
-        strokes: [],
-        viewport: { x: 0, y: 0, zoom: 1 }
+        type: 'lumina-draw',
+        version: 2,
+        elements: [],
+        gridEnabled: true,
+        snapToGrid: false,
+        gridStyle: 'dots'
       }
       const newSnippet = {
         id: fileName,

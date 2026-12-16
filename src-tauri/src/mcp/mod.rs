@@ -7,6 +7,7 @@
 //! - `host_apps` — Standalone executable sync and Claude/Antigravity/Codex config patching.
 //! - `server`    — Headless `lumina --mcp` Stdio JSON-RPC 2.0 server entry point.
 
+pub mod diagram_compiler;
 pub mod host_apps;
 pub mod resources;
 pub mod server;

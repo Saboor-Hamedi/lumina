@@ -269,6 +269,50 @@ export async function refreshLuminaAuthSession(): Promise<string | null> {
   }
 }
 
+function isProPlanStatus(status: LuminaProStatus | null | undefined): boolean {
+  if (!status) return false
+  return Boolean(
+    status.isUnlimited ||
+      status.isAdmin ||
+      status.tier === 'pro' ||
+      status.tier === 'enterprise'
+  )
+}
+
+/**
+ * Switches Lumina's active AI provider to the built-in managed Lumina AI
+ * (`deepseek` / `deepseek-chat`) when the user signs into or upgrades to Pro.
+ * Subsequent manual provider switches (e.g. intentionally picking OpenRouter)
+ * are preserved until the user signs in or upgrades again.
+ */
+async function activateBuiltInLuminaAiProvider(): Promise<void> {
+  try {
+    const { useSettingStore } = await import('./store/SettingStore')
+    const store = useSettingStore.getState()
+    const current = store?.settings
+    if (
+      current?.activeProvider === 'deepseek' &&
+      current?.activeModelProvider === 'deepseek' &&
+      (current?.activeModel === 'deepseek-chat' || current?.activeModel === 'deepseek-reasoner')
+    ) {
+      return
+    }
+    if (typeof store?.updateSettings === 'function') {
+      await store.updateSettings({
+        activeProvider: 'deepseek',
+        activeModel: 'deepseek-chat',
+        activeModelProvider: 'deepseek'
+      })
+    } else if (typeof store?.updateSetting === 'function') {
+      await store.updateSetting('activeProvider', 'deepseek')
+      await store.updateSetting('activeModel', 'deepseek-chat')
+      await store.updateSetting('activeModelProvider', 'deepseek')
+    }
+  } catch {
+    // Non-fatal in headless or test environments
+  }
+}
+
 export function emitLuminaProStatusUpdate(status: LuminaProStatus | null): void {
   if (typeof window === 'undefined') return
   window.dispatchEvent(new CustomEvent(LUMINA_PRO_STATUS_EVENT, { detail: status }))
@@ -362,7 +406,11 @@ export async function fetchLuminaProStatus(
       // ignore
     }
   }
+  const previousStatus = getCachedLuminaProStatus()
   saveCachedLuminaProStatus(data)
+  if (!isProPlanStatus(previousStatus) && isProPlanStatus(data)) {
+    void activateBuiltInLuminaAiProvider()
+  }
   emitLuminaProStatusUpdate(data)
   return data
 }
@@ -425,6 +473,7 @@ export async function verifyLuminaEmailOtp(
   if (data.deviceToken) {
     saveDeviceToken(data.deviceToken)
   }
+  void activateBuiltInLuminaAiProvider()
   return { email: normalizedEmail, restoredPro: Boolean(data.restoredPro) }
 }
 

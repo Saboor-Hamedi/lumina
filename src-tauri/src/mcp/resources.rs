@@ -46,6 +46,38 @@ pub(crate) fn validate_vault_note_path(vault_path: &Path, rel: &str) -> Result<P
     Ok(target)
 }
 
+/// Validate that `rel` resolves strictly inside `vault_path`, does not traverse
+/// hidden dotfiles/dotdirs, and targets a `.canvas` diagram file.
+pub(crate) fn validate_vault_canvas_path(vault_path: &Path, rel: &str) -> Result<PathBuf, String> {
+    let target = safe_join_workspace(vault_path, rel)?;
+    ensure_not_workspace_root(vault_path, &target)?;
+
+    let canon_ws = lumina_core::canonicalize_or_normalize(vault_path);
+    let rel_inside = target
+        .strip_prefix(&canon_ws)
+        .unwrap_or(target.as_path());
+
+    for comp in rel_inside.components() {
+        if let Component::Normal(seg) = comp {
+            let name = seg.to_string_lossy();
+            if name.starts_with('.') {
+                return Err("Access to hidden files or folders is not allowed".to_string());
+            }
+        }
+    }
+
+    let ext = target
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    if ext != "canvas" {
+        return Err("Only Lumina Canvas files (.canvas) can be created with this tool".to_string());
+    }
+
+    Ok(target)
+}
+
 /// Reads a Markdown note file while enforcing the `MAX_NOTE_BYTES` safety limit.
 pub(crate) fn read_bounded_note(path: &Path) -> Result<String, String> {
     let meta = fs::metadata(path).map_err(|e| format!("Failed to stat note: {e}"))?;

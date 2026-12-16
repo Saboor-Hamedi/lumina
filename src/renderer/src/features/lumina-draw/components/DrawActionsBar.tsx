@@ -1,0 +1,495 @@
+import { memo, useEffect, useRef, useState } from 'react';
+import {
+  ClipboardCopy,
+  Download,
+  FileCode2,
+  FileJson,
+  FileUp,
+  FolderOpen,
+  Grid,
+  HelpCircle,
+  Image as ImageIcon,
+  Layers,
+  LayoutTemplate,
+  Magnet,
+  Map as MapIcon,
+  Maximize2,
+  Menu,
+  Minus,
+  Plus,
+  Redo2,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  Undo2,
+  Workflow,
+} from 'lucide-react';
+import { STARTER_TEMPLATES, type DiagramTemplate } from '../templates/starterDiagrams';
+import type { GridStyleMode } from '../types/draw';
+
+interface DrawFloatingTopControlsProps {
+  gridEnabled: boolean;
+  gridStyle: GridStyleMode;
+  snapToGrid: boolean;
+  elementCount: number;
+  activeStrokeColor: string;
+  showStyleToggle: boolean;
+  propertiesOpen: boolean;
+  onToggleProperties: () => void;
+  onCycleGridMode: () => void;
+  onToggleSnap: () => void;
+  onOpenFile: () => void;
+  onImportExcalidraw: () => void;
+  onSaveJson: () => void;
+  onExportExcalidraw: () => void;
+  onExportPng: () => void;
+  onCopyPng: () => void;
+  onExportSvg: () => void;
+  onAutoLayoutBoard: (dir: 'LR' | 'TB') => void;
+  canResetLayout?: boolean;
+  onResetLayout?: () => void;
+  onInsertTemplate: (tpl: DiagramTemplate) => void;
+  onRequestClear: () => void;
+}
+
+/**
+ * Minimal, full-bleed floating corner pills (Menu on top-left, Export/Style on top-right)
+ * aligned on the exact same row as the centered DrawToolbar — zero stacked top bar bloat.
+ */
+export const DrawStudioHeader = memo(function DrawStudioHeader({
+  gridEnabled,
+  gridStyle,
+  snapToGrid,
+  elementCount,
+  activeStrokeColor,
+  showStyleToggle,
+  propertiesOpen,
+  onToggleProperties,
+  onCycleGridMode,
+  onToggleSnap,
+  onOpenFile,
+  onImportExcalidraw,
+  onSaveJson,
+  onExportExcalidraw,
+  onExportPng,
+  onCopyPng,
+  onExportSvg,
+  onAutoLayoutBoard,
+  canResetLayout,
+  onResetLayout,
+  onInsertTemplate,
+  onRequestClear,
+}: DrawFloatingTopControlsProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [templatesExpanded, setTemplatesExpanded] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen && !exportOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuOpen && menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+        setTemplatesExpanded(false);
+      }
+      if (exportOpen && exportRef.current && !exportRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [exportOpen, menuOpen]);
+
+  const pillBtnCls =
+    'w-8 h-8 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0';
+
+  const menuItemCls =
+    'w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer text-left transition-colors';
+
+  const popoverCls =
+    'absolute top-10 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-xl p-1.5 space-y-0.5 z-50';
+
+  const gridLabel = !gridEnabled
+    ? 'Off'
+    : gridStyle === 'dots'
+      ? 'Dots'
+      : gridStyle === 'lines'
+        ? 'Lines'
+        : 'Blueprint';
+
+  return (
+    <>
+      {/* Top-Left: Compact Floating Menu Pill */}
+      <div ref={menuRef} className="pointer-events-auto absolute top-3 left-3 z-30 select-none">
+        <button
+          type="button"
+          onClick={() => {
+            setExportOpen(false);
+            setMenuOpen((v) => !v);
+          }}
+          data-lumina-tooltip="Canvas menu, grid, layout & templates"
+          aria-label="Canvas menu"
+          aria-expanded={menuOpen}
+          className={`${pillBtnCls} ${menuOpen ? 'border-[var(--text-accent)] text-[var(--text-accent)]' : ''}`}
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+
+        {menuOpen && (
+          <div className={`${popoverCls} left-0 w-60`}>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenFile();
+              }}
+              className={menuItemCls}
+            >
+              <FolderOpen className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <span>Open (.json / .canvas)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onImportExcalidraw();
+              }}
+              className={menuItemCls}
+            >
+              <FileUp className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+              <span>Import .excalidraw</span>
+            </button>
+            <div className="my-1 border-t border-[var(--border-subtle)]" />
+            <button type="button" onClick={onCycleGridMode} className={menuItemCls}>
+              <Grid className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <span className="flex-1">Grid surface</span>
+              <span className="text-[11px] font-mono tabular-nums text-[var(--text-accent)]">
+                {gridLabel}
+              </span>
+            </button>
+            <button type="button" onClick={onToggleSnap} className={menuItemCls}>
+              <Magnet className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <span className="flex-1">Snap to grid</span>
+              <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
+                {snapToGrid ? 'On' : 'Off'}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={elementCount < 2}
+              onClick={() => {
+                setMenuOpen(false);
+                onAutoLayoutBoard('LR');
+              }}
+              className={`${menuItemCls} disabled:opacity-40 disabled:cursor-not-allowed`}
+            >
+              <Workflow className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+              <span>Auto-tidy layout</span>
+            </button>
+            {canResetLayout && onResetLayout && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onResetLayout();
+                }}
+                className={`${menuItemCls} text-amber-500 font-medium`}
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                <span>Reset layout</span>
+              </button>
+            )}
+            <div className="my-1 border-t border-[var(--border-subtle)]" />
+            <button
+              type="button"
+              onClick={() => setTemplatesExpanded((v) => !v)}
+              className={menuItemCls}
+            >
+              <LayoutTemplate className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+              <span className="flex-1">Starter templates</span>
+              <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                {templatesExpanded ? '−' : '+'}
+              </span>
+            </button>
+            {templatesExpanded && (
+              <div className="pl-2 space-y-0.5 py-0.5">
+                {STARTER_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setTemplatesExpanded(false);
+                      onInsertTemplate(tpl);
+                    }}
+                    className={menuItemCls}
+                  >
+                    <span className="truncate flex-1">{tpl.label}</span>
+                    <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
+                      {tpl.category}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="my-1 border-t border-[var(--border-subtle)]" />
+            <button
+              type="button"
+              disabled={elementCount === 0}
+              onClick={() => {
+                setMenuOpen(false);
+                onRequestClear();
+              }}
+              className={`${menuItemCls} text-rose-500 disabled:opacity-40 disabled:cursor-not-allowed`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear canvas</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Top-Right: Compact Floating Style Toggle (if hidden) + Export Pill */}
+      <div className="pointer-events-auto absolute top-3 right-3 z-30 flex items-center gap-1.5 select-none">
+        {showStyleToggle && !propertiesOpen && (
+          <button
+            type="button"
+            onClick={onToggleProperties}
+            data-lumina-tooltip="Show style inspector"
+            aria-label="Show style inspector"
+            className="h-8 px-2 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center gap-1.5 text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-sm border border-[var(--border-main)] shrink-0"
+              style={{ backgroundColor: activeStrokeColor }}
+            />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+          </button>
+        )}
+
+        <div ref={exportRef} className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              setExportOpen((v) => !v);
+            }}
+            data-lumina-tooltip="Export PNG, SVG, or scene file"
+            aria-label="Export options"
+            aria-expanded={exportOpen}
+            className={`${pillBtnCls} ${exportOpen ? 'border-[var(--text-accent)] text-[var(--text-accent)]' : ''}`}
+          >
+            <Download className="w-4 h-4" />
+          </button>
+
+          {exportOpen && (
+            <div className={`${popoverCls} right-0 w-52`}>
+              <button
+                type="button"
+                disabled={elementCount === 0}
+                onClick={() => {
+                  setExportOpen(false);
+                  onExportPng();
+                }}
+                className={`${menuItemCls} disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                <span>Export PNG (2x)</span>
+              </button>
+              <button
+                type="button"
+                disabled={elementCount === 0}
+                onClick={() => {
+                  setExportOpen(false);
+                  onCopyPng();
+                }}
+                className={`${menuItemCls} disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                <ClipboardCopy className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                <span>Copy PNG to clipboard</span>
+              </button>
+              <button
+                type="button"
+                disabled={elementCount === 0}
+                onClick={() => {
+                  setExportOpen(false);
+                  onExportSvg();
+                }}
+                className={`${menuItemCls} disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                <FileCode2 className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                <span>Export vector SVG</span>
+              </button>
+              <div className="my-1 border-t border-[var(--border-subtle)]" />
+              <button
+                type="button"
+                onClick={() => {
+                  setExportOpen(false);
+                  onSaveJson();
+                }}
+                className={menuItemCls}
+              >
+                <FileJson className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                <span>Download .lumina.json</span>
+              </button>
+              <button
+                type="button"
+                disabled={elementCount === 0}
+                onClick={() => {
+                  setExportOpen(false);
+                  onExportExcalidraw();
+                }}
+                className={`${menuItemCls} disabled:opacity-40 disabled:cursor-not-allowed`}
+              >
+                <FileJson className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                <span>Export .excalidraw</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+});
+
+interface DrawBottomBarProps {
+  zoom: number;
+  canUndo: boolean;
+  canRedo: boolean;
+  elementCount: number;
+  containerWidth: number;
+  minimapOpen: boolean;
+  layersOpen: boolean;
+  onToggleLayers: () => void;
+  onToggleMinimap: () => void;
+  onOpenSearch: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onResetZoom: () => void;
+  onZoomToFit: () => void;
+  onToggleShortcuts: () => void;
+}
+
+export const DrawBottomBar = memo(function DrawBottomBar({
+  zoom,
+  canUndo,
+  canRedo,
+  elementCount,
+  containerWidth,
+  minimapOpen,
+  layersOpen,
+  onToggleLayers,
+  onToggleMinimap,
+  onOpenSearch,
+  onUndo,
+  onRedo,
+  onZoomIn,
+  onZoomOut,
+  onResetZoom,
+  onZoomToFit,
+  onToggleShortcuts,
+}: DrawBottomBarProps) {
+  const ultraNarrow = containerWidth < 460;
+  const barCls =
+    'flex items-center gap-0.5 p-0.5 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md';
+  const btnCls =
+    'w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed transition-colors';
+
+  return (
+    <div className="pointer-events-none absolute bottom-3 inset-x-3 z-20 flex items-center justify-between gap-2 select-none">
+      <div className="pointer-events-auto flex items-center gap-1.5">
+        <div className={barCls}>
+          <button type="button" onClick={onZoomOut} data-lumina-tooltip="Zoom out" aria-label="Zoom out" className={btnCls}>
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onResetZoom}
+            data-lumina-tooltip="Reset zoom to 100% (Ctrl+0)"
+            className="min-w-[44px] h-7 px-1 rounded-lg text-[11px] font-mono tabular-nums text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button type="button" onClick={onZoomIn} data-lumina-tooltip="Zoom in" aria-label="Zoom in" className={btnCls}>
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+          {!ultraNarrow && (
+            <button
+              type="button"
+              onClick={onZoomToFit}
+              disabled={elementCount === 0}
+              data-lumina-tooltip="Zoom to fit content (Shift+1)"
+              aria-label="Zoom to fit"
+              className={btnCls}
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className={barCls}>
+          <button type="button" disabled={!canUndo} onClick={onUndo} data-lumina-tooltip="Undo (Ctrl+Z)" aria-label="Undo" className={btnCls}>
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button type="button" disabled={!canRedo} onClick={onRedo} data-lumina-tooltip="Redo (Ctrl+Y)" aria-label="Redo" className={btnCls}>
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <div className="pointer-events-auto flex items-center gap-1.5">
+        {!ultraNarrow && (
+          <div className={barCls}>
+            <button
+              type="button"
+              onClick={onToggleLayers}
+              data-lumina-tooltip={layersOpen ? 'Hide layers & groups (Ctrl+Shift+O)' : 'Show layers & groups (Ctrl+Shift+O)'}
+              aria-label="Toggle layers panel"
+              aria-pressed={layersOpen}
+              className={`${btnCls} ${
+                layersOpen ? 'bg-[var(--bg-active)] text-[var(--text-accent)]' : ''
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={elementCount === 0}
+              onClick={onOpenSearch}
+              data-lumina-tooltip="Find node or card on canvas (Ctrl+F)"
+              aria-label="Find on canvas"
+              className={btnCls}
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleMinimap}
+              data-lumina-tooltip={minimapOpen ? 'Hide minimap' : 'Show canvas minimap'}
+              aria-label="Toggle canvas minimap"
+              aria-pressed={minimapOpen}
+              className={`${btnCls} ${
+                minimapOpen ? 'bg-[var(--bg-active)] text-[var(--text-accent)]' : ''
+              }`}
+            >
+              <MapIcon className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onToggleShortcuts}
+          data-lumina-tooltip="Canvas keyboard & touch shortcuts (?)"
+          aria-label="Canvas keyboard shortcuts"
+          className="w-8 h-8 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0"
+        >
+          <HelpCircle className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+});

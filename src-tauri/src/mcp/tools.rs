@@ -4,9 +4,10 @@
 //! Exposes read/search/graph/tag/create/update tools over the active Lumina workspace.
 
 use crate::commands::common::write_string_atomic;
+use crate::mcp::diagram_compiler::compile_lumina_draw_scene;
 use crate::mcp::resources::{
     normalize_external_markdown, preserve_existing_frontmatter, read_bounded_note, truncate_chars,
-    validate_vault_note_path, MAX_NOTE_BYTES,
+    validate_vault_canvas_path, validate_vault_note_path, MAX_NOTE_BYTES,
 };
 use crate::mcp::server::McpServerOptions;
 use lumina_core::{build_graph_data, fuzzy_search, scan_vault, NoteInput, SearchIndexItem};
@@ -122,6 +123,79 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
                 "required": ["path", "content"]
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false }
+        }));
+        tools.push(json!({
+            "name": "lumina_create_diagram",
+            "description": "Create or update an interactive native Lumina Draw `.canvas` diagram (flowchart, architecture, mindmap, concept-map, or timeline) from semantic nodes, edges, and optional frame groups. Lumina computes zero-overlap coordinates, native shapes, Knowledge Cards, Section Frames, and smart bound connectors matching Lumina's design language.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string", "description": "Diagram title (e.g. 'RAG Architecture', without .canvas extension)" },
+                    "folder": { "type": "string", "description": "Optional workspace-relative folder path" },
+                    "layout": {
+                        "type": "string",
+                        "enum": ["flowchart", "architecture", "mindmap", "concept-map", "timeline"],
+                        "description": "Visual layout strategy (default: flowchart)"
+                    },
+                    "direction": {
+                        "type": "string",
+                        "enum": ["TB", "LR"],
+                        "description": "Flow direction: TB (top-to-bottom) or LR (left-to-right)"
+                    },
+                    "groups": {
+                        "type": "array",
+                        "description": "Optional Section Frame groups enclosing related nodeIds",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": { "type": "string" },
+                                "label": { "type": "string" },
+                                "color": { "type": "string", "enum": ["default", "red", "orange", "yellow", "green", "cyan", "purple", "blue", "pink"] },
+                                "nodeIds": { "type": "array", "items": { "type": "string" } }
+                            },
+                            "required": ["id", "label", "nodeIds"]
+                        }
+                    },
+                    "nodes": {
+                        "type": "array",
+                        "description": "Diagram nodes (max 60). Each node has a unique id and concise label.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": { "type": "string" },
+                                "label": { "type": "string" },
+                                "description": { "type": "string" },
+                                "kind": { "type": "string", "enum": ["shape", "sticky", "text"] },
+                                "shape": {
+                                    "type": "string",
+                                    "enum": ["rectangle", "rounded-rectangle", "circle", "diamond", "hexagon", "cylinder", "cloud", "pill", "document", "server", "browser", "terminal", "queue"]
+                                },
+                                "color": { "type": "string", "enum": ["default", "red", "orange", "yellow", "green", "cyan", "purple", "blue", "pink"] }
+                            },
+                            "required": ["id", "label"]
+                        }
+                    },
+                    "edges": {
+                        "type": "array",
+                        "description": "Directional connectors linking node ids.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "from": { "type": "string" },
+                                "to": { "type": "string" },
+                                "label": { "type": "string" },
+                                "color": { "type": "string", "enum": ["default", "red", "orange", "yellow", "green", "cyan", "purple", "blue", "pink"] },
+                                "lineStyle": { "type": "string", "enum": ["curved", "step", "straight"] },
+                                "strokeDash": { "type": "string", "enum": ["solid", "dashed", "dotted"] },
+                                "bidirectional": { "type": "boolean" }
+                            },
+                            "required": ["from", "to"]
+                        }
+                    }
+                },
+                "required": ["title", "nodes"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
         }));
     }
 
@@ -609,6 +683,53 @@ pub(crate) fn handle_tool_call(
             match write_string_atomic(&target, &next_content) {
                 Ok(_) => tool_ok(format!("Updated note '{rel}' ({mode}).")),
                 Err(e) => tool_err(format!("Failed to update note: {e}")),
+            }
+        }
+
+        "lumina_create_diagram" => {
+            if options.read_only {
+                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+            }
+            let raw_title = args
+                .get("title")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .trim_end_matches(".canvas")
+                .trim();
+            if raw_title.is_empty() {
+                return Ok(tool_err("Missing required 'title' parameter."));
+            }
+            let raw_folder = args
+                .get("folder")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .replace('\\', "/")
+                .trim_matches('/')
+                .to_string();
+            let final_rel = if raw_folder.is_empty() {
+                format!("{raw_title}.canvas")
+            } else {
+                format!("{raw_folder}/{raw_title}.canvas")
+            };
+            let target = match validate_vault_canvas_path(&vault_path, &final_rel) {
+                Ok(p) => p,
+                Err(e) => return Ok(tool_err(format!("Invalid diagram path: {e}"))),
+            };
+            let (scene, node_count, edge_count) = match compile_lumina_draw_scene(&args) {
+                Ok(compiled) => compiled,
+                Err(e) => return Ok(tool_err(e)),
+            };
+            let serialized = match serde_json::to_string_pretty(&scene) {
+                Ok(s) => s,
+                Err(e) => return Ok(tool_err(format!("Failed to serialize diagram: {e}"))),
+            };
+            match write_string_atomic(&target, &serialized) {
+                Ok(_) => tool_ok(format!(
+                    "Created native Lumina Draw diagram '{final_rel}' ({node_count} nodes, {edge_count} connectors)."
+                )),
+                Err(e) => tool_err(format!("Failed to write diagram: {e}")),
             }
         }
 

@@ -1,10 +1,12 @@
 import * as aiSdk from 'ai'
 import type { AIToolExecutionResult } from '../types/ai.types'
-import { compileCanvasDiagramSpec, type CanvasDiagramSpec } from '../../canvas/ai'
+import { type CanvasDiagramSpec } from '../../canvas/ai'
+import { compileLuminaDrawDiagramSpec } from '../../lumina-draw/engine/diagramSpecCompiler'
 
 export interface CreateCanvasDiagramInput extends CanvasDiagramSpec {
   title: string
   folder?: string
+  mermaid?: string
   openAfterCreate?: boolean
   ifExists?: 'upsert' | 'rename'
 }
@@ -172,8 +174,8 @@ export const createCanvasDiagramTool = aiSdk.tool({
       cleanTitle = cleanTitle.trim() || 'Untitled Canvas'
       const cleanFolder = rawFolder.replace(/^\/+|\/+$/g, '')
 
-      // Compile semantic spec into 100% native zero-lag CanvasData
-      const canvasData = compileCanvasDiagramSpec({
+      // Compile semantic spec into 100% native Lumina Draw v2 DrawScene
+      const drawScene = compileLuminaDrawDiagramSpec({
         title: cleanTitle,
         layout,
         direction,
@@ -182,7 +184,9 @@ export const createCanvasDiagramTool = aiSdk.tool({
         edges
       })
 
-      const serialized = JSON.stringify(canvasData, null, 2)
+      const serialized = JSON.stringify(drawScene, null, 2)
+      const nodeElementCount = drawScene.elements.filter((el) => el.type !== 'arrow').length
+      const edgeElementCount = drawScene.elements.filter((el) => el.type === 'arrow').length
       const { useWorkspaceStore } = await import('../../../core/store/workspaceStore')
       const vs = (useWorkspaceStore as any).getState()
       const existingNotes: any[] = Array.isArray(vs?.notes)
@@ -281,8 +285,25 @@ export const createCanvasDiagramTool = aiSdk.tool({
         ) ||
         savedSnippet
 
+      // Ensure the note opened in the active tab always carries the freshly compiled scene JSON
+      const readyCanvasNote = {
+        ...canonicalNote,
+        code: serialized,
+        language: 'canvas',
+        type: 'canvas',
+        timestamp: Date.now()
+      }
+
+      if (freshNotes.some((n: any) => n.id === readyCanvasNote.id)) {
+        useWorkspaceStore.setState((state: any) => {
+          const list: any[] = Array.isArray(state.notes) ? state.notes : []
+          const next = list.map((n: any) => (n.id === readyCanvasNote.id ? { ...n, code: serialized, timestamp: readyCanvasNote.timestamp } : n))
+          return { notes: next, snippets: next }
+        })
+      }
+
       if (openAfterCreate && typeof freshState?.setSelectedNote === 'function') {
-        freshState.setSelectedNote(canonicalNote)
+        freshState.setSelectedNote(readyCanvasNote)
       }
 
       const displayPath = cleanFolder ? `${cleanFolder}/${cleanTitle}` : cleanTitle
@@ -296,17 +317,17 @@ export const createCanvasDiagramTool = aiSdk.tool({
           verified: true,
           savedInStore,
           openedInEditor: openAfterCreate,
-          nodeCount: canvasData.nodes.length,
-          edgeCount: canvasData.edges.length
+          nodeCount: nodeElementCount,
+          edgeCount: edgeElementCount
         },
-        summary: `Created interactive canvas [[${displayPath}|${cleanTitle}]] with ${canvasData.nodes.length} elements and ${canvasData.edges.length} smart connections.`,
+        summary: `Created interactive canvas [[${displayPath}|${cleanTitle}]] with ${nodeElementCount} elements and ${edgeElementCount} smart connections.`,
         result: {
           id,
           title: cleanTitle,
           fileName: `${cleanTitle}.canvas`,
           folder: cleanFolder,
-          nodeCount: canvasData.nodes.length,
-          edgeCount: canvasData.edges.length
+          nodeCount: nodeElementCount,
+          edgeCount: edgeElementCount
         }
       }
     } catch (err: any) {

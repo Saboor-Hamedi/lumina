@@ -2,16 +2,15 @@
  * ============================================================================
  * Lumina Canvas Tab Pane (CanvasTabPane)
  * ============================================================================
- * Tab pane container integrating CanvasView into Lumina's tabbed workspace:
- * - Safely deserializes `.canvas` JSON data models from snippet.code
- * - Debounces file persistence to disk (500ms delay) to prevent I/O thrashing
- * - Flushes any pending unsaved mutations immediately on tab close or unmount
+ * Integrates LuminaDrawWorkspace into Lumina's tabbed workspace with the EXACT
+ * same silent auto-save semantics as Markdown notes (zero "Save & Close" modal,
+ * instant synchronous initial scene hydration, and live AI/MCP update sync).
  * ============================================================================
  */
 
-import React, { useMemo, useRef, useCallback, useEffect } from 'react'
-import { CanvasView } from './CanvasView'
-import { CanvasData } from './types'
+import React, { useMemo, useRef, useCallback } from 'react'
+import { LuminaDrawWorkspace } from '../lumina-draw'
+import { normalizeCanvasContentToLuminaDraw } from '../lumina-draw/engine/legacyCanvasAdapter'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 
 export interface CanvasTabPaneProps {
@@ -21,6 +20,7 @@ export interface CanvasTabPaneProps {
     code?: string
     fileName?: string
     folderId?: string
+    timestamp?: number
     [key: string]: any
   }
   onSave?: (snippet: any) => Promise<any>
@@ -32,121 +32,83 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
   onSave,
   isSelected = true
 }) => {
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-  const latestDataRef = useRef<CanvasData | null>(null)
-  const lastSavedJsonRef = useRef<string>(snippet.code ?? '')
-  const hasPendingEditRef = useRef<boolean>(false)
   const snippetRef = useRef(snippet)
   snippetRef.current = snippet
 
-  // Sync lastSavedJsonRef when switching to a different canvas ID
-  const prevCanvasIdRef = useRef<string>(snippet.id)
-  if (prevCanvasIdRef.current !== snippet.id) {
-    prevCanvasIdRef.current = snippet.id
+  // Track last JSON we wrote so our own auto-save echo never triggers an external reload
+  const lastSavedJsonRef = useRef<string>(snippet.code ?? '')
+  const prevSnippetIdRef = useRef<string>(snippet.id)
+  const externalVersionRef = useRef<number>(0)
+  const lastSeenRawRef = useRef<string>(snippet.code ?? '')
+
+  if (prevSnippetIdRef.current !== snippet.id) {
+    prevSnippetIdRef.current = snippet.id
     lastSavedJsonRef.current = snippet.code ?? ''
-    hasPendingEditRef.current = false
-    latestDataRef.current = null
+    lastSeenRawRef.current = snippet.code ?? ''
+    externalVersionRef.current = 0
   }
 
-  // Parse snippet JSON data model with fallback safe structures
-  const parsedInitialData = useMemo<CanvasData>(() => {
-    if (!snippet.code || typeof snippet.code !== 'string') {
-      return { nodes: [], edges: [], strokes: [], viewport: { x: 0, y: 0, zoom: 1 } }
-    }
-
-    try {
-      const parsed = JSON.parse(snippet.code)
-      if (parsed && typeof parsed === 'object') {
-        return {
-          nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
-          edges: Array.isArray(parsed.edges) ? parsed.edges : [],
-          strokes: Array.isArray(parsed.strokes) ? parsed.strokes : [],
-          viewport: parsed.viewport || { x: 0, y: 0, zoom: 1 },
-          ...(typeof parsed.snapToGrid === 'boolean' ? { snapToGrid: parsed.snapToGrid } : {})
-        }
-      }
-    } catch (e) {
-      console.warn('[CanvasTabPane] Failed to parse canvas JSON from snippet:', e)
-    }
-
-    return { nodes: [], edges: [], strokes: [], viewport: { x: 0, y: 0, zoom: 1 } }
-  }, [snippet.id, snippet.code])
-
-  const flushSave = useCallback(() => {
-    if (!onSave || !latestDataRef.current || !hasPendingEditRef.current) return
-    const cur = snippetRef.current
-    const wsState = useWorkspaceStore.getState() as any
-    const storeNotes: any[] = wsState.notes || wsState.snippets || []
-    // Strict ID check: if the canvas was deleted or externally remapped, never overwrite disk on unmount
-    const isStillInStore =
-      storeNotes.length > 0 && storeNotes.some((n) => n.id === cur.id)
-    if (!isStillInStore) {
-      hasPendingEditRef.current = false
-      return
-    }
-
-    const serialized = JSON.stringify(latestDataRef.current, null, 2)
-    if (serialized === lastSavedJsonRef.current) {
-      hasPendingEditRef.current = false
-      wsState.setDirty?.(cur.id, false)
-      return
-    }
-
-    lastSavedJsonRef.current = serialized
-    hasPendingEditRef.current = false
-
-    const updated = {
-      ...cur,
-      code: serialized,
-      timestamp: Date.now()
-    }
-    onSave(updated)
-      .then(() => {
-        useWorkspaceStore.getState().setDirty?.(cur.id, false)
-      })
-      .catch((err) => {
-        console.error('[CanvasTabPane] Error saving canvas:', err)
-      })
-  }, [onSave])
-
-  // Debounced auto-save handler to minimize disk I/O during interactions
-  const handleCanvasChange = useCallback(
-    (data: CanvasData) => {
-      latestDataRef.current = data
-      hasPendingEditRef.current = true
-      useWorkspaceStore.getState().setDirty?.(snippetRef.current.id, true)
-
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-      }
-
-      saveTimeoutRef.current = setTimeout(() => {
-        saveTimeoutRef.current = null
-        flushSave()
-      }, 300)
-    },
-    [flushSave]
+  // Initial content computed once per mounted canvas tab (synchronous — zero flash!)
+  const initialContent = useMemo(
+    () => normalizeCanvasContentToLuminaDraw(snippet.code),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [snippet.id]
   )
 
-  // Flush any pending save on refresh (beforeunload) or tab unmount
-  useEffect(() => {
-    const handleBeforeUnload = () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-        saveTimeoutRef.current = null
-        flushSave()
+  // Detect external updates (e.g., AI Agent or MCP server writing to an already-open canvas)
+  const { externalSceneVersion, externalContent } = useMemo(() => {
+    const rawCode = snippet.code ?? ''
+    if (rawCode !== lastSeenRawRef.current) {
+      lastSeenRawRef.current = rawCode
+      if (rawCode !== lastSavedJsonRef.current) {
+        lastSavedJsonRef.current = rawCode
+        externalVersionRef.current += 1
+        return {
+          externalSceneVersion: externalVersionRef.current,
+          externalContent: normalizeCanvasContentToLuminaDraw(rawCode)
+        }
       }
     }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload)
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
-        saveTimeoutRef.current = null
-        flushSave()
-      }
+    return {
+      externalSceneVersion: externalVersionRef.current,
+      externalContent: undefined
     }
-  }, [flushSave])
+  }, [snippet.code])
+
+  const handleSaveContent = useCallback(
+    async (serializedJson: string) => {
+      if (!onSave) return
+      const cur = snippetRef.current
+      const wsState = useWorkspaceStore.getState() as any
+      const storeNotes: any[] = wsState.notes || wsState.snippets || []
+      const isStillInStore =
+        storeNotes.length > 0 && storeNotes.some((n) => n.id === cur.id)
+      if (!isStillInStore) return
+
+      if (serializedJson === lastSavedJsonRef.current) {
+        wsState.setDirty?.(cur.id, false)
+        return
+      }
+
+      // Record before awaiting so the store echo from onSave is recognized as our own write
+      lastSavedJsonRef.current = serializedJson
+      lastSeenRawRef.current = serializedJson
+
+      try {
+        await onSave({
+          ...cur,
+          code: serializedJson,
+          timestamp: Date.now()
+        })
+        useWorkspaceStore.getState().setDirty?.(cur.id, false)
+      } catch (err) {
+        console.error('[CanvasTabPane] Error auto-saving canvas:', err)
+      }
+    },
+    [onSave]
+  )
+
+  const displayTitle = (snippet.title || 'Untitled Canvas').replace(/\.canvas$/i, '')
 
   return (
     <div
@@ -157,11 +119,14 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
         display: isSelected ? 'block' : 'none'
       }}
     >
-      <CanvasView
+      <LuminaDrawWorkspace
         key={snippet.id}
-        initialData={parsedInitialData}
-        onChange={handleCanvasChange}
-        isSelected={isSelected}
+        title={displayTitle}
+        isActive={isSelected}
+        initialContent={initialContent}
+        externalSceneVersion={externalSceneVersion}
+        externalContent={externalContent}
+        onSaveContent={handleSaveContent}
       />
     </div>
   )
