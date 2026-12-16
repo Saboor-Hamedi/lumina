@@ -354,9 +354,12 @@ export function resolveSelectPointerDown(params: {
 
     const selObjs = currentEls.filter((el) => nextSel.includes(el.id) && !el.isHidden);
     if (selObjs.length > 0 && !selObjs.some((el) => el.isLocked)) {
-      // Frame containment: dragging a Section Frame also moves unlocked elements physically inside it
+      // Opt-in frame containment: Section Frames are free by default so shapes never get stuck.
+      // Only move contained unlocked elements when the user explicitly attached them (`frameMoveChildren: true`).
       const selectedFrameIds = new Set(
-        selObjs.filter((el) => el.type === 'frame').map((el) => el.id)
+        selObjs
+          .filter((el) => el.type === 'frame' && el.frameMoveChildren === true)
+          .map((el) => el.id)
       );
       const containedIds =
         selectedFrameIds.size > 0

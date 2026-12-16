@@ -25,6 +25,14 @@ export interface ContextMenuProps {
   y: number
   options: ContextMenuOption[]
   onClose: () => void
+  /**
+   * When true, skips the full-screen blocking backdrop so hover-triggered menus
+   * (e.g. ExplorerWorkspaceMenu) allow pointer handoff between trigger and menu.
+   * Outside clicks and Escape still close the menu via window listeners.
+   */
+  hideBackdrop?: boolean
+  onMouseEnter?: React.MouseEventHandler<HTMLDivElement>
+  onMouseLeave?: React.MouseEventHandler<HTMLDivElement>
 }
 
 interface MenuItemProps {
@@ -154,7 +162,15 @@ const MenuItem: React.FC<MenuItemProps> = ({ opt, onClose }) => {
   )
 }
 
-const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, options, onClose }) => {
+const ContextMenu: React.FC<ContextMenuProps> = ({
+  x,
+  y,
+  options,
+  onClose,
+  hideBackdrop = false,
+  onMouseEnter,
+  onMouseLeave
+}) => {
   const menuRef = useRef<HTMLDivElement | null>(null)
   const [layout, setLayout] = useState<MenuLayout>(() => ({ x, y, maxHeight: null, scroll: false }))
 
@@ -202,25 +218,27 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, options, onClose }) => 
 
   return createPortal(
     <>
-      <div
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          zIndex: 9998
-        }}
-        onMouseDown={(e) => {
-          e.stopPropagation()
-          onClose()
-        }}
-        onContextMenu={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          onClose()
-        }}
-      />
+      {!hideBackdrop && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 9998
+          }}
+          onMouseDown={(e) => {
+            e.stopPropagation()
+            onClose()
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onClose()
+          }}
+        />
+      )}
       <div
         ref={menuRef}
         className="context-menu"
@@ -232,6 +250,8 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, options, onClose }) => 
           maxHeight: layout.maxHeight ?? undefined,
           overflowY: layout.scroll ? 'auto' : undefined
         }}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.stopPropagation()}

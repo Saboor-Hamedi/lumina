@@ -459,10 +459,12 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
     if (api?.browserCloseTab) {
       Promise.resolve(api.browserCloseTab(id)).catch(() => {})
     }
+    let closedLastTab = false
     set((state) => {
       const idx = state.tabs.findIndex((t) => t.id === id)
       const remaining = state.tabs.filter((t) => t.id !== id)
       if (remaining.length === 0) {
+        closedLastTab = true
         const fresh: BrowserTabItem = {
           id: nextBrowserTabId(),
           url: '',
@@ -478,6 +480,9 @@ export const useBrowserStore = create<BrowserStoreState>((set, get) => ({
       }
       return { tabs: remaining, activeTabId: nextActive }
     })
+    if (closedLastTab) {
+      get().closeDock()
+    }
   },
 
   setActiveTab: (id: string) => {

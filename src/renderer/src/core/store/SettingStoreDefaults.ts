@@ -28,6 +28,7 @@ export const SILENT_SETTING_KEYS = new Set([
   'luminaDockSide',
   'expandedFolders',
   'sidebarCollapsedSections',
+  'drawGridMode',
   'aiAvailableModelsByProvider',
   'activeModelProvider',
   'noteOrder',

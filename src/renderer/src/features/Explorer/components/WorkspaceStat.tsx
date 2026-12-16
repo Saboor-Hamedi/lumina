@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { FileText, Folder, Star, HardDrive, FileCode, Image, Layers, X } from 'lucide-react'
+import { FileText, Folder, HardDrive, FileCode, Image, Layers, X } from 'lucide-react'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { collectWorkspaceFolders } from '../../AI/services/prompt/mentionResolver'
 import '../css/workspacestat.css'
@@ -215,16 +215,6 @@ export const WorkspaceStat: React.FC<WorkspaceStatProps> = ({ isOpen, onClose, a
           <div className="vault-stats-card-data">
             <span className="vault-stats-value">{stats.totalFolders}</span>
             <span className="vault-stats-label">Folders</span>
-          </div>
-        </div>
-
-        <div className="vault-stats-card">
-          <div className="vault-stats-card-icon">
-            <Star size={13} />
-          </div>
-          <div className="vault-stats-card-data">
-            <span className="vault-stats-value">{stats.pinnedCount}</span>
-            <span className="vault-stats-label">Favorites</span>
           </div>
         </div>
       </div>

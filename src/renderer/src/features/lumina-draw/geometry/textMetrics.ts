@@ -77,16 +77,85 @@ export function measureTextBlock(
     const w = ctx ? ctx.measureText(ln).width : ln.length * fallbackChar;
     if (w > maxLineW) maxLineW = w;
   }
+  // Exact visual text height without trailing extra leading below the last line
+  // so shape & connector labels have perfectly symmetric top/bottom padding.
+  const visualHeight = lines.length <= 1 ? fontSize : (lines.length - 1) * lineHeight + fontSize;
   return {
     lines,
     width: Math.max(24, Math.ceil(maxLineW) + 8),
-    height: Math.max(Math.ceil(lineHeight), Math.ceil(lines.length * lineHeight)),
+    height: Math.max(Math.ceil(fontSize), Math.ceil(visualHeight)),
     lineHeight,
   };
 }
 
-import { buildConnectorPoints } from './arrows';
+import { buildConnectorPoints, syncBoundConnectors } from './arrows';
 import type { DrawElement, StyleConfig } from '../types/draw';
+
+/**
+ * Computes auto-grown bounds for an element as the user types its label so
+ * text never clips or overflows out of a small shape, sticky, card, or text node.
+ * Preserves the element's center on shapes so growth feels natural and anchored.
+ */
+export function computeAutoSizedElementForText(el: DrawElement, rawText: string): DrawElement {
+  if (el.type === 'text') {
+    const measured = measureTextBlock(rawText || ' ', el.fontFamily, el.fontSize);
+    return {
+      ...el,
+      width: Math.max(36, measured.width),
+      height: Math.max(Math.ceil(el.fontSize * 1.28), measured.height),
+    };
+  }
+
+  if (el.type === 'rectangle' || el.type === 'ellipse' || el.type === 'diamond') {
+    if (!rawText) return el;
+    const fontSize = Math.min(el.fontSize, 22);
+    const padX = el.type === 'diamond' ? Math.max(36, el.width * 0.26) : 24;
+    const padY = el.type === 'diamond' ? 28 : 18;
+    // Measure unwrapped width first so short/medium labels expand width gracefully up to 340px
+    const unwrapped = measureTextBlock(rawText, el.fontFamily, fontSize, Infinity);
+    const targetWrapW = Math.max(
+      Math.max(48, el.width - padX),
+      Math.min(320, unwrapped.width)
+    );
+    const measured = measureTextBlock(rawText, el.fontFamily, fontSize, targetWrapW);
+    const minNeededW = Math.ceil(measured.width + padX);
+    const minNeededH = Math.ceil(measured.height + padY);
+    const nextW = Math.max(el.width, minNeededW);
+    const nextH = Math.max(el.height, minNeededH);
+    if (nextW === el.width && nextH === el.height) return el;
+
+    // Grow symmetrically around the shape's center
+    const cx = el.x + el.width / 2;
+    const cy = el.y + el.height / 2;
+    return {
+      ...el,
+      x: Math.round(cx - nextW / 2),
+      y: Math.round(cy - nextH / 2),
+      width: nextW,
+      height: nextH,
+    };
+  }
+
+  if (el.type === 'sticky') {
+    if (!rawText) return el;
+    const fontSize = Math.min(el.fontSize, 20);
+    const innerW = Math.max(40, el.width - 32);
+    const measured = measureTextBlock(rawText, el.fontFamily, fontSize, innerW);
+    const nextH = Math.max(el.height, Math.ceil(measured.height + 36));
+    return nextH === el.height ? el : { ...el, height: nextH };
+  }
+
+  if (el.type === 'card') {
+    if (!rawText) return el;
+    const innerW = Math.max(40, el.width - 24);
+    const fontSize = Math.min(15, Math.max(12.5, el.fontSize - 2));
+    const measured = measureTextBlock(rawText, 'sans', fontSize, innerW);
+    const nextH = Math.max(el.height, Math.ceil(measured.height + 54));
+    return nextH === el.height ? el : { ...el, height: nextH };
+  }
+
+  return el;
+}
 
 export function resolveCommittedTextElements(
   currentEls: DrawElement[],
@@ -122,20 +191,22 @@ export function resolveCommittedTextElements(
     };
   }
 
-  const nextElements = currentEls.map((el) => {
+  const mapped = currentEls.map((el) => {
     if (el.id !== targetId) return el;
+    const sized = computeAutoSizedElementForText(el, rawText);
     if (el.type === 'text') {
-      const measured = measureTextBlock(rawText, el.fontFamily, el.fontSize);
-      return { ...el, text: rawText, width: measured.width, height: measured.height, updatedAt: Date.now() };
+      return { ...sized, text: rawText, updatedAt: Date.now() };
     }
     if (el.type === 'card') {
       const lines = rawText.split('\n');
       const title = (lines[0] ?? '').trim() || 'Knowledge Card';
       const body = lines.slice(1).join('\n').trim();
-      return { ...el, cardTitle: title, text: body, updatedAt: Date.now() };
+      return { ...sized, cardTitle: title, text: body, updatedAt: Date.now() };
     }
-    return { ...el, text: rawText, updatedAt: Date.now() };
+    return { ...sized, text: rawText, updatedAt: Date.now() };
   });
+
+  const nextElements = syncBoundConnectors(mapped, new Set([targetId]));
 
   return {
     changed: true,

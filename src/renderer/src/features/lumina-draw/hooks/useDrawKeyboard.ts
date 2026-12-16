@@ -4,6 +4,54 @@ import { getContainedFrameElementIds } from '../geometry/align';
 import { syncBoundConnectors } from '../geometry/arrows';
 import type { DrawElement, ToolId } from '../types/draw';
 
+export const LUMINA_DRAW_CLIPBOARD_PREFIX = '__LUMINA_DRAW_CLIPBOARD_V1__:';
+
+/** Shared module-level clipboard so copying in one canvas tab/file can paste into another. */
+let sharedDrawClipboard: DrawElement[] = [];
+let pendingPasteFallbackTimer: number | null = null;
+
+function cloneClipboardList(elements: DrawElement[]): DrawElement[] {
+  return elements.map((el) => ({
+    ...el,
+    points: el.points ? el.points.map((p) => ({ ...p })) : undefined,
+    pressures: el.pressures ? [...el.pressures] : undefined,
+    curvePoint: el.curvePoint ? { ...el.curvePoint } : el.curvePoint,
+    startBinding: el.startBinding ? { ...el.startBinding } : el.startBinding,
+    endBinding: el.endBinding ? { ...el.endBinding } : el.endBinding,
+    groupIds: el.groupIds ? [...el.groupIds] : undefined,
+  }));
+}
+
+export function getSharedDrawClipboard(): DrawElement[] {
+  return cloneClipboardList(sharedDrawClipboard);
+}
+
+export function setSharedDrawClipboard(elements: DrawElement[]): void {
+  sharedDrawClipboard = cloneClipboardList(elements);
+}
+
+export function serializeClipboardElements(elements: DrawElement[]): string {
+  return `${LUMINA_DRAW_CLIPBOARD_PREFIX}${JSON.stringify(cloneClipboardList(elements))}`;
+}
+
+export function parseClipboardElements(raw: string): DrawElement[] | null {
+  if (!raw || !raw.startsWith(LUMINA_DRAW_CLIPBOARD_PREFIX)) return null;
+  try {
+    const parsed = JSON.parse(raw.slice(LUMINA_DRAW_CLIPBOARD_PREFIX.length));
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    return parsed as DrawElement[];
+  } catch {
+    return null;
+  }
+}
+
+export function notifyNativePasteHandled(): void {
+  if (pendingPasteFallbackTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(pendingPasteFallbackTimer);
+    pendingPasteFallbackTimer = null;
+  }
+}
+
 interface UseDrawKeyboardArgs {
   enabled: boolean;
   elementsRef: React.MutableRefObject<DrawElement[]>;
@@ -26,6 +74,7 @@ interface UseDrawKeyboardArgs {
   onExitGroup: () => void;
   onToggleLockElements: () => void;
   onToggleLayers?: () => void;
+  onToggleProperties?: () => void;
   onRenameSelected?: () => void;
   onEditSelectedText?: () => void;
   onOpenSearch?: () => void;
@@ -36,7 +85,6 @@ interface UseDrawKeyboardArgs {
 }
 
 export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
-  const clipboardRef = useRef<DrawElement[]>([]);
   const argsRef = useRef(args);
   argsRef.current = args;
 
@@ -98,19 +146,27 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
       if (mod && key === 'c') {
         if (a.selectedElements.length > 0) {
           e.preventDefault();
-          clipboardRef.current = a.selectedElements.map((el) => ({
-            ...el,
-            points: el.points ? el.points.map((p) => ({ ...p })) : undefined,
-            curvePoint: el.curvePoint ? { ...el.curvePoint } : el.curvePoint,
-          }));
+          setSharedDrawClipboard(a.selectedElements);
+          const payload = serializeClipboardElements(a.selectedElements);
+          if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+            void navigator.clipboard.writeText(payload).catch(() => {});
+          }
           a.onNotify?.('Copied', `${a.selectedElements.length} element(s) copied`, 'info');
         }
         return;
       }
       if (mod && key === 'v') {
-        if (clipboardRef.current.length > 0) {
-          e.preventDefault();
-          a.duplicateSelection(clipboardRef.current);
+        // Allow native `paste` event to run first (for images & cross-vault system clipboard).
+        // If a non-editable canvas doesn't dispatch `paste`, fall back to shared in-memory clipboard.
+        if (sharedDrawClipboard.length > 0 && typeof window !== 'undefined') {
+          notifyNativePasteHandled();
+          pendingPasteFallbackTimer = window.setTimeout(() => {
+            pendingPasteFallbackTimer = null;
+            const cached = getSharedDrawClipboard();
+            if (cached.length > 0) {
+              argsRef.current.duplicateSelection(cached);
+            }
+          }, 60);
         }
         return;
       }
@@ -198,6 +254,11 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
         a.setToolLocked((v) => !v);
         return;
       }
+      if (key === 'i' && a.onToggleProperties) {
+        e.preventDefault();
+        a.onToggleProperties();
+        return;
+      }
       if (
         ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) &&
         a.selectedIds.length > 0
@@ -210,7 +271,13 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
         a.applyChange((prev) => {
           const frameIds = new Set(
             prev
-              .filter((el) => a.selectedIds.includes(el.id) && el.type === 'frame' && !el.isLocked)
+              .filter(
+                (el) =>
+                  a.selectedIds.includes(el.id) &&
+                  el.type === 'frame' &&
+                  el.frameMoveChildren === true &&
+                  !el.isLocked
+              )
               .map((el) => el.id)
           );
           const contained =

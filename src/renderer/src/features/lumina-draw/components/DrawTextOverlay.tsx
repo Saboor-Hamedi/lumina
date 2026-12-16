@@ -43,27 +43,33 @@ export function DrawTextOverlay({
             ? Math.min(element.fontSize, 22)
             : element.fontSize;
 
-  const horizPad = element.type === 'diamond' ? Math.max(20, element.width * 0.28) : isSticky ? 32 : isCard ? 24 : 20;
+  const horizPad = element.type === 'diamond' ? Math.max(24, element.width * 0.26) : isSticky ? 32 : isCard ? 24 : 20;
   const maxWrapScene = isConnector
-    ? 220
+    ? 280
     : isShape || isSticky || isCard || isFrame
-      ? Math.max(24, element.width - horizPad)
+      ? Math.max(48, element.width - horizPad)
       : Infinity;
   const sampleText = draftText.length > 0 ? draftText : 'Label';
   const measured = measureTextBlock(sampleText, element.fontFamily, baseFontSize, maxWrapScene);
 
+  // Auto-grow editor width & height smoothly with symmetric padding (zero bottom gap)
   const editorWidthPx = isConnector
-    ? Math.max(76, (measured.width + 14) * zoom)
-    : isShape || isSticky || isCard || isFrame
-      ? Math.max(64, maxWrapScene * zoom)
-      : Math.max(84, (measured.width + 12) * zoom);
+    ? Math.max(80, (measured.width + 18) * zoom)
+    : isShape
+      ? Math.max(64, Math.max(maxWrapScene, measured.width + 6) * zoom)
+      : isSticky || isCard || isFrame
+        ? Math.max(64, maxWrapScene * zoom)
+        : Math.max(88, (measured.width + 16) * zoom);
+  const exactTextHeightPx = measured.height * zoom;
   const editorHeightPx = isFrame
-    ? Math.max(24 * zoom, baseFontSize * 1.4 * zoom)
+    ? Math.max(22 * zoom, baseFontSize * 1.3 * zoom)
     : isSticky
-      ? Math.max((element.height - 32) * zoom, measured.height * zoom)
+      ? Math.max((element.height - 32) * zoom, exactTextHeightPx + 4)
       : isCard
-        ? Math.max((element.height - 42) * zoom, measured.height * zoom)
-        : Math.max(baseFontSize * 1.35 * zoom, measured.height * zoom + (isConnector ? 6 : 2));
+        ? Math.max((element.height - 42) * zoom, exactTextHeightPx + 4)
+        : isConnector
+          ? Math.max(baseFontSize * 1.28 * zoom + 8, exactTextHeightPx + 8)
+          : Math.max(baseFontSize * 1.28 * zoom, exactTextHeightPx + 2);
 
   let leftPx = 0;
   let topPx = 0;
@@ -165,14 +171,14 @@ export function DrawTextOverlay({
           baseFontSize * zoom,
           isFrame ? 600 : 500
         ),
-        lineHeight: 1.32,
+        lineHeight: 1.28,
         color: textColor,
         textAlign: isConnector || isShape ? 'center' : isFrame || isSticky || isCard ? 'left' : element.textAlign,
       }}
-      className={`absolute z-30 outline-none resize-none overflow-hidden p-0 m-0 ${
+      className={`absolute z-30 outline-none resize-none overflow-hidden m-0 box-border ${
         isConnector
-          ? 'rounded-md px-1.5 py-0.5 bg-[#f8fafc]/95 dark:bg-[#10131a]/95 ring-1 ring-[#2563EB]/35 dark:ring-[#60A5FA]/35'
-          : 'bg-transparent border-0'
+          ? 'rounded-md px-2 py-1 bg-[#f9fafc]/95 dark:bg-[#0f1219]/95 ring-1 ring-[var(--text-accent)]/40'
+          : 'p-0 bg-transparent border-0'
       }`}
     />
   );

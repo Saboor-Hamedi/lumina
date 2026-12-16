@@ -96,20 +96,147 @@ function upsertNode(
 }
 
 /**
- * Parse Mermaid flowcharts (`flowchart LR/TD`, `graph TB`) OR plain arrow shorthand
- * (`Query -> BM25 -> Reranker -> LLM`) into editable Lumina Canvas nodes, frames, and bound arrows.
+ * Parse Mermaid `sequenceDiagram`, `stateDiagram(-v2)`, `mindmap`,
+ * `flowchart LR/TD`, `graph TB`, OR plain arrow shorthand (`Query -> Search -> Answer`)
+ * into editable Lumina Canvas nodes, frames, and bound arrows.
  */
+function preprocessSpecialMermaidSyntax(rawLines: string[]): string[] {
+  if (rawLines.length === 0) return rawLines;
+  const first = rawLines[0].toLowerCase();
+
+  // 1. Sequence diagram -> participants + labeled directed arrows
+  if (first.startsWith('sequencediagram')) {
+    const out: string[] = ['flowchart LR'];
+    for (let i = 1; i < rawLines.length; i += 1) {
+      const line = rawLines[i];
+      const partMatch = line.match(/^(?:participant|actor)\s+([A-Za-z0-9_.-]+)(?:\s+as\s+(.+))?$/i);
+      if (partMatch) {
+        const id = partMatch[1];
+        const label = stripQuotes(partMatch[2] || id);
+        out.push(
+          line.toLowerCase().startsWith('actor') ? `${id}(("${label}"))` : `${id}["${label}"]`
+        );
+        continue;
+      }
+      const msgMatch = line.match(
+        /^([A-Za-z0-9_.]+(?:-[A-Za-z0-9_.]+)*)\s*(-->>|->>|-->|->|--x|-x)\s*[+-]?([A-Za-z0-9_.]+(?:-[A-Za-z0-9_.]+)*)\s*:\s*(.+)$/i
+      );
+      if (msgMatch) {
+        const [, from, op, to, msg] = msgMatch;
+        const dashed = op.startsWith('--');
+        const arrow = dashed ? '-.->' : '-->';
+        const cleanMsg = stripQuotes(msg).replace(/\|/g, '/');
+        out.push(`${from} ${arrow}|"${cleanMsg}"| ${to}`);
+      }
+    }
+    return out;
+  }
+
+  // 2. State diagram -> Start/End ellipses + state nodes + labeled transitions
+  if (first.startsWith('statediagram')) {
+    const out: string[] = ['flowchart TB'];
+    let sawStart = false;
+    let sawEnd = false;
+    for (let i = 1; i < rawLines.length; i += 1) {
+      const line = rawLines[i];
+      const aliasMatch = line.match(/^state\s+"([^"]+)"\s+as\s+([A-Za-z0-9_.-]+)$/i);
+      if (aliasMatch) {
+        out.push(`${aliasMatch[2]}["${aliasMatch[1]}"]`);
+        continue;
+      }
+      const transMatch = line.match(
+        /^(\[\*\]|[A-Za-z0-9_.-]+)\s*-->\s*(\[\*\]|[A-Za-z0-9_.-]+)(?:\s*:\s*(.+))?$/
+      );
+      if (transMatch) {
+        let [, from, to, label] = transMatch;
+        if (from === '[*]') {
+          from = '__start';
+          if (!sawStart) {
+            out.push('__start(("Start"))');
+            sawStart = true;
+          }
+        }
+        if (to === '[*]') {
+          to = '__end';
+          if (!sawEnd) {
+            out.push('__end(("End"))');
+            sawEnd = true;
+          }
+        }
+        const cleanLabel = label ? stripQuotes(label).replace(/\|/g, '/') : '';
+        out.push(cleanLabel ? `${from} -->|"${cleanLabel}"| ${to}` : `${from} --> ${to}`);
+      }
+    }
+    return out;
+  }
+
+  return rawLines;
+}
+
+function preprocessMindmapSyntax(sourceText: string): string[] | null {
+  const rawLines = sourceText
+    .replace(/^```(?:mermaid)?\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .split(/\r?\n/)
+    .filter((l) => l.trim().length > 0 && !l.trim().startsWith('%%'));
+  if (rawLines.length === 0 || !rawLines[0].trim().toLowerCase().startsWith('mindmap')) {
+    return null;
+  }
+
+  const out: string[] = ['flowchart LR'];
+  const stack: Array<{ indent: number; id: string }> = [];
+  let seq = 0;
+
+  for (let i = 1; i < rawLines.length; i += 1) {
+    const raw = rawLines[i];
+    const indent = raw.search(/\S/);
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    seq += 1;
+    const id = `mm_${seq}`;
+    const cleanLabel = trimmed
+      .replace(/^root\s*\(\((.+)\)\)$/i, '$1')
+      .replace(/^root\s*\((.+)\)$/i, '$1')
+      .replace(/^\(\((.+)\)\)$/, '$1')
+      .replace(/^\((.+)\)$/, '$1')
+      .replace(/^\[(.+)\]$/, '$1')
+      .replace(/^::icon\(.*\)$/, '')
+      .trim();
+    if (!cleanLabel) continue;
+
+    while (stack.length > 0 && stack[stack.length - 1].indent >= indent) {
+      stack.pop();
+    }
+
+    if (stack.length === 0) {
+      out.push(`${id}(("${cleanLabel}"))`);
+    } else {
+      const parent = stack[stack.length - 1];
+      out.push(`${parent.id} --> ${id}["${cleanLabel}"]`);
+    }
+    stack.push({ indent, id });
+  }
+
+  return out;
+}
+
 export function parseDiagramTextToElements(
   sourceText: string,
   originX = 100,
   originY = 100
 ): { elements: DrawElement[]; nodeCount: number; edgeCount: number; direction: 'LR' | 'TB' } {
-  const rawLines = sourceText
-    .replace(/^```(?:mermaid)?\s*/i, '')
-    .replace(/```\s*$/i, '')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0 && !l.startsWith('%%'));
+  const mindmapLines = preprocessMindmapSyntax(sourceText);
+  const rawLines =
+    mindmapLines ??
+    preprocessSpecialMermaidSyntax(
+      sourceText
+        .replace(/^```(?:mermaid)?\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && !l.startsWith('%%'))
+    );
 
   let direction: 'LR' | 'TB' = 'LR';
   const nodes = new Map<string, ParsedNode>();

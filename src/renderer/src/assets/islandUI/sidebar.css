@@ -182,23 +182,6 @@
   opacity: 0.45;
 }
 
-/* Neo-Tree Search input */
-.start-menu-search input,
-[data-modern-ui='true'] .start-menu-search input {
-  height: 24px !important;
-  border-radius: 4px !important;
-  border: 1px solid var(--border-color) !important;
-  background: var(--bg-input) !important;
-  font-size: 11px !important;
-  box-shadow: none !important;
-}
-
-.start-menu-search input:focus,
-[data-modern-ui='true'] .start-menu-search input:focus {
-  border-color: var(--text-accent) !important;
-  box-shadow: none !important;
-}
-
 /* Sidebar Footer Section: Docked bottom */
 .shell-sidebar-left .sidebar-footer-section,
 [data-modern-ui='true'] .shell-sidebar-left .sidebar-footer-section {

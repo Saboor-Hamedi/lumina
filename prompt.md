@@ -1,91 +1,62 @@
-# Lumina: Summer Business Plan Report
+Upgrade our existing Lumina Canvas (`src/lumina-draw/`) and desktop shell (`src/App.tsx`, `src/services/appSettingsStore.ts`) with the following polish, rendering, UX, and persistence improvements. Keep our existing local-first Tauri architecture and OS app-data `settings.json` persistence (never use `localStorage` for user settings).
 
-**Prepared by:** Abdul Saboor Hamedi
-**Product:** Lumina Desktop & Lumina Tabula (`luminatabula.com`)
-**Document Type:** Final Summer Business Plan
+### 1. Canvas Grid: 2 Grid Modes (`Dots`, `Lines`) + `Clean` (No Grid), Persisted in `settings.json`
 
----
+- Narrow `GridStyleMode` in `src/lumina-draw/types/draw.ts` to `'dots' | 'lines'` (remove `'blueprint'` from active cycling; in `parseSceneJson`, map legacy `'blueprint'` to `'lines'` so older saved files still open cleanly).
+- Add `drawGridMode: 'dots' | 'lines' | 'clean'` (default `'dots'`) to `src/services/appSettingsStore.ts` (`AppSettingsPayload`, `StoredSettingsFile`, `DEFAULT_STORED`, `getAppSettings`, and `updateAppSettings`).
+- In `LuminaDrawWorkspace.tsx`:
+  - On mount, hydrate `drawGridMode` from `GET /api/settings` (`'clean'` -> `gridEnabled = false`; `'dots' | 'lines'` -> `gridEnabled = true, gridStyle = mode`).
+  - Cycle grid mode strictly as `Dots -> Lines -> Clean -> Dots` and immediately persist via `PATCH /api/settings` with `{ drawGridMode: nextMode }`.
+  - Do not let loading/importing a vault scene overwrite the user's saved `settings.json` `drawGridMode`.
+- Update grid labels in `DrawActionsBar.tsx` and `DrawCommandPalette.tsx` to `Dots`, `Lines`, and `Clean`.
 
-## 1. Executive Summary
+### 2. True Full-Edge Zen Mode (Remove Titlebar)
 
-Students, developers, and knowledge workers lose hours every week switching between a notes app, a web browser, an AI chat tab, and a spreadsheet tool. At the same time, most cloud-based productivity platforms lock personal notes behind proprietary servers and charge recurring fees just for basic access.
+- In `src/App.tsx`, conditionally hide `<Titlebar />` whenever `zenMode` is `true` (`{!zenMode && <Titlebar ... />}`) so the canvas fills 100% of the window edge-to-edge while the ghost top-right `Exit Zen` chip and global Zen shortcut remain active.
 
-**Lumina** brings writing, research, visual thinking, and + assistance into one fast, local-first desktop workspace—paired with **Lumina Tabula** (`luminatabula.com`), its web companion for data analysis and publishing.
+### 3. Deep Drawing Engine & Visual Polish
 
-Lumina is built on a simple, trust-first business model:
+- **Canvas Surface & Adaptive Grid (`src/lumina-draw/engine/canvasOverlays.ts`)**:
+  - Use refined `#0f1219` (dark) / `#f9fafc` (light) surface tones (also match in `LuminaDrawWorkspace.tsx` container and PNG/SVG export backgrounds).
+  - Add adaptive multi-scale grid pitch (`while (step * camera.zoom < 14) step *= 2`) with smooth density fade, batched minor + major (`5x`) dots/lines, and a subtle origin crosshair at scene `(0, 0)`.
+- **Shape, Connector & Ink Rendering (`src/lumina-draw/engine/roughRenderer.ts` & `inkSmoothing.ts`)**:
+  - **Rounded Decision Diamonds**: When `el.roundness === 'round'`, draw diamonds with smooth quadratic corner fillets (`cornerFrac = 0.14`) instead of sharp points.
+  - **Rounded Elbow Connectors**: Add `traceRoundedPolyline(ctx, pts, maxRadius)` (quadratic corner fillets with `r = Math.min(maxRadius, len1 * 0.42, len2 * 0.42)`, radius `14` clean / `12` organic) for elbow/polyline connectors when `roundness !== 'sharp'`.
+  - **Tip-Compensated Triangle Arrowheads**: Pull back the connector shaft by `Math.max(4, strokeWidth * 1.45)` when `startArrowhead === 'triangle'` or `endArrowhead === 'triangle'` so round stroke caps never poke past sharp tips.
+  - **Subtle Elevation on Clean Shapes**: When `roughness === 0` on solid/tinted fills, apply a soft ambient drop shadow.
+  - **Calligraphic Ink Smoothing (`inkSmoothing.ts`)**: Streamline freedraw strokes, subdivide fast-mouse spans with quadratic midpoints, blend normals on sharp hairpin turns to avoid ribbon twisting, and cap both ends with semicircular caps.
+  - **Toolbar Micro-Polish (`DrawToolbar.tsx`)**: Refine glass elevation shadow, `ring-1 ring-inset ring-white/20` on the active tool, and tactile `active:scale-[0.94]` press feedback.
 
-- **100% Free Core Forever:** Every note-taking, browser, diagram, canvas, and export feature in Lumina Desktop is completely free with no paywalls.
-- **Bring Your Own Key (BYOK):** Users who already have API keys (OpenAI, Claude, Gemini, OpenRouter, or local Ollama) can connect them freely at zero cost to Lumina.
-- **Lumina Pro (Optional Managed AI):** Users who want instant built-in AI without setting up API keys can start with a free trial allowance and upgrade in one click—using Card, Apple Pay, or Google Pay via Polar.sh.
+### 4. Full SVG Export Parity (`src/lumina-draw/engine/exportScene.ts`)
 
-Because the desktop app, web companion, payment pipeline, and admin dashboard are already built and live, this business plan is backed by working software.
+- Upgrade `exportToSvgString` to match the canvas renderer:
+  - Emit rounded `<path>` curves for diamonds with `roundness === 'round'`.
+  - Export freedraw strokes as filled calligraphic ribbon `<path>` elements via `buildInkRibbonOutline` (quadratic midpoint curve path).
+  - Export elbow/polyline connectors with rounded quadratic bends (`radius = 14` when `roundness !== 'sharp'`).
+  - Support both `startArrowhead` and `endArrowhead` (`arrow`, `triangle`, `dot`, `none`) with triangle shaft pullback.
+  - Render connector label pill backgrounds with a crisp `1px` hairline stroke border.
 
-> **[Figure 1: Lumina Desktop Workspace Overview]**
-> _Placeholder — I will upload a screenshot of Lumina Desktop (editor, built-in browser, and AI assistant) here._
+### 5. Smooth Animated Camera Transitions (`src/lumina-draw/hooks/useCanvasViewport.ts`)
 
----
+- Add a shared `animateCameraTo(targetCam, durationMs)` helper using cubic ease-out (`1 - (1 - t)^3`) that respects `prefers-reduced-motion: reduce` and cancels immediately on manual pan or wheel zoom.
+- Use `animateCameraTo` for `zoomByFactor` (~150ms), `resetZoom` (~180ms), `centerOnPoint` (~190ms), `zoomToFit` (~210ms), and `animateToBounds` (~400ms).
 
-## 2. Problem & Market Opportunity
+### 6. Floating Selection Mini-Toolbar (`src/lumina-draw/components/DrawSelectionMiniBar.tsx`)
 
-Modern users face three common pain points: **subscription fatigue** from paying \$10–\$20/month per AI tool, **fragmented workflows** across disconnected apps, and a frustrating trade-off between **privacy** and **ease of use**. Local-first tools like Obsidian protect file ownership but require technical plugin setup for AI, while cloud apps like Notion are easy to start but lock user data in the cloud.
+- Create a compact contextual floating bar anchored centered above the selected element(s) bounding box (auto-flipping below if near the top toolbar and clamped within canvas viewport bounds).
+- Hide during presentation mode, active drag/resize (`interaction.isInteracting`), text editing, or open context menu.
+- Include: 5 quick theme-aware stroke color swatches, contextual connector routing toggle (Elbow/Curved) or shape corner toggle (Rounded/Sharp), Duplicate (`Ctrl+D`), Bring to Front (`Ctrl+]`), Lock/Unlock (`Ctrl+Shift+L`), Inspector toggle (`I`), and Delete (`Del`).
 
-Demand for personal knowledge management and AI-assisted study and coding tools continues to grow rapidly. By offering a free local-first desktop app with zero-setup built-in AI, Lumina captures bottom-up organic adoption globally—using Polar.sh as Merchant of Record to handle international cards, Apple Pay, Google Pay, and global tax compliance automatically.
+### 7. Cross-Board / Cross-Vault Copy-Paste & Auto-Save Flush Guard
 
----
+- **Cross-Vault Clipboard (`useDrawKeyboard.ts` + `LuminaDrawWorkspace.tsx`)**:
+  - Share a module-level clipboard AND serialize/deserialize a prefixed payload (`__LUMINA_DRAW_CLIPBOARD_V1__:`) via the system clipboard on `Ctrl+C` / `paste` so copying a subgraph in one board or vault file and pasting into another preserves internal connector bindings and groups.
+  - Handle `paste` in `LuminaDrawWorkspace.tsx` with priority: external clipboard images first, then `__LUMINA_DRAW_CLIPBOARD_V1__:` payload, then shared in-memory clipboard fallback (plus a short `Ctrl+V` keydown fallback if a non-editable canvas doesn't dispatch a native `paste` event).
+- **Zero-Loss Auto-Save Flush on Vault Switch (`App.tsx` + `LuminaDrawWorkspace.tsx`)**:
+  - Pass a `flushVaultSaveRef` from `App.tsx` to `LuminaDrawWorkspace.tsx` that tracks pending debounced autosave edits (`pendingVaultDirtyRef` + `autosaveTimerRef`) and immediately flushes them to disk.
+  - Await that flush before opening another vault file, creating a new vault drawing, importing an Excalidraw file, or switching the vault root directory.
 
-## 3. Product & Competitive Advantage
+### Verification
 
-**Lumina Desktop** (built with Tauri, Rust, and React) stores notes as plain local Markdown files for instant offline speed. It includes a docked native browser for side-by-side research, Mermaid diagrams, web publishing (`share.luminatabula.com`), and an integrated AI assistant. **Lumina Tabula** extends the ecosystem to the web for CSV/Excel data analysis, shareable reports, and unified account administration.
-
-| Criteria                   | **Lumina**        | **Notion AI**   | **Obsidian**        |
-| :------------------------- | :---------------- | :-------------- | :------------------ |
-| **Local-First Ownership**  | Yes (Markdown)    | No (cloud-only) | Yes (Markdown)      |
-| **Core App Price**         | 100% Free         | Freemium        | Free (paid sync)    |
-| **Zero-Setup Built-In AI** | Yes (Guest + Pro) | Paid add-on     | No (manual plugins) |
-| **Unrestricted BYOK**      | Yes               | No              | Via plugins         |
-
-Lumina stands out by combining **Obsidian-level speed and ownership** with **zero-friction managed AI**—while never penalizing users who prefer their own API keys.
-
-> **[Figure 2: Competitive Positioning & Product Architecture]**
-> _Placeholder — I will upload the positioning matrix and ecosystem diagram here._
-
----
-
-## 4. Business Model & Go-To-Market
-
-Users start immediately with no account required (**Guest trial**), can sign in with a passwordless 6-digit email code for expanded **Free** usage, or upgrade to **Lumina Pro** (\$9/month) via browser or phone QR scan with automatic desktop activation. Optional community donations (PayPal, Buy Me a Coffee, Saweria) provide additional support.
-
-Growth is driven by low-cost, product-led channels:
-
-1. **Shared Web Pages & Reports:** Every published Lumina Web Canvas and Lumina Tabula report links back to Lumina organically.
-2. **Community Launches:** Demos on GitHub, Reddit (`r/PKMS`, `r/ObsidianMD`, `r/SideProject`), Hacker News, and Product Hunt.
-3. **Frictionless Funnel:** Download → free local writing → try built-in Guest AI → email sign-in → one-click Pro upgrade.
-
-> **[Figure 3: Lumina Subscription Menu & Conversion Funnel]**
-> _Placeholder — I will upload a screenshot of the Lumina Subscription popover and conversion funnel here._
-
----
-
-## 5. Financials, Roadmap & Risk Mitigation
-
-At **\$9/month** per Pro subscriber, after Polar.sh fees (~\$0.76) and efficient DeepSeek inference costs (~\$1.50 average per active user), Lumina earns an estimated **~\$6.50 contribution margin (~72% gross margin)**. With lean serverless infrastructure (Vercel + Supabase) costing under **\$75/month** in Year 1, Lumina breaks even at just **12 paying subscribers**.
-
-| Metric                       | **Year 1** | **Year 2** | **Year 3** |
-| :--------------------------- | ---------: | ---------: | ---------: |
-| **Active Free Users**        |      2,500 |     12,000 |     35,000 |
-| **Paying Pro Subscribers**   |        100 |        500 |      1,600 |
-| **Estimated Annual Revenue** |    \$6,200 |   \$34,000 |  \$118,000 |
-| **Estimated Net Surplus**    |    \$3,600 |   \$22,100 |   \$80,000 |
-
-> **[Figure 4: 3-Year Revenue & Subscriber Growth Chart]**
-> _Placeholder — I will upload the 3-year financial projection chart here._
-
-**12-Month Roadmap:** Stabilize public launch and reach first 100 Pro users (Q1–Q2), launch annual plans and embedded web checkout on `luminatabula.com/pro` (Q3), and introduce team/student lab plans (Q4).
-
-**Key Risks & Mitigations:** Token abuse is controlled through IP-hashed guest limits and server-side metering; upstream AI outages are mitigated by proxy model switching and BYOK/Ollama fallback; billing sync is protected by Polar webhooks, instant checkout verification, and a unified Supabase admin dashboard.
-
----
-
-## 6. Conclusion
-
-Lumina proves productivity software can be **free, fast, and local-first** while still generating sustainable, high-margin recurring revenue through optional managed AI. With the product and payment infrastructure already live, the next phase focuses purely on community growth and user retention.
+- Add unit tests in `src/lumina-draw/__tests__/whiteboard.test.ts` verifying SVG export parity (rounded diamond, rounded elbow bends, dot/triangle arrowheads, ink ribbons) and cross-vault clipboard + legacy `'blueprint'` migration.
+- Run TypeScript check (`tsc --noEmit`), build, and `node --import tsx --test src/lumina-draw/__tests__/whiteboard.test.ts` to verify everything passes with zero errors.

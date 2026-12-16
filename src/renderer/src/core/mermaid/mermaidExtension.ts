@@ -5,7 +5,10 @@ import { treeGrowthEffect } from '../../features/table/tableParserProgress'
 import { copyMermaidAsImage } from './mermaidAsImage'
 import { openMermaidLightbox } from './mermaidBox'
 import { computeMermaidFit, getMermaidNaturalSize } from './mermaidFit'
+import { openMermaidInCanvas } from './openMermaidInCanvas'
 import '../../assets/mermaid.css'
+
+const OPEN_CANVAS_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"></path><rect x="3" y="14" width="7" height="7" rx="1"></rect><circle cx="17.5" cy="17.5" r="3.5"></circle></svg>`
 
 let mermaidIdCounter = 0
 
@@ -588,7 +591,7 @@ function createActionButton(
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = 'mermaid-edit-btn'
-  btn.title = tooltip
+  btn.setAttribute('data-lumina-tooltip', tooltip)
   btn.setAttribute('aria-label', tooltip)
   btn.innerHTML = iconSvg
   btn.addEventListener('click', (e) => onClick(e, btn))
@@ -784,6 +787,22 @@ class MermaidWidget extends WidgetType {
     })
     actionsWrap.appendChild(copyImageBtn)
 
+    // 1-click conversion from Note Mermaid block into a live interactive `.canvas` diagram
+    const openInCanvasBtn = createActionButton(
+      'Open in Lumina Canvas',
+      OPEN_CANVAS_ICON_SVG,
+      async (e, btn) => {
+        e.preventDefault()
+        e.stopPropagation()
+        const latestCode = wrap.dataset.code ? decodeURIComponent(wrap.dataset.code) : this.code
+        const res = await openMermaidInCanvas(latestCode)
+        if (res.success) {
+          flashButtonSuccess(btn, OPEN_CANVAS_ICON_SVG)
+        }
+      }
+    )
+    actionsWrap.appendChild(openInCanvasBtn)
+
     header.appendChild(actionsWrap)
     wrap.appendChild(header)
 
@@ -796,7 +815,8 @@ class MermaidWidget extends WidgetType {
       e.stopPropagation()
       const svg = bodyWrap.querySelector('svg')
       if (svg) {
-        openMermaidLightbox(svg)
+        const latestCode = wrap.dataset.code ? decodeURIComponent(wrap.dataset.code) : this.code
+        openMermaidLightbox(svg, latestCode)
       }
     })
 

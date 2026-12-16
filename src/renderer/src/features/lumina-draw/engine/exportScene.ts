@@ -7,8 +7,10 @@ import {
 import { getConnectorLabelCenter } from '../geometry/arrows';
 import { getSelectionBounds, randomSeed, uid } from '../geometry/math';
 import { measureTextBlock } from '../geometry/textMetrics';
+import { buildInkRibbonOutline } from './inkSmoothing';
 import { renderDrawElement, wrapTextLines } from './roughRenderer';
 import type {
+  ArrowheadType,
   AskLuminaMode,
   DrawElement,
   DrawScene,
@@ -277,6 +279,7 @@ export function parseSceneJson(rawText: string): {
       groupIds: Array.isArray(r.groupIds) ? r.groupIds.map(String) : undefined,
       isLocked: Boolean(r.isLocked || r.locked),
       isHidden: Boolean(r.isHidden),
+      frameMoveChildren: r.frameMoveChildren === true ? true : undefined,
       updatedAt: Number(r.updatedAt) || Date.now(),
     });
   }
@@ -295,7 +298,8 @@ export function parseSceneJson(rawText: string): {
     groupNames: rawGroupNames,
     gridEnabled: typeof parsed.gridEnabled === 'boolean' ? parsed.gridEnabled : undefined,
     snapToGrid: typeof parsed.snapToGrid === 'boolean' ? parsed.snapToGrid : undefined,
-    gridStyle: gs === 'dots' || gs === 'lines' || gs === 'blueprint' ? gs : undefined,
+    // Map legacy 'blueprint' scenes cleanly to 'lines'
+    gridStyle: gs === 'dots' ? 'dots' : gs === 'lines' || gs === 'blueprint' ? 'lines' : undefined,
     sourceFormat: isExcalidraw ? 'excalidraw' : 'lumina',
   };
 }
@@ -467,7 +471,7 @@ export function exportToPngBlob(elements: DrawElement[], isDark: boolean, includ
 
     ctx.scale(scale, scale);
     if (includeBackground) {
-      ctx.fillStyle = isDark ? '#10131a' : '#f8fafc';
+      ctx.fillStyle = isDark ? '#0f1219' : '#f9fafc';
       ctx.fillRect(0, 0, width, height);
     }
 
@@ -489,6 +493,115 @@ function escapeXml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function buildRoundedDiamondSvgPath(x: number, y: number, w: number, h: number, cornerFrac = 0.14): string {
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const verts: Point[] = [
+    { x: cx, y },
+    { x: x + w, y: cy },
+    { x: cx, y: y + h },
+    { x, y: cy },
+  ];
+  const cmds: string[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const prev = verts[(i + 3) % 4];
+    const curr = verts[i];
+    const next = verts[(i + 1) % 4];
+    const bx = curr.x + (prev.x - curr.x) * cornerFrac;
+    const by = curr.y + (prev.y - curr.y) * cornerFrac;
+    const ax = curr.x + (next.x - curr.x) * cornerFrac;
+    const ay = curr.y + (next.y - curr.y) * cornerFrac;
+    cmds.push(`${i === 0 ? 'M' : 'L'} ${bx.toFixed(1)} ${by.toFixed(1)}`);
+    cmds.push(`Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${ax.toFixed(1)} ${ay.toFixed(1)}`);
+  }
+  cmds.push('Z');
+  return cmds.join(' ');
+}
+
+function buildRoundedPolylineSvgPath(pts: Point[], maxRadius: number): string {
+  if (pts.length < 2) return '';
+  if (pts.length === 2 || maxRadius <= 0) {
+    return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  }
+  const cmds: string[] = [`M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`];
+  for (let i = 1; i < pts.length - 1; i += 1) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const next = pts[i + 1];
+    const d1x = curr.x - prev.x;
+    const d1y = curr.y - prev.y;
+    const d2x = next.x - curr.x;
+    const d2y = next.y - curr.y;
+    const len1 = Math.hypot(d1x, d1y);
+    const len2 = Math.hypot(d2x, d2y);
+    if (len1 < 1 || len2 < 1) {
+      cmds.push(`L ${curr.x.toFixed(1)} ${curr.y.toFixed(1)}`);
+      continue;
+    }
+    const r = Math.min(maxRadius, len1 * 0.42, len2 * 0.42);
+    const bx = curr.x - (d1x / len1) * r;
+    const by = curr.y - (d1y / len1) * r;
+    const ax = curr.x + (d2x / len2) * r;
+    const ay = curr.y + (d2y / len2) * r;
+    cmds.push(`L ${bx.toFixed(1)} ${by.toFixed(1)}`);
+    cmds.push(`Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${ax.toFixed(1)} ${ay.toFixed(1)}`);
+  }
+  const last = pts[pts.length - 1];
+  cmds.push(`L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`);
+  return cmds.join(' ');
+}
+
+function buildInkOutlineSvgPath(outline: Point[]): string {
+  if (outline.length < 3) return '';
+  const mid0x = (outline[0].x + outline[1].x) / 2;
+  const mid0y = (outline[0].y + outline[1].y) / 2;
+  const cmds: string[] = [`M ${mid0x.toFixed(1)} ${mid0y.toFixed(1)}`];
+  for (let i = 1; i < outline.length; i += 1) {
+    const p0 = outline[i];
+    const p1 = outline[(i + 1) % outline.length];
+    cmds.push(
+      `Q ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} ${((p0.x + p1.x) / 2).toFixed(1)} ${((p0.y + p1.y) / 2).toFixed(1)}`
+    );
+  }
+  cmds.push('Z');
+  return cmds.join(' ');
+}
+
+function pullBackSvgPoint(tip: Point, neighbor: Point, amount: number): Point {
+  const dx = neighbor.x - tip.x;
+  const dy = neighbor.y - tip.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= amount + 1) return tip;
+  return {
+    x: tip.x + (dx / dist) * amount,
+    y: tip.y + (dy / dist) * amount,
+  };
+}
+
+function buildSvgArrowhead(
+  tip: Point,
+  from: Point,
+  type: ArrowheadType,
+  stroke: string,
+  strokeWidth: number
+): string | null {
+  if (type === 'none') return null;
+  if (type === 'dot') {
+    const r = Math.max(4, strokeWidth * 2);
+    return `<circle cx="${tip.x.toFixed(1)}" cy="${tip.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${stroke}" />`;
+  }
+  const ang = Math.atan2(tip.y - from.y, tip.x - from.x);
+  const sz = Math.max(11, strokeWidth * 4.2);
+  const p1x = tip.x - sz * Math.cos(ang - Math.PI / 6);
+  const p1y = tip.y - sz * Math.sin(ang - Math.PI / 6);
+  const p2x = tip.x - sz * Math.cos(ang + Math.PI / 6);
+  const p2y = tip.y - sz * Math.sin(ang + Math.PI / 6);
+  if (type === 'triangle') {
+    return `<polygon points="${tip.x.toFixed(1)},${tip.y.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}" fill="${stroke}" />`;
+  }
+  return `<path d="M ${p1x.toFixed(1)} ${p1y.toFixed(1)} L ${tip.x.toFixed(1)} ${tip.y.toFixed(1)} L ${p2x.toFixed(1)} ${p2y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
+}
+
 export function exportToSvgString(elements: DrawElement[], isDark: boolean, includeBackground = true): string {
   const visible = elements.filter((el) => !el.isHidden);
   const bounds = getSelectionBounds(visible) ?? { x: 0, y: 0, width: 800, height: 500 };
@@ -501,7 +614,7 @@ export function exportToSvgString(elements: DrawElement[], isDark: boolean, incl
   const measureCtx = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
   const body: string[] = [];
   if (includeBackground) {
-    body.push(`<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${isDark ? '#10131a' : '#f8fafc'}" />`);
+    body.push(`<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${isDark ? '#0f1219' : '#f9fafc'}" />`);
   }
 
   for (const el of visible) {
@@ -580,36 +693,62 @@ export function exportToSvgString(elements: DrawElement[], isDark: boolean, incl
         `<g${op}${rot}><ellipse cx="${cx}" cy="${cy}" rx="${el.width / 2}" ry="${el.height / 2}" fill="${fill === 'transparent' ? 'none' : fill}"${fillOp} stroke="${stroke}" stroke-width="${el.strokeWidth}"${dashAttr} />`
       );
     } else if (el.type === 'diamond') {
-      const pts = `${cx},${el.y} ${el.x + el.width},${cy} ${cx},${el.y + el.height} ${el.x},${cy}`;
-      body.push(
-        `<g${op}${rot}><polygon points="${pts}" fill="${fill === 'transparent' ? 'none' : fill}"${fillOp} stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linejoin="round"${dashAttr} />`
-      );
-    } else if ((el.type === 'line' || el.type === 'arrow' || el.type === 'freedraw') && el.points && el.points.length >= 2) {
-      let d: string;
-      const p0 = { x: el.x + el.points[0].x, y: el.y + el.points[0].y };
-      const pLast = { x: el.x + el.points[el.points.length - 1].x, y: el.y + el.points[el.points.length - 1].y };
-      let prevForHead = { x: el.x + el.points[el.points.length - 2].x, y: el.y + el.points[el.points.length - 2].y };
-
-      if ((el.type === 'arrow' || el.type === 'line') && el.curvePoint && !el.elbowed) {
-        const ctrl = { x: el.x + el.curvePoint.x, y: el.y + el.curvePoint.y };
-        d = `M ${p0.x.toFixed(1)} ${p0.y.toFixed(1)} Q ${ctrl.x.toFixed(1)} ${ctrl.y.toFixed(1)} ${pLast.x.toFixed(1)} ${pLast.y.toFixed(1)}`;
-        prevForHead = ctrl;
+      if (el.roundness === 'round') {
+        const d = buildRoundedDiamondSvgPath(el.x, el.y, el.width, el.height, 0.14);
+        body.push(
+          `<g${op}${rot}><path d="${d}" fill="${fill === 'transparent' ? 'none' : fill}"${fillOp} stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linejoin="round"${dashAttr} />`
+        );
       } else {
-        d = el.points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${(el.x + p.x).toFixed(1)} ${(el.y + p.y).toFixed(1)}`).join(' ');
+        const pts = `${cx},${el.y} ${el.x + el.width},${cy} ${cx},${el.y + el.height} ${el.x},${cy}`;
+        body.push(
+          `<g${op}${rot}><polygon points="${pts}" fill="${fill === 'transparent' ? 'none' : fill}"${fillOp} stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linejoin="round"${dashAttr} />`
+        );
+      }
+    } else if (el.type === 'freedraw' && el.points && el.points.length >= 1) {
+      const outline = buildInkRibbonOutline(el.points, el.pressures, el.strokeWidth, el.x, el.y);
+      const d = buildInkOutlineSvgPath(outline);
+      if (d) {
+        body.push(`<g${op}${rot}><path d="${d}" fill="${stroke}" />`);
+      } else {
+        body.push(`<g${op}${rot}>`);
+      }
+    } else if ((el.type === 'line' || el.type === 'arrow') && el.points && el.points.length >= 2) {
+      const absPts = el.points.map((p) => ({ x: el.x + p.x, y: el.y + p.y }));
+      const p0 = absPts[0];
+      const pLast = absPts[absPts.length - 1];
+      const startHead = el.startArrowhead ?? 'none';
+      const endHead = el.endArrowhead ?? (el.type === 'arrow' ? 'arrow' : 'none');
+      const pullback = Math.max(4, el.strokeWidth * 1.45);
+
+      let startTangentFrom = absPts[1];
+      let endTangentFrom = absPts[absPts.length - 2];
+      let d: string;
+
+      if (el.curvePoint && !el.elbowed) {
+        const ctrl = { x: el.x + el.curvePoint.x, y: el.y + el.curvePoint.y };
+        const s0 = startHead === 'triangle' ? pullBackSvgPoint(p0, ctrl, pullback) : p0;
+        const s1 = endHead === 'triangle' ? pullBackSvgPoint(pLast, ctrl, pullback) : pLast;
+        d = `M ${s0.x.toFixed(1)} ${s0.y.toFixed(1)} Q ${ctrl.x.toFixed(1)} ${ctrl.y.toFixed(1)} ${s1.x.toFixed(1)} ${s1.y.toFixed(1)}`;
+        startTangentFrom = ctrl;
+        endTangentFrom = ctrl;
+      } else {
+        const shaftPts = absPts.map((p) => ({ ...p }));
+        if (startHead === 'triangle') {
+          shaftPts[0] = pullBackSvgPoint(shaftPts[0], shaftPts[1], pullback);
+        }
+        if (endHead === 'triangle') {
+          const lastIdx = shaftPts.length - 1;
+          shaftPts[lastIdx] = pullBackSvgPoint(shaftPts[lastIdx], shaftPts[lastIdx - 1], pullback);
+        }
+        const radius = shaftPts.length >= 3 && el.roundness !== 'sharp' ? 14 : 0;
+        d = buildRoundedPolylineSvgPath(shaftPts, radius);
       }
 
       body.push(`<g${op}${rot}><path d="${d}" fill="none" stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round"${dashAttr} />`);
-      if (el.type === 'arrow' && (el.endArrowhead ?? 'arrow') !== 'none') {
-        const ang = Math.atan2(pLast.y - prevForHead.y, pLast.x - prevForHead.x);
-        const sz = Math.max(11, el.strokeWidth * 4.2);
-        const p1x = pLast.x - sz * Math.cos(ang - Math.PI / 6);
-        const p1y = pLast.y - sz * Math.sin(ang - Math.PI / 6);
-        const p2x = pLast.x - sz * Math.cos(ang + Math.PI / 6);
-        const p2y = pLast.y - sz * Math.sin(ang + Math.PI / 6);
-        body.push(
-          `<path d="M ${p1x.toFixed(1)} ${p1y.toFixed(1)} L ${pLast.x.toFixed(1)} ${pLast.y.toFixed(1)} L ${p2x.toFixed(1)} ${p2y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`
-        );
-      }
+      const startSvg = buildSvgArrowhead(p0, startTangentFrom, startHead, stroke, el.strokeWidth);
+      if (startSvg) body.push(startSvg);
+      const endSvg = buildSvgArrowhead(pLast, endTangentFrom, endHead, stroke, el.strokeWidth);
+      if (endSvg) body.push(endSvg);
     } else {
       body.push(`<g${op}${rot}>`);
     }
@@ -620,10 +759,11 @@ export function exportToSvgString(elements: DrawElement[], isDark: boolean, incl
         const mid = getConnectorLabelCenter(el);
         const fSize = Math.min(el.fontSize, 18);
         const measured = measureTextBlock(el.text, el.fontFamily, fSize, 220);
-        const bgHex = isDark ? '#10131a' : '#f8fafc';
+        const bgHex = isDark ? '#0f1219' : '#f9fafc';
+        const pillBorder = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.14)';
         const boxW = measured.width + 14;
         const boxH = measured.height + 6;
-        body.push(`<rect x="${(mid.x - boxW / 2).toFixed(1)}" y="${(mid.y - boxH / 2).toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}" rx="6" fill="${bgHex}" fill-opacity="0.94" />`);
+        body.push(`<rect x="${(mid.x - boxW / 2).toFixed(1)}" y="${(mid.y - boxH / 2).toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}" rx="6" fill="${bgHex}" fill-opacity="0.94" stroke="${pillBorder}" stroke-width="1" />`);
         const startY = mid.y - measured.height / 2 + fSize * 0.85;
         measured.lines.forEach((ln, idx) => {
           body.push(`<text x="${mid.x.toFixed(1)}" y="${(startY + idx * measured.lineHeight).toFixed(1)}" fill="${stroke}" font-size="${fSize}" font-family="${ff}" text-anchor="middle">${escapeXml(ln)}</text>`);
@@ -715,7 +855,85 @@ export function buildDiagramChatSummary(elements: DrawElement[], boardName: stri
   return stats;
 }
 
-export function triggerFileDownload(blob: Blob, filename: string) {
+export interface SaveExportDialogOptions {
+  title?: string;
+  filterName?: string;
+  extensions?: string[];
+}
+
+export interface SaveExportResult {
+  saved: boolean;
+  canceled: boolean;
+  filePath?: string;
+}
+
+function inferExportDialogMeta(filename: string, options?: SaveExportDialogOptions) {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith('.png')) {
+    return {
+      title: options?.title ?? 'Export PNG Image',
+      filterName: options?.filterName ?? 'PNG Image',
+      extensions: options?.extensions ?? ['png'],
+      isBinary: true,
+    };
+  }
+  if (lower.endsWith('.svg')) {
+    return {
+      title: options?.title ?? 'Export Vector SVG',
+      filterName: options?.filterName ?? 'SVG Vector Image',
+      extensions: options?.extensions ?? ['svg'],
+      isBinary: false,
+    };
+  }
+  if (lower.endsWith('.excalidraw')) {
+    return {
+      title: options?.title ?? 'Export Excalidraw Scene',
+      filterName: options?.filterName ?? 'Excalidraw File',
+      extensions: options?.extensions ?? ['excalidraw', 'json'],
+      isBinary: false,
+    };
+  }
+  return {
+    title: options?.title ?? 'Save Lumina Canvas',
+    filterName: options?.filterName ?? 'Lumina Canvas JSON',
+    extensions: options?.extensions ?? ['json'],
+    isBinary: false,
+  };
+}
+
+/**
+ * Opens the native OS Save File Picker dialog in Tauri so users can choose their
+ * preferred destination path instead of silently dumping into Downloads.
+ * Falls back to a browser `<a download>` link only outside Tauri.
+ */
+export async function saveExportedFileWithDialog(
+  blob: Blob,
+  filename: string,
+  options?: SaveExportDialogOptions
+): Promise<SaveExportResult> {
+  const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  if (isTauri) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const meta = inferExportDialogMeta(filename, options);
+    const filePath = await invoke<string | null>('export_pick_save_path', {
+      title: meta.title,
+      defaultName: filename,
+      filterName: meta.filterName,
+      extensions: meta.extensions,
+    });
+    if (!filePath) {
+      return { saved: false, canceled: true };
+    }
+    if (meta.isBinary) {
+      const bytes = Array.from(new Uint8Array(await blob.arrayBuffer()));
+      await invoke('export_write_file', { filePath, bytes });
+    } else {
+      const content = await blob.text();
+      await invoke('export_write_file', { filePath, content });
+    }
+    return { saved: true, canceled: false, filePath };
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -724,4 +942,13 @@ export function triggerFileDownload(blob: Blob, filename: string) {
   a.click();
   document.body.removeChild(a);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return { saved: true, canceled: false };
+}
+
+export function triggerFileDownload(
+  blob: Blob,
+  filename: string,
+  options?: SaveExportDialogOptions
+): Promise<SaveExportResult> {
+  return saveExportedFileWithDialog(blob, filename, options);
 }

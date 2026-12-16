@@ -8,8 +8,10 @@
  *   1. Part 1: `useExplorerPaste` (Clipboard vault paste & bulk deletion logic).
  *   2. Part 2: `ExplorerVirtuosoList` (High-performance O(1) virtualized list with zero scroll clipping).
  *   3. Part 3: `ExplorerModals` (DragOverlay, folder context menus, and delete confirmation dialogs).
- *   4. ExplorerHeader (Search input, segmented tabs, collapse all, new folder/note actions).
- *   5. ExplorerFavorites (Quick access pinned items with custom drag reordering).
+ *   4. `ExplorerHeader` + `ExplorerWorkspaceMenu` (Borderless New Note button & hover-triggered
+ *      parallel Workspace flyout menu).
+ *   5. `useFileTree` (Partitions the vault into 3 independent collapsible sections:
+ *      Notes [.md + folders], Canvases [.canvas], and PDFs [.pdf] inside one virtualized list).
  *
  * Performance & Design:
  * - Reduced from 1167 lines of monolithic code down to clean, modular components.
@@ -20,7 +22,6 @@
 import React, { useEffect, useLayoutEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { DndContext, pointerWithin, rectIntersection } from '@dnd-kit/core'
-import { arrayMove } from '@dnd-kit/sortable'
 import { useWorkspaceStore, GRAPH_TAB_ID } from '../../core/store/workspaceStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useResizable } from '../../core/utils/useResizable'
@@ -30,10 +31,15 @@ import { summarizeNotes } from '../AI/services/summarizeNotes'
 import './css/fileExplorer.css'
 import '../../assets/premimum-scroll.css'
 
-import { ExplorerHeader, ExplorerFavorites } from './components'
+import { ExplorerHeader } from './components'
 import { useExternalFileDrop } from './drop'
-import { useFileSearch } from './hooks/FileSearch'
 import { useFileTree } from './hooks/FileTree'
+import {
+  getSnippetSection,
+  persistCollapsedSections,
+  readInitialCollapsedSections,
+  type ExplorerSectionId
+} from './sections'
 import { useExplorerSelection } from './hooks/ExplorerSelection'
 import { useExplorerDnd } from './hooks/ExplorerDnd'
 import { useExplorerOperations } from './hooks/ExplorerOperations'
@@ -51,6 +57,17 @@ import { resolveExportNotes, resolveFolderExportNotes } from './utils/exportSele
 
 const BatchExportDialog = React.lazy(() => import('../export/batch/BatchExportDialog'))
 
+const NAME_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+const EMPTY_MATCH_META_MAP = new Map<string, any>()
+const EMPTY_COLLAPSED_SET = new Set<string>()
+
+function toSortTime(value?: string | number): number {
+  if (value === undefined || value === null) return 0
+  if (typeof value === 'number') return value
+  const parsed = Date.parse(value)
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
 export interface FileExplorerProps {
   isOpen?: boolean
   onClose?: () => void
@@ -67,23 +84,12 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
 }: FileExplorerProps) => {
   markExplorerPerf('render-start', { component: 'FileExplorer' })
   countExplorerPerfRender('FileExplorer')
-  // Search state with debounced indexing
-  const [query, setQuery] = useState('')
-  const [displayQuery, setDisplayQuery] = useState('')
-  const debounceTimerRef = useRef<any>(null)
-
-  // Navigation tab state ('all' notes tree vs 'favorites' pinned grid)
-  const [activeTab, setActiveTab] = useState('all')
-
   // Global settings subscriptions
   const sortBy = useSettingsStore((state: any) => state.settings.sortBy)
   const sortDirection = useSettingsStore((state: any) => state.settings.sortDirection)
   const noteOrder = useSettingsStore((state: any) => state.settings.noteOrder)
-  const pinnedFolders = useSettingsStore((state: any) => state.settings.pinnedFolders) || []
   const folderOrder = useSettingsStore((state: any) => state.settings.folderOrder)
   const expandedFoldersSetting = useSettingsStore((state: any) => state.settings.expandedFolders)
-  const startMenuPinnedOrder = useSettingsStore((state: any) => state.settings.startMenuPinnedOrder)
-  const togglePinnedFolder = useSettingsStore((state: any) => state.togglePinnedFolder)
 
   // Stable settings object for child hooks
   const settings = useMemo(
@@ -91,23 +97,12 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       sortBy,
       sortDirection,
       noteOrder,
-      pinnedFolders,
       folderOrder,
-      expandedFolders: expandedFoldersSetting,
-      startMenuPinnedOrder
+      expandedFolders: expandedFoldersSetting
     }),
-    [
-      sortBy,
-      sortDirection,
-      noteOrder,
-      pinnedFolders,
-      folderOrder,
-      expandedFoldersSetting,
-      startMenuPinnedOrder
-    ]
+    [sortBy, sortDirection, noteOrder, folderOrder, expandedFoldersSetting]
   )
 
-  const searchInputRef = useRef<HTMLInputElement | null>(null)
   const modalRef = useRef<HTMLDivElement | null>(null)
   const virtuosoRef = useRef<any>(null)
 
@@ -146,39 +141,10 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     )
   }, [folders])
 
-  // Auto-focus search input when explorer modal opens
+  // Modal visibility positioning
   useEffect(() => {
-    if (isOpen) {
-      setQuery('')
-      setIsPositionReady(true)
-
-      setTimeout(() => {
-        searchInputRef.current?.focus()
-      }, 50)
-    } else {
-      setIsPositionReady(false)
-    }
+    setIsPositionReady(Boolean(isOpen))
   }, [isOpen])
-
-  // Global search shortcut listener (Ctrl+F in explorer)
-  useEffect(() => {
-    const handleFocus = () => {
-      setTimeout(() => {
-        if (searchInputRef.current) {
-          searchInputRef.current.focus()
-          searchInputRef.current.select()
-        }
-      }, 50)
-      setTimeout(() => {
-        if (searchInputRef.current) {
-          searchInputRef.current.focus()
-          searchInputRef.current.select()
-        }
-      }, 150)
-    }
-    window.addEventListener('global-search-focus', handleFocus)
-    return () => window.removeEventListener('global-search-focus', handleFocus)
-  }, [])
 
   // Close modal on Escape
   useEffect(() => {
@@ -194,20 +160,46 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     return () => window.removeEventListener('keydown', handler, { capture: true })
   }, [isOpen, onClose])
 
-  // Fuzzy search and ranking engine
-  const { filteredSnippets, isQueryActive, matchMetaMap, pinnedItems, allSnippets } = useFileSearch(
-    visibleSnippets,
-    query,
-    settings,
-    visibleFolders
-  )
+  // Deterministic note sorting (custom order / name / modified / created)
+  const allSnippets = useMemo(() => {
+    const all = [...visibleSnippets]
+    const byName = (a: any, b: any) =>
+      NAME_COLLATOR.compare(String(a.title ?? ''), String(b.title ?? ''))
+
+    const validNoteOrder = Array.isArray(noteOrder) ? noteOrder : null
+    if (sortBy === 'custom' && validNoteOrder && validNoteOrder.length > 0) {
+      const orderMap = new Map(validNoteOrder.map((id: string, i: number) => [id, i]))
+      all.sort((a, b) => {
+        const ai = orderMap.get(a.id)
+        const bi = orderMap.get(b.id)
+        if (ai !== undefined && bi !== undefined) return ai - bi
+        if (ai !== undefined) return -1
+        if (bi !== undefined) return 1
+        return byName(a, b)
+      })
+      return all
+    }
+
+    const mode = sortBy === 'modified' || sortBy === 'created' ? sortBy : 'name'
+    const dir = sortDirection === 'desc' ? -1 : 1
+    all.sort((a, b) => {
+      let cmp = 0
+      if (mode === 'name') {
+        cmp = byName(a, b)
+      } else if (mode === 'modified') {
+        cmp = (a.timestamp || 0) - (b.timestamp || 0)
+      } else {
+        cmp = toSortTime(a.createdAt) - toSortTime(b.createdAt)
+      }
+      return dir * cmp
+    })
+    return all
+  }, [visibleSnippets, sortBy, sortDirection, noteOrder])
 
   // Folder CRUD operations (create, rename, collapse/expand)
   const {
     expandedFolders,
     setExpandedFolders,
-    collapsedDuringSearch,
-    setCollapsedDuringSearch,
     creating,
     setCreating,
     creatingValue,
@@ -225,7 +217,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     snippets,
     visibleFolders,
     selectedSnippetId,
-    query,
+    query: '',
     flatTree: null as any,
     virtuosoRef,
     setSidebarFocus: (focus: any) => setSidebarFocus(focus),
@@ -233,15 +225,34 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     lastClickedFolder: null
   })
 
-  // Flattens nested tree structure into continuous 1D array for O(1) virtualization
+  // Independent, persisted collapse state for the 3 Explorer sections (Notes / Canvases / PDFs).
+  const [collapsedSections, setCollapsedSections] = useState<Set<ExplorerSectionId>>(
+    readInitialCollapsedSections
+  )
+
+  const toggleSection = useCallback((sectionId: ExplorerSectionId) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev)
+      if (next.has(sectionId)) {
+        next.delete(sectionId)
+      } else {
+        next.add(sectionId)
+      }
+      persistCollapsedSections(next)
+      return next
+    })
+  }, [])
+
+  // Flattens partitioned sections (Notes, Canvases, PDFs) into a single 1D array for O(1) virtualization
   const flatTree = useFileTree({
     allSnippets,
     folders: visibleFolders,
-    activeTab,
-    query,
+    activeTab: 'all',
+    query: '',
     expandedFolders,
+    collapsedSections,
     creating,
-    collapsedDuringSearch,
+    collapsedDuringSearch: EMPTY_COLLAPSED_SET,
     folderOrder: settings.folderOrder
   })
 
@@ -306,7 +317,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     modalRef,
     virtuosoRef,
     flatTree,
-    query,
+    query: '',
     selectedSnippetId,
     onClose,
     onRequestBulkDelete: () => setBulkDeleteModalOpen(true)
@@ -417,7 +428,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     contextMenuOptions,
     handleConfirmDeleteFolder
   } = useFolderContextMenu({
-    pinnedFolders,
     setExpandedFolders,
     setCreating,
     setCreatingValue,
@@ -450,22 +460,62 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   // Resizable modal handles
   const { size, handleResizeStart } = useResizable(modalRef)
 
-  // Custom collision detection prioritizing folders over notes during DnD
-  const explorerCollisionDetection = useCallback((args: any) => {
-    const pointerCollisions = pointerWithin(args)
-    if (pointerCollisions.length > 0) {
-      const folderMatch = pointerCollisions.find((c: any) => String(c.id).startsWith('folder-'))
-      if (folderMatch) return [folderMatch]
+  // O(1) snippetId -> ExplorerSectionId lookup used by section-aware DnD collision detection
+  const snippetSectionMap = useMemo(() => {
+    const map = new Map<string, ExplorerSectionId>()
+    for (let i = 0; i < allSnippets.length; i++) {
+      const s = allSnippets[i]
+      map.set(s.id, getSnippetSection(s))
+    }
+    return map
+  }, [allSnippets])
 
-      const noteMatch = pointerCollisions.find(
+  // Section-aware collision detection:
+  // Prevents dragging Notes onto Canvases/PDFs, Canvases onto Notes/PDFs, or PDFs onto Notes/Canvases.
+  // Because incompatible targets are filtered here, drop highlights (hairlines & folder scopes)
+  // never appear on foreign sections.
+  const explorerCollisionDetection = useCallback(
+    (args: any) => {
+      const pointerCollisions = pointerWithin(args)
+      if (pointerCollisions.length === 0) return []
+
+      const activeId = String(args.active?.id || '')
+      const activeSection: ExplorerSectionId = activeId.startsWith('drag-folder-')
+        ? 'notes'
+        : snippetSectionMap.get(activeId) ||
+          getSnippetSection(args.active?.data?.current?.snippet)
+
+      const isCompatibleTarget = (collisionId: string): boolean => {
+        if (
+          collisionId === 'root-drop-zone' ||
+          collisionId.startsWith('folder-') ||
+          collisionId.startsWith('drag-folder-')
+        ) {
+          return activeSection === 'notes'
+        }
+        const targetSection = snippetSectionMap.get(collisionId)
+        return targetSection === activeSection
+      }
+
+      const validCollisions = pointerCollisions.filter((c: any) =>
+        isCompatibleTarget(String(c.id))
+      )
+      if (validCollisions.length === 0) return []
+
+      if (activeSection === 'notes') {
+        const folderMatch = validCollisions.find((c: any) => String(c.id).startsWith('folder-'))
+        if (folderMatch) return [folderMatch]
+      }
+
+      const itemMatch = validCollisions.find(
         (c: any) => c.id !== args.active.id && c.id !== 'root-drop-zone'
       )
-      if (noteMatch) return [noteMatch]
+      if (itemMatch) return [itemMatch]
 
-      return pointerCollisions
-    }
-    return []
-  }, [])
+      return validCollisions
+    },
+    [snippetSectionMap]
+  )
 
   // Stable ref for selectedSnippetId — allows renderItemContent to always see the current
   // value without being a reactive dependency (prevents Virtuoso full re-render on tab switch)
@@ -491,8 +541,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       setCreatingValue,
       submitCreation,
       setCreating,
-      query,
-      collapsedDuringSearch,
+      query: '',
+      collapsedDuringSearch: EMPTY_COLLAPSED_SET,
       expandedFolders,
       selectedIndex,
       lastClickedFolder,
@@ -505,10 +555,9 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       setRenamingValue,
       submitRename,
       cancelRename,
-      pinnedFolders,
-      togglePinnedFolder,
       setSelectedIndex,
       toggleFolder,
+      toggleSection,
       handleFolderContextMenu,
       handleNoteClick,
       handleSelect,
@@ -519,8 +568,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       setCreatingValue,
       submitCreation,
       setCreating,
-      query,
-      collapsedDuringSearch,
       expandedFolders,
       selectedIndex,
       lastClickedFolder,
@@ -533,10 +580,9 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       setRenamingValue,
       submitRename,
       cancelRename,
-      pinnedFolders,
-      togglePinnedFolder,
       setSelectedIndex,
       toggleFolder,
+      toggleSection,
       handleFolderContextMenu,
       handleNoteClick,
       handleSelect,
@@ -564,19 +610,6 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     },
     []
   )
-
-  const handleSortDragEnd = (event: any) => {
-    const { active, over } = event
-    if (active.id !== over?.id && over) {
-      const allPinnedIds = snippets.filter((s: any) => s.isPinned).map((s: any) => s.id)
-      const oldIndex = allPinnedIds.indexOf(active.id)
-      const newIndex = allPinnedIds.indexOf(over.id)
-      if (oldIndex !== -1 && newIndex !== -1) {
-        const newOrder = arrayMove(allPinnedIds, oldIndex, newIndex)
-        useSettingsStore.getState().updateSettings({ startMenuPinnedOrder: newOrder })
-      }
-    }
-  }
 
   if (!isEmbedded && (!isOpen || !isPositionReady)) return null
   if (!isOpen && !isEmbedded) return null
@@ -632,27 +665,10 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
           </>
         )}
 
-        {/* Explorer Header: Search Input, Tabs, Action Buttons */}
+        {/* Explorer Header: Claude-style New Note button & Tree Actions */}
         <ExplorerHeader
-          searchInputRef={searchInputRef}
-          displayQuery={displayQuery}
-          setDisplayQuery={setDisplayQuery}
-          debounceTimerRef={debounceTimerRef}
-          setQuery={setQuery}
-          setCollapsedDuringSearch={setCollapsedDuringSearch}
-          setSelectedIndex={setSelectedIndex}
-          selectItemAtIndex={selectItemAtIndex}
           setSidebarFocus={(val: any) => setSidebarFocus(val)}
-          virtuosoRef={virtuosoRef}
-          flatTree={flatTree}
-          selectedIndex={selectedIndex}
-          handleSelect={handleSelect}
-          toggleFolder={toggleFolder}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
           setCreating={(val: any) => setCreating(val)}
-          isQueryActive={isQueryActive}
-          filteredSnippets={filteredSnippets}
           allSnippets={allSnippets}
           lastClickedFolder={lastClickedFolder}
           setExpandedFolders={setExpandedFolders}
@@ -671,6 +687,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               target.closest('.tree-item') ||
               target.closest('.folder-tree-main') ||
               target.closest('.folder-tree-item') ||
+              target.closest('.explorer-section-header') ||
               target.closest('[data-item-index]') ||
               target.closest('[data-index]') ||
               target.closest('.header-actions') ||
@@ -689,12 +706,13 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             setSidebarFocus('root')
           }}
           onDoubleClick={(e) => {
-            if (activeTab !== 'all' || creating) return
+            if (creating) return
             const target = e.target as HTMLElement
             if (
               target.closest('.tree-item') ||
               target.closest('.folder-tree-main') ||
               target.closest('.folder-tree-item') ||
+              target.closest('.explorer-section-header') ||
               target.closest('[data-item-index]') ||
               target.closest('[data-index]') ||
               target.closest('.header-actions') ||
@@ -725,6 +743,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               target.closest('.tree-item') ||
               target.closest('.folder-tree-main') ||
               target.closest('.folder-tree-item') ||
+              target.closest('.explorer-section-header') ||
               target.closest('[data-item-index]') ||
               target.closest('[data-index]')
             )
@@ -734,92 +753,77 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             setFolderContext({ folderId: '', x: e.clientX, y: e.clientY })
           }}
         >
-          {/* Favorites Section */}
-          {activeTab === 'favorites' && (
-            <ExplorerFavorites
-              pinnedItems={pinnedItems}
-              selectedSnippetId={selectedSnippetId}
-              sensors={sensors}
-              handleSortDragEnd={handleSortDragEnd}
-              setExpandedFolders={setExpandedFolders}
-              setActiveTab={setActiveTab}
-              handleSelect={handleSelect}
-            />
-          )}
-
           {/* All Notes Tree Section (Part 2 Virtualized List) */}
-          {activeTab === 'all' && (
-            <div className="start-section" onClick={handleBackgroundClick}>
-              <DndContext
-                sensors={sensors}
-                autoScroll={autoScrollConfig}
-                collisionDetection={explorerCollisionDetection}
-                onDragStart={handleListDragStart}
-                onDragOver={handleListDragOver}
-                onDragCancel={handleListDragCancel}
-                onDragEnd={handleListDragEnd}
-              >
-                <React.Profiler id="ExplorerVirtuosoList" onRender={handleExplorerProfiler}>
-                  <ExplorerVirtuosoList
-                    virtuosoRef={virtuosoRef}
-                    flatTree={flatTree}
-                    isLoading={isLoading}
-                    virtuosoContext={virtuosoContext}
-                    isDragging={!!activeListDragItem}
-                    activeListDragItem={activeListDragItem}
-                    isOverRootExplicit={Boolean(!hoveredFolderId && currentOverId === 'root-drop-zone')}
-                    isDraggingExternal={isDraggingExternal}
-                    hoveredFolderId={dragOverFolderId || hoveredFolderId}
-                    selectedNoteIds={selectedNoteIds}
-                    selectedNoteIdsRef={selectedNoteIdsRef}
-                    setSelectedNoteIds={setSelectedNoteIds}
-                    selectedFolderIds={selectedFolderIds}
-                    selectedFolderIdsRef={selectedFolderIdsRef}
-                    setSelectedFolderIds={setSelectedFolderIds}
-                    selectedSnippetId={selectedSnippetId}
-                    selectedSnippetIdRef={selectedSnippetIdRef}
-                    selectedIndex={selectedIndex}
-                    sidebarFocus={sidebarFocus || ''}
-                    lastClickedFolder={lastClickedFolder || ''}
-                    totalSelectedCount={totalSelectedCount}
-                    query={query}
-                    matchMetaMap={matchMetaMap}
-                    toggleFolder={toggleFolder}
-                    handleFolderContextMenu={handleFolderContextMenu}
-                    handleNoteClick={handleNoteClick}
-                    handleFolderClick={handleFolderClick}
-                    setSidebarFocus={setSidebarFocus as any}
-                    setLastClickedFolder={setLastClickedFolder as any}
-                    setSelectedIndex={setSelectedIndex}
-                    handleBackgroundClick={handleBackgroundClick}
-                    handleExternalDragEnter={handleExternalDragEnter}
-                    handleExternalDragOver={handleExternalDragOver}
-                    handleExternalDragLeave={handleExternalDragLeave}
-                    handleExternalDrop={handleExternalDrop}
-                  />
-                </React.Profiler>
-
-                {/* Part 3: Explorer Modals (DragOverlay inside DndContext, ContextMenu, Delete Confirmations) */}
-                <ExplorerModals
+          <div className="start-section" onClick={handleBackgroundClick}>
+            <DndContext
+              sensors={sensors}
+              autoScroll={autoScrollConfig}
+              collisionDetection={explorerCollisionDetection}
+              onDragStart={handleListDragStart}
+              onDragOver={handleListDragOver}
+              onDragCancel={handleListDragCancel}
+              onDragEnd={handleListDragEnd}
+            >
+              <React.Profiler id="ExplorerVirtuosoList" onRender={handleExplorerProfiler}>
+                <ExplorerVirtuosoList
+                  virtuosoRef={virtuosoRef}
+                  flatTree={flatTree}
+                  isLoading={isLoading}
+                  virtuosoContext={virtuosoContext}
+                  isDragging={!!activeListDragItem}
                   activeListDragItem={activeListDragItem}
-                  currentOverId={currentOverId}
-                  allSnippets={allSnippets}
-                  folderContext={folderContext}
-                  setFolderContext={setFolderContext}
-                  contextMenuOptions={contextMenuOptions}
-                  deleteConfirmFolder={deleteConfirmFolder}
-                  setDeleteConfirmFolder={setDeleteConfirmFolder}
-                  handleConfirmDeleteFolder={handleConfirmDeleteFolder}
-                  bulkDeleteModalOpen={bulkDeleteModalOpen}
-                  setBulkDeleteModalOpen={setBulkDeleteModalOpen}
-                  handleConfirmBulkDelete={handleConfirmBulkDelete}
-                  totalSelectedCount={totalSelectedCount}
-                  selectedFolderIds={selectedFolderIds}
+                  isOverRootExplicit={Boolean(!hoveredFolderId && currentOverId === 'root-drop-zone')}
+                  isDraggingExternal={isDraggingExternal}
+                  hoveredFolderId={dragOverFolderId || hoveredFolderId}
                   selectedNoteIds={selectedNoteIds}
+                  selectedNoteIdsRef={selectedNoteIdsRef}
+                  setSelectedNoteIds={setSelectedNoteIds}
+                  selectedFolderIds={selectedFolderIds}
+                  selectedFolderIdsRef={selectedFolderIdsRef}
+                  setSelectedFolderIds={setSelectedFolderIds}
+                  selectedSnippetId={selectedSnippetId}
+                  selectedSnippetIdRef={selectedSnippetIdRef}
+                  selectedIndex={selectedIndex}
+                  sidebarFocus={sidebarFocus || ''}
+                  lastClickedFolder={lastClickedFolder || ''}
+                  totalSelectedCount={totalSelectedCount}
+                  query=""
+                  matchMetaMap={EMPTY_MATCH_META_MAP}
+                  toggleFolder={toggleFolder}
+                  handleFolderContextMenu={handleFolderContextMenu}
+                  handleNoteClick={handleNoteClick}
+                  handleFolderClick={handleFolderClick}
+                  setSidebarFocus={setSidebarFocus as any}
+                  setLastClickedFolder={setLastClickedFolder as any}
+                  setSelectedIndex={setSelectedIndex}
+                  handleBackgroundClick={handleBackgroundClick}
+                  handleExternalDragEnter={handleExternalDragEnter}
+                  handleExternalDragOver={handleExternalDragOver}
+                  handleExternalDragLeave={handleExternalDragLeave}
+                  handleExternalDrop={handleExternalDrop}
                 />
-              </DndContext>
-            </div>
-          )}
+              </React.Profiler>
+
+              {/* Part 3: Explorer Modals (DragOverlay inside DndContext, ContextMenu, Delete Confirmations) */}
+              <ExplorerModals
+                activeListDragItem={activeListDragItem}
+                currentOverId={currentOverId}
+                allSnippets={allSnippets}
+                folderContext={folderContext}
+                setFolderContext={setFolderContext}
+                contextMenuOptions={contextMenuOptions}
+                deleteConfirmFolder={deleteConfirmFolder}
+                setDeleteConfirmFolder={setDeleteConfirmFolder}
+                handleConfirmDeleteFolder={handleConfirmDeleteFolder}
+                bulkDeleteModalOpen={bulkDeleteModalOpen}
+                setBulkDeleteModalOpen={setBulkDeleteModalOpen}
+                handleConfirmBulkDelete={handleConfirmBulkDelete}
+                totalSelectedCount={totalSelectedCount}
+                selectedFolderIds={selectedFolderIds}
+                selectedNoteIds={selectedNoteIds}
+              />
+            </DndContext>
+          </div>
         </div>
       </div>
 

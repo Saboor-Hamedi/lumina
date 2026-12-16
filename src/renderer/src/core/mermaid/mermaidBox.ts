@@ -1,11 +1,13 @@
 import { copyMermaidAsImage } from './mermaidAsImage'
 import { computeMermaidFit, getMermaidNaturalSize } from './mermaidFit'
+import { openMermaidInCanvas } from './openMermaidInCanvas'
 
 interface CreateMermaidToolbarParams {
   onZoomIn: () => void
   onZoomOut: () => void
   onReset: () => void
   onCopy: (btn: HTMLElement) => Promise<void>
+  onOpenInCanvas?: () => void
   getScaleText: () => string
 }
 
@@ -14,6 +16,7 @@ function createMermaidToolbar({
   onZoomOut,
   onReset,
   onCopy,
+  onOpenInCanvas,
   getScaleText
 }: CreateMermaidToolbarParams) {
   const toolbar = document.createElement('div')
@@ -65,6 +68,19 @@ function createMermaidToolbar({
   toolbar.appendChild(resetBtn)
   toolbar.appendChild(copyBtn)
 
+  if (onOpenInCanvas) {
+    const openCanvasBtn = document.createElement('button')
+    openCanvasBtn.className = 'mermaid-toolbar-btn'
+    openCanvasBtn.setAttribute('data-lumina-tooltip', 'Open in Lumina Canvas')
+    openCanvasBtn.setAttribute('aria-label', 'Open in Lumina Canvas')
+    openCanvasBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"></path><rect x="3" y="14" width="7" height="7" rx="1"></rect><circle cx="17.5" cy="17.5" r="3.5"></circle></svg>`
+    openCanvasBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      onOpenInCanvas()
+    })
+    toolbar.appendChild(openCanvasBtn)
+  }
+
   return {
     element: toolbar,
     updateZoomText: (text: string) => {
@@ -73,7 +89,10 @@ function createMermaidToolbar({
   }
 }
 
-export function openMermaidLightbox(svgEl: SVGSVGElement | HTMLElement | null): void {
+export function openMermaidLightbox(
+  svgEl: SVGSVGElement | HTMLElement | null,
+  mermaidCode?: string
+): void {
   if (!svgEl) return
 
   const overlay = document.createElement('div')
@@ -222,7 +241,13 @@ export function openMermaidLightbox(svgEl: SVGSVGElement | HTMLElement | null): 
       } catch (err) {
         console.error('Failed to copy mermaid diagram', err)
       }
-    }
+    },
+    onOpenInCanvas: mermaidCode
+      ? () => {
+          close()
+          void openMermaidInCanvas(mermaidCode)
+        }
+      : undefined
   })
   card.appendChild(toolbarObj.element)
 

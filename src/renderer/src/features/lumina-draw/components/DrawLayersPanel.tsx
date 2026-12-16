@@ -249,7 +249,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
               setRenamingKey(key);
               setRenameDraft(el.name || label);
             }}
-            title="Rename layer (F2)"
+            data-lumina-tooltip="Rename layer (F2)"
             className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] text-[#64748B] cursor-pointer"
           >
             <Pencil className="w-3 h-3" />
@@ -260,7 +260,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
               e.stopPropagation();
               onFocusElement(el);
             }}
-            title="Focus on canvas"
+            data-lumina-tooltip="Focus on canvas"
             className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] text-[#64748B] cursor-pointer"
           >
             <Crosshair className="w-3 h-3" />
@@ -271,7 +271,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
               e.stopPropagation();
               onToggleLockIds([el.id]);
             }}
-            title={el.isLocked ? 'Unlock' : 'Lock'}
+            data-lumina-tooltip={el.isLocked ? 'Unlock layer' : 'Lock layer'}
             className={`p-1 rounded hover:bg-black/[0.07] dark:hover:bg-white/[0.1] cursor-pointer ${
               el.isLocked
                 ? 'opacity-100 text-amber-600 dark:text-amber-400'
@@ -286,7 +286,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
               e.stopPropagation();
               onToggleHideIds([el.id]);
             }}
-            title={el.isHidden ? 'Show layer' : 'Hide layer'}
+            data-lumina-tooltip={el.isHidden ? 'Show layer' : 'Hide layer'}
             className={`p-1 rounded hover:bg-black/[0.07] dark:hover:bg-white/[0.1] cursor-pointer ${
               el.isHidden
                 ? 'opacity-100 text-[var(--text-accent)]'
@@ -318,6 +318,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
         <button
           type="button"
           onClick={onClose}
+          data-lumina-tooltip="Close Layers Panel (Ctrl+Shift+O)"
           aria-label="Close layers panel"
           className="p-0.5 rounded-md text-[#64748B] hover:text-[#181B20] dark:hover:text-[#ECEFF4] hover:bg-black/[0.05] dark:hover:bg-white/[0.07] cursor-pointer"
         >
@@ -390,7 +391,8 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
                       e.stopPropagation();
                       toggleCollapse(node.groupId);
                     }}
-                    aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
+                      data-lumina-tooltip={isCollapsed ? 'Expand group' : 'Collapse group'}
+                      aria-label={isCollapsed ? 'Expand group' : 'Collapse group'}
                     className="p-0.5 rounded hover:bg-black/[0.06] dark:hover:bg-white/[0.1] text-[#64748B] cursor-pointer shrink-0"
                   >
                     {isCollapsed ? (
@@ -440,7 +442,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
                         setRenamingKey(gKey);
                         setRenameDraft(node.name);
                       }}
-                      title="Rename group"
+                      data-lumina-tooltip="Rename group"
                       className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-black/[0.07] dark:hover:bg-white/[0.1] text-[#64748B] cursor-pointer"
                     >
                       <Pencil className="w-3 h-3" />
@@ -451,7 +453,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
                         e.stopPropagation();
                         onToggleLockIds(memberIds);
                       }}
-                      title={allLocked ? 'Unlock group' : 'Lock group'}
+                      data-lumina-tooltip={allLocked ? 'Unlock group' : 'Lock group'}
                       className={`p-1 rounded hover:bg-black/[0.07] dark:hover:bg-white/[0.1] cursor-pointer ${
                         allLocked
                           ? 'opacity-100 text-amber-600 dark:text-amber-400'
@@ -466,7 +468,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
                         e.stopPropagation();
                         onToggleHideIds(memberIds);
                       }}
-                      title={allHidden ? 'Show group' : 'Hide group'}
+                      data-lumina-tooltip={allHidden ? 'Show group' : 'Hide group'}
                       className={`p-1 rounded hover:bg-black/[0.07] dark:hover:bg-white/[0.1] cursor-pointer ${
                         allHidden
                           ? 'opacity-100 text-[var(--text-accent)]'
@@ -495,7 +497,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
             <button
               type="button"
               onClick={() => onReorder('forward')}
-              title="Move up one layer (])"
+              data-lumina-tooltip="Move up one layer (])"
               className="p-1.5 rounded-md text-[var(--text-main)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] cursor-pointer"
             >
               <ChevronUp className="w-3.5 h-3.5" />
@@ -503,7 +505,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
             <button
               type="button"
               onClick={() => onReorder('backward')}
-              title="Move down one layer ([)"
+              data-lumina-tooltip="Move down one layer ([)"
               className="p-1.5 rounded-md text-[var(--text-main)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] cursor-pointer"
             >
               <ChevronDown className="w-3.5 h-3.5" />
@@ -512,7 +514,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
               <button
                 type="button"
                 onClick={onGroup}
-                title="Group selection (Ctrl+G)"
+                data-lumina-tooltip="Group selection (Ctrl+G)"
                 className="p-1.5 rounded-md text-[var(--text-main)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] cursor-pointer"
               >
                 <Group className="w-3.5 h-3.5" />
@@ -522,7 +524,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
               <button
                 type="button"
                 onClick={onUngroup}
-                title="Ungroup selection (Ctrl+Shift+G)"
+                data-lumina-tooltip="Ungroup selection (Ctrl+Shift+G)"
                 className="p-1.5 rounded-md text-[var(--text-main)] hover:bg-black/[0.06] dark:hover:bg-white/[0.09] cursor-pointer"
               >
                 <Ungroup className="w-3.5 h-3.5" />
@@ -532,7 +534,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
           <button
             type="button"
             onClick={onDelete}
-            title="Delete selected (Del)"
+            data-lumina-tooltip="Delete selected (Del)"
             className="p-1.5 rounded-md text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />

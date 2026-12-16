@@ -10,7 +10,7 @@ interface Snippet {
 }
 
 interface FlatTreeItem {
-  type: 'file' | 'folder' | 'input' | 'root-drop'
+  type: 'section' | 'file' | 'folder' | 'input' | 'root-drop'
   id?: string
   snippet?: Snippet
   depth?: number
@@ -275,12 +275,11 @@ export function useExplorerSelection({
       if (
         !target.closest('.tree-item') &&
         !target.closest('.folder-tree-main') &&
+        !target.closest('.explorer-section-header') &&
         !target.closest('.header-actions') &&
         !target.closest('.explorer-action-btn') &&
         !target.closest('.inline-create-input') &&
         !target.closest('.inline-rename-input') &&
-        !target.closest('.start-menu-search') &&
-        !target.closest('.explorer-segmented-tabs') &&
         !target.closest('.start-section-header') &&
         !target.closest('.explorer-header-container') &&
         !target.closest('.context-menu') &&

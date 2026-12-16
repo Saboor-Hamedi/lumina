@@ -60,7 +60,7 @@ export const DrawToolbar = memo(function DrawToolbar({
 }: DrawToolbarProps) {
   return (
     <div
-      className="pointer-events-auto flex items-center gap-0.5 px-1 py-0.5 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md select-none overflow-x-auto max-w-[calc(100%-6.5rem)] [scrollbar-width:none]"
+      className="pointer-events-auto flex items-center gap-0.5 px-1.5 py-1 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_28px_rgba(0,0,0,0.22)] backdrop-blur-md select-none overflow-x-auto max-w-[calc(100%-6.5rem)] [scrollbar-width:none]"
       role="toolbar"
       aria-label="Drawing tools"
     >
@@ -96,9 +96,9 @@ export const DrawToolbar = memo(function DrawToolbar({
               data-lumina-tooltip={`${tool.label} (${tool.numericKey ? `${tool.numericKey} or ${tool.shortcut}` : tool.shortcut})`}
               aria-label={tool.label}
               aria-pressed={isActive}
-              className={`relative w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+              className={`relative w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all duration-100 active:scale-[0.94] cursor-pointer ${
                 isActive
-                  ? 'bg-[var(--text-accent)] text-white shadow-sm'
+                  ? 'bg-[var(--text-accent)] text-white shadow-sm ring-1 ring-inset ring-white/20'
                   : tool.group === 'lumina'
                     ? 'text-[var(--text-accent)] hover:bg-[var(--bg-hover)]'
                     : 'text-[var(--text-main)] opacity-85 hover:opacity-100 hover:bg-[var(--bg-hover)]'

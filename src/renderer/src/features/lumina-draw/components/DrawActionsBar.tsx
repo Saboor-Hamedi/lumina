@@ -110,13 +110,7 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
   const popoverCls =
     'absolute top-10 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-xl p-1.5 space-y-0.5 z-50';
 
-  const gridLabel = !gridEnabled
-    ? 'Off'
-    : gridStyle === 'dots'
-      ? 'Dots'
-      : gridStyle === 'lines'
-        ? 'Lines'
-        : 'Blueprint';
+  const gridLabel = !gridEnabled ? 'Clean' : gridStyle === 'dots' ? 'Dots' : 'Lines';
 
   return (
     <>

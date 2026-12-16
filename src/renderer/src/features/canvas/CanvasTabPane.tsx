@@ -35,17 +35,27 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
   const snippetRef = useRef(snippet)
   snippetRef.current = snippet
 
-  // Track last JSON we wrote so our own auto-save echo never triggers an external reload
+  // Track every JSON payload we wrote recently so out-of-order auto-save echoes
+  // or disk-watcher round-trips NEVER trigger a false "external reload" (which would
+  // revert shapes and fire zoomToFit mid-editing).
   const lastSavedJsonRef = useRef<string>(snippet.code ?? '')
+  const recentSelfSavesRef = useRef<Set<string>>(new Set([(snippet.code ?? '').trim()]))
   const prevSnippetIdRef = useRef<string>(snippet.id)
   const externalVersionRef = useRef<number>(0)
   const lastSeenRawRef = useRef<string>(snippet.code ?? '')
+  const inFlightSavesRef = useRef<number>(0)
+  const latestQueuedJsonRef = useRef<string | null>(null)
+  const isFlushingQueueRef = useRef<boolean>(false)
 
   if (prevSnippetIdRef.current !== snippet.id) {
     prevSnippetIdRef.current = snippet.id
     lastSavedJsonRef.current = snippet.code ?? ''
     lastSeenRawRef.current = snippet.code ?? ''
+    recentSelfSavesRef.current = new Set([(snippet.code ?? '').trim()])
     externalVersionRef.current = 0
+    inFlightSavesRef.current = 0
+    latestQueuedJsonRef.current = null
+    isFlushingQueueRef.current = false
   }
 
   // Initial content computed once per mounted canvas tab (synchronous — zero flash!)
@@ -55,13 +65,19 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
     [snippet.id]
   )
 
-  // Detect external updates (e.g., AI Agent or MCP server writing to an already-open canvas)
+  // Detect ONLY genuine external updates (e.g., AI Agent or MCP server writing to an open canvas)
   const { externalSceneVersion, externalContent } = useMemo(() => {
     const rawCode = snippet.code ?? ''
+    const trimmed = rawCode.trim()
     if (rawCode !== lastSeenRawRef.current) {
       lastSeenRawRef.current = rawCode
-      if (rawCode !== lastSavedJsonRef.current) {
+      const isOwnEcho =
+        rawCode === lastSavedJsonRef.current ||
+        recentSelfSavesRef.current.has(trimmed) ||
+        inFlightSavesRef.current > 0
+      if (!isOwnEcho) {
         lastSavedJsonRef.current = rawCode
+        recentSelfSavesRef.current.add(trimmed)
         externalVersionRef.current += 1
         return {
           externalSceneVersion: externalVersionRef.current,
@@ -90,19 +106,40 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
         return
       }
 
-      // Record before awaiting so the store echo from onSave is recognized as our own write
+      // Record BEFORE awaiting so any store/watcher echo is recognized as our own write
       lastSavedJsonRef.current = serializedJson
       lastSeenRawRef.current = serializedJson
+      const trimmed = serializedJson.trim()
+      recentSelfSavesRef.current.add(trimmed)
+      if (recentSelfSavesRef.current.size > 32) {
+        const oldest = recentSelfSavesRef.current.values().next().value
+        if (oldest !== undefined) recentSelfSavesRef.current.delete(oldest)
+      }
+
+      // Coalesce rapid edits into strictly sequential writes so an earlier slow save
+      // can NEVER overwrite or echo back after a newer save.
+      latestQueuedJsonRef.current = serializedJson
+      if (isFlushingQueueRef.current) return
+      isFlushingQueueRef.current = true
+      inFlightSavesRef.current += 1
 
       try {
-        await onSave({
-          ...cur,
-          code: serializedJson,
-          timestamp: Date.now()
-        })
-        useWorkspaceStore.getState().setDirty?.(cur.id, false)
+        while (latestQueuedJsonRef.current !== null) {
+          const payloadToWrite = latestQueuedJsonRef.current
+          latestQueuedJsonRef.current = null
+          const activeCur = snippetRef.current
+          await onSave({
+            ...activeCur,
+            code: payloadToWrite,
+            timestamp: Date.now()
+          })
+        }
+        useWorkspaceStore.getState().setDirty?.(snippetRef.current.id, false)
       } catch (err) {
         console.error('[CanvasTabPane] Error auto-saving canvas:', err)
+      } finally {
+        inFlightSavesRef.current = Math.max(0, inFlightSavesRef.current - 1)
+        isFlushingQueueRef.current = false
       }
     },
     [onSave]

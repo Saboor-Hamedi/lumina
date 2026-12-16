@@ -23,6 +23,7 @@ import { Virtuoso } from 'react-virtuoso'
 import { FileText, Folder, LayoutDashboard } from 'lucide-react'
 import { useDroppable } from '@dnd-kit/core'
 import { SortableListItem } from './components'
+import { ExplorerSectionRow } from './sections'
 import { DroppableFolderItem, ExternalDropOverlay } from './drop'
 import { isSnippetActive } from './utils/explorerSelectionHelper'
 import { beginExplorerPerf, countExplorerPerfRender } from './utils/explorerPerf'
@@ -132,6 +133,7 @@ const VIRTUOSO_COMPONENTS = { Footer: VirtuosoFooter } as const
 const VIRTUOSO_INCREASE_VIEWPORT = { top: 300, bottom: 300 } as const
 const VIRTUOSO_OVERSCAN = { main: 200, reverse: 200 } as const
 const computeVirtuosoItemKey = (index: number, item: any) => {
+  if (item.type === 'section') return `section:${item.id}`
   if (item.type === 'file') {
     const id = item.snippet?.id ?? index
     const pathKey = item.snippet?.relativePath || item.snippet?.fileName || ''
@@ -351,6 +353,19 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
               ...(inDraggedFolder ? { '--drag-source-left': `${dragSourceDepth * INDENT_STEP + 6}px` } : {})
             } as React.CSSProperties)
           : undefined
+
+      // 0. Collapsible section header row (Notes / Canvases / PDFs — modularized under ./sections/)
+      if (item.type === 'section') {
+        return (
+          <ExplorerSectionRow
+            id={item.id}
+            count={item.count}
+            collapsed={item.collapsed}
+            isSubsequent={index > 0}
+            onToggleSection={context?.toggleSection}
+          />
+        )
+      }
 
       // 1. Inline creation input row (New Folder, New Canvas, or New Markdown Note)
       if (item.type === 'input') {

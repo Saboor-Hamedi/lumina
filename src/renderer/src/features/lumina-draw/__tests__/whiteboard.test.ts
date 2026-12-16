@@ -26,10 +26,18 @@ import { autoLayoutElements } from '../geometry/autoLayout';
 import { applyCreateDragTransform } from '../engine/dragTransforms';
 import {
   buildDiagramChatSummary,
+  exportToSvgString,
   parseSceneJson,
   serializeExcalidrawScene,
   serializeScene,
 } from '../engine/exportScene';
+import {
+  LUMINA_DRAW_CLIPBOARD_PREFIX,
+  getSharedDrawClipboard,
+  parseClipboardElements,
+  serializeClipboardElements,
+  setSharedDrawClipboard,
+} from '../hooks/useDrawKeyboard';
 import { parseDiagramTextToElements } from '../engine/mermaidImport';
 import { buildConnectorSegmentCoords } from '../engine/pathCache';
 import {
@@ -317,9 +325,9 @@ test('Knowledge Card text commit splits title/body and v2 JSON round-trip preser
   assert.equal(updatedCard.cardTitle, 'Hybrid RRF improves recall');
   assert.equal(updatedCard.text, '+14% nDCG@10 on SciFact');
 
-  const json = serializeScene([updatedCard], true, true, 'blueprint');
+  const json = serializeScene([updatedCard], true, true, 'lines');
   const parsed = parseSceneJson(json);
-  assert.equal(parsed.gridStyle, 'blueprint');
+  assert.equal(parsed.gridStyle, 'lines');
   assert.equal(parsed.elements[0].type, 'card');
   assert.equal(parsed.elements[0].fillStyle, 'tint');
   assert.equal(parsed.elements[0].cardKind, 'claim');
@@ -571,6 +579,156 @@ test('Magnetic quick-connect ports snap cleanly and initiate bound arrow drag di
   assert.equal(snapped.id, 'w');
   assert.equal(snapped.perimeterX, 334);
   assert.equal(snapped.perimeterY, 130);
+});
+
+test('exportToSvgString renders rounded diamonds, rounded elbow bends, dot/triangle arrowheads, ink ribbons, and bordered label pills', () => {
+  const diamond: DrawElement = {
+    ...makeRect('d1', 10, 10, 120, 80, { roundness: 'round', backgroundColor: '#dbeafe', fillStyle: 'solid' }),
+    type: 'diamond',
+  };
+  const elbowArrow: DrawElement = {
+    ...makeRect('a1', 140, 50, 1, 1, {
+      roundness: 'round',
+      elbowed: true,
+      startArrowhead: 'dot',
+      endArrowhead: 'triangle',
+      text: 'Route',
+    }),
+    type: 'arrow',
+    points: [
+      { x: 0, y: 0 },
+      { x: 80, y: 0 },
+      { x: 80, y: 100 },
+      { x: 160, y: 100 },
+    ],
+  };
+  const ink: DrawElement = {
+    ...makeRect('f1', 20, 160, 100, 40, { strokeWidth: 3 }),
+    type: 'freedraw',
+    points: [
+      { x: 0, y: 0 },
+      { x: 30, y: 12 },
+      { x: 70, y: 8 },
+      { x: 100, y: 24 },
+    ],
+    pressures: [0.4, 0.7, 0.8, 0.5],
+  };
+
+  const svg = exportToSvgString([diamond, elbowArrow, ink], true, true);
+  assert.ok(svg.includes('fill="#0f1219"'), 'Dark SVG export uses refined #0f1219 surface');
+  assert.ok(svg.includes('<path d="M ') && svg.includes(' Q '), 'Rounded diamond & elbow bends emit quadratic Q curves');
+  assert.ok(svg.includes('<circle '), 'Start dot arrowhead exported as SVG circle');
+  assert.ok(svg.includes('<polygon points='), 'End triangle arrowhead exported as SVG polygon');
+  assert.ok(svg.includes('stroke="rgba(255,255,255,0.14)" stroke-width="1"'), 'Connector label pill includes 1px hairline border');
+});
+
+test('cross-vault clipboard serialization preserves bindings/groups and legacy blueprint gridStyle migrates to lines', () => {
+  const legacyJson = JSON.stringify({
+    type: 'lumina-draw',
+    version: 2,
+    elements: [makeRect('r1', 0, 0, 100, 60)],
+    gridEnabled: true,
+    gridStyle: 'blueprint',
+  });
+  const parsedLegacy = parseSceneJson(legacyJson);
+  assert.equal(parsedLegacy.gridStyle, 'lines');
+
+  const a = makeRect('a', 0, 0, 100, 60, { groupIds: ['g1'] });
+  const b = makeRect('b', 200, 0, 100, 60, { groupIds: ['g1'] });
+  const conn: DrawElement = {
+    ...makeRect('c1', 106, 30, 1, 1),
+    type: 'arrow',
+    points: [{ x: 0, y: 0 }, { x: 88, y: 0 }],
+    startBinding: { elementId: 'a', focus: 0, gap: 6 },
+    endBinding: { elementId: 'b', focus: Math.PI, gap: 6 },
+  };
+
+  const serialized = serializeClipboardElements([a, b, conn]);
+  assert.ok(serialized.startsWith(LUMINA_DRAW_CLIPBOARD_PREFIX));
+  const restored = parseClipboardElements(serialized);
+  assert.ok(restored && restored.length === 3);
+  assert.equal(restored[2].startBinding?.elementId, 'a');
+  assert.equal(restored[2].endBinding?.elementId, 'b');
+  assert.equal(restored[0].groupIds?.[0], 'g1');
+  assert.equal(parseClipboardElements('plain non-lumina text'), null);
+
+  setSharedDrawClipboard([a, b, conn]);
+  const cached = getSharedDrawClipboard();
+  assert.equal(cached.length, 3);
+  assert.equal(cached[2].endBinding?.elementId, 'b');
+});
+
+test('Section Frame moves freely by default without sticking to shapes, and moves children only when explicitly attached', () => {
+  const freeFrame: DrawElement = {
+    ...makeRect('f1', 0, 0, 400, 300, { text: 'Stage' }),
+    type: 'frame',
+  };
+  const insideShape = makeRect('in1', 80, 90, 100, 60);
+
+  // Clicking header of free frame starts a move of ONLY the frame (in1 is NOT stuck to it)
+  const freeDown = resolveSelectPointerDown({
+    currentEls: [freeFrame, insideShape],
+    selectedIds: [],
+    scenePt: { x: 100, y: 12 },
+    clientX: 100,
+    clientY: 12,
+    shiftKey: false,
+    altKey: false,
+    zoom: 1,
+    touchScale: 1,
+  });
+  assert.equal(freeDown.drag.mode, 'move');
+  if (freeDown.drag.mode === 'move') {
+    assert.deepEqual(Array.from(freeDown.drag.movingIds), ['f1']);
+  }
+
+  // When frameMoveChildren is explicitly enabled, moving the frame moves contained shapes together
+  const attachedFrame: DrawElement = { ...freeFrame, frameMoveChildren: true };
+  const attachedDown = resolveSelectPointerDown({
+    currentEls: [attachedFrame, insideShape],
+    selectedIds: [],
+    scenePt: { x: 100, y: 12 },
+    clientX: 100,
+    clientY: 12,
+    shiftKey: false,
+    altKey: false,
+    zoom: 1,
+    touchScale: 1,
+  });
+  assert.equal(attachedDown.drag.mode, 'move');
+  if (attachedDown.drag.mode === 'move') {
+    assert.deepEqual(Array.from(attachedDown.drag.movingIds).sort(), ['f1', 'in1']);
+  }
+});
+
+test('parseDiagramTextToElements converts sequenceDiagram, stateDiagram-v2, and mindmap into editable canvas elements', () => {
+  const seq = parseDiagramTextToElements(`sequenceDiagram
+    actor U as User
+    participant API as Backend API
+    U->>API: POST /chat
+    API-->>U: Streamed Answer`);
+  assert.equal(seq.nodeCount, 2);
+  assert.equal(seq.edgeCount, 2);
+  assert.ok(seq.elements.some((el) => el.type === 'ellipse' && el.text === 'User'));
+  assert.ok(seq.elements.some((el) => el.type === 'arrow' && el.text === 'POST /chat'));
+
+  const state = parseDiagramTextToElements(`stateDiagram-v2
+    [*] --> Idle
+    Idle --> Running : start
+    Running --> [*] : done`);
+  assert.equal(state.nodeCount, 4);
+  assert.equal(state.edgeCount, 3);
+  assert.ok(state.elements.some((el) => el.type === 'ellipse' && el.text === 'Start'));
+  assert.ok(state.elements.some((el) => el.type === 'arrow' && el.text === 'start'));
+
+  const mm = parseDiagramTextToElements(`mindmap
+    root((Lumina))
+      Notes
+      Canvas
+      AI Agent`);
+  assert.equal(mm.nodeCount, 4);
+  assert.equal(mm.edgeCount, 3);
+  assert.ok(mm.elements.some((el) => el.type === 'ellipse' && el.text === 'Lumina'));
 });
 
 

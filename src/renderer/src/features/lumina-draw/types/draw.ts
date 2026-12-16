@@ -46,7 +46,8 @@ export type RoundnessType = 'sharp' | 'round';
 export type ArrowheadType = 'none' | 'arrow' | 'triangle' | 'dot';
 export type FontFamilyType = 'hand' | 'sans' | 'mono';
 export type TextAlignType = 'left' | 'center' | 'right';
-export type GridStyleMode = 'dots' | 'lines' | 'blueprint';
+export type GridStyleMode = 'dots' | 'lines';
+export type DrawGridSettingMode = 'dots' | 'lines' | 'clean';
 export type ResearchCardKind = 'paper' | 'claim' | 'query' | 'metric' | 'code';
 
 export type AlignMode =
@@ -134,6 +135,12 @@ export interface DrawElement {
   groupIds?: string[];
   isLocked?: boolean;
   isHidden?: boolean;
+  /**
+   * For `type === 'frame'` (Section Frame): when true, dragging/nudging the frame
+   * also moves unlocked elements physically inside it. Defaults to `false` so shapes
+   * never get stuck to a frame unless the user explicitly attaches them.
+   */
+  frameMoveChildren?: boolean;
   updatedAt: number;
 }
 

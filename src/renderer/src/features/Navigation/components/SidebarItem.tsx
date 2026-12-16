@@ -485,23 +485,9 @@ export const SidebarItem: React.FC<SidebarItemProps> = ({
         </div>
       )}
 
-      {(!isRenaming || isDirty) && (
+      {isDirty && (
         <div className="item-meta-right" style={{ display: 'flex', alignItems: 'center', flexShrink: 0, gap: '4px' }}>
-          {!isRenaming && (
-            <ToolTip text={isItemPinned ? 'Remove from Favorites' : 'Add to Favorites'}>
-              <span
-                className={`item-icon-wrap item-favorite-icon ${isItemPinned ? 'is-pinned' : ''}`}
-                onClick={handleTogglePin}
-                onMouseDown={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-                role="button"
-                tabIndex={-1}
-              >
-                <Star size={13} strokeWidth={2} fill={isItemPinned ? 'currentColor' : 'none'} />
-              </span>
-            </ToolTip>
-          )}
-          {isDirty && <UnsavedIndicator />}
+          <UnsavedIndicator />
         </div>
       )}
 

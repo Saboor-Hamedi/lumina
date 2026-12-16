@@ -8,6 +8,7 @@ import { DrawLayersPanel } from './components/DrawLayersPanel';
 import { DrawMinimap } from './components/DrawMinimap';
 import { DrawPropertiesPanel } from './components/DrawPropertiesPanel';
 import { DrawSearchOverlay } from './components/DrawSearchOverlay';
+import { DrawSelectionMiniBar } from './components/DrawSelectionMiniBar';
 import { DrawShortcutsPopover } from './components/DrawShortcutsPopover';
 import { DrawTextOverlay } from './components/DrawTextOverlay';
 import { DrawToolbar } from './components/DrawToolbar';
@@ -21,9 +22,9 @@ import {
   exportToPngBlob,
   exportToSvgString,
   parseSceneJson,
+  saveExportedFileWithDialog,
   serializeExcalidrawScene,
   serializeScene,
-  triggerFileDownload,
 } from './engine/exportScene';
 import { createImageElementFromBlob } from './engine/imageCache';
 import { cloneElementsPreserveBindings } from './engine/pointerHelpers';
@@ -40,15 +41,26 @@ import { syncBoundConnectors } from './geometry/arrows';
 import { autoLayoutElements } from './geometry/autoLayout';
 import { pickElementAtPoint } from './geometry/hitTest';
 import { getElementBounds, getElementCenter, getSelectionBounds } from './geometry/math';
-import { applyStylePatchToElements, resolveCommittedTextElements } from './geometry/textMetrics';
+import {
+  applyStylePatchToElements,
+  computeAutoSizedElementForText,
+  resolveCommittedTextElements,
+} from './geometry/textMetrics';
 import { useCanvasViewport } from './hooks/useCanvasViewport';
 import { useDrawHistory, type InitialDrawScene } from './hooks/useDrawHistory';
 import { useDrawInteraction } from './hooks/useDrawInteraction';
-import { useDrawKeyboard } from './hooks/useDrawKeyboard';
+import {
+  getSharedDrawClipboard,
+  notifyNativePasteHandled,
+  parseClipboardElements,
+  useDrawKeyboard,
+} from './hooks/useDrawKeyboard';
+import { useSettingsStore } from '../../core/store/SettingStore';
 import { type DiagramTemplate } from './templates/starterDiagrams';
 import type {
   AlignMode,
   DrawElement,
+  DrawGridSettingMode,
   EditingTextState,
   StyleConfig,
   ToolId,
@@ -60,6 +72,8 @@ export interface LuminaDrawWorkspaceProps {
   initialContent?: string;
   externalSceneVersion?: number;
   externalContent?: string;
+  /** Optional ref populated with an immediate save flusher for zero-loss vault/tab switches. */
+  flushSaveRef?: React.MutableRefObject<(() => Promise<void> | void) | null>;
   onSaveContent?: (serializedJson: string) => Promise<void> | void;
   onNotify?: (title: string, description: string, variant?: 'info' | 'warning' | 'error') => void;
 }
@@ -100,10 +114,14 @@ export function LuminaDrawWorkspace({
   initialContent,
   externalSceneVersion = 0,
   externalContent,
+  flushSaveRef,
   onSaveContent,
   onNotify,
 }: LuminaDrawWorkspaceProps) {
   const { isDark, surface } = useDrawTheme();
+  const savedDrawGridMode = useSettingsStore(
+    (state) => state.settings.drawGridMode ?? 'dots'
+  ) as DrawGridSettingMode;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -185,6 +203,17 @@ export function LuminaDrawWorkspace({
     resetScene,
   } = useDrawHistory(initialSceneRef.current);
 
+  // Hydrate and keep grid mode synced with OS app-data settings.json (`drawGridMode`).
+  // Loading or importing a vault scene must never overwrite the user's saved grid preference.
+  useEffect(() => {
+    if (savedDrawGridMode === 'clean') {
+      setGridEnabled(false);
+    } else {
+      setGridEnabled(true);
+      setGridStyle(savedDrawGridMode);
+    }
+  }, [savedDrawGridMode, setGridEnabled, setGridStyle]);
+
   const {
     camera,
     cameraRef,
@@ -199,16 +228,38 @@ export function LuminaDrawWorkspace({
   } = useCanvasViewport();
 
   const committingTextRef = useRef(false);
+  const preEditTextSnapshotRef = useRef<DrawElement[] | null>(null);
 
   const startEditText = useCallback((state: EditingTextState) => {
     committingTextRef.current = false;
+    preEditTextSnapshotRef.current = elementsRef.current;
     setEditingText(state);
     setDraftText(state.initialText);
     window.setTimeout(() => {
       textAreaRef.current?.focus();
       textAreaRef.current?.select();
     }, 0);
-  }, []);
+  }, [elementsRef]);
+
+  // Live auto-grow shapes, stickies, cards, and text boxes as the user types
+  const handleDraftTextChange = useCallback(
+    (nextVal: string) => {
+      setDraftText(nextVal);
+      if (!editingText) return;
+      const targetId = editingText.elementId;
+      setLiveElements((prev) => {
+        let resized = false;
+        const mapped = prev.map((el) => {
+          if (el.id !== targetId) return el;
+          const nextEl = computeAutoSizedElementForText(el, nextVal);
+          if (nextEl !== el) resized = true;
+          return nextEl;
+        });
+        return resized ? syncBoundConnectors(mapped, new Set([targetId])) : prev;
+      });
+    },
+    [editingText, setLiveElements]
+  );
 
   const commitEditingText = useCallback(() => {
     if (!editingText || committingTextRef.current) return;
@@ -216,6 +267,8 @@ export function LuminaDrawWorkspace({
     const rawText = draftText;
     const targetId = editingText.elementId;
     const isNewText = editingText.isNewTextElement;
+    const originalSnap = preEditTextSnapshotRef.current ?? elementsRef.current;
+    preEditTextSnapshotRef.current = null;
     setEditingText(null);
 
     const res = resolveCommittedTextElements(elementsRef.current, targetId, rawText, isNewText);
@@ -227,7 +280,10 @@ export function LuminaDrawWorkspace({
       return;
     }
 
-    commitSnapshot(res.prevSnapshot, res.nextElements);
+    const undoBaseline = isNewText
+      ? originalSnap.filter((el) => el.id !== targetId)
+      : originalSnap;
+    commitSnapshot(undoBaseline, res.nextElements);
     if (res.clearedSelection) setSelectedIds([]);
   }, [commitSnapshot, draftText, editingText, elementsRef, setLiveElements]);
 
@@ -647,6 +703,27 @@ export function LuminaDrawWorkspace({
     handleToggleLockIds(selectedIds);
   }, [handleToggleLockIds, selectedIds]);
 
+  // Opt-in toggle for Section Frames: attach/detach contained shapes when moving the frame
+  const handleToggleFrameAttach = useCallback(() => {
+    const frameIds = new Set(
+      elementsRef.current
+        .filter((el) => selectedIds.includes(el.id) && el.type === 'frame' && !el.isLocked)
+        .map((el) => el.id)
+    );
+    if (frameIds.size === 0) return;
+    const anyAttached = elementsRef.current.some(
+      (el) => frameIds.has(el.id) && el.frameMoveChildren === true
+    );
+    const nextAttach = !anyAttached;
+    applyChange((prev) =>
+      prev.map((el) =>
+        frameIds.has(el.id)
+          ? { ...el, frameMoveChildren: nextAttach, updatedAt: Date.now() }
+          : el
+      )
+    );
+  }, [applyChange, elementsRef, selectedIds]);
+
   const handleToggleHideIds = useCallback(
     (ids: string[]) => {
       if (ids.length === 0) return;
@@ -827,6 +904,7 @@ export function LuminaDrawWorkspace({
     onExitGroup: handleExitGroup,
     onToggleLockElements: handleToggleLockElements,
     onToggleLayers: handleToggleLayers,
+    onToggleProperties: () => setPropertiesHidden((v) => !v),
     onRenameSelected: handleTriggerRename,
     onOpenSearch: handleOpenSearch,
     onEditSelectedText: handleEditSelectedText,
@@ -924,17 +1002,48 @@ export function LuminaDrawWorkspace({
     if (!isActive) return;
     const onPaste = (e: ClipboardEvent) => {
       if (editingText || searchOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+
+      // Priority 1: External clipboard images
       const imgItem = Array.from(e.clipboardData?.items ?? []).find((item) =>
         item.type.startsWith('image/')
       );
       const blob = imgItem?.getAsFile();
-      if (!blob) return;
-      e.preventDefault();
-      void insertImageFileAt(blob, viewportSize.width / 2, viewportSize.height / 2);
+      if (blob) {
+        notifyNativePasteHandled();
+        e.preventDefault();
+        void insertImageFileAt(blob, viewportSize.width / 2, viewportSize.height / 2);
+        return;
+      }
+
+      // Priority 2: Cross-board / cross-vault Lumina Draw clipboard payload
+      const textData = e.clipboardData?.getData('text/plain') ?? '';
+      const clipboardEls = parseClipboardElements(textData);
+      if (clipboardEls && clipboardEls.length > 0) {
+        notifyNativePasteHandled();
+        e.preventDefault();
+        duplicateSelection(clipboardEls);
+        return;
+      }
+
+      // Priority 3: Shared in-memory clipboard fallback
+      const sharedEls = getSharedDrawClipboard();
+      if (sharedEls.length > 0) {
+        notifyNativePasteHandled();
+        e.preventDefault();
+        duplicateSelection(sharedEls);
+      }
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, [
+    duplicateSelection,
     editingText,
     insertImageFileAt,
     isActive,
@@ -981,6 +1090,8 @@ export function LuminaDrawWorkspace({
   const lastExternalVersionRef = useRef<number>(externalSceneVersion);
   const suppressNextAutosaveRef = useRef<boolean>(true);
   const pendingSaveTimerRef = useRef<number | null>(null);
+  const viewportSizeRef = useRef(viewportSize);
+  viewportSizeRef.current = viewportSize;
 
   useEffect(() => {
     if (externalSceneVersion === lastExternalVersionRef.current) return;
@@ -989,14 +1100,19 @@ export function LuminaDrawWorkspace({
     clearLayoutResetBaseline();
     const parsed = safeParseInitialScene(externalContent);
     suppressNextAutosaveRef.current = true;
-    resetScene(parsed);
+    resetScene({
+      ...parsed,
+      gridEnabled: savedDrawGridMode !== 'clean',
+      gridStyle: savedDrawGridMode === 'clean' ? 'dots' : savedDrawGridMode,
+    });
     setSelectedIds([]);
     setEditingGroupId(null);
     setActiveTool('select');
+    const vp = viewportSizeRef.current;
     if (parsed.elements.length > 0) {
-      zoomToFit(parsed.elements, viewportSize.width, viewportSize.height);
+      zoomToFit(parsed.elements, vp.width, vp.height, 1.0);
     } else {
-      resetZoom(viewportSize.width, viewportSize.height);
+      resetZoom(vp.width, vp.height);
     }
   }, [
     clearLayoutResetBaseline,
@@ -1004,21 +1120,40 @@ export function LuminaDrawWorkspace({
     externalSceneVersion,
     resetScene,
     resetZoom,
-    viewportSize.height,
-    viewportSize.width,
+    savedDrawGridMode,
     zoomToFit,
   ]);
 
-  // Seamless note-identical auto-save (250ms debounce + immediate flush on unmount/Ctrl+S)
-  const flushSaveNow = useCallback(() => {
+  // Seamless note-identical auto-save (250ms debounce + immediate flush on unmount/Ctrl+S/vault switch)
+  const latestSceneMetaRef = useRef({ gridEnabled, snapToGrid, gridStyle, groupNames });
+  latestSceneMetaRef.current = { gridEnabled, snapToGrid, gridStyle, groupNames };
+
+  const flushSaveNow = useCallback(async () => {
     if (pendingSaveTimerRef.current !== null) {
       window.clearTimeout(pendingSaveTimerRef.current);
       pendingSaveTimerRef.current = null;
     }
     if (!onSaveContentRef.current) return;
-    const payload = serializeCurrentScene();
-    void onSaveContentRef.current(payload);
-  }, [serializeCurrentScene]);
+    const meta = latestSceneMetaRef.current;
+    const payload = serializeScene(
+      elementsRef.current,
+      meta.gridEnabled,
+      meta.snapToGrid,
+      meta.gridStyle,
+      meta.groupNames
+    );
+    await onSaveContentRef.current(payload);
+  }, [elementsRef]);
+
+  useEffect(() => {
+    if (!flushSaveRef) return;
+    flushSaveRef.current = flushSaveNow;
+    return () => {
+      if (flushSaveRef.current === flushSaveNow) {
+        flushSaveRef.current = null;
+      }
+    };
+  }, [flushSaveNow, flushSaveRef]);
 
   useEffect(() => {
     if (!onSaveContentRef.current) return;
@@ -1057,8 +1192,15 @@ export function LuminaDrawWorkspace({
         window.clearTimeout(pendingSaveTimerRef.current);
         pendingSaveTimerRef.current = null;
         if (onSaveContentRef.current) {
+          const meta = latestSceneMetaRef.current;
           void onSaveContentRef.current(
-            serializeScene(elementsRef.current, gridEnabled, snapToGrid, gridStyle, groupNames)
+            serializeScene(
+              elementsRef.current,
+              meta.gridEnabled,
+              meta.snapToGrid,
+              meta.gridStyle,
+              meta.groupNames
+            )
           );
         }
       }
@@ -1085,8 +1227,7 @@ export function LuminaDrawWorkspace({
         clearLayoutResetBaseline();
         const parsed = parseSceneJson(rawText);
         commitSnapshot(elementsRef.current, parsed.elements);
-        if (typeof parsed.gridEnabled === 'boolean') setGridEnabled(parsed.gridEnabled);
-        if (parsed.gridStyle) setGridStyle(parsed.gridStyle);
+        // Preserve user's saved `drawGridMode` preference from settings.json
         if (typeof parsed.snapToGrid === 'boolean') setSnapToGrid(parsed.snapToGrid);
         setSelectedIds([]);
         setEditingGroupId(null);
@@ -1151,8 +1292,13 @@ export function LuminaDrawWorkspace({
   const handleExportPng = async () => {
     try {
       const blob = await exportToPngBlob(elements, isDark, true);
-      triggerFileDownload(blob, `${activeDisplayName.toLowerCase().replace(/\s+/g, '-')}.png`);
-      onNotifyRef.current?.('PNG exported', 'Downloaded 2x high-resolution PNG', 'info');
+      const res = await saveExportedFileWithDialog(
+        blob,
+        `${activeDisplayName.toLowerCase().replace(/\s+/g, '-')}.png`
+      );
+      if (res.saved) {
+        onNotifyRef.current?.('PNG exported', 'Saved 2x high-resolution PNG', 'info');
+      }
     } catch (err) {
       onNotifyRef.current?.(
         'Export failed',
@@ -1169,7 +1315,10 @@ export function LuminaDrawWorkspace({
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         onNotifyRef.current?.('Copied PNG', 'Diagram copied to clipboard', 'info');
       } else {
-        triggerFileDownload(blob, `${activeDisplayName}.png`);
+        const res = await saveExportedFileWithDialog(blob, `${activeDisplayName}.png`);
+        if (res.saved) {
+          onNotifyRef.current?.('PNG exported', 'Saved PNG image', 'info');
+        }
       }
     } catch {
       void handleExportPng();
@@ -1181,17 +1330,21 @@ export function LuminaDrawWorkspace({
     handleInsertImportedElements(nextEls, `Template: ${tpl.label}`);
   };
 
+  // Cycle strictly Dots -> Lines -> Clean -> Dots and persist in OS app-data settings.json
   const handleCycleGridMode = useCallback(() => {
-    if (!gridEnabled) {
-      setGridStyle('dots');
-      setGridEnabled(true);
-    } else if (gridStyle === 'dots') {
-      setGridStyle('lines');
-    } else if (gridStyle === 'lines') {
-      setGridStyle('blueprint');
-    } else {
+    const nextMode: DrawGridSettingMode = !gridEnabled
+      ? 'dots'
+      : gridStyle === 'dots'
+        ? 'lines'
+        : 'clean';
+
+    if (nextMode === 'clean') {
       setGridEnabled(false);
+    } else {
+      setGridStyle(nextMode);
+      setGridEnabled(true);
     }
+    void useSettingsStore.getState().updateSetting('drawGridMode', nextMode);
   }, [gridEnabled, gridStyle, setGridEnabled, setGridStyle]);
 
   const handleFocusElement = useCallback(
@@ -1272,30 +1425,70 @@ export function LuminaDrawWorkspace({
           onOpenFile={() => fileInputRef.current?.click()}
           onImportExcalidraw={() => excalidrawInputRef.current?.click()}
           onSaveJson={() => {
-            const json = serializeScene(elements, gridEnabled, snapToGrid, gridStyle, groupNames);
-            triggerFileDownload(
-              new Blob([json], { type: 'application/json' }),
-              `${activeDisplayName}.lumina.json`
-            );
-            onNotifyRef.current?.('Scene downloaded', `Downloaded ${activeDisplayName}.lumina.json`, 'info');
+            void (async () => {
+              try {
+                const json = serializeScene(elements, gridEnabled, snapToGrid, gridStyle, groupNames);
+                const res = await saveExportedFileWithDialog(
+                  new Blob([json], { type: 'application/json' }),
+                  `${activeDisplayName}.lumina.json`
+                );
+                if (res.saved) {
+                  onNotifyRef.current?.('Scene saved', `Saved ${activeDisplayName}.lumina.json`, 'info');
+                }
+              } catch (err) {
+                onNotifyRef.current?.(
+                  'Export failed',
+                  err instanceof Error ? err.message : 'Could not save scene',
+                  'error'
+                );
+              }
+            })();
           }}
           onExportExcalidraw={() => {
-            const json = serializeExcalidrawScene(elements);
-            triggerFileDownload(
-              new Blob([json], { type: 'application/json' }),
-              `${activeDisplayName}.excalidraw`
-            );
-            onNotifyRef.current?.('Excalidraw exported', `Downloaded ${activeDisplayName}.excalidraw`, 'info');
+            void (async () => {
+              try {
+                const json = serializeExcalidrawScene(elements);
+                const res = await saveExportedFileWithDialog(
+                  new Blob([json], { type: 'application/json' }),
+                  `${activeDisplayName}.excalidraw`
+                );
+                if (res.saved) {
+                  onNotifyRef.current?.(
+                    'Excalidraw exported',
+                    `Saved ${activeDisplayName}.excalidraw`,
+                    'info'
+                  );
+                }
+              } catch (err) {
+                onNotifyRef.current?.(
+                  'Export failed',
+                  err instanceof Error ? err.message : 'Could not export Excalidraw file',
+                  'error'
+                );
+              }
+            })();
           }}
           onExportPng={() => void handleExportPng()}
           onCopyPng={() => void handleCopyPng()}
           onExportSvg={() => {
-            const svg = exportToSvgString(elements, isDark, true);
-            triggerFileDownload(
-              new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
-              `${activeDisplayName}.svg`
-            );
-            onNotifyRef.current?.('SVG exported', 'Downloaded clean vector SVG', 'info');
+            void (async () => {
+              try {
+                const svg = exportToSvgString(elements, isDark, true);
+                const res = await saveExportedFileWithDialog(
+                  new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
+                  `${activeDisplayName}.svg`
+                );
+                if (res.saved) {
+                  onNotifyRef.current?.('SVG exported', 'Saved clean vector SVG', 'info');
+                }
+              } catch (err) {
+                onNotifyRef.current?.(
+                  'Export failed',
+                  err instanceof Error ? err.message : 'Could not export SVG',
+                  'error'
+                );
+              }
+            })();
           }}
           onAutoLayoutBoard={handleAutoLayout}
           canResetLayout={canResetLayout}
@@ -1312,10 +1505,30 @@ export function LuminaDrawWorkspace({
             isDark={isDark}
             draftText={draftText}
             textAreaRef={textAreaRef}
-            onChange={setDraftText}
+            onChange={handleDraftTextChange}
             onCommit={commitEditingText}
           />
         )}
+
+        {selectedElements.length > 0 &&
+          !interaction.isInteracting &&
+          !editingText &&
+          !contextMenu && (
+            <DrawSelectionMiniBar
+              selectedElements={selectedElements}
+              sceneToScreen={sceneToScreen}
+              viewportSize={viewportSize}
+              isDark={isDark}
+              propertiesOpen={showProperties}
+              onChangeStyle={handleStyleChange}
+              onDuplicate={() => duplicateSelection()}
+              onBringToFront={() => reorderSelection('front')}
+              onToggleLock={handleToggleLockElements}
+              onToggleFrameAttach={handleToggleFrameAttach}
+              onToggleProperties={() => setPropertiesHidden((v) => !v)}
+              onDelete={deleteSelection}
+            />
+          )}
 
         <div className="pointer-events-none absolute top-3 inset-x-3 z-20 flex justify-center">
           <DrawToolbar
@@ -1364,6 +1577,7 @@ export function LuminaDrawWorkspace({
               onEnterGroup={handleEnterGroup}
               onExitGroup={handleExitGroup}
               onToggleLock={handleToggleLockElements}
+              onToggleFrameAttach={handleToggleFrameAttach}
               onDuplicate={() => duplicateSelection()}
               onDelete={deleteSelection}
               onReorder={reorderSelection}

@@ -15,12 +15,14 @@ import {
   FolderInput,
   FolderOutput,
   Group,
+  Link2,
   Lock,
   LockOpen,
   Pencil,
   RotateCcw,
   Trash2,
   Ungroup,
+  Unlink,
   Workflow,
   X,
 } from 'lucide-react';
@@ -68,6 +70,7 @@ interface DrawPropertiesPanelProps {
   onEnterGroup?: (groupId: string) => void;
   onExitGroup?: () => void;
   onToggleLock: () => void;
+  onToggleFrameAttach?: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
   onReorder: (direction: 'front' | 'forward' | 'backward' | 'back') => void;
@@ -90,7 +93,7 @@ function MiniSeg({
     <button
       type="button"
       onClick={onClick}
-      title={title}
+      data-lumina-tooltip={title}
       className={`h-[22px] px-1.5 rounded-[5px] text-[10px] font-medium whitespace-nowrap transition-colors inline-flex items-center justify-center cursor-pointer ${
         active
           ? 'bg-[#2563EB] text-white dark:bg-[#3B82F6] shadow-2xs'
@@ -207,6 +210,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
   onEnterGroup,
   onExitGroup,
   onToggleLock,
+  onToggleFrameAttach,
   onDuplicate,
   onDelete,
   onReorder,
@@ -296,6 +300,9 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
   const isCardTool = activeTool === 'card';
   const isStickyTool = activeTool === 'sticky';
   const isFrameTool = activeTool === 'frame';
+  const hasSelectedFrames = hasSelection && selectedElements.some((e) => e.type === 'frame');
+  const frameAttached =
+    hasSelectedFrames && selectedElements.some((e) => e.type === 'frame' && e.frameMoveChildren === true);
 
   const hasCards = hasSelection ? selectedElements.some((e) => e.type === 'card') : isCardTool;
   const hasFillBg = hasSelection
@@ -404,7 +411,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                 setHeaderNameDraft(renameTarget.current);
                 setIsRenamingHeader(true);
               }}
-              title={renameTarget ? 'Double-click or press F2 to rename' : panelTitle}
+              data-lumina-tooltip={renameTarget ? 'Double-click or press F2 to rename' : panelTitle}
               className={`text-[11px] font-semibold tracking-[-0.01em] truncate ${
                 sharedOuterGroupId
                   ? 'text-violet-700 dark:text-violet-300'
@@ -424,7 +431,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                     renameInputRef.current?.select();
                   }, 0);
                 }}
-                title="Rename (F2)"
+                data-lumina-tooltip="Rename (F2)"
                 aria-label="Rename selection"
                 className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
               >
@@ -438,7 +445,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
           <button
             type="button"
             onClick={() => setGeomExpanded((v) => !v)}
-            title="Toggle X / Y / W / H inputs"
+            data-lumina-tooltip="Toggle X / Y / W / H geometry"
             className={`px-1 py-0.5 rounded text-[9.5px] font-mono tabular-nums transition-colors cursor-pointer shrink-0 ${
               geomExpanded
                 ? 'bg-[var(--bg-active)] text-[var(--text-accent)]'
@@ -453,6 +460,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
           <button
             type="button"
             onClick={onClose}
+            data-lumina-tooltip="Close Style Inspector (I)"
             aria-label="Close style inspector"
             className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer shrink-0"
           >
@@ -562,7 +570,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                 key={s.value}
                 type="button"
                 onClick={() => onChangeStyle({ strokeColor: s.value })}
-                title={s.label}
+                data-lumina-tooltip={`Stroke: ${s.label}`}
                 aria-label={`Stroke ${s.label}`}
                 className={`w-[18px] h-[18px] rounded-[5px] border cursor-pointer transition-transform ${
                   current.strokeColor.toLowerCase() === s.value.toLowerCase()
@@ -578,7 +586,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                 setHexDraft(current.strokeColor.startsWith('#') ? current.strokeColor : '#181b20');
                 setCustomStrokeOpen((v) => !v);
               }}
-              title="More stroke colors"
+              data-lumina-tooltip="More stroke colors"
               aria-label="More stroke colors"
               className="w-[18px] h-[18px] rounded-[5px] border border-[var(--border-main)] flex items-center justify-center text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
               style={{
@@ -602,7 +610,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                       onChangeStyle({ strokeColor: hex });
                       setCustomStrokeOpen(false);
                     }}
-                    title={hex}
+                    data-lumina-tooltip={`Stroke ${hex}`}
                     className="w-5 h-5 rounded border border-[var(--border-main)] cursor-pointer hover:scale-110 transition-transform"
                     style={{ backgroundColor: hex }}
                   />
@@ -652,7 +660,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                 key={s.value}
                 type="button"
                 onClick={() => onChangeStyle({ backgroundColor: s.value })}
-                title={s.label}
+                data-lumina-tooltip={`Fill: ${s.label}`}
                 aria-label={`Fill ${s.label}`}
                 className={`w-[18px] h-[18px] rounded-[5px] border cursor-pointer transition-transform ${
                   current.backgroundColor.toLowerCase() === s.value.toLowerCase()
@@ -696,7 +704,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
       {hasStrokeControls && !hasCards && (
         <div className="space-y-1">
           <div className="grid grid-cols-2 gap-1">
-            <div className={`${trackCls} grid-cols-3`} title="Stroke width">
+            <div className={`${trackCls} grid-cols-3`} data-lumina-tooltip="Stroke width">
               {[1.5, 2.5, 4.5].map((w, idx) => {
                 const active = Math.abs(current.strokeWidth - w) < 0.6;
                 return (
@@ -715,7 +723,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
               })}
             </div>
 
-            <div className={`${trackCls} grid-cols-3`} title="Stroke style">
+            <div className={`${trackCls} grid-cols-3`} data-lumina-tooltip="Stroke style">
               {(['solid', 'dashed', 'dotted'] as StrokeStyle[]).map((st) => (
                 <MiniSeg
                   key={st}
@@ -914,7 +922,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
               <button
                 type="button"
                 onClick={onResetLayout}
-                title="Restore original positions"
+                data-lumina-tooltip="Restore original positions"
                 className="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[9.5px] font-medium inline-flex items-center gap-0.5 cursor-pointer"
               >
                 <RotateCcw className="w-2.5 h-2.5" />
@@ -924,22 +932,22 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
           </div>
 
           <div className="grid grid-cols-6 gap-0.5">
-            <button type="button" onClick={() => onAlign('left')} title="Align left" className={iconBtnCls}>
+            <button type="button" onClick={() => onAlign('left')} data-lumina-tooltip="Align left" className={iconBtnCls}>
               <AlignStartVertical className="w-3 h-3" />
             </button>
-            <button type="button" onClick={() => onAlign('centerX')} title="Align center X" className={iconBtnCls}>
+            <button type="button" onClick={() => onAlign('centerX')} data-lumina-tooltip="Align center X" className={iconBtnCls}>
               <AlignCenterVertical className="w-3 h-3" />
             </button>
-            <button type="button" onClick={() => onAlign('right')} title="Align right" className={iconBtnCls}>
+            <button type="button" onClick={() => onAlign('right')} data-lumina-tooltip="Align right" className={iconBtnCls}>
               <AlignEndVertical className="w-3 h-3" />
             </button>
-            <button type="button" onClick={() => onAlign('top')} title="Align top" className={iconBtnCls}>
+            <button type="button" onClick={() => onAlign('top')} data-lumina-tooltip="Align top" className={iconBtnCls}>
               <AlignStartHorizontal className="w-3 h-3" />
             </button>
-            <button type="button" onClick={() => onAlign('centerY')} title="Align middle Y" className={iconBtnCls}>
+            <button type="button" onClick={() => onAlign('centerY')} data-lumina-tooltip="Align middle Y" className={iconBtnCls}>
               <AlignCenterHorizontal className="w-3 h-3" />
             </button>
-            <button type="button" onClick={() => onAlign('bottom')} title="Align bottom" className={iconBtnCls}>
+            <button type="button" onClick={() => onAlign('bottom')} data-lumina-tooltip="Align bottom" className={iconBtnCls}>
               <AlignEndHorizontal className="w-3 h-3" />
             </button>
           </div>
@@ -986,26 +994,48 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
       {/* Compact Single-Row Actions Bar (Order, Duplicate, Lock, Delete + Group) */}
       {selectedElements.length > 0 && (
         <div className="pt-1.5 border-t border-[var(--border-main)] space-y-1">
+          {/* Opt-in Section Frame contents attachment toggle */}
+          {hasSelectedFrames && onToggleFrameAttach && (
+            <button
+              type="button"
+              disabled={anyLocked}
+              onClick={onToggleFrameAttach}
+              data-lumina-tooltip={
+                frameAttached
+                  ? 'Moving shapes with frame — click to detach'
+                  : 'Frame moves freely — click to move shapes inside with it'
+              }
+              className={`w-full h-6 px-2 rounded-md text-[10px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 ${
+                frameAttached
+                  ? 'bg-[var(--bg-active)] text-[var(--text-accent)]'
+                  : 'bg-black/[0.045] dark:bg-white/[0.06] hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
+              }`}
+            >
+              {frameAttached ? <Link2 className="w-3 h-3" /> : <Unlink className="w-3 h-3" />}
+              <span>{frameAttached ? 'Attached to shapes' : 'Move frame freely'}</span>
+            </button>
+          )}
+
           <div className="flex items-center justify-between">
-            <button type="button" onClick={() => onReorder('back')} title="Send to back (Ctrl+[)" className={iconBtnCls}>
+            <button type="button" onClick={() => onReorder('back')} data-lumina-tooltip="Send to back (Ctrl+[)" className={iconBtnCls}>
               <ArrowDownToLine className="w-3 h-3" />
             </button>
-            <button type="button" onClick={() => onReorder('backward')} title="Send backward ([)" className={iconBtnCls}>
+            <button type="button" onClick={() => onReorder('backward')} data-lumina-tooltip="Send backward ([)" className={iconBtnCls}>
               <ChevronDown className="w-3 h-3" />
             </button>
-            <button type="button" onClick={() => onReorder('forward')} title="Bring forward (])" className={iconBtnCls}>
+            <button type="button" onClick={() => onReorder('forward')} data-lumina-tooltip="Bring forward (])" className={iconBtnCls}>
               <ChevronUp className="w-3 h-3" />
             </button>
-            <button type="button" onClick={() => onReorder('front')} title="Bring to front (Ctrl+])" className={iconBtnCls}>
+            <button type="button" onClick={() => onReorder('front')} data-lumina-tooltip="Bring to front (Ctrl+])" className={iconBtnCls}>
               <ArrowUpToLine className="w-3 h-3" />
             </button>
-            <button type="button" onClick={onDuplicate} title="Duplicate (Ctrl+D)" className={iconBtnCls}>
+            <button type="button" onClick={onDuplicate} data-lumina-tooltip="Duplicate (Ctrl+D)" className={iconBtnCls}>
               <Copy className="w-3 h-3" />
             </button>
             <button
               type="button"
               onClick={onToggleLock}
-              title={anyLocked ? 'Unlock (Ctrl+Shift+L)' : 'Lock (Ctrl+Shift+L)'}
+              data-lumina-tooltip={anyLocked ? 'Unlock (Ctrl+Shift+L)' : 'Lock (Ctrl+Shift+L)'}
               className={`${iconBtnCls} ${
                 anyLocked ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : ''
               }`}
@@ -1016,7 +1046,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
               type="button"
               disabled={anyLocked}
               onClick={onDelete}
-              title="Delete (Del)"
+              data-lumina-tooltip="Delete (Del)"
               className="h-6 w-6 rounded-md hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center cursor-pointer disabled:opacity-35 transition-colors"
             >
               <Trash2 className="w-3 h-3" />
@@ -1029,7 +1059,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                 <button
                   type="button"
                   onClick={onGroup}
-                  title="Group (Ctrl+G)"
+                  data-lumina-tooltip="Group selection (Ctrl+G)"
                   className="flex-1 h-6 px-1.5 rounded-md bg-black/[0.045] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.11] text-[10px] font-medium text-[#334155] dark:text-[#CBD5E1] inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Group className="w-3 h-3" />
@@ -1040,7 +1070,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                 <button
                   type="button"
                   onClick={() => onEnterGroup(sharedOuterGroupId)}
-                  title="Edit inside group (Double-click)"
+                  data-lumina-tooltip="Edit inside group (Double-click)"
                   className="flex-1 h-6 px-1.5 rounded-md bg-violet-500/10 hover:bg-violet-500/18 text-[10px] font-medium text-violet-700 dark:text-violet-300 inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <FolderInput className="w-3 h-3" />
@@ -1051,7 +1081,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                 <button
                   type="button"
                   onClick={onExitGroup}
-                  title="Exit group (Esc)"
+                  data-lumina-tooltip="Exit group (Esc)"
                   className="flex-1 h-6 px-1.5 rounded-md bg-violet-500/10 hover:bg-violet-500/18 text-[10px] font-medium text-violet-700 dark:text-violet-300 inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <FolderOutput className="w-3 h-3" />
@@ -1062,7 +1092,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
                 <button
                   type="button"
                   onClick={onUngroup}
-                  title="Ungroup (Ctrl+Shift+G)"
+                  data-lumina-tooltip="Ungroup selection (Ctrl+Shift+G)"
                   className="flex-1 h-6 px-1.5 rounded-md bg-black/[0.045] dark:bg-white/[0.06] hover:bg-black/[0.08] dark:hover:bg-white/[0.11] text-[10px] font-medium text-[#334155] dark:text-[#CBD5E1] inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Ungroup className="w-3 h-3" />

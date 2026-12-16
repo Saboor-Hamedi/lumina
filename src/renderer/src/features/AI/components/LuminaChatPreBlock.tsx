@@ -7,7 +7,8 @@ import {
   ChevronRight,
   Image as ImageIcon,
   Eye,
-  Play
+  Play,
+  Shapes
 } from 'lucide-react'
 import hljs from '../../../core/code/hljsCore'
 import { LuminaFolderTree, isAsciiTree } from './luminaFolderTree'
@@ -18,7 +19,8 @@ import {
   applyMermaidFit,
   scheduleMermaidFit,
   copyMermaidAsImage,
-  openMermaidLightbox
+  openMermaidLightbox,
+  openMermaidInCanvas
 } from '../../../core/mermaid'
 import {
   createLinkWrapperElement,
@@ -39,6 +41,7 @@ const ChatMermaidBlock: React.FC<{ code: string }> = React.memo(({ code }) => {
   const [showSource, setShowSource] = useState(false)
   const [copiedImage, setCopiedImage] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
+  const [openedCanvas, setOpenedCanvas] = useState(false)
   const [themeTick, setThemeTick] = useState(0)
   const scrollWrapRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
@@ -115,7 +118,17 @@ const ChatMermaidBlock: React.FC<{ code: string }> = React.memo(({ code }) => {
     e.stopPropagation()
     const svgEl = contentRef.current?.querySelector('svg') as SVGSVGElement | null
     if (svgEl) {
-      openMermaidLightbox(svgEl)
+      openMermaidLightbox(svgEl, code)
+    }
+  }
+
+  const handleOpenInCanvas = async (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const res = await openMermaidInCanvas(code)
+    if (res.success) {
+      setOpenedCanvas(true)
+      setTimeout(() => setOpenedCanvas(false), 1500)
     }
   }
 
@@ -161,6 +174,18 @@ const ChatMermaidBlock: React.FC<{ code: string }> = React.memo(({ code }) => {
               </div>
             </ToolTip>
           )}
+          <ToolTip text="Open in Canvas" position="top">
+            <div
+              className="mermaid-edit-btn"
+              style={{
+                color: openedCanvas ? '#4ade80' : undefined,
+                borderColor: openedCanvas ? '#4ade80' : undefined
+              }}
+              onClick={handleOpenInCanvas}
+            >
+              {openedCanvas ? <Check size={14} /> : <Shapes size={14} />}
+            </div>
+          </ToolTip>
         </div>
       </div>
 

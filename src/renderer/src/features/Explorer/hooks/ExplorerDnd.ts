@@ -14,6 +14,7 @@ import { arrayMove } from '@dnd-kit/sortable'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { useTabDragStore, resolveDropZoneInRect, type TabDropTarget } from '../../Layout/tabDragDrop'
+import { getSnippetSection, type ExplorerSectionId } from './FileTree'
 
 type SidebarFocusTarget = 'note' | 'folder' | 'root' | null
 
@@ -77,7 +78,7 @@ interface Snippet {
 }
 
 interface FlatTreeItem {
-  type: 'file' | 'folder' | 'input' | 'root-drop'
+  type: 'section' | 'file' | 'folder' | 'input' | 'root-drop'
   snippet?: Snippet
   depth?: number
   [key: string]: unknown
@@ -142,14 +143,17 @@ export function useExplorerDnd({
   const autoSelectedOnDragRef = useRef(false)
   const pointerPosRef = useRef({ x: 0, y: 0 })
 
-  // O(1) snippetId -> folderId map so onDragOver never does linear scans
-  const snippetFolderMap = useMemo(() => {
-    const map = new Map<string, string>()
+  // O(1) snippetId -> folderId and snippetId -> section maps so onDragOver / onDragEnd
+  // never do linear scans and can enforce strict per-section DnD isolation.
+  const { snippetFolderMap, snippetSectionMap } = useMemo(() => {
+    const folderMap = new Map<string, string>()
+    const sectionMap = new Map<string, ExplorerSectionId>()
     for (let i = 0; i < allSnippets.length; i++) {
       const s = allSnippets[i]
-      if (s.folderId) map.set(s.id, s.folderId)
+      if (s.folderId) folderMap.set(s.id, s.folderId)
+      sectionMap.set(s.id, getSnippetSection(s))
     }
-    return map
+    return { snippetFolderMap: folderMap, snippetSectionMap: sectionMap }
   }, [allSnippets])
 
   // Only auto-scroll scrollable containers inside the File Explorer while the pointer is inside them.
@@ -379,6 +383,19 @@ export function useExplorerDnd({
     (event: DragOverEvent) => {
       const overId = event.over?.id ? String(event.over.id) : null
       const activeId = event.active?.id ? String(event.active.id) : ''
+      const activeSection: ExplorerSectionId = activeId.startsWith('drag-folder-')
+        ? 'notes'
+        : snippetSectionMap.get(activeId) || 'notes'
+
+      // Canvases and PDFs live in their own flat sections and can never be dropped into Notes folders.
+      if (activeSection !== 'notes') {
+        if (dragOverFolderIdRef.current !== null) {
+          dragOverFolderIdRef.current = null
+          setDragOverFolderId(null)
+        }
+        return
+      }
+
       let candidate: string | null = null
 
       if (overId && overId.startsWith('folder-')) {
@@ -386,7 +403,10 @@ export function useExplorerDnd({
       } else if (overId && overId.startsWith('drag-folder-')) {
         candidate = overId.slice('drag-folder-'.length)
       } else if (overId && overId !== 'root-drop-zone') {
-        candidate = snippetFolderMap.get(overId) || null
+        // Only highlight a folder when hovering over another item inside the Notes section
+        if (snippetSectionMap.get(overId) === 'notes') {
+          candidate = snippetFolderMap.get(overId) || null
+        }
       }
 
       let nextFolderId: string | null = null
@@ -407,7 +427,7 @@ export function useExplorerDnd({
         setDragOverFolderId(nextFolderId)
       }
     },
-    [snippetFolderMap]
+    [snippetFolderMap, snippetSectionMap]
   )
 
   const handleListDragCancel = useCallback(() => {
@@ -631,7 +651,7 @@ export function useExplorerDnd({
 
       if (!over || active.id === over.id) return
 
-      // --- 1. Dropping a folder ---
+      // --- 1. Dropping a folder (Notes section only) ---
       if (String(active.id).startsWith('drag-folder-')) {
         const sourceFolderId = String(active.id).replace('drag-folder-', '')
         let targetFolderId: string | null = null
@@ -642,7 +662,8 @@ export function useExplorerDnd({
           targetFolderId = String(over.id).replace('folder-', '').replace('drag-folder-', '')
         } else {
           const overSnippet = allSnippets.find((s) => s.id === String(over.id))
-          if (overSnippet) {
+          // Reject dropping a Notes folder onto a Canvas or PDF item
+          if (overSnippet && getSnippetSection(overSnippet) === 'notes') {
             targetFolderId = overSnippet.folderId || ''
           }
         }
@@ -691,19 +712,52 @@ export function useExplorerDnd({
       const snippetsToMove = allSnippets.filter((s) => idsToMove.includes(s.id))
       if (snippetsToMove.length === 0) return
 
+      // Enforce strict per-section DnD isolation:
+      // - Notes (.md) can only be dropped onto Notes folders/files or vault root.
+      // - Canvases (.canvas) can only be reordered within the Canvases section.
+      // - PDFs (.pdf) can only be reordered within the PDFs section.
+      const activeSection = getSnippetSection(snippetsToMove[0])
+      const isMixedSectionSelection = snippetsToMove.some(
+        (s) => getSnippetSection(s) !== activeSection
+      )
+      if (isMixedSectionSelection) return
+
       let targetFolderId: string | null = null
       let overSnippet: Snippet | null = null
 
       if (over.id === 'root-drop-zone') {
+        if (activeSection !== 'notes') return
         targetFolderId = ''
       } else if (String(over.id).startsWith('folder-') || String(over.id).startsWith('drag-folder-')) {
+        if (activeSection !== 'notes') return
         targetFolderId = String(over.id).replace('folder-', '').replace('drag-folder-', '')
       } else {
         const found = allSnippets.find((s) => s.id === String(over.id))
-        if (found) {
-          overSnippet = found
-          targetFolderId = found.folderId || ''
+        if (!found) return
+        if (getSnippetSection(found) !== activeSection) return
+        overSnippet = found
+        // For Canvases and PDFs (flat sections), only reorder visually via noteOrder;
+        // never relocate them across disk folders when reordering in the sidebar.
+        targetFolderId = activeSection === 'notes' ? found.folderId || '' : null
+      }
+
+      if (activeSection !== 'notes') {
+        if (overSnippet) {
+          const currentListIds = allSnippets.map((s) => s.id)
+          const remaining = currentListIds.filter((id) => !idsToMove.includes(id))
+          const overIdx = remaining.indexOf(String(over.id))
+          const insertIdx = overIdx === -1 ? remaining.length : overIdx
+          const newOrder = [
+            ...remaining.slice(0, insertIdx),
+            ...idsToMove,
+            ...remaining.slice(insertIdx)
+          ]
+          useSettingsStore.getState().updateSettings({
+            noteOrder: newOrder,
+            sortBy: 'custom'
+          })
         }
+        return
       }
 
       if (targetFolderId !== null) {
