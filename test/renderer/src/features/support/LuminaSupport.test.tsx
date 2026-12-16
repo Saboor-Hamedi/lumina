@@ -166,6 +166,22 @@ describe('Donate feature', () => {
       fireEvent.click(screen.getByTestId('donate-qr-tab-saweria'))
       expect(screen.getByTestId('donate-qr-url')).toHaveTextContent('saweria.co/saboorhamedi')
     })
+
+    it('switches cleanly between Subscription (with progress bar & percent) and Donate tabs', () => {
+      render(<DonateModal isOpen={true} onClose={vi.fn()} />)
+
+      expect(screen.getByTestId('donate-qr-panel')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByTestId('support-tab-subscription'))
+      expect(screen.getByTestId('support-subscription-panel')).toBeInTheDocument()
+      expect(screen.getByRole('progressbar')).toBeInTheDocument()
+      expect(screen.getByTestId('sub-percent-remaining')).toBeInTheDocument()
+      expect(screen.getByTestId('sub-upgrade-browser-btn')).toBeInTheDocument()
+      expect(screen.getByTestId('sub-upgrade-qr-btn')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByTestId('support-tab-donate'))
+      expect(screen.getByTestId('donate-qr-panel')).toBeInTheDocument()
+    })
   })
 
   describe('generateQrMatrix', () => {

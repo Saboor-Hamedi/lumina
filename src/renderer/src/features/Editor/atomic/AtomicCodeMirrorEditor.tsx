@@ -39,6 +39,7 @@ import {
 } from '@atomic-editor/editor'
 import { inlinePreview } from './inlinePreview'
 import { preciseSelectionExtension } from '../../../core/editor/preciseSelection'
+import '../../../core/editor/safeCodeMirrorCoords'
 
 export interface AtomicCodeMirrorEditorHandle {
   focus: () => void

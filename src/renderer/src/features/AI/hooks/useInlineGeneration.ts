@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, FormEvent, RefObject } from 'react'
 import { useSettingsStore } from '../../../core/store/SettingStore'
+import { buildLuminaProAuthHeaders, getLuminaProChatUrl } from '../../../core/luminaProClient'
 import { resolveProviderConfig, AIProviderFactory } from '../providers'
 import type { InlineContextRange } from './useInlineContextExtractor'
 
@@ -196,16 +197,16 @@ CRITICAL INSTRUCTIONS:
           if (providerErr?.name === 'AbortError') {
             throw providerErr
           }
-          // Fallback to direct DeepSeek fetch if factory call fails
-          const endpoint = 'https://api.deepseek.com/chat/completions'
+          // Fallback to managed Lumina AI proxy if factory call fails
+          const endpoint = getLuminaProChatUrl()
           const apiResponse = await fetch(endpoint, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${cfg.apiKey}`
+              ...buildLuminaProAuthHeaders()
             },
             body: JSON.stringify({
-              model: cfg.activeModel || 'deepseek-flash',
+              model: cfg.activeModel === 'deepseek-reasoner' ? 'deepseek-reasoner' : 'deepseek-chat',
               messages,
               temperature: 0.7,
               stream: true

@@ -14,8 +14,69 @@
 const DEVICE_ID_STORAGE_KEY = 'lumina_desktop_device_id'
 const GUEST_ID_STORAGE_KEY = 'lumina_desktop_guest_id'
 const DEVICE_TOKEN_STORAGE_KEY = 'lumina_desktop_pro_token'
+const AUTH_TOKEN_STORAGE_KEY = 'lumina_desktop_auth_token'
+const AUTH_REFRESH_STORAGE_KEY = 'lumina_desktop_refresh_token'
+const AUTH_EMAIL_STORAGE_KEY = 'lumina_desktop_auth_email'
+const STATUS_CACHE_STORAGE_KEY = 'lumina_desktop_pro_status_cache'
+
+const PRO_REQUEST_TIMEOUT_MS = 10_000
+
+export function isLuminaOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = PRO_REQUEST_TIMEOUT_MS
+): Promise<Response> {
+  if (isLuminaOffline()) {
+    throw new Error("You're offline. Connect to the internet to continue.")
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Request timed out. Please check your connection and try again.')
+    }
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export function getCachedLuminaProStatus(): LuminaProStatus | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  try {
+    const raw = window.localStorage.getItem(STATUS_CACHE_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as LuminaProStatus
+    if (!parsed || typeof parsed.tier !== 'string') return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function saveCachedLuminaProStatus(status: LuminaProStatus | null): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    if (status) {
+      // Never persist sensitive one-time deviceToken in the display cache
+      const { deviceToken: _omit, ...safeStatus } = status
+      window.localStorage.setItem(STATUS_CACHE_STORAGE_KEY, JSON.stringify(safeStatus))
+    } else {
+      window.localStorage.removeItem(STATUS_CACHE_STORAGE_KEY)
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const LUMINA_PRO_QUOTA_EVENT = 'lumina-pro-quota-exceeded'
+export const LUMINA_PRO_STATUS_EVENT = 'lumina-pro-status-updated'
 
 export interface LuminaProStatus {
   allowed: boolean
@@ -24,10 +85,39 @@ export interface LuminaProStatus {
   isAdmin: boolean
   isUnlimited: boolean
   tokensRemaining: number
+  quotaTotal?: number
+  percentRemaining?: number
   email?: string | null
   status?: string
   currentPeriodEnd?: string | null
   deviceToken?: string
+}
+
+export function computeLuminaPercentRemaining(status: LuminaProStatus | null): number {
+  if (!status) return 100
+  if (status.isUnlimited || status.isAdmin) return 100
+  if (typeof status.percentRemaining === 'number' && Number.isFinite(status.percentRemaining)) {
+    return Math.max(0, Math.min(100, Math.round(status.percentRemaining)))
+  }
+  const total =
+    status.quotaTotal && status.quotaTotal > 0
+      ? status.quotaTotal
+      : status.tier === 'pro' || status.tier === 'enterprise'
+        ? 5_000_000
+        : status.tier === 'free'
+          ? 250_000
+          : 20_000
+  const rem = Math.max(0, Number(status.tokensRemaining) || 0)
+  return Math.max(0, Math.min(100, Math.round((rem / total) * 100)))
+}
+
+export function getDisplayPlanLabel(status: LuminaProStatus | null): 'Guest' | 'Free' | 'Pro' {
+  if (!status) return 'Guest'
+  if (status.isUnlimited || status.isAdmin || status.tier === 'pro' || status.tier === 'enterprise') {
+    return 'Pro'
+  }
+  if (status.tier === 'free') return 'Free'
+  return 'Guest'
 }
 
 export function getLuminaProApiBase(): string {
@@ -107,12 +197,108 @@ export function saveDeviceToken(token: string | null): void {
   }
 }
 
+export function getStoredAuthToken(): string | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  const val = window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY)?.trim()
+  return val || null
+}
+
+export function getStoredAuthEmail(): string | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  const val = window.localStorage.getItem(AUTH_EMAIL_STORAGE_KEY)?.trim()
+  return val || null
+}
+
+export function getStoredRefreshToken(): string | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  const val = window.localStorage.getItem(AUTH_REFRESH_STORAGE_KEY)?.trim()
+  return val || null
+}
+
+export function saveAuthSession(
+  token: string | null,
+  email?: string | null,
+  refreshToken?: string | null
+): void {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    if (token && token.trim()) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token.trim())
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY)
+    }
+    if (refreshToken && refreshToken.trim()) {
+      window.localStorage.setItem(AUTH_REFRESH_STORAGE_KEY, refreshToken.trim())
+    } else if (!token) {
+      window.localStorage.removeItem(AUTH_REFRESH_STORAGE_KEY)
+    }
+    if (email && email.trim()) {
+      window.localStorage.setItem(AUTH_EMAIL_STORAGE_KEY, email.trim().toLowerCase())
+    } else if (!token) {
+      window.localStorage.removeItem(AUTH_EMAIL_STORAGE_KEY)
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function refreshLuminaAuthSession(): Promise<string | null> {
+  const refreshToken = getStoredRefreshToken()
+  if (!refreshToken) return null
+  try {
+    const res = await fetch(`${getLuminaProApiBase()}/api/pro/auth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'refresh', refreshToken })
+    })
+    if (!res.ok) return null
+    const data = (await res.json().catch(() => ({}))) as {
+      accessToken?: string
+      refreshToken?: string
+      email?: string | null
+    }
+    if (!data?.accessToken) return null
+    saveAuthSession(
+      data.accessToken,
+      data.email || getStoredAuthEmail(),
+      data.refreshToken || refreshToken
+    )
+    return data.accessToken
+  } catch {
+    return null
+  }
+}
+
+export function emitLuminaProStatusUpdate(status: LuminaProStatus | null): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(LUMINA_PRO_STATUS_EVENT, { detail: status }))
+}
+
+/**
+ * Signs out of the current Lumina AI account on this machine so the user can
+ * switch emails or test Guest mode. Rotates the local `deviceId` without deleting
+ * any paid Supabase record — signing back in with the same email restores Pro.
+ */
+export function signOutLuminaAccount(): void {
+  saveAuthSession(null, null)
+  saveDeviceToken(null)
+  saveCachedLuminaProStatus(null)
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, `lum-dev-${generateUuidV4()}`)
+    } catch {
+      // ignore storage errors
+    }
+  }
+  emitLuminaProStatusUpdate(null)
+}
+
 export function buildLuminaProAuthHeaders(supabaseJwt?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     'X-Lumina-Device-Id': getOrCreateDeviceId(),
     'X-Lumina-Guest-Id': getOrCreateGuestId()
   }
-  const bearer = supabaseJwt?.trim() || getStoredDeviceToken()
+  const bearer = supabaseJwt?.trim() || getStoredAuthToken() || getStoredDeviceToken()
   if (bearer) {
     headers.Authorization = `Bearer ${bearer}`
   }
@@ -127,7 +313,7 @@ export function toUserFriendlyProError(raw: unknown, fallback: string): string {
   const msg = typeof raw === 'string' ? raw.trim() : raw instanceof Error ? raw.message.trim() : ''
   if (!msg) return fallback
   const looksInternal =
-    /environment variable|supabase|polar|deepseek|postgres|rpc|sql|econn|enotfound|stack|^\s*\{|\(\d{3}\)/i.test(
+    /environment variable|supabase|polar|deepseek|postgres|rpc|sql|econn|enotfound|failed to fetch|networkerror|load failed|stack|^\s*\{|\(\d{3}\)/i.test(
       msg
     )
   return looksInternal ? fallback : msg
@@ -140,7 +326,7 @@ export async function fetchLuminaProStatus(
   const guestId = getOrCreateGuestId()
   const url = `${getLuminaProApiBase()}/api/pro/status?deviceId=${encodeURIComponent(deviceId)}&guestId=${encodeURIComponent(guestId)}`
 
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'GET',
     headers: buildLuminaProAuthHeaders(supabaseJwt)
   })
@@ -149,11 +335,97 @@ export async function fetchLuminaProStatus(
     throw new Error('Lumina AI is temporarily unavailable. Please try again in a moment.')
   }
 
-  const data = (await res.json()) as LuminaProStatus
+  let data = (await res.json()) as LuminaProStatus
+
+  // If the stored 1-hour Supabase JWT expired, transparently refresh it once and re-check status
+  // so signed-in Admin / Free / Pro users never silently drop back to Guest.
+  if (!supabaseJwt && data.tier === 'guest' && getStoredRefreshToken()) {
+    const refreshedToken = await refreshLuminaAuthSession()
+    if (refreshedToken) {
+      const retryRes = await fetchWithTimeout(url, {
+        method: 'GET',
+        headers: buildLuminaProAuthHeaders(refreshedToken)
+      })
+      if (retryRes.ok) {
+        data = (await retryRes.json()) as LuminaProStatus
+      }
+    }
+  }
+
   if (data.deviceToken) {
     saveDeviceToken(data.deviceToken)
   }
+  if (data.email && !getStoredAuthEmail()) {
+    try {
+      window.localStorage.setItem(AUTH_EMAIL_STORAGE_KEY, data.email.trim().toLowerCase())
+    } catch {
+      // ignore
+    }
+  }
+  saveCachedLuminaProStatus(data)
+  emitLuminaProStatusUpdate(data)
   return data
+}
+
+export async function sendLuminaEmailOtp(email: string): Promise<{ sent: boolean; email: string }> {
+  const res = await fetchWithTimeout(`${getLuminaProApiBase()}/api/pro/auth`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'send-otp', email: email.trim().toLowerCase() })
+  })
+  const data = (await res.json().catch(() => ({}))) as {
+    sent?: boolean
+    email?: string
+    error?: string
+  }
+  if (!res.ok || !data?.sent) {
+    throw new Error(
+      toUserFriendlyProError(
+        data?.error,
+        'Could not send sign-in code right now. Please try again shortly.'
+      )
+    )
+  }
+  return { sent: true, email: data.email || email.trim().toLowerCase() }
+}
+
+export async function verifyLuminaEmailOtp(
+  email: string,
+  code: string
+): Promise<{ email: string; restoredPro: boolean }> {
+  const cleanCode = code.replace(/\D+/g, '').trim()
+  const res = await fetchWithTimeout(`${getLuminaProApiBase()}/api/pro/auth`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'verify-otp',
+      email: email.trim().toLowerCase(),
+      code: cleanCode,
+      deviceId: getOrCreateDeviceId()
+    })
+  })
+  const data = (await res.json().catch(() => ({}))) as {
+    accessToken?: string
+    refreshToken?: string
+    email?: string
+    restoredPro?: boolean
+    deviceToken?: string
+    error?: string
+  }
+  if (!res.ok || !data?.accessToken) {
+    throw new Error(
+      toUserFriendlyProError(
+        data?.error,
+        'Invalid or expired code. Please check your email and try again.'
+      )
+    )
+  }
+  const normalizedEmail = (data.email || email).trim().toLowerCase()
+  saveAuthSession(data.accessToken, normalizedEmail, data.refreshToken || null)
+  if (data.deviceToken) {
+    saveDeviceToken(data.deviceToken)
+  }
+  return { email: normalizedEmail, restoredPro: Boolean(data.restoredPro) }
 }
 
 export async function createLuminaProCheckout(email?: string): Promise<{
@@ -165,15 +437,19 @@ export async function createLuminaProCheckout(email?: string): Promise<{
   const platform =
     typeof navigator !== 'undefined' ? (navigator.platform || 'desktop').slice(0, 32) : 'desktop'
 
-  const res = await fetch(`${getLuminaProApiBase()}/api/pro/checkout`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      deviceId,
-      email: email?.trim() || undefined,
-      platform
-    })
-  })
+  const res = await fetchWithTimeout(
+    `${getLuminaProApiBase()}/api/pro/checkout`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deviceId,
+        email: email?.trim() || undefined,
+        platform
+      })
+    },
+    14_000
+  )
 
   const data = (await res.json().catch(() => ({}))) as {
     checkoutId?: string | null
@@ -196,4 +472,32 @@ export async function createLuminaProCheckout(email?: string): Promise<{
     checkoutUrl: data.checkoutUrl,
     deviceId: data.deviceId || deviceId
   }
+}
+
+export async function createLuminaProPortalSession(email?: string): Promise<{ portalUrl: string }> {
+  const res = await fetchWithTimeout(
+    `${getLuminaProApiBase()}/api/pro/portal`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...buildLuminaProAuthHeaders()
+      },
+      body: JSON.stringify({
+        deviceId: getOrCreateDeviceId(),
+        email: email?.trim() || getStoredAuthEmail() || undefined
+      })
+    },
+    14_000
+  )
+  const data = (await res.json().catch(() => ({}))) as { portalUrl?: string; error?: string }
+  if (!res.ok || !data?.portalUrl) {
+    throw new Error(
+      toUserFriendlyProError(
+        data?.error,
+        'Billing portal is temporarily unavailable. Please try again in a moment.'
+      )
+    )
+  }
+  return { portalUrl: data.portalUrl }
 }

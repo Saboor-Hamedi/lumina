@@ -18,7 +18,7 @@ export const LuminaSupportButton: React.FC<LuminaSupportButtonProps> = ({ classN
 
   const handleOpen = useCallback((e: React.MouseEvent) => {
     e.stopPropagation()
-    setIsOpen(true)
+    setIsOpen((prev) => !prev)
   }, [])
 
   const handleClose = useCallback(() => {

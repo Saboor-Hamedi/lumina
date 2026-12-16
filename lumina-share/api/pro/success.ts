@@ -1,12 +1,69 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
+import { getEnv, sanitizeDeviceId, supabaseRpc } from './_lib'
 
 /**
- * GET /api/pro/success
+ * GET /api/pro/success?checkout_id={CHECKOUT_ID}
  *
- * Branded Polar Checkout success page. Lumina Desktop polls `/api/pro/status` in the
- * background and unlocks Pro automatically as soon as Polar's webhook lands.
+ * Branded Polar Checkout success page + instant checkout-verification fallback.
+ * If Polar's webhook is delayed by a few seconds, verifying `checkout_id` directly
+ * against Polar's API activates the device immediately so Lumina Desktop unlocks
+ * without waiting.
  */
-export default function handler(_req: VercelRequest, res: VercelResponse) {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const rawCheckoutId = Array.isArray(req.query?.checkout_id)
+    ? req.query.checkout_id[0]
+    : req.query?.checkout_id
+
+  if (typeof rawCheckoutId === 'string' && /^[a-zA-Z0-9_-]{8,128}$/.test(rawCheckoutId.trim())) {
+    const polarToken = getEnv('POLAR_ACCESS_TOKEN')
+    const polarApiBase = (getEnv('POLAR_API_BASE') || 'https://api.polar.sh').replace(/\/+$/, '')
+    if (polarToken) {
+      try {
+        const checkoutRes = await fetch(
+          `${polarApiBase}/v1/checkouts/${encodeURIComponent(rawCheckoutId.trim())}`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${polarToken}`
+            }
+          }
+        )
+        if (checkoutRes.ok) {
+          const checkout = (await checkoutRes.json()) as {
+            status?: string
+            customer_id?: string | null
+            customer_email?: string | null
+            product_id?: string | null
+            subscription_id?: string | null
+            metadata?: Record<string, unknown>
+          }
+          const status = String(checkout?.status || '').toLowerCase()
+          const deviceId = sanitizeDeviceId(checkout?.metadata?.device_id)
+          const email = (checkout?.customer_email || '').trim().toLowerCase() || null
+          if ((status === 'succeeded' || status === 'confirmed') && (deviceId || email)) {
+            await supabaseRpc('sync_polar_subscription', {
+              p_polar_subscription_id: checkout.subscription_id || rawCheckoutId.trim(),
+              p_polar_customer_id: checkout.customer_id || null,
+              p_polar_product_id: checkout.product_id || null,
+              p_email: email,
+              p_status: 'active',
+              p_current_period_start: new Date().toISOString(),
+              p_current_period_end: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+              p_cancel_at_period_end: false,
+              p_device_id: deviceId,
+              p_monthly_tokens: 5000000,
+              p_max_devices: 3
+            }).catch((err) => {
+              console.error('[lumina-pro] success fallback sync error:', err)
+            })
+          }
+        }
+      } catch (err) {
+        console.error('[lumina-pro] success checkout verify error:', err)
+      }
+    }
+  }
+
   res.setHeader('Cache-Control', 'no-store')
   res.setHeader('Content-Type', 'text/html; charset=utf-8')
 

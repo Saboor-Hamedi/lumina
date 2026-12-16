@@ -87,7 +87,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${polarToken}`
       },
-      body: JSON.stringify(checkoutPayload)
+      body: JSON.stringify(checkoutPayload),
+      signal: AbortSignal.timeout(12000)
     })
 
     const polarText = await polarRes.text()

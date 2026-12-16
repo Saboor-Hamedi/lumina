@@ -4,8 +4,12 @@ import { resolveDeepSeekMaxTokens } from '../types/tokenConfig'
 import type { ChatMessageParam, ChatStreamOptions } from './BaseProvider'
 import {
   buildLuminaProAuthHeaders,
+  fetchLuminaProStatus,
   getLuminaProChatUrl,
-  LUMINA_PRO_QUOTA_EVENT
+  getStoredRefreshToken,
+  isLuminaOffline,
+  LUMINA_PRO_QUOTA_EVENT,
+  refreshLuminaAuthSession
 } from '../../../core/luminaProClient'
 
 function toDeepSeekTools(tools: Record<string, any> = {}) {
@@ -90,8 +94,12 @@ export class DeepSeekProvider extends BaseProvider {
         bodyPayload.tool_choice = 'auto'
       }
 
+      if (isLuminaOffline()) {
+        throw new Error("You're offline. Connect to the internet to use Lumina AI.")
+      }
+
       const authHeaders = buildLuminaProAuthHeaders()
-      const response = await fetch(getLuminaProChatUrl(), {
+      let response = await fetch(getLuminaProChatUrl(), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -100,6 +108,21 @@ export class DeepSeekProvider extends BaseProvider {
         body: JSON.stringify(bodyPayload),
         signal: options.signal
       })
+
+      if ((response.status === 401 || response.status === 402) && getStoredRefreshToken()) {
+        const refreshedToken = await refreshLuminaAuthSession()
+        if (refreshedToken) {
+          response = await fetch(getLuminaProChatUrl(), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...buildLuminaProAuthHeaders(refreshedToken)
+            },
+            body: JSON.stringify(bodyPayload),
+            signal: options.signal
+          })
+        }
+      }
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => '')
@@ -161,6 +184,11 @@ export class DeepSeekProvider extends BaseProvider {
 
       const pendingToolCalls = Array.from(toolCallsByIndex.values()).filter((tc) => tc.name)
       if (pendingToolCalls.length === 0) {
+        if (typeof window !== 'undefined') {
+          setTimeout(() => {
+            void fetchLuminaProStatus().catch(() => {})
+          }, 1800)
+        }
         break
       }
 

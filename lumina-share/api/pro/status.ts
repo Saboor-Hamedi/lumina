@@ -37,6 +37,25 @@ interface DesktopEntitlement {
  * hash in `desktop_devices`, and returns `deviceToken` once so the desktop app unlocks
  * Lumina Pro automatically.
  */
+function computeQuotaPercent(
+  tier: 'guest' | 'free' | 'pro' | 'enterprise',
+  tokensRemaining: number,
+  isUnlimited: boolean
+): { quotaTotal: number; percentRemaining: number } {
+  if (isUnlimited) {
+    return { quotaTotal: 100, percentRemaining: 100 }
+  }
+  const quotaTotal =
+    tier === 'pro' || tier === 'enterprise'
+      ? 5_000_000
+      : tier === 'free'
+        ? 250_000
+        : 20_000
+  const safeRem = Math.max(0, Number(tokensRemaining) || 0)
+  const pct = Math.max(0, Math.min(100, Math.round((safeRem / quotaTotal) * 100)))
+  return { quotaTotal, percentRemaining: pct }
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   setCors(res, 'GET, OPTIONS')
   res.setHeader('Cache-Control', 'no-store')
@@ -78,6 +97,62 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       p_user_id: supaUser?.id || null
     })
 
+    // Safety net: if the user's JWT expired or device is linked to an admin profile by
+    // user_id or email, always recognize active Admin status so admins are never asked to pay.
+    if (!entitlement.is_admin && !entitlement.is_unlimited) {
+      let resolvedAdminEmail: string | null = null
+      if (supaUser?.id) {
+        const rows = await supabaseRest<
+          Array<{ role?: string | null; is_suspended?: boolean | null; email?: string | null }>
+        >(
+          `profiles?id=eq.${encodeURIComponent(supaUser.id)}&select=role,is_suspended,email&limit=1`
+        ).catch(() => [])
+        if (rows?.[0]?.role === 'admin' && !rows?.[0]?.is_suspended) {
+          resolvedAdminEmail = rows[0].email || supaUser.email || null
+        }
+      } else if (deviceId) {
+        const devRows = await supabaseRest<Array<{ user_id?: string | null; email?: string | null }>>(
+          `desktop_devices?device_id=eq.${encodeURIComponent(deviceId)}&select=user_id,email&limit=1`
+        ).catch(() => [])
+        const dev = devRows?.[0]
+        if (dev?.user_id) {
+          const rows = await supabaseRest<
+            Array<{ role?: string | null; is_suspended?: boolean | null; email?: string | null }>
+          >(
+            `profiles?id=eq.${encodeURIComponent(dev.user_id)}&select=role,is_suspended,email&limit=1`
+          ).catch(() => [])
+          if (rows?.[0]?.role === 'admin' && !rows?.[0]?.is_suspended) {
+            resolvedAdminEmail = rows[0].email || dev.email || null
+          }
+        } else if (dev?.email) {
+          const rows = await supabaseRest<
+            Array<{ role?: string | null; is_suspended?: boolean | null; email?: string | null }>
+          >(
+            `profiles?email=ilike.${encodeURIComponent(dev.email.trim().toLowerCase())}&select=role,is_suspended,email&limit=1`
+          ).catch(() => [])
+          if (rows?.[0]?.role === 'admin' && !rows?.[0]?.is_suspended) {
+            resolvedAdminEmail = rows[0].email || dev.email
+          }
+        }
+      }
+
+      if (resolvedAdminEmail) {
+        return res.status(200).json({
+          allowed: true,
+          reason: null,
+          tier: 'enterprise',
+          isAdmin: true,
+          isUnlimited: true,
+          tokensRemaining: 2147483647,
+          quotaTotal: 100,
+          percentRemaining: 100,
+          email: resolvedAdminEmail,
+          status: 'active',
+          currentPeriodEnd: null
+        })
+      }
+    }
+
     // If unauthenticated guest, report their real guest/IP trial balance (20k / 25k IP daily).
     if (entitlement.tier === 'guest' && guestId) {
       const ipHash = hashIpForGuestLimit(getClientIp(req))
@@ -90,12 +165,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       )
       const rem = guestCheck?.effective_remaining ?? 20000
+      const { quotaTotal, percentRemaining } = computeQuotaPercent('guest', rem, false)
       return res.status(200).json({
         allowed: rem > 0,
         tier: 'guest',
         isAdmin: false,
         isUnlimited: false,
         tokensRemaining: rem,
+        quotaTotal,
+        percentRemaining,
         status: 'guest'
       })
     }
@@ -125,14 +203,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
+    const isUnlimited = Boolean(entitlement.is_unlimited || entitlement.is_admin)
+    const { quotaTotal, percentRemaining } = computeQuotaPercent(
+      entitlement.tier,
+      entitlement.tokens_remaining,
+      isUnlimited
+    )
+
     return res.status(200).json({
       allowed: Boolean(entitlement.allowed),
       reason: entitlement.reason || null,
       tier: entitlement.tier,
       isAdmin: Boolean(entitlement.is_admin),
-      isUnlimited: Boolean(entitlement.is_unlimited),
+      isUnlimited,
       tokensRemaining: entitlement.tokens_remaining,
-      email: entitlement.email || null,
+      quotaTotal,
+      percentRemaining,
+      email: entitlement.email || supaUser?.email || null,
       status: entitlement.status || 'active',
       currentPeriodEnd: entitlement.current_period_end || null,
       ...(mintedDeviceToken ? { deviceToken: mintedDeviceToken } : {})

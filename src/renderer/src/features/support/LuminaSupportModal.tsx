@@ -1,7 +1,8 @@
-import React, { useState, useCallback, useEffect, useMemo } from 'react'
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { LuminaSlider } from '../../components/atoms/LuminaSlider'
-import { Heart, Coffee, QrCode, ExternalLink, X, Check, Copy } from 'lucide-react'
-import { Dialog } from '../../ui'
+import { Heart, Coffee, QrCode, ExternalLink, X, Check, Copy, Sparkles } from 'lucide-react'
+import { LuminaSubscriptionTab } from './LuminaSubscriptionTab'
 import {
   DONATE_MIN_AMOUNT,
   DONATE_MAX_AMOUNT,
@@ -18,9 +19,12 @@ import {
 import { generateQrMatrix } from './utils/qrCode'
 import './css/support.css'
 
+export type SupportModalTab = 'donate' | 'subscription'
+
 export interface LuminaSupportModalProps {
   isOpen: boolean
   onClose: () => void
+  initialTab?: SupportModalTab
 }
 export type DonateModalProps = LuminaSupportModalProps
 
@@ -56,8 +60,14 @@ const QR_CAPTIONS: Record<DonateProvider, string> = {
     'Scan with your phone Camera (not bank scanner) to open Saweria & pay via QRIS (BCA, Mandiri, GoPay, OVO, DANA).'
 }
 
-export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, onClose }) => {
+export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
+  isOpen,
+  onClose,
+  initialTab = 'donate'
+}) => {
+  const [activeTab, setActiveTab] = useState<SupportModalTab>(initialTab)
   const [amount, setAmount] = useState<number>(DONATE_DEFAULT_AMOUNT)
+  const menuRef = useRef<HTMLDivElement>(null)
   const [inputValue, setInputValue] = useState<string>(String(DONATE_DEFAULT_AMOUNT))
   const [validationHint, setValidationHint] = useState<string | null>(null)
   const [openedProvider, setOpenedProvider] = useState<DonateProvider | null>(null)
@@ -65,12 +75,42 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, 
   const [qrProvider, setQrProvider] = useState<DonateProvider>('paypal')
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setActiveTab(initialTab)
+    } else {
       setOpenedProvider(null)
       setCopiedProvider(null)
       setValidationHint(null)
     }
-  }, [isOpen])
+  }, [isOpen, initialTab])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      if (!target) return
+      if (menuRef.current?.contains(target)) return
+      if (
+        target.closest('[data-testid="status-bar-donate-btn"]') ||
+        target.closest('[data-testid="status-bar-plan-btn"]')
+      ) {
+        return
+      }
+      onClose()
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onClose()
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isOpen, onClose])
 
   useEffect(() => {
     if (!copiedProvider) return
@@ -202,20 +242,46 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, 
     [amount]
   )
 
-  return (
-    <Dialog
-      isOpen={isOpen}
-      onClose={onClose}
-      ariaLabelledBy="lumina-donate-title"
-      ariaDescribedBy="lumina-donate-desc"
-      overlayClassName="donate-modal-overlay"
-      className="donate-modal"
+  if (!isOpen) return null
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      role="dialog"
+      aria-labelledby="lumina-donate-title"
+      aria-describedby="lumina-donate-desc"
+      className="donate-modal support-statusbar-menu"
+      data-testid="support-statusbar-menu"
     >
-      {/* Shell Title Strip (Islands UI) */}
+      {/* Clean Minimal Header Strip (tabs + close only) */}
       <div className="donate-shell-header">
-        <h2 id="lumina-donate-title" className="donate-title">
+        <span id="lumina-donate-title" className="support-sr-only">
           Support Lumina
-        </h2>
+        </span>
+        <div className="support-mode-tabs" role="tablist" aria-label="Support mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'subscription'}
+            className={`support-mode-tab${activeTab === 'subscription' ? ' is-active' : ''}`}
+            onClick={() => setActiveTab('subscription')}
+            data-testid="support-tab-subscription"
+          >
+            <Sparkles size={11} />
+            <span>Subscription</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'donate'}
+            className={`support-mode-tab${activeTab === 'donate' ? ' is-active' : ''}`}
+            onClick={() => setActiveTab('donate')}
+            data-testid="support-tab-donate"
+          >
+            <Heart size={11} />
+            <span>Donate</span>
+          </button>
+        </div>
         <button
           type="button"
           className="donate-close-btn"
@@ -227,22 +293,21 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, 
         </button>
       </div>
 
-      {/* Islands Body */}
+      {/* Fixed-Height Scroll Body (keeps exact same height across both tabs) */}
+      <div className="support-menu-viewport">
+      {activeTab === 'subscription' ? (
+        <LuminaSubscriptionTab onCloseModal={onClose} />
+      ) : (
       <div className="donate-islands-body">
-        {/* Island 1: Full-width intro + Prominent QR Code */}
-        <section className="donate-island donate-island-qr" data-testid="donate-qr-panel">
-          <p id="lumina-donate-desc" className="donate-subtitle">
-            Lumina is free, open source, and local-first. Donations help keep updates rolling and
-            bring new features without subscriptions.
-          </p>
-
-          <div className="donate-qr-row">
-            <div className="donate-qr-frame">
+        {/* Hero Top Banner: Prominent QR Backdrop + Provider Switcher */}
+        <section className="donate-island donate-island-qr support-qr-hero" data-testid="donate-qr-panel">
+          <div className="support-qr-hero-stage">
+            <div className="donate-qr-frame support-qr-tile">
               <svg
                 className="donate-qr-svg"
                 viewBox={`-3 -3 ${qrMatrix.size + 6} ${qrMatrix.size + 6}`}
-                width="156"
-                height="156"
+                width="124"
+                height="124"
                 role="img"
                 aria-label={`QR code for ${getProviderLabel(qrProvider, amount)}`}
               >
@@ -270,9 +335,13 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, 
                 )}
               </svg>
             </div>
+          </div>
 
-            <div className="donate-qr-meta">
-              <div className="donate-qr-tabs" role="tablist" aria-label="QR link provider">
+          <div className="donate-qr-meta support-qr-hero-meta">
+            <p id="lumina-donate-desc" className="donate-subtitle" style={{ textAlign: 'center' }}>
+              Scan to support Lumina — free, open source, and local-first.
+            </p>
+            <div className="donate-qr-tabs support-qr-hero-tabs" role="tablist" aria-label="QR link provider">
                 <button
                   type="button"
                   role="tab"
@@ -319,7 +388,6 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, 
               <span className="donate-qr-url" data-testid="donate-qr-url">
                 {qrUrl.replace(/^https:\/\//, '')}
               </span>
-            </div>
           </div>
         </section>
 
@@ -433,10 +501,16 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, 
           </div>
         </section>
       </div>
+      )}
+      </div>
 
       {/* Shell Footer Strip */}
       <div className="donate-footer">
-        {openedProvider ? (
+        {activeTab === 'subscription' ? (
+          <span className="donate-footer-note">
+            Lumina is free forever · Optional Pro unlocks built-in AI capacity
+          </span>
+        ) : openedProvider ? (
           <span className="donate-thank-you" role="status" data-testid="donate-thank-you">
             <Check size={13} />
             <span>
@@ -457,7 +531,8 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({ isOpen, 
           </span>
         )}
       </div>
-    </Dialog>
+    </div>,
+    document.body
   )
 }
 

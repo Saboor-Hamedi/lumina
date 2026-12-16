@@ -100,12 +100,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const deviceId = sanitizeDeviceId(data.metadata?.device_id)
 
     let normalizedStatus = String(data.status || subObj?.status || '').toLowerCase()
-    if (eventType === 'subscription.active' || eventType === 'order.paid') {
+    if (
+      eventType === 'subscription.active' ||
+      eventType === 'order.paid' ||
+      normalizedStatus === 'trialing'
+    ) {
       normalizedStatus = 'active'
     } else if (eventType === 'subscription.revoked') {
       normalizedStatus = 'revoked'
     } else if (eventType === 'subscription.canceled') {
       normalizedStatus = 'canceled'
+    } else if (eventType === 'subscription.created' && !normalizedStatus) {
+      normalizedStatus = 'active'
     }
 
     const periodStart = data.current_period_start || subObj?.current_period_start || null

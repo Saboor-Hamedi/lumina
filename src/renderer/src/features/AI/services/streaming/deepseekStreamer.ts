@@ -37,6 +37,16 @@ import {
   parseAndExecuteDSML
 } from './toolCallInterceptor'
 import { luminaLiveVoice } from '../../../voice'
+import {
+  buildLuminaProAuthHeaders,
+  fetchLuminaProStatus,
+  getLuminaProApiBase,
+  getLuminaProChatUrl,
+  getStoredRefreshToken,
+  isLuminaOffline,
+  LUMINA_PRO_QUOTA_EVENT,
+  refreshLuminaAuthSession
+} from '../../../../core/luminaProClient'
 
 let aiSdk: any
 let createDeepseekProvider: any
@@ -95,11 +105,63 @@ export const runDeepSeekStream = async ({
     controller.signal.addEventListener('abort', onOuterAbort, { once: true })
   }
 
-  const dsModelId = activeModel || 'deepseek-flash'
+  const dsModelId = activeModel === 'deepseek-reasoner' ? 'deepseek-reasoner' : 'deepseek-chat'
   const dsMaxTokens = resolveDeepSeekMaxTokens(dsModelId, modeCfg.max_tokens)
 
+  // Route @ai-sdk/deepseek through Lumina's managed proxy (`/api/pro/chat`) so users
+  // never need a DeepSeek API key and Guest / Free / Pro / Admin quotas apply automatically.
+  const managedDeepSeekFetch: typeof fetch = async (_input, init) => {
+    if (isLuminaOffline()) {
+      throw new Error("You're offline. Connect to the internet to use Lumina AI.")
+    }
+    const buildHeaders = (jwtOverride?: string | null) => {
+      const merged = new Headers(init?.headers || {})
+      merged.delete('authorization')
+      merged.delete('Authorization')
+      const proHeaders = buildLuminaProAuthHeaders(jwtOverride)
+      for (const [k, v] of Object.entries(proHeaders)) {
+        merged.set(k, v)
+      }
+      merged.set('Content-Type', 'application/json')
+      return merged
+    }
+
+    let res = await fetch(getLuminaProChatUrl(), {
+      ...init,
+      headers: buildHeaders()
+    })
+
+    // If the 1-hour Supabase JWT expired mid-session, transparently refresh it once and retry
+    // so Pro / Admin / Free users never fall back to Guest or hit a false auth/quota error.
+    if ((res.status === 401 || res.status === 402) && getStoredRefreshToken()) {
+      const refreshedToken = await refreshLuminaAuthSession()
+      if (refreshedToken) {
+        res = await fetch(getLuminaProChatUrl(), {
+          ...init,
+          headers: buildHeaders(refreshedToken)
+        })
+      }
+    }
+
+    if (res.status === 402 && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(LUMINA_PRO_QUOTA_EVENT))
+    } else if (res.ok && typeof window !== 'undefined') {
+      // Refresh remaining % in footer/menu quietly after the response completes
+      setTimeout(() => {
+        void fetchLuminaProStatus().catch(() => {})
+      }, 2200)
+    }
+    return res
+  }
+
+  const managedModel = createDs({
+    apiKey: apiKey || 'lumina-managed',
+    baseURL: `${getLuminaProApiBase()}/api/pro`,
+    fetch: managedDeepSeekFetch
+  })(dsModelId)
+
   let activeResult = sdk.streamText({
-    model: createDs({ apiKey })(dsModelId),
+    model: managedModel,
     system: systemPrompt,
     messages: finalMessages,
     temperature: modeCfg.temperature,
@@ -729,7 +791,7 @@ export const runDeepSeekStream = async ({
   if (skippedThinking && !hasAnswerText && !controller.signal.aborted && innerAbort.signal.aborted) {
     isParsingModelThink = false
     activeResult = sdk.streamText({
-      model: createDs({ apiKey })(dsModelId),
+      model: managedModel,
       system: `${systemPrompt}\n\n[User skipped reasoning — respond directly and concisely without <think> blocks.]`,
       messages: finalMessages,
       temperature: modeCfg.temperature,
@@ -769,7 +831,7 @@ export const runDeepSeekStream = async ({
     autoContinueCount += 1
     onThinkingStatusUpdate('Continuing unfinished plan...')
     activeResult = sdk.streamText({
-      model: createDs({ apiKey })(dsModelId),
+      model: managedModel,
       system: systemPrompt,
       messages: [
         ...finalMessages,

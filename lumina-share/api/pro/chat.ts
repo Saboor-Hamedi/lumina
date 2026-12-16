@@ -197,11 +197,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     } finally {
       res.end()
-      const fallbackEstimate = Math.max(1, Math.ceil(streamedChars / 4))
-      const billedTokens = totalTokens > 0 ? totalTokens : fallbackEstimate
-      await recordUsage(caller, model, promptTokens, completionTokens, billedTokens).catch((e) =>
-        console.error('[lumina-pro] usage deduction failed:', e)
-      )
+      // Never deduct tokens if the stream failed/aborted before producing any output.
+      if (totalTokens > 0 || streamedChars > 0) {
+        const fallbackEstimate = Math.max(1, Math.ceil(streamedChars / 4))
+        const billedTokens = totalTokens > 0 ? totalTokens : fallbackEstimate
+        await recordUsage(caller, model, promptTokens, completionTokens, billedTokens).catch((e) =>
+          console.error('[lumina-pro] usage deduction failed:', e)
+        )
+      }
     }
   } catch (err: any) {
     console.error('[lumina-pro] chat proxy error:', err)
@@ -229,12 +232,26 @@ async function resolveCaller(
         p_user_id: supaUser.id
       })
       if (ent.reason === 'suspended') return null
+
+      // Safety net: ensure active Admin profiles are always recognized as unlimited
+      let isUnlimited = Boolean(ent.is_unlimited || ent.is_admin)
+      if (!isUnlimited) {
+        const adminRows = await supabaseRest<
+          Array<{ role?: string | null; is_suspended?: boolean | null }>
+        >(`profiles?id=eq.${encodeURIComponent(supaUser.id)}&select=role,is_suspended&limit=1`).catch(
+          () => []
+        )
+        if (adminRows?.[0]?.role === 'admin' && !adminRows?.[0]?.is_suspended) {
+          isUnlimited = true
+        }
+      }
+
       return {
         kind: 'user',
         userId: supaUser.id,
-        isUnlimited: Boolean(ent.is_unlimited),
-        tier: ent.tier || 'free',
-        tokensRemaining: Number(ent.tokens_remaining || 0)
+        isUnlimited,
+        tier: isUnlimited ? 'enterprise' : ent.tier || 'free',
+        tokensRemaining: isUnlimited ? 2147483647 : Number(ent.tokens_remaining || 0)
       }
     }
   }

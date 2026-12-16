@@ -15,41 +15,57 @@
   transform: scale(1.1);
 }
 
-/* Modal Overlay */
-.donate-modal-overlay {
-  background: var(--bg-overlay, color-mix(in srgb, var(--bg-shell) 62%, transparent));
+/* Status-Bar Anchored Popover Menu (parallel to StatusBar, no full-screen modal backdrop) */
+.support-statusbar-menu.donate-modal {
+  position: fixed;
+  bottom: 32px;
+  left: 48px;
   z-index: 10020;
-  animation: lumina-fade-in var(--dur-fast, 100ms) ease-out;
-}
-
-/* Borderless Islands Outer Shell */
-.lumina-dialog.donate-modal {
-  width: 560px;
-  max-width: calc(100vw - 28px);
+  width: 390px;
+  max-width: calc(100vw - 60px);
   padding: 0;
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--text-main) 12%, transparent);
   outline: none;
-  border-radius: 13px;
+  border-radius: 10px;
   background: var(--bg-shell);
   color: var(--text-main);
-  box-shadow: var(--elev-dialog);
-  position: relative;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.28),
+    0 2px 6px rgba(0, 0, 0, 0.14);
   overflow: hidden;
   font-family: var(--font-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
-  animation: donateModalIn var(--dur-base, 160ms) var(--ease-snappy, cubic-bezier(0.16, 1, 0.3, 1));
+  animation: supportMenuPopIn var(--dur-fast, 120ms) var(--ease-snappy, cubic-bezier(0.16, 1, 0.3, 1));
   display: flex;
   flex-direction: column;
 }
 
-@keyframes donateModalIn {
+@keyframes supportMenuPopIn {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.985);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
+}
+
+/* Fixed-height tab viewport so switching Subscription <-> Donate never shifts height */
+.support-menu-viewport {
+  height: 325px;
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+
+.support-menu-viewport::-webkit-scrollbar {
+  width: 5px;
+}
+
+.support-menu-viewport::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-main) 18%, transparent);
+  border-radius: 999px;
 }
 
 /* Shell Header Strip (Matches Lumina Islands Modals) */
@@ -103,14 +119,14 @@
   padding: 0 var(--island-gap, 6px);
 }
 
-/* Individual Floating Island Card */
+/* Individual Floating Island Card (compact for status-bar menu) */
 .donate-island {
   background: var(--bg-surface, var(--bg-app));
-  border-radius: var(--island-radius, 10px);
-  padding: 16px 18px;
+  border-radius: var(--island-radius, 9px);
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 /* Full-width Intro Text (exact same width as QR section) */
@@ -523,4 +539,307 @@
   font-size: 11.5px;
   font-weight: 500;
   color: var(--icon-secondary, var(--success));
+}
+
+/* ============================================================================
+ * 2-Tab Mode Switcher (Subscription / Donate) & Lumina Pro Subscription Tab
+ * ============================================================================ */
+
+.donate-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.support-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+}
+
+.support-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast, 100ms) ease,
+    color var(--dur-fast, 100ms) ease;
+}
+
+.support-mode-tab:hover {
+  color: var(--text-main);
+}
+
+.support-mode-tab.is-active {
+  background: var(--bg-surface, var(--bg-app));
+  color: var(--text-main);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.sub-usage-header,
+.sub-account-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sub-usage-actions,
+.sub-upgrade-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sub-plan-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+
+.sub-plan-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
+.sub-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sub-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sub-progress-meta strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.sub-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-main) 12%, transparent);
+  overflow: hidden;
+}
+
+.sub-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.sub-upgrade-top {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sub-qr-box {
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--text-main) 10%, transparent);
+}
+
+.sub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast, 100ms) ease,
+    border-color var(--dur-fast, 100ms) ease,
+    opacity var(--dur-fast, 100ms) ease;
+}
+
+.sub-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sub-btn-primary {
+  background: var(--text-accent);
+  color: #ffffff;
+}
+
+.sub-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.sub-btn-secondary {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+  color: var(--text-main);
+}
+
+.sub-btn-secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-main) 13%, transparent);
+}
+
+.sub-btn-ghost {
+  background: transparent;
+  color: var(--text-muted);
+  padding: 0 8px;
+}
+
+.sub-btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text-main) 7%, transparent);
+  color: var(--text-main);
+}
+
+.sub-active-banner {
+  padding: 12px 16px;
+}
+
+.sub-active-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.sub-active-icon {
+  color: #22c55e;
+  flex-shrink: 0;
+}
+
+.sub-account-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sub-otp-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sub-otp-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sub-otp-input {
+  flex: 1;
+  min-width: 160px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--text-main) 14%, transparent);
+  background: var(--bg-shell);
+  color: var(--text-main);
+  font-size: 12px;
+  outline: none;
+}
+
+.sub-otp-input:focus {
+  border-color: var(--text-accent);
+}
+
+.sub-otp-code {
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sub-error-banner {
+  font-size: 12px;
+  color: #f87171;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(248, 113, 113, 0.1);
+}
+
+/* Visually hidden accessible title (keeps header minimal without "Support Lumina" text) */
+.support-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Top Hero Banner with subtle gradient backdrop for QR / Plan showcase */
+.support-qr-hero {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--text-accent) 12%, var(--bg-surface, var(--bg-app))) 0%,
+    var(--bg-surface, var(--bg-app)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--text-accent) 16%, transparent);
+}
+
+.support-qr-hero-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0 2px;
+}
+
+.support-qr-tile {
+  padding: 6px;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+}
+
+.support-qr-hero-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.support-qr-hero-tabs {
+  justify-content: center;
+}
+
+/* Subscription Tab Flex Stack: keeps Account Email anchored cleanly at the bottom */
+.support-subscription-stack {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding-bottom: 6px;
+}
+
+.sub-account-card {
+  margin-top: auto;
+  padding: 10px 12px;
+  gap: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--text-main) 8%, transparent);
 }

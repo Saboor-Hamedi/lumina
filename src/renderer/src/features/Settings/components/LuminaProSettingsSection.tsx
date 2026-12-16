@@ -1,10 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, ExternalLink, QrCode, RefreshCw, Sparkles, X } from 'lucide-react'
+import {
+  Check,
+  ExternalLink,
+  LogIn,
+  LogOut,
+  Mail,
+  QrCode,
+  RefreshCw,
+  Sparkles,
+  X
+} from 'lucide-react'
 import SettingSelect from './SettingSelect'
 import {
+  computeLuminaPercentRemaining,
   createLuminaProCheckout,
   fetchLuminaProStatus,
+  getDisplayPlanLabel,
+  getStoredAuthEmail,
+  sendLuminaEmailOtp,
+  signOutLuminaAccount,
   toUserFriendlyProError,
+  verifyLuminaEmailOtp,
   type LuminaProStatus
 } from '../../../core/luminaProClient'
 
@@ -18,51 +34,12 @@ const LUMINA_MANAGED_MODELS = [
   { id: 'deepseek-reasoner', label: 'Lumina Reasoning' }
 ]
 
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M tokens`
-  if (n >= 1_000) return `${Math.round(n / 1_000).toLocaleString()}K tokens`
-  return `${n.toLocaleString()} tokens`
-}
-
-function tierBadgeInfo(status: LuminaProStatus | null): {
-  label: string
-  bg: string
-  color: string
-} {
-  if (status?.isUnlimited || status?.isAdmin) {
-    return {
-      label: 'Admin · Unlimited',
-      bg: 'rgba(139, 92, 246, 0.16)',
-      color: '#a78bfa'
-    }
-  }
-  if (status?.tier === 'pro' || status?.tier === 'enterprise') {
-    return {
-      label: 'Lumina Pro',
-      bg: 'rgba(34, 197, 94, 0.16)',
-      color: '#22c55e'
-    }
-  }
-  if (status?.tier === 'free') {
-    return {
-      label: 'Free Account',
-      bg: 'rgba(56, 189, 248, 0.14)',
-      color: '#38bdf8'
-    }
-  }
-  return {
-    label: 'Guest Trial',
-    bg: 'color-mix(in srgb, var(--text-main) 10%, transparent)',
-    color: 'var(--text-muted)'
-  }
-}
-
 /**
  * Managed Lumina AI Settings Section.
  *
- * Replaces the legacy DeepSeek BYOK input with Lumina's built-in managed AI:
- * - No API key required (Guest trial 20K, Signed-in 250K, Pro 5M/mo, Admin Unlimited)
- * - 1-click Polar.sh browser checkout + scannable phone QR code with automatic activation
+ * - Visual usage progress bar + percentage (no raw token numbers or internal badges)
+ * - Clear Polar.sh checkout card (Card / Apple Pay / Google Pay + optional Phone QR)
+ * - Passwordless Email OTP sign-in, logout, and automatic Pro subscription restore
  */
 export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> = ({
   selectedModel,
@@ -73,6 +50,14 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
   const [startingCheckout, setStartingCheckout] = useState(false)
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  // Email-only sign-in / restore state
+  const [showSignIn, setShowSignIn] = useState(false)
+  const [emailInput, setEmailInput] = useState('')
+  const [otpSentTo, setOtpSentTo] = useState<string | null>(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authMsg, setAuthMsg] = useState<string | null>(null)
 
   const mountedRef = useRef(true)
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -124,8 +109,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
     }
   }, [refreshStatus])
 
-  // Poll every 2.5s + on window focus while a Polar checkout / QR code is open so
-  // Lumina Pro activates automatically the instant payment completes.
+  // Poll every 2.5s + on window focus while checkout / QR is open for instant activation.
   useEffect(() => {
     if (!checkoutUrl) {
       if (pollTimerRef.current) {
@@ -163,7 +147,8 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
     setErrorMsg(null)
     setStartingCheckout(true)
     try {
-      const { checkoutUrl: url } = await createLuminaProCheckout(status?.email || undefined)
+      const accountEmail = status?.email || getStoredAuthEmail() || undefined
+      const { checkoutUrl: url } = await createLuminaProCheckout(accountEmail)
       if (!mountedRef.current) return
       setCheckoutUrl(url)
       if (openBrowserImmediately) {
@@ -182,47 +167,161 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
     }
   }
 
-  const badge = tierBadgeInfo(status)
-  const isProOrAdmin = Boolean(
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = emailInput.trim().toLowerCase()
+    if (!trimmed) return
+    setAuthBusy(true)
+    setErrorMsg(null)
+    setAuthMsg(null)
+    try {
+      const res = await sendLuminaEmailOtp(trimmed)
+      if (!mountedRef.current) return
+      setOtpSentTo(res.email)
+      setAuthMsg(`We sent a 6-digit code to ${res.email}.`)
+    } catch (err: any) {
+      if (!mountedRef.current) return
+      setErrorMsg(
+        toUserFriendlyProError(
+          err,
+          'Could not send sign-in code right now. Please try again shortly.'
+        )
+      )
+    } finally {
+      if (mountedRef.current) setAuthBusy(false)
+    }
+  }
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!otpSentTo || !otpCode.trim()) return
+    setAuthBusy(true)
+    setErrorMsg(null)
+    setAuthMsg(null)
+    try {
+      const res = await verifyLuminaEmailOtp(otpSentTo, otpCode)
+      if (!mountedRef.current) return
+      setShowSignIn(false)
+      setOtpSentTo(null)
+      setOtpCode('')
+      setEmailInput('')
+      window.dispatchEvent(
+        new CustomEvent('show-toast', {
+          detail: {
+            message: res.restoredPro
+              ? `Signed in as ${res.email} — Lumina Pro restored`
+              : `Signed in as ${res.email}`,
+            type: 'success',
+            duration: 3000
+          }
+        })
+      )
+      await refreshStatus(false)
+    } catch (err: any) {
+      if (!mountedRef.current) return
+      setErrorMsg(
+        toUserFriendlyProError(
+          err,
+          'Invalid or expired code. Please check your email and try again.'
+        )
+      )
+    } finally {
+      if (mountedRef.current) setAuthBusy(false)
+    }
+  }
+
+  const handleLogout = async () => {
+    signOutLuminaAccount()
+    setCheckoutUrl(null)
+    setOtpSentTo(null)
+    setOtpCode('')
+    setAuthMsg(null)
+    setErrorMsg(null)
+    window.dispatchEvent(
+      new CustomEvent('show-toast', {
+        detail: { message: 'Signed out of Lumina AI', type: 'info', duration: 2200 }
+      })
+    )
+    await refreshStatus(false)
+  }
+
+  const isProActive = Boolean(
     status?.isUnlimited || status?.isAdmin || status?.tier === 'pro' || status?.tier === 'enterprise'
   )
+  const planLabel = getDisplayPlanLabel(status)
+  const percentRemaining = computeLuminaPercentRemaining(status)
+  const signedInEmail = status?.email || getStoredAuthEmail()
   const normalizedModel =
     selectedModel === 'deepseek-reasoner' ? 'deepseek-reasoner' : 'deepseek-chat'
 
-  const balanceText = status?.isUnlimited
-    ? 'Unlimited tokens'
-    : typeof status?.tokensRemaining === 'number'
-      ? `${formatTokens(status.tokensRemaining)} remaining`
-      : 'Checking balance…'
+  const barColor =
+    percentRemaining <= 10
+      ? '#ef4444'
+      : percentRemaining <= 25
+        ? '#f59e0b'
+        : isProActive
+          ? '#22c55e'
+          : 'var(--text-accent)'
 
   return (
     <section style={{ marginTop: '24px', animation: 'fadeIn 0.3s' }}>
       <h3>Lumina AI (Built-in)</h3>
 
-      {/* Live Plan & Balance Row */}
-      <div className="settings-row">
-        <div className="row-info">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div className="row-label">Plan &amp; Balance</div>
+      {/* Usage Progress Bar + Refresh */}
+      <div className="settings-row" style={{ alignItems: 'center' }}>
+        <div className="row-info" style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <div className="row-label">
+              {planLabel === 'Pro'
+                ? 'Lumina Pro'
+                : planLabel === 'Free'
+                  ? 'Free Account'
+                  : 'Guest Trial'}
+            </div>
             <span
               style={{
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 600,
-                padding: '2px 8px',
-                borderRadius: '999px',
-                background: badge.bg,
-                color: badge.color
+                color: 'var(--text-main)',
+                fontVariantNumeric: 'tabular-nums'
               }}
             >
-              {badge.label}
+              {status ? `${percentRemaining}% remaining` : 'Checking…'}
             </span>
           </div>
-          <div className="row-hint">
-            {balanceText} · Ready out of the box — no API key needed.
+
+          <div
+            style={{
+              marginTop: '8px',
+              width: '100%',
+              height: '6px',
+              borderRadius: '999px',
+              background: 'color-mix(in srgb, var(--text-main) 12%, transparent)',
+              overflow: 'hidden'
+            }}
+            role="progressbar"
+            aria-valuenow={percentRemaining}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Lumina AI remaining usage"
+          >
+            <div
+              style={{
+                width: `${percentRemaining}%`,
+                height: '100%',
+                borderRadius: '999px',
+                background: barColor,
+                transition: 'width 0.35s ease'
+              }}
+            />
+          </div>
+
+          <div className="row-hint" style={{ marginTop: '6px' }}>
+            Ready out of the box — no API key needed.
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: '12px' }}>
           <button
             type="button"
             onClick={() => void refreshStatus(false)}
@@ -234,31 +333,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
             <span>{loadingStatus ? 'Checking…' : 'Refresh'}</span>
           </button>
 
-          {!isProOrAdmin && (
-            <>
-              <button
-                type="button"
-                className="btn btn-secondary mcp-connect-btn"
-                onClick={() => void handleStartUpgrade(false)}
-                disabled={startingCheckout}
-                title="Show QR code to pay on your phone"
-              >
-                <QrCode size={12} />
-                <span>Scan QR</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary mcp-connect-btn"
-                onClick={() => void handleStartUpgrade(true)}
-                disabled={startingCheckout}
-              >
-                <Sparkles size={12} />
-                <span>{startingCheckout ? 'Opening…' : 'Upgrade to Pro'}</span>
-              </button>
-            </>
-          )}
-
-          {isProOrAdmin && (
+          {isProActive && (
             <span
               className="btn btn-secondary mcp-connect-btn connected"
               style={{ cursor: 'default' }}
@@ -270,87 +345,262 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
         </div>
       </div>
 
-      {/* Interactive QR + Instant Activation Panel */}
-      {checkoutUrl && !isProOrAdmin && (
+      {/* Clear Payment & Upgrade Card (shown when not on Pro) */}
+      {!isProActive && (
         <div
-          className="settings-row"
           style={{
             marginTop: '10px',
             padding: '14px 16px',
             borderRadius: '10px',
-            border: '1px solid color-mix(in srgb, var(--text-accent) 35%, var(--border-dim))',
-            background: 'color-mix(in srgb, var(--text-accent) 6%, var(--bg-app))',
-            alignItems: 'center',
-            gap: '16px'
+            border: '1px solid color-mix(in srgb, var(--text-accent) 28%, var(--border-dim))',
+            background: 'color-mix(in srgb, var(--text-accent) 5%, var(--bg-app))',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '10px'
           }}
         >
-          <img
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=136x136&margin=6&data=${encodeURIComponent(checkoutUrl)}`}
-            alt="Scan to upgrade to Lumina Pro"
-            width={136}
-            height={136}
-            style={{
-              borderRadius: '8px',
-              background: '#ffffff',
-              padding: '4px',
-              flexShrink: 0
-            }}
-          />
-          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
-              Scan with your phone or complete checkout in browser
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: '200px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
+                Upgrade to Lumina Pro
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5, marginTop: '2px' }}>
+                Get expanded monthly capacity for Lumina Fast &amp; Reasoning. Pay securely by Card,
+                Apple Pay, or Google Pay — unlocks automatically with no license key to paste, and
+                you can cancel anytime.
+              </div>
             </div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-              Waiting for payment confirmation… Lumina Pro will unlock automatically the moment
-              checkout finishes — no license key to copy.
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
               <button
                 type="button"
                 className="btn btn-primary mcp-connect-btn"
-                onClick={() => openCheckoutUrl(checkoutUrl)}
+                onClick={() => void handleStartUpgrade(true)}
+                disabled={startingCheckout}
               >
-                <ExternalLink size={11} />
-                <span>Open Checkout</span>
+                <Sparkles size={12} />
+                <span>{startingCheckout ? 'Opening…' : 'Upgrade in Browser'}</span>
               </button>
               <button
                 type="button"
                 className="btn btn-secondary mcp-connect-btn"
-                onClick={() => setCheckoutUrl(null)}
+                onClick={() => void handleStartUpgrade(false)}
+                disabled={startingCheckout}
+                title="Show QR code to pay on your phone"
               >
-                <X size={11} />
-                <span>Dismiss</span>
+                <QrCode size={12} />
+                <span>Pay on Phone</span>
               </button>
             </div>
           </div>
+
+          {checkoutUrl && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                paddingTop: '10px',
+                borderTop: '1px solid var(--border-dim)'
+              }}
+            >
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=128x128&margin=6&data=${encodeURIComponent(checkoutUrl)}`}
+                alt="Scan to pay on your phone"
+                width={128}
+                height={128}
+                style={{
+                  borderRadius: '8px',
+                  background: '#ffffff',
+                  padding: '4px',
+                  flexShrink: 0
+                }}
+              />
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>
+                  Scan with your phone camera to pay
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+                  Supports Apple Pay, Google Pay, and Card. Waiting for confirmation — Lumina Pro
+                  will activate here automatically the moment payment completes.
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary mcp-connect-btn"
+                    onClick={() => openCheckoutUrl(checkoutUrl)}
+                  >
+                    <ExternalLink size={11} />
+                    <span>Open Checkout Link</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary mcp-connect-btn"
+                    onClick={() => setCheckoutUrl(null)}
+                  >
+                    <X size={11} />
+                    <span>Hide QR</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Email-Only Account (Sign In / Restore / Logout) */}
+      <div className="settings-row" style={{ marginTop: '12px' }}>
+        <div className="row-info">
+          <div className="row-label">Account Email</div>
+          <div className="row-hint">
+            {signedInEmail
+              ? `Signed in as ${signedInEmail}`
+              : 'Sign in with email to unlock higher free usage or restore your Pro plan on any device.'}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          {signedInEmail ? (
+            <button
+              type="button"
+              className="settings-action-btn"
+              onClick={() => void handleLogout()}
+              title="Sign out of this account on this device"
+            >
+              <LogOut size={12} />
+              <span>Log out</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-secondary mcp-connect-btn"
+              onClick={() => {
+                setShowSignIn((prev) => !prev)
+                setErrorMsg(null)
+                setAuthMsg(null)
+              }}
+            >
+              <LogIn size={12} />
+              <span>{showSignIn ? 'Cancel' : 'Sign in with Email'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Passwordless Email OTP Form */}
+      {!signedInEmail && showSignIn && (
+        <div
+          style={{
+            marginTop: '8px',
+            padding: '12px 14px',
+            borderRadius: '8px',
+            border: '1px solid var(--border-dim)',
+            background: 'color-mix(in srgb, var(--text-main) 3%, transparent)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px'
+          }}
+        >
+          {!otpSentTo ? (
+            <form
+              onSubmit={handleSendOtp}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
+            >
+              <input
+                type="email"
+                required
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="you@example.com"
+                aria-label="Account email"
+                className="settings-secret-input"
+                style={{ flex: 1, minWidth: '180px' }}
+                disabled={authBusy}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary mcp-connect-btn"
+                disabled={authBusy || !emailInput.trim()}
+              >
+                <Mail size={12} />
+                <span>{authBusy ? 'Sending…' : 'Send 6-Digit Code'}</span>
+              </button>
+            </form>
+          ) : (
+            <form
+              onSubmit={handleVerifyOtp}
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}
+            >
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value)}
+                placeholder="Enter 6-digit code"
+                aria-label="Verification code"
+                className="settings-secret-input"
+                style={{ flex: 1, minWidth: '160px', letterSpacing: '0.12em' }}
+                disabled={authBusy}
+              />
+              <button
+                type="submit"
+                className="btn btn-primary mcp-connect-btn"
+                disabled={authBusy || otpCode.trim().length < 6}
+              >
+                <Check size={12} />
+                <span>{authBusy ? 'Verifying…' : 'Verify & Sign In'}</span>
+              </button>
+              <button
+                type="button"
+                className="settings-action-btn"
+                onClick={() => {
+                  setOtpSentTo(null)
+                  setOtpCode('')
+                  setAuthMsg(null)
+                }}
+                disabled={authBusy}
+              >
+                <span>Change email</span>
+              </button>
+            </form>
+          )}
+          {authMsg && (
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{authMsg}</div>
+          )}
         </div>
       )}
 
       {errorMsg && (
-        <div className="settings-row">
-          <div className="row-hint" role="alert" style={{ color: '#ef4444' }}>
-            {errorMsg}
-          </div>
+        <div
+          style={{
+            marginTop: '8px',
+            fontSize: '12px',
+            color: '#f87171',
+            padding: '8px 10px',
+            borderRadius: '6px',
+            background: 'rgba(248, 113, 113, 0.1)'
+          }}
+        >
+          {errorMsg}
         </div>
       )}
 
-      {/* Branded Model Selector (hides underlying provider details) */}
-      <div className="settings-row">
+      {/* Managed Model Selector */}
+      <div className="settings-row" style={{ marginTop: '12px' }}>
         <div className="row-info">
-          <div className="row-label">Model</div>
+          <div className="row-label">Lumina AI Model</div>
           <div className="row-hint">
-            Choose between fast everyday assistance or deeper reasoning.
+            Fast for everyday writing and edits; Reasoning for deeper multi-step analysis.
           </div>
         </div>
         <SettingSelect
           value={normalizedModel}
-          ariaLabel="Lumina AI Model"
+          onChange={onSelectModel}
+          ariaLabel="Lumina AI model"
           options={LUMINA_MANAGED_MODELS.map((m) => ({ value: m.id, label: m.label }))}
-          onChange={(val) => onSelectModel(val)}
         />
       </div>
     </section>
   )
 }
-
-export default LuminaProSettingsSection
