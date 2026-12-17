@@ -110,6 +110,7 @@ interface UseDrawKeyboardArgs {
   onRenameSelected?: () => void;
   onEditSelectedText?: () => void;
   onOpenSearch?: () => void;
+  onOpenCommandPalette?: () => void;
   applyChange: (updater: (prev: DrawElement[]) => DrawElement[]) => void;
   resetZoom: (w: number, h: number) => void;
   zoomToFit: (elements: DrawElement[], w: number, h: number) => void;
@@ -230,6 +231,11 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
         }
         return;
       }
+      if (mod && key === 'k' && a.onOpenCommandPalette) {
+        e.preventDefault();
+        a.onOpenCommandPalette();
+        return;
+      }
       if (mod && key === '0') {
         e.preventDefault();
         a.resetZoom(a.viewportSize.width, a.viewportSize.height);
@@ -260,6 +266,11 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
       if (e.key === '?' || (e.shiftKey && e.key === '/')) {
         e.preventDefault();
         a.setShortcutsOpen(true);
+        return;
+      }
+      if (e.key === '/' && !e.shiftKey && a.onOpenCommandPalette) {
+        e.preventDefault();
+        a.onOpenCommandPalette();
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {

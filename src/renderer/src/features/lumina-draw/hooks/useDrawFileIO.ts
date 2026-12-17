@@ -1,0 +1,540 @@
+import type React from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import {
+  exportToPngBlob,
+  exportToSvgString,
+  parseSceneJson,
+  saveExportedFileWithDialog,
+  serializeExcalidrawScene,
+  serializeScene,
+} from '../engine/exportScene';
+import { createImageElementFromBlob } from '../engine/imageCache';
+import { getSelectionBounds } from '../geometry/math';
+import type { DiagramTemplate } from '../templates/starterDiagrams';
+import type {
+  DrawElement,
+  DrawGridSettingMode,
+  EditingTextState,
+  GridStyleMode,
+  Point,
+  ToolId,
+} from '../types/draw';
+import type { InitialDrawScene } from './useDrawHistory';
+import {
+  getSharedDrawClipboard,
+  notifyNativePasteHandled,
+  parseClipboardElements,
+} from './useDrawKeyboard';
+import type { DrawNotifyFn } from './useDrawWorkspaceActions';
+
+/**
+ * File I/O, auto-save, clipboard paste, drag-drop, and native OS export dialogs for Lumina Canvas.
+ * Extracted from `LuminaDrawWorkspace.tsx` to keep workspace modules concise (<700 lines).
+ */
+
+export function safeParseInitialScene(raw?: string): InitialDrawScene {
+  if (!raw || !raw.trim()) {
+    return { elements: [], gridEnabled: true, snapToGrid: false, gridStyle: 'dots' };
+  }
+  try {
+    const parsed = parseSceneJson(raw);
+    return {
+      elements: parsed.elements,
+      groupNames: parsed.groupNames,
+      gridEnabled: parsed.gridEnabled ?? true,
+      snapToGrid: parsed.snapToGrid ?? false,
+      gridStyle: parsed.gridStyle ?? 'dots',
+    };
+  } catch {
+    return { elements: [], gridEnabled: true, snapToGrid: false, gridStyle: 'dots' };
+  }
+}
+
+interface UseDrawFileIOArgs {
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  elements: DrawElement[];
+  selectedElements: DrawElement[];
+  elementsRef: React.MutableRefObject<DrawElement[]>;
+  groupNames: Record<string, string>;
+  gridEnabled: boolean;
+  gridStyle: GridStyleMode;
+  snapToGrid: boolean;
+  setSnapToGrid: React.Dispatch<React.SetStateAction<boolean>>;
+  savedDrawGridMode: DrawGridSettingMode;
+  isDark: boolean;
+  isActive: boolean;
+  isInteracting: boolean;
+  editingText: EditingTextState | null;
+  searchOpen: boolean;
+  activeDisplayName: string;
+  externalContent?: string;
+  externalSceneVersion: number;
+  onSaveContentRef: React.MutableRefObject<((content: string) => void | Promise<void>) | undefined>;
+  flushSaveRef?: React.MutableRefObject<(() => Promise<void> | void) | null>;
+  onNotifyRef: React.MutableRefObject<DrawNotifyFn | undefined>;
+  viewportSize: { width: number; height: number };
+  screenToScene: (sx: number, sy: number) => Point;
+  applyChange: (updater: (prev: DrawElement[]) => DrawElement[]) => void;
+  commitSnapshot: (prev: DrawElement[], next: DrawElement[]) => void;
+  resetScene: (scene: InitialDrawScene) => void;
+  setSelectedIds: React.Dispatch<React.SetStateAction<string[]>>;
+  setEditingGroupId: React.Dispatch<React.SetStateAction<string | null>>;
+  setActiveTool: React.Dispatch<React.SetStateAction<ToolId>>;
+  clearLayoutResetBaseline: () => void;
+  duplicateSelection: (sourceList?: DrawElement[]) => void;
+  zoomToFit: (els: DrawElement[], viewW: number, viewH: number, maxFitZoom?: number) => void;
+  resetZoom: (viewW: number, viewH: number) => void;
+}
+
+export function useDrawFileIO({
+  canvasRef,
+  elements,
+  selectedElements,
+  elementsRef,
+  groupNames,
+  gridEnabled,
+  gridStyle,
+  snapToGrid,
+  setSnapToGrid,
+  savedDrawGridMode,
+  isDark,
+  isActive,
+  isInteracting,
+  editingText,
+  searchOpen,
+  activeDisplayName,
+  externalContent,
+  externalSceneVersion,
+  onSaveContentRef,
+  flushSaveRef,
+  onNotifyRef,
+  viewportSize,
+  screenToScene,
+  applyChange,
+  commitSnapshot,
+  resetScene,
+  setSelectedIds,
+  setEditingGroupId,
+  setActiveTool,
+  clearLayoutResetBaseline,
+  duplicateSelection,
+  zoomToFit,
+  resetZoom,
+}: UseDrawFileIOArgs) {
+  const serializeCurrentScene = useCallback((): string => {
+    return serializeScene(elementsRef.current, gridEnabled, snapToGrid, gridStyle, groupNames);
+  }, [elementsRef, gridEnabled, gridStyle, groupNames, snapToGrid]);
+
+  const lastExternalVersionRef = useRef<number>(externalSceneVersion);
+  const suppressNextAutosaveRef = useRef<boolean>(true);
+  const pendingSaveTimerRef = useRef<number | null>(null);
+  const viewportSizeRef = useRef(viewportSize);
+  viewportSizeRef.current = viewportSize;
+
+  // Sync ONLY when external content updates (e.g. AI Agent or MCP updates an open canvas)
+  useEffect(() => {
+    if (externalSceneVersion === lastExternalVersionRef.current) return;
+    lastExternalVersionRef.current = externalSceneVersion;
+
+    clearLayoutResetBaseline();
+    const parsed = safeParseInitialScene(externalContent);
+    suppressNextAutosaveRef.current = true;
+    resetScene({
+      ...parsed,
+      gridEnabled: savedDrawGridMode !== 'clean',
+      gridStyle: savedDrawGridMode === 'clean' ? 'dots' : savedDrawGridMode,
+    });
+    setSelectedIds([]);
+    setEditingGroupId(null);
+    setActiveTool('select');
+    const vp = viewportSizeRef.current;
+    if (parsed.elements.length > 0) zoomToFit(parsed.elements, vp.width, vp.height, 1.0);
+    else resetZoom(vp.width, vp.height);
+  }, [
+    clearLayoutResetBaseline,
+    externalContent,
+    externalSceneVersion,
+    resetScene,
+    resetZoom,
+    savedDrawGridMode,
+    setActiveTool,
+    setEditingGroupId,
+    setSelectedIds,
+    zoomToFit,
+  ]);
+
+  const latestSceneMetaRef = useRef({ gridEnabled, snapToGrid, gridStyle, groupNames });
+  latestSceneMetaRef.current = { gridEnabled, snapToGrid, gridStyle, groupNames };
+
+  const flushSaveNow = useCallback(async () => {
+    if (pendingSaveTimerRef.current !== null) {
+      window.clearTimeout(pendingSaveTimerRef.current);
+      pendingSaveTimerRef.current = null;
+    }
+    if (!onSaveContentRef.current) return;
+    const meta = latestSceneMetaRef.current;
+    const payload = serializeScene(
+      elementsRef.current,
+      meta.gridEnabled,
+      meta.snapToGrid,
+      meta.gridStyle,
+      meta.groupNames
+    );
+    await onSaveContentRef.current(payload);
+  }, [elementsRef, onSaveContentRef]);
+
+  useEffect(() => {
+    if (!flushSaveRef) return;
+    flushSaveRef.current = flushSaveNow;
+    return () => {
+      if (flushSaveRef.current === flushSaveNow) flushSaveRef.current = null;
+    };
+  }, [flushSaveNow, flushSaveRef]);
+
+  // Note-identical 250ms debounced auto-save
+  useEffect(() => {
+    if (!onSaveContentRef.current || isInteracting || editingText) return;
+    if (suppressNextAutosaveRef.current) {
+      suppressNextAutosaveRef.current = false;
+      return;
+    }
+    pendingSaveTimerRef.current = window.setTimeout(() => {
+      pendingSaveTimerRef.current = null;
+      void onSaveContentRef.current?.(serializeCurrentScene());
+    }, 250);
+    return () => {
+      if (pendingSaveTimerRef.current !== null) {
+        window.clearTimeout(pendingSaveTimerRef.current);
+        pendingSaveTimerRef.current = null;
+      }
+    };
+  }, [
+    editingText,
+    elements,
+    gridEnabled,
+    gridStyle,
+    groupNames,
+    isInteracting,
+    onSaveContentRef,
+    serializeCurrentScene,
+    snapToGrid,
+  ]);
+
+  // Flush pending unsaved changes immediately on unmount
+  useEffect(() => {
+    return () => {
+      if (pendingSaveTimerRef.current !== null) {
+        window.clearTimeout(pendingSaveTimerRef.current);
+        pendingSaveTimerRef.current = null;
+        if (onSaveContentRef.current) {
+          const meta = latestSceneMetaRef.current;
+          void onSaveContentRef.current(
+            serializeScene(
+              elementsRef.current,
+              meta.gridEnabled,
+              meta.snapToGrid,
+              meta.gridStyle,
+              meta.groupNames
+            )
+          );
+        }
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Ctrl+S / Cmd+S immediate flush
+  useEffect(() => {
+    if (!isActive) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void flushSaveNow();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [flushSaveNow, isActive]);
+
+  const insertImageFileAt = useCallback(
+    async (file: Blob, screenX: number, screenY: number) => {
+      try {
+        clearLayoutResetBaseline();
+        const pt = screenToScene(screenX, screenY);
+        const imgEl = await createImageElementFromBlob(file, pt.x, pt.y);
+        applyChange((prev) => [...prev, imgEl]);
+        setSelectedIds([imgEl.id]);
+        setActiveTool('select');
+      } catch (err) {
+        onNotifyRef.current?.(
+          'Image failed',
+          err instanceof Error ? err.message : 'Unable to insert image',
+          'error'
+        );
+      }
+    },
+    [applyChange, clearLayoutResetBaseline, onNotifyRef, screenToScene, setActiveTool, setSelectedIds]
+  );
+
+  // Global paste: images, cross-vault Lumina clipboard, and in-memory clipboard fallback
+  useEffect(() => {
+    if (!isActive) return;
+    const onPaste = (e: ClipboardEvent) => {
+      if (editingText || searchOpen) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const imgItem = Array.from(e.clipboardData?.items ?? []).find((item) =>
+        item.type.startsWith('image/')
+      );
+      const blob = imgItem?.getAsFile();
+      if (blob) {
+        notifyNativePasteHandled();
+        e.preventDefault();
+        void insertImageFileAt(blob, viewportSize.width / 2, viewportSize.height / 2);
+        return;
+      }
+
+      const clipboardEls = parseClipboardElements(e.clipboardData?.getData('text/plain') ?? '');
+      if (clipboardEls && clipboardEls.length > 0) {
+        notifyNativePasteHandled();
+        e.preventDefault();
+        duplicateSelection(clipboardEls);
+        return;
+      }
+
+      const sharedEls = getSharedDrawClipboard();
+      if (sharedEls.length > 0) {
+        notifyNativePasteHandled();
+        e.preventDefault();
+        duplicateSelection(sharedEls);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [
+    duplicateSelection,
+    editingText,
+    insertImageFileAt,
+    isActive,
+    searchOpen,
+    viewportSize.height,
+    viewportSize.width,
+  ]);
+
+  const handleInsertImportedElements = useCallback(
+    (incoming: DrawElement[], label: string) => {
+      if (incoming.length === 0) return;
+      clearLayoutResetBaseline();
+      const existing = elementsRef.current;
+      let shifted = incoming;
+
+      if (existing.length > 0) {
+        const existingBounds = getSelectionBounds(existing);
+        const incomingBounds = getSelectionBounds(incoming);
+        if (existingBounds && incomingBounds) {
+          const dx = Math.round(existingBounds.x + existingBounds.width + 72 - incomingBounds.x);
+          const dy = Math.round(existingBounds.y - incomingBounds.y);
+          shifted = incoming.map((el) => ({ ...el, x: el.x + dx, y: el.y + dy }));
+        }
+      }
+
+      const incomingFrames = shifted.filter((el) => el.type === 'frame');
+      const incomingOther = shifted.filter((el) => el.type !== 'frame');
+      commitSnapshot(existing, [...incomingFrames, ...existing, ...incomingOther]);
+      setSelectedIds(shifted.map((el) => el.id));
+      setEditingGroupId(null);
+      setActiveTool('select');
+      zoomToFit(shifted, viewportSize.width, viewportSize.height);
+      onNotifyRef.current?.('Inserted onto canvas', label, 'info');
+    },
+    [
+      clearLayoutResetBaseline,
+      commitSnapshot,
+      elementsRef,
+      onNotifyRef,
+      setActiveTool,
+      setEditingGroupId,
+      setSelectedIds,
+      viewportSize.height,
+      viewportSize.width,
+      zoomToFit,
+    ]
+  );
+
+  const importDiagramTextFile = useCallback(
+    async (fileName: string, rawText: string) => {
+      try {
+        clearLayoutResetBaseline();
+        const parsed = parseSceneJson(rawText);
+        commitSnapshot(elementsRef.current, parsed.elements);
+        if (typeof parsed.snapToGrid === 'boolean') setSnapToGrid(parsed.snapToGrid);
+        setSelectedIds([]);
+        setEditingGroupId(null);
+        zoomToFit(parsed.elements, viewportSize.width, viewportSize.height);
+        onNotifyRef.current?.(
+          parsed.sourceFormat === 'excalidraw' ? 'Excalidraw imported' : 'Scene imported',
+          `Loaded ${parsed.elements.length} element(s) from ${fileName}`,
+          'info'
+        );
+      } catch (err) {
+        onNotifyRef.current?.(
+          'Import failed',
+          err instanceof Error ? err.message : 'Invalid drawing file',
+          'error'
+        );
+      }
+    },
+    [
+      clearLayoutResetBaseline,
+      commitSnapshot,
+      elementsRef,
+      onNotifyRef,
+      setEditingGroupId,
+      setSelectedIds,
+      setSnapToGrid,
+      viewportSize.height,
+      viewportSize.width,
+      zoomToFit,
+    ]
+  );
+
+  const handleDropFiles = (e: React.DragEvent<HTMLDivElement>) => {
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length === 0) return;
+
+    const diagramFile = files.find((f) => /\.(excalidraw|json|canvas)$/i.test(f.name));
+    if (diagramFile) {
+      e.preventDefault();
+      void diagramFile.text().then((raw) => importDiagramTextFile(diagramFile.name, raw));
+      return;
+    }
+
+    const imgFile = files.find((f) => f.type.startsWith('image/'));
+    if (!imgFile) return;
+    e.preventDefault();
+    const rect = canvasRef.current?.getBoundingClientRect();
+    void insertImageFileAt(
+      imgFile,
+      rect ? e.clientX - rect.left : viewportSize.width / 2,
+      rect ? e.clientY - rect.top : viewportSize.height / 2
+    );
+  };
+
+  const handleOpenFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await importDiagramTextFile(file.name, await file.text());
+  };
+
+  const handleExportPng = async (selectionOnly = false) => {
+    try {
+      const target = selectionOnly && selectedElements.length > 0 ? selectedElements : elements;
+      const suffix = selectionOnly && selectedElements.length > 0 ? '-selection' : '';
+      const blob = await exportToPngBlob(target, isDark, true);
+      const res = await saveExportedFileWithDialog(
+        blob,
+        `${activeDisplayName.toLowerCase().replace(/\s+/g, '-')}${suffix}.png`
+      );
+      if (res.saved) {
+        onNotifyRef.current?.(
+          selectionOnly ? 'Selection PNG exported' : 'PNG exported',
+          selectionOnly ? `Saved ${target.length} selected element(s) as 2x PNG` : 'Saved 2x high-resolution PNG',
+          'info'
+        );
+      }
+    } catch (err) {
+      onNotifyRef.current?.('Export failed', err instanceof Error ? err.message : 'Could not export PNG', 'error');
+    }
+  };
+
+  const handleCopyPng = async () => {
+    try {
+      const blob = await exportToPngBlob(elements, isDark, true);
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        onNotifyRef.current?.('Copied PNG', 'Diagram copied to clipboard', 'info');
+      } else {
+        const res = await saveExportedFileWithDialog(blob, `${activeDisplayName}.png`);
+        if (res.saved) onNotifyRef.current?.('PNG exported', 'Saved PNG image', 'info');
+      }
+    } catch {
+      void handleExportPng(false);
+    }
+  };
+
+  const handleExportSvg = (selectionOnly = false) => {
+    void (async () => {
+      try {
+        const target = selectionOnly && selectedElements.length > 0 ? selectedElements : elements;
+        const suffix = selectionOnly && selectedElements.length > 0 ? '-selection' : '';
+        const svg = exportToSvgString(target, isDark, true);
+        const res = await saveExportedFileWithDialog(
+          new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
+          `${activeDisplayName}${suffix}.svg`
+        );
+        if (res.saved) {
+          onNotifyRef.current?.(
+            selectionOnly ? 'Selection SVG exported' : 'SVG exported',
+            selectionOnly ? `Saved ${target.length} selected element(s) as vector SVG` : 'Saved clean vector SVG',
+            'info'
+          );
+        }
+      } catch (err) {
+        onNotifyRef.current?.('Export failed', err instanceof Error ? err.message : 'Could not export SVG', 'error');
+      }
+    })();
+  };
+
+  const handleSaveJson = () => {
+    void (async () => {
+      try {
+        const json = serializeScene(elements, gridEnabled, snapToGrid, gridStyle, groupNames);
+        const res = await saveExportedFileWithDialog(
+          new Blob([json], { type: 'application/json' }),
+          `${activeDisplayName}.lumina.json`
+        );
+        if (res.saved) onNotifyRef.current?.('Scene saved', `Saved ${activeDisplayName}.lumina.json`, 'info');
+      } catch (err) {
+        onNotifyRef.current?.('Export failed', err instanceof Error ? err.message : 'Could not save scene', 'error');
+      }
+    })();
+  };
+
+  const handleExportExcalidraw = () => {
+    void (async () => {
+      try {
+        const json = serializeExcalidrawScene(elements);
+        const res = await saveExportedFileWithDialog(
+          new Blob([json], { type: 'application/json' }),
+          `${activeDisplayName}.excalidraw`
+        );
+        if (res.saved) onNotifyRef.current?.('Excalidraw exported', `Saved ${activeDisplayName}.excalidraw`, 'info');
+      } catch (err) {
+        onNotifyRef.current?.('Export failed', err instanceof Error ? err.message : 'Could not export Excalidraw file', 'error');
+      }
+    })();
+  };
+
+  const handleInsertTemplate = (tpl: DiagramTemplate) => {
+    handleInsertImportedElements(tpl.createElements(), `Template: ${tpl.label}`);
+  };
+
+  return {
+    insertImageFileAt,
+    handleDropFiles,
+    handleOpenFileChange,
+    handleExportPng,
+    handleCopyPng,
+    handleExportSvg,
+    handleSaveJson,
+    handleExportExcalidraw,
+    handleInsertTemplate,
+  };
+}

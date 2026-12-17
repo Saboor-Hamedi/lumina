@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getCanvasHostRect } from '../geometry/math';
 import { useDrawTheme } from '../hooks/useDrawTheme';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
   Copy,
+  Download,
   EyeOff,
+  FileCode2,
   FolderInput,
   FolderOutput,
   Group,
@@ -52,6 +55,8 @@ interface DrawContextMenuProps {
   onReorder: (dir: 'front' | 'forward' | 'backward' | 'back') => void;
   onToggleLock: () => void;
   onHideSelection: () => void;
+  onExportSelectionPng?: () => void;
+  onExportSelectionSvg?: () => void;
   onResetLayout: () => void;
   onDelete: () => void;
   onSelectAll: () => void;
@@ -74,6 +79,8 @@ export function DrawContextMenu({
   onReorder,
   onToggleLock,
   onHideSelection,
+  onExportSelectionPng,
+  onExportSelectionSvg,
   onResetLayout,
   onDelete,
   onSelectAll,
@@ -90,10 +97,15 @@ export function DrawContextMenu({
       return;
     }
     const el = ref.current;
+    const host = getCanvasHostRect(el);
     const w = el?.offsetWidth ?? 210;
     const h = el?.offsetHeight ?? 280;
-    const left = Math.max(8, Math.min(menu.x, window.innerWidth - w - 8));
-    const top = Math.max(8, Math.min(menu.y, window.innerHeight - h - 8));
+    const minLeft = host.left + 8;
+    const maxLeft = Math.max(minLeft, host.right - w - 8);
+    const minTop = host.top + 8;
+    const maxTop = Math.max(minTop, host.bottom - h - 8);
+    const left = Math.max(minLeft, Math.min(menu.x, maxLeft));
+    const top = Math.max(minTop, Math.min(menu.y, maxTop));
     setPos({ left, top });
   }, [menu]);
 
@@ -290,6 +302,28 @@ export function DrawContextMenu({
               <span>Hide in layers</span>
             </span>
           </button>
+
+          {(onExportSelectionPng || onExportSelectionSvg) && (
+            <>
+              <div className="my-1 border-t border-[var(--border-main)]" />
+              {onExportSelectionPng && (
+                <button type="button" onClick={() => run(onExportSelectionPng)} className={itemCls}>
+                  <span className="inline-flex items-center gap-2">
+                    <Download className="w-3.5 h-3.5 text-[#64748B]" />
+                    <span>Export selection PNG</span>
+                  </span>
+                </button>
+              )}
+              {onExportSelectionSvg && (
+                <button type="button" onClick={() => run(onExportSelectionSvg)} className={itemCls}>
+                  <span className="inline-flex items-center gap-2">
+                    <FileCode2 className="w-3.5 h-3.5 text-[#64748B]" />
+                    <span>Export selection SVG</span>
+                  </span>
+                </button>
+              )}
+            </>
+          )}
 
           <button
             type="button"

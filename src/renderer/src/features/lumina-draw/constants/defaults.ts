@@ -38,15 +38,24 @@ export const STROKE_SWATCHES: { value: string; label: string }[] = [
   { value: '#d97706', label: 'Warm Amber' },
   { value: '#dc2626', label: 'Crimson' },
   { value: '#6d28d9', label: 'Indigo Violet' },
+  { value: '#64748b', label: 'Cool Slate' },
 ];
 
-export const FILL_SWATCHES: { value: string; label: string }[] = [
-  { value: 'transparent', label: 'Transparent' },
-  { value: '#dbeafe', label: 'Cobalt Mist' },
-  { value: '#ccfbf1', label: 'Mint Glass' },
-  { value: '#fef3c7', label: 'Research Paper' },
-  { value: '#ffe4e6', label: 'Soft Rose' },
-  { value: '#ede9fe', label: 'Iris Wash' },
+export const FILL_SWATCHES: { value: string; label: string; kind?: 'clear' | 'tint' | 'solid' }[] = [
+  { value: 'transparent', label: 'No Fill (Transparent)', kind: 'clear' },
+  { value: '#ffffff', label: 'White', kind: 'solid' },
+  { value: '#dbeafe', label: 'Cobalt Mist', kind: 'tint' },
+  { value: '#ccfbf1', label: 'Mint Glass', kind: 'tint' },
+  { value: '#fef3c7', label: 'Warm Sand', kind: 'tint' },
+  { value: '#ffe4e6', label: 'Soft Rose', kind: 'tint' },
+  { value: '#ede9fe', label: 'Iris Wash', kind: 'tint' },
+  { value: '#2563eb', label: 'Cobalt Blue', kind: 'solid' },
+  { value: '#0ea5e9', label: 'Sky Blue', kind: 'solid' },
+  { value: '#059669', label: 'Emerald', kind: 'solid' },
+  { value: '#d97706', label: 'Amber', kind: 'solid' },
+  { value: '#e11d48', label: 'Rose Red', kind: 'solid' },
+  { value: '#7c3aed', label: 'Violet', kind: 'solid' },
+  { value: '#334155', label: 'Slate', kind: 'solid' },
 ];
 
 export const RESEARCH_CARD_META: Record<
@@ -140,6 +149,50 @@ export function resolveBgForTheme(color: string, isDark: boolean): string {
   if (!color || color === 'transparent') return 'transparent';
   if (!isDark) return color;
   return DARK_FILL_MAP[color.toLowerCase()] ?? color;
+}
+
+function hexRelativeLuminance(hex: string): number | null {
+  const clean = hex.trim().replace(/^#/, '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  const toLin = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const r = toLin(parseInt(full.slice(0, 2), 16));
+  const g = toLin(parseInt(full.slice(2, 4), 16));
+  const b = toLin(parseInt(full.slice(4, 6), 16));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Ensure interior shape text & icons stay crisp and legible when a shape has
+ * a solid or tinted fill color (e.g. white text on cobalt/slate fills, dark text on white/yellow fills).
+ */
+export function resolveLabelColorForFill(
+  strokeColor: string,
+  resolvedBgColor: string,
+  fillStyle?: string
+): string {
+  if (
+    !resolvedBgColor ||
+    resolvedBgColor === 'transparent' ||
+    (fillStyle !== 'solid' && fillStyle !== 'tint')
+  ) {
+    return strokeColor;
+  }
+  const bgLum = hexRelativeLuminance(resolvedBgColor);
+  const fgLum = hexRelativeLuminance(strokeColor);
+  if (bgLum === null || fgLum === null) return strokeColor;
+  const contrast = (Math.max(bgLum, fgLum) + 0.05) / (Math.min(bgLum, fgLum) + 0.05);
+  if (contrast >= 4.5) return strokeColor;
+  return bgLum < 0.36 ? '#ffffff' : DEFAULT_INK_LIGHT;
 }
 
 export function getFontCss(family: StyleConfig['fontFamily'], fontSize: number, weight = 500): string {

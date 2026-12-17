@@ -4,13 +4,13 @@
 
 .lumina-backdrop-stage {
   position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: row;
   width: 100%;
   height: 100%;
   overflow: hidden;
   box-sizing: border-box;
+  background: var(--bg-shell, var(--bg-app));
 }
 
 .lumina-backdrop-stage.is-active {
@@ -18,15 +18,25 @@
   gap: 0;
 }
 
+/*
+ * Keep backdrop layers in positive z-index order (0/1/2) without `isolation: isolate`
+ * or `contain: layout paint style` so Windows WebView2 doesn't evict the full-window
+ * compositor pass or leave a tiny top-edge clip strip when restoring from taskbar.
+ */
 .lumina-backdrop-bg-layer {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.lumina-backdrop-stage.is-blurred .lumina-backdrop-bg-layer {
   inset: -24px;
   width: calc(100% + 48px);
   height: calc(100% + 48px);
-  z-index: -2;
-  pointer-events: none;
-  overflow: hidden;
-  contain: layout paint style;
 }
 
 .lumina-backdrop-bg-img {
@@ -39,8 +49,6 @@
   object-fit: cover;
   object-position: center;
   display: block;
-  transform: scale(var(--lumina-backdrop-scale, 1)) translateZ(0);
-  filter: blur(var(--lumina-backdrop-blur, 0px));
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -48,13 +56,14 @@
 .lumina-backdrop-scrim {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
   pointer-events: none;
   background: rgba(0, 0, 0, var(--lumina-backdrop-dim, 0.12));
 }
 
 .lumina-backdrop-frame {
   position: relative;
+  z-index: 2;
   order: 10;
   display: flex;
   flex-direction: column;
@@ -65,6 +74,12 @@
   min-height: 0;
   overflow: hidden;
   background: var(--bg-shell, var(--bg-app));
+}
+
+.lumina-backdrop-stage > .lumina-isolated-dock,
+.lumina-backdrop-stage > .lumina-browser-dock {
+  position: relative;
+  z-index: 2;
 }
 
 .lumina-backdrop-stage.is-active .lumina-backdrop-frame,

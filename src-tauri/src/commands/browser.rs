@@ -233,15 +233,6 @@ fn apply_windows_child_bounds_and_zorder(
     });
 }
 
-#[cfg(not(target_os = "windows"))]
-fn apply_windows_child_bounds_and_zorder(
-    _app: &tauri::AppHandle,
-    _webview: &tauri::Webview,
-    _pos: PhysicalPosition<i32>,
-    _size: PhysicalSize<u32>,
-    _bring_to_front: bool,
-) {}
-
 /// Clips the child WebView's bottom-left and bottom-right corners to match the Lumina
 /// dock card's exact border-radius while keeping top corners square (Windows GDI + macOS CALayer).
 #[cfg(target_os = "windows")]

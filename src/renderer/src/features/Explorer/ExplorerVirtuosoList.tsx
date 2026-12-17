@@ -18,10 +18,11 @@
  * - The explorer only re-renders when the user explicitly clicks a file (handleNoteClick changes selectedNoteIds).
  */
 
-import React, { useCallback, useRef, useLayoutEffect } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useLayoutEffect, useState } from 'react'
 import { Virtuoso } from 'react-virtuoso'
 import { FileText, Folder, LayoutDashboard } from 'lucide-react'
 import { useDroppable } from '@dnd-kit/core'
+import { useSettingsStore } from '../../core/store/SettingStore'
 import { SortableListItem } from './components'
 import { ExplorerSectionRow } from './sections'
 import { DroppableFolderItem, ExternalDropOverlay } from './drop'
@@ -590,6 +591,111 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
     ]
   )
 
+  // Partition flatTree into independent section panes (Notes / Canvases / PDFs) so every
+  // expanded section shares an identical min-height and balanced flex proportion instead of
+  // letting a large Notes list push Canvases and PDFs off the bottom of the sidebar.
+  const sectionPanes = useMemo(() => {
+    const panes: Array<{
+      header: any
+      headerIndex: number
+      items: Array<{ item: any; globalIndex: number }>
+    }> = []
+    let current: (typeof panes)[number] | null = null
+    for (let i = 0; i < flatTree.length; i += 1) {
+      const row = flatTree[i]
+      if (row?.type === 'section') {
+        current = { header: row, headerIndex: i, items: [] }
+        panes.push(current)
+      } else if (current) {
+        current.items.push({ item: row, globalIndex: i })
+      }
+    }
+    return panes
+  }, [flatTree])
+
+  // Persisted proportional weights for the 3 File Explorer section panes (Notes / Canvases / PDFs)
+  type SectionKey = 'notes' | 'canvases' | 'pdfs'
+  const savedSectionWeights = useSettingsStore((s) => s.settings.explorerSectionWeights)
+  const [sectionWeights, setSectionWeights] = useState<Record<SectionKey, number>>(() => ({
+    notes: savedSectionWeights?.notes ?? 1,
+    canvases: savedSectionWeights?.canvases ?? 1,
+    pdfs: savedSectionWeights?.pdfs ?? 1
+  }))
+  const sectionWeightsRef = useRef(sectionWeights)
+  sectionWeightsRef.current = sectionWeights
+  const sectionPaneRefs = useRef<Partial<Record<SectionKey, HTMLElement | null>>>({})
+  const [resizingDivider, setResizingDivider] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (resizingDivider) return
+    setSectionWeights({
+      notes: savedSectionWeights?.notes ?? 1,
+      canvases: savedSectionWeights?.canvases ?? 1,
+      pdfs: savedSectionWeights?.pdfs ?? 1
+    })
+  }, [
+    resizingDivider,
+    savedSectionWeights?.canvases,
+    savedSectionWeights?.notes,
+    savedSectionWeights?.pdfs
+  ])
+
+  const handleResetSectionWeights = useCallback(() => {
+    const equal = { notes: 1, canvases: 1, pdfs: 1 }
+    setSectionWeights(equal)
+    void useSettingsStore.getState().updateSetting('explorerSectionWeights', equal)
+  }, [])
+
+  const handleStartSectionResize = useCallback(
+    (upperKey: SectionKey, lowerKey: SectionKey, e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const upperEl = sectionPaneRefs.current[upperKey]
+      const lowerEl = sectionPaneRefs.current[lowerKey]
+      if (!upperEl || !lowerEl) return
+
+      const startY = e.clientY
+      const startUpperH = upperEl.getBoundingClientRect().height
+      const startLowerH = lowerEl.getBoundingClientRect().height
+      const totalH = startUpperH + startLowerH
+      const minPaneH = 120
+      if (totalH <= minPaneH * 2) return
+
+      const current = sectionWeightsRef.current
+      const totalWeight = (current[upperKey] || 1) + (current[lowerKey] || 1)
+      const dividerId = `${upperKey}-${lowerKey}`
+      setResizingDivider(dividerId)
+
+      const onMove = (ev: PointerEvent) => {
+        const dy = ev.clientY - startY
+        const nextUpperH = Math.max(minPaneH, Math.min(totalH - minPaneH, startUpperH + dy))
+        const nextLowerH = totalH - nextUpperH
+        const nextWeights: Record<SectionKey, number> = {
+          ...sectionWeightsRef.current,
+          [upperKey]: Number(((nextUpperH / totalH) * totalWeight).toFixed(3)),
+          [lowerKey]: Number(((nextLowerH / totalH) * totalWeight).toFixed(3))
+        }
+        sectionWeightsRef.current = nextWeights
+        setSectionWeights(nextWeights)
+      }
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        window.removeEventListener('pointercancel', onUp)
+        setResizingDivider(null)
+        void useSettingsStore
+          .getState()
+          .updateSetting('explorerSectionWeights', { ...sectionWeightsRef.current })
+      }
+
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      window.addEventListener('pointercancel', onUp)
+    },
+    []
+  )
+
   return (
     <DroppableVirtuosoWrapper
       isDragging={isDragging}
@@ -622,47 +728,137 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
               />
             )}
             {flatTree.length === 0 ? (
-            isLoading ? (
-              <div style={{ flex: 1 }} aria-busy="true" />
+              isLoading ? (
+                <div style={{ flex: 1 }} aria-busy="true" />
+              ) : (
+                <div
+                  className="empty-state"
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  No notes or folders found
+                </div>
+              )
+            ) : sectionPanes.length > 0 ? (
+              <div className="explorer-sections-container">
+                {sectionPanes.map((pane, paneIdx) => {
+                  const sectionKey = pane.header.id as SectionKey
+                  const isCollapsed = Boolean(pane.header.collapsed)
+                  const isNotes = sectionKey === 'notes'
+                  const emptyHint =
+                    sectionKey === 'canvases'
+                      ? 'No canvases yet'
+                      : sectionKey === 'pdfs'
+                        ? 'No PDFs yet'
+                        : 'No notes yet'
+
+                  // Show a drag-resizer before this expanded pane if a previous expanded pane exists
+                  let prevExpandedKey: SectionKey | null = null
+                  if (!isCollapsed && paneIdx > 0) {
+                    for (let k = paneIdx - 1; k >= 0; k--) {
+                      if (!sectionPanes[k].header.collapsed) {
+                        prevExpandedKey = sectionPanes[k].header.id as SectionKey
+                        break
+                      }
+                    }
+                  }
+                  const dividerId = prevExpandedKey ? `${prevExpandedKey}-${sectionKey}` : null
+                  const paneWeight = sectionWeights[sectionKey] ?? 1
+
+                  return (
+                    <React.Fragment key={pane.header.id}>
+                      {prevExpandedKey && (
+                        <div
+                          role="separator"
+                          aria-orientation="horizontal"
+                          data-lumina-tooltip="Drag to resize · Double-click to reset"
+                          className={`explorer-section-resizer ${resizingDivider === dividerId ? 'is-resizing' : ''}`}
+                          onPointerDown={(e) => handleStartSectionResize(prevExpandedKey!, sectionKey, e)}
+                          onDoubleClick={handleResetSectionWeights}
+                        />
+                      )}
+                      <section
+                        ref={(el) => {
+                          sectionPaneRefs.current[sectionKey] = el
+                        }}
+                        className={`explorer-section-pane ${isCollapsed ? 'is-collapsed' : 'is-expanded'} ${paneIdx > 0 ? 'is-subsequent' : ''}`}
+                        style={!isCollapsed ? { flex: `${paneWeight} 1 0px` } : undefined}
+                        data-explorer-section={pane.header.id}
+                      >
+                        <div className="explorer-section-pane-header">
+                          {renderItemContent(pane.headerIndex, pane.header, virtuosoContext)}
+                        </div>
+                        {!isCollapsed && (
+                          <div className="explorer-section-pane-body">
+                            {pane.items.length === 0 ? (
+                              <div className="explorer-section-empty">{emptyHint}</div>
+                            ) : (
+                              <Virtuoso
+                                ref={isNotes ? virtuosoRef : undefined}
+                                scrollerRef={
+                                  isNotes
+                                    ? (el) => {
+                                        scrollerElementRef.current = el as HTMLElement | null
+                                      }
+                                    : undefined
+                                }
+                                className="explorer-section-scroller"
+                                style={{
+                                  flex: 1,
+                                  height: '100%',
+                                  contain: 'layout style'
+                                }}
+                                data={pane.items}
+                                defaultItemHeight={28}
+                                increaseViewportBy={VIRTUOSO_INCREASE_VIEWPORT}
+                                overscan={VIRTUOSO_OVERSCAN}
+                                computeItemKey={(idx, entry) =>
+                                  computeVirtuosoItemKey(idx, entry.item)
+                                }
+                                context={virtuosoContext}
+                                components={VIRTUOSO_COMPONENTS}
+                                itemContent={(_idx, entry, ctx) =>
+                                  renderItemContent(entry.globalIndex, entry.item, ctx)
+                                }
+                              />
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    </React.Fragment>
+                  )
+                })}
+              </div>
             ) : (
-            <div
-              className="empty-state"
-              style={{
-                flex: 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              No notes or folders found
-            </div>
-            )
-          ) : (
-            <Virtuoso
-              ref={virtuosoRef}
-              scrollerRef={(el) => {
-                scrollerElementRef.current = el as HTMLElement | null
-              }}
-              className="premimum-scrollbar"
-              style={{
-                flex: 1,
-                height: '100%',
-                contain: 'layout style'
-              }}
-              data={flatTree}
-              defaultItemHeight={28}
-              increaseViewportBy={VIRTUOSO_INCREASE_VIEWPORT}
-              overscan={VIRTUOSO_OVERSCAN}
-              computeItemKey={computeVirtuosoItemKey}
-              context={virtuosoContext}
-              components={VIRTUOSO_COMPONENTS}
-              itemContent={renderItemContent}
-            />
-          )}
-        </>
-      )
-    }}
-  </DroppableVirtuosoWrapper>
+              <Virtuoso
+                ref={virtuosoRef}
+                scrollerRef={(el) => {
+                  scrollerElementRef.current = el as HTMLElement | null
+                }}
+                className="premimum-scrollbar"
+                style={{
+                  flex: 1,
+                  height: '100%',
+                  contain: 'layout style'
+                }}
+                data={flatTree}
+                defaultItemHeight={28}
+                increaseViewportBy={VIRTUOSO_INCREASE_VIEWPORT}
+                overscan={VIRTUOSO_OVERSCAN}
+                computeItemKey={computeVirtuosoItemKey}
+                context={virtuosoContext}
+                components={VIRTUOSO_COMPONENTS}
+                itemContent={renderItemContent}
+              />
+            )}
+          </>
+        )
+      }}
+    </DroppableVirtuosoWrapper>
   )
 }
 

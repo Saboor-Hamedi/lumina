@@ -133,19 +133,41 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
     }
   }, [isActive, config.padding, config.borderRadius])
 
-  const stageStyle: CSSProperties = isActive
-    ? ({
-        '--lumina-backdrop-padding': `${config.padding}px`,
-        '--lumina-backdrop-radius': `${config.borderRadius}px`,
-        '--lumina-backdrop-blur': `${config.blur}px`,
-        '--lumina-backdrop-scale': config.blur > 0 ? '1.04' : '1',
-        '--lumina-backdrop-dim': String(config.dim / 100)
-      } as CSSProperties)
-    : {}
+  const hasBlur = isActive && config.blur > 0
+  const useInlineBg = isActive && Boolean(bgSrc) && !hasBlur
+  const stageStyle = (
+    isActive
+      ? {
+          '--lumina-backdrop-padding': `${config.padding}px`,
+          '--lumina-backdrop-radius': `${config.borderRadius}px`,
+          '--lumina-backdrop-blur': `${config.blur}px`,
+          '--lumina-backdrop-dim': String(config.dim / 100),
+          // Paint unblurred wallpaper directly on the stage root so WebView2 composites
+          // it in the same single pass as the app frame on taskbar restore (zero extra GPU layers).
+          ...(useInlineBg
+            ? isCssBackgroundValue(bgSrc)
+              ? { background: bgSrc }
+              : {
+                  backgroundImage: `url("${bgSrc.replace(/"/g, '\\"')}")`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                  backgroundRepeat: 'no-repeat'
+                }
+            : {})
+        }
+      : {}
+  ) as CSSProperties
+
+  const imgStyle: CSSProperties | undefined = hasBlur
+    ? {
+        filter: `blur(${config.blur}px)`,
+        transform: 'scale(1.04)'
+      }
+    : undefined
 
   return (
     <div
-      className={`lumina-backdrop-stage${isActive ? ' is-active' : ''}${className ? ` ${className}` : ''}`}
+      className={`lumina-backdrop-stage${isActive ? ' is-active' : ''}${hasBlur ? ' is-blurred' : ''}${className ? ` ${className}` : ''}`}
       style={stageStyle}
       data-testid="app-backdrop-stage"
       data-active-surface={activeSurface}
@@ -154,22 +176,26 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
     >
       {isActive && bgSrc && (
         <>
-          <div className="lumina-backdrop-bg-layer" aria-hidden="true">
-            {isCssBackgroundValue(bgSrc) ? (
-              <div
-                className="lumina-backdrop-bg-img"
-                style={{ background: bgSrc }}
-              />
-            ) : (
-              <img
-                className="lumina-backdrop-bg-img"
-                src={bgSrc}
-                alt=""
-                draggable={false}
-                decoding="async"
-              />
-            )}
-          </div>
+          {hasBlur && (
+            <div className="lumina-backdrop-bg-layer" aria-hidden="true">
+              {isCssBackgroundValue(bgSrc) ? (
+                <div
+                  className="lumina-backdrop-bg-img"
+                  style={{ background: bgSrc, ...imgStyle }}
+                />
+              ) : (
+                <img
+                  className="lumina-backdrop-bg-img"
+                  src={bgSrc}
+                  alt=""
+                  draggable={false}
+                  loading="eager"
+                  decoding="sync"
+                  style={imgStyle}
+                />
+              )}
+            </div>
+          )}
           <div className="lumina-backdrop-scrim" aria-hidden="true" />
         </>
       )}

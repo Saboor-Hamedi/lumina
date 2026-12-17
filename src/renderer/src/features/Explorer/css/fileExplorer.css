@@ -264,25 +264,38 @@
   transition: background-color 0.2s ease-out;
 }
 
-/* Hover reveal on hover over the sidebar or explorer container */
-.unified-sidebar:hover [data-virtuoso-scroller='true'],
+/* Hover reveal on hover over the sidebar or explorer container (excluding partitioned section scrollers, which reveal per-pane) */
+.unified-sidebar:hover [data-virtuoso-scroller='true']:not(.explorer-section-scroller),
 .unified-sidebar:hover .recommended-list,
-.shell-sidebar-left:hover [data-virtuoso-scroller='true'],
+.shell-sidebar-left:hover [data-virtuoso-scroller='true']:not(.explorer-section-scroller),
 .shell-sidebar-left:hover .recommended-list,
-.explorer-embedded-container:hover [data-virtuoso-scroller='true'],
+.explorer-embedded-container:hover [data-virtuoso-scroller='true']:not(.explorer-section-scroller),
 .explorer-embedded-container:hover .recommended-list,
-.start-menu-container:hover [data-virtuoso-scroller='true'] {
+.start-menu-container:hover [data-virtuoso-scroller='true']:not(.explorer-section-scroller) {
   scrollbar-color: var(--scroll-thumb, var(--border-subtle, rgba(255, 255, 255, 0.25))) transparent;
 }
 
-.unified-sidebar:hover [data-virtuoso-scroller='true']::-webkit-scrollbar-thumb,
+.unified-sidebar:hover [data-virtuoso-scroller='true']:not(.explorer-section-scroller)::-webkit-scrollbar-thumb,
 .unified-sidebar:hover .recommended-list::-webkit-scrollbar-thumb,
-.shell-sidebar-left:hover [data-virtuoso-scroller='true']::-webkit-scrollbar-thumb,
+.shell-sidebar-left:hover [data-virtuoso-scroller='true']:not(.explorer-section-scroller)::-webkit-scrollbar-thumb,
 .shell-sidebar-left:hover .recommended-list::-webkit-scrollbar-thumb,
-.explorer-embedded-container:hover [data-virtuoso-scroller='true']::-webkit-scrollbar-thumb,
+.explorer-embedded-container:hover [data-virtuoso-scroller='true']:not(.explorer-section-scroller)::-webkit-scrollbar-thumb,
 .explorer-embedded-container:hover .recommended-list::-webkit-scrollbar-thumb,
-.start-menu-container:hover [data-virtuoso-scroller='true']::-webkit-scrollbar-thumb {
+.start-menu-container:hover [data-virtuoso-scroller='true']:not(.explorer-section-scroller)::-webkit-scrollbar-thumb {
   background-color: var(--scroll-thumb, var(--border-subtle, rgba(255, 255, 255, 0.25))) !important;
+}
+
+/* Per-section isolated hover scrollbar: hovering Notes, Canvases, or PDFs reveals ONLY that section's scrollbar */
+.explorer-section-pane:hover [data-virtuoso-scroller='true'].explorer-section-scroller {
+  scrollbar-color: var(--scroll-thumb, var(--border-subtle, rgba(255, 255, 255, 0.25))) transparent;
+}
+
+.explorer-section-pane:hover [data-virtuoso-scroller='true'].explorer-section-scroller::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb, var(--border-subtle, rgba(255, 255, 255, 0.25))) !important;
+}
+
+.explorer-section-pane [data-virtuoso-scroller='true'].explorer-section-scroller::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-muted, rgba(255, 255, 255, 0.5)) !important;
 }
 
 /* Hovering directly on the thumb */
@@ -1133,48 +1146,110 @@
 }
 
 /* =========================================================================
- * Explorer Section Headers (Notes / Canvases / PDFs)
+ * Balanced 3-Section Sidebar Layout (Notes / Canvases / PDFs)
  * =========================================================================
- * Rendered as virtualized `FlatTreeSection` rows inside `ExplorerVirtuosoList`
- * so each file type lives in its own clean, independently collapsible section
- * without nested scrollbars or visual interruption.
+ * Every expanded section gets an identical min-height and equal flex share
+ * with its own virtualized scroller so Notes never pushes Canvases or PDFs
+ * off the bottom of the sidebar. Collapsed sections shrink cleanly to header height.
  */
+.explorer-sections-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.explorer-section-pane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.explorer-section-pane.is-expanded {
+  flex: 1 1 0%;
+  min-height: 120px;
+}
+
+.explorer-section-pane.is-collapsed {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.explorer-section-pane.is-subsequent {
+  border-top: 1px solid color-mix(in srgb, var(--border-dim, rgba(255, 255, 255, 0.08)) 42%, transparent);
+}
+
+.explorer-section-pane-header {
+  flex-shrink: 0;
+  padding: 2px 4px 1px 4px;
+}
+
+.explorer-section-pane-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Invisible scrollbar for Canvases & PDFs panes (still smoothly scrollable, zero visual track) */
+.explorer-invisible-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.explorer-invisible-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.explorer-section-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-faint, rgba(148, 163, 184, 0.55));
+  padding: 6px 12px;
+  user-select: none;
+}
+
 .explorer-section-row {
-  padding: 2px 6px 4px 4px;
+  padding: 0;
 }
 
 .explorer-section-row.is-subsequent {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--border-dim, rgba(255, 255, 255, 0.08)) 60%, transparent);
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
 }
 
 .explorer-section-header {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 7px 0 5px;
+  gap: 5px;
+  height: 24px;
+  padding: 0 6px;
   border: none;
-  border-radius: 7px;
+  border-radius: 5px;
   background: transparent;
   color: var(--text-muted, #8e8e93);
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   cursor: pointer;
   user-select: none;
-  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+  transition: background 120ms ease, color 120ms ease;
 }
 
 .explorer-section-header:hover {
-  background: var(--bg-hover, rgba(255, 255, 255, 0.055));
+  background: var(--bg-hover, rgba(255, 255, 255, 0.05));
   color: var(--text-main, #e4e4e7);
-}
-
-.explorer-section-header:active {
-  transform: scale(0.985);
 }
 
 .explorer-section-header:focus-visible {
@@ -1184,8 +1259,8 @@
 
 .explorer-section-chevron {
   flex-shrink: 0;
-  opacity: 0.55;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+  opacity: 0.5;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 120ms ease;
 }
 
 .explorer-section-chevron.is-expanded {
@@ -1193,38 +1268,33 @@
 }
 
 .explorer-section-header:hover .explorer-section-chevron {
-  opacity: 0.95;
+  opacity: 0.9;
 }
 
-/* Signature tinted micro-badge per section */
+/* Clean, borderless monochrome icon — zero boxy colored badge clutter */
 .explorer-section-badge {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
+  width: 14px;
+  height: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: transform 0.14s ease, background 0.14s ease;
+  background: transparent;
+  color: var(--text-muted, #8e8e93);
+  opacity: 0.7;
+  transition: opacity 120ms ease, color 120ms ease;
 }
 
 .explorer-section-header:hover .explorer-section-badge {
-  transform: scale(1.05);
+  opacity: 1;
+  color: var(--text-main, #e4e4e7);
 }
 
-.explorer-section-badge.is-notes {
-  color: var(--text-accent, #60a5fa);
-  background: color-mix(in srgb, var(--text-accent, #60a5fa) 13%, transparent);
-}
-
-.explorer-section-badge.is-canvases {
-  color: color-mix(in srgb, #a78bfa 90%, var(--text-main, #ffffff));
-  background: color-mix(in srgb, #a78bfa 15%, transparent);
-}
-
+.explorer-section-badge.is-notes,
+.explorer-section-badge.is-canvases,
 .explorer-section-badge.is-pdfs {
-  color: color-mix(in srgb, #fb7185 90%, var(--text-main, #ffffff));
-  background: color-mix(in srgb, #fb7185 15%, transparent);
+  background: transparent;
+  color: inherit;
 }
 
 .explorer-section-label {
@@ -1274,4 +1344,34 @@
 
 .explorer-section-header:hover .explorer-section-count {
   opacity: 1;
+}
+
+/* Drag-resizable hairline divider between expanded Notes / Canvases / PDFs panes */
+.explorer-section-resizer {
+  height: 5px;
+  margin: -2px 0;
+  position: relative;
+  z-index: 5;
+  flex-shrink: 0;
+  cursor: row-resize;
+  touch-action: none;
+}
+
+.explorer-section-resizer::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 2px;
+  height: 1px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 140ms ease, height 140ms ease;
+}
+
+.explorer-section-resizer:hover::after,
+.explorer-section-resizer.is-resizing::after {
+  height: 2px;
+  top: 1.5px;
+  background: color-mix(in srgb, var(--text-accent, #60a5fa) 65%, transparent);
 }

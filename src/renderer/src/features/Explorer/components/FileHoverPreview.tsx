@@ -28,6 +28,9 @@ import {
   AtSign
 } from 'lucide-react'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
+import { parseSceneJson } from '../../lumina-draw/engine/exportScene'
+import { exportToSvgString } from '../../lumina-draw/engine/exportSvg'
+import { useDrawTheme } from '../../lumina-draw/hooks/useDrawTheme'
 import { assetResponseToUrl, decodeAssetPath } from '../../media/utils/assetUrl'
 
 export interface FileHoverPreviewProps {
@@ -148,6 +151,7 @@ const ImagePreviewCard: React.FC<{ item: any }> = ({ item }) => {
  * Canvas Vector Mini-Map Preview Card
  */
 const CanvasPreviewCard: React.FC<{ item: any }> = ({ item }) => {
+  const { isDark } = useDrawTheme()
   const storeNote = useWorkspaceStore((state: any) => {
     const draft = state.drafts?.[item.id]
     if (draft) return draft
@@ -155,19 +159,18 @@ const CanvasPreviewCard: React.FC<{ item: any }> = ({ item }) => {
     return found?.code || found?.content || ''
   })
 
-  const initialRaw =
+  const liveRaw =
+    storeNote ||
     item.code ||
     item.content ||
     item.body ||
-    storeNote ||
-    contentCache.get(item.id) ||
     ''
 
-  const [raw, setRaw] = useState<string>(initialRaw)
+  const [raw, setRaw] = useState<string>(liveRaw)
 
   useEffect(() => {
-    if (initialRaw) {
-      setRaw(initialRaw)
+    if (liveRaw) {
+      setRaw(liveRaw)
       return
     }
 
@@ -179,8 +182,7 @@ const CanvasPreviewCard: React.FC<{ item: any }> = ({ item }) => {
       fetcher(item.id)
         .then((res: any) => {
           if (!cancelled && res) {
-            const fetched = res.code || res.content || ''
-            contentCache.set(item.id, fetched)
+            const fetched = typeof res === 'string' ? res : res.code || res.content || ''
             setRaw(fetched)
           }
         })
@@ -190,24 +192,43 @@ const CanvasPreviewCard: React.FC<{ item: any }> = ({ item }) => {
     return () => {
       cancelled = true
     }
-  }, [item.id, initialRaw])
+  }, [item.id, liveRaw])
 
   const canvasData = useMemo(() => {
-    if (!raw) return { nodes: [], edges: [] }
+    if (!raw) return { elements: [] as any[], nodes: [] as any[], edges: [] as any[] }
     try {
-      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
-      return {
-        nodes: Array.isArray(parsed.nodes) ? parsed.nodes : [],
-        edges: Array.isArray(parsed.edges) ? parsed.edges : []
+      const parsedObj = typeof raw === 'string' ? JSON.parse(raw) : raw
+      if (Array.isArray(parsedObj?.elements)) {
+        const scene = parseSceneJson(typeof raw === 'string' ? raw : JSON.stringify(raw))
+        return {
+          elements: scene.elements.filter((el) => !el.isHidden),
+          nodes: [] as any[],
+          edges: [] as any[]
+        }
       }
+      const nodes = Array.isArray(parsedObj?.nodes) ? parsedObj.nodes : []
+      const edges = Array.isArray(parsedObj?.edges) ? parsedObj.edges : []
+      return { elements: [] as any[], nodes, edges }
     } catch {
-      return { nodes: [], edges: [] }
+      return { elements: [] as any[], nodes: [] as any[], edges: [] as any[] }
     }
   }, [raw])
 
-  const { nodes, edges } = canvasData
+  const { elements: drawElements, nodes, edges } = canvasData
+  const isDrawScene = drawElements.length > 0
 
-  // Bounding box calculation for SVG viewBox scaling
+  // Render exact Lumina Canvas SVG preview (theme-aware strokes, fills, arrowheads, cards, frames, labels)
+  const drawPreviewDataUrl = useMemo(() => {
+    if (!isDrawScene) return ''
+    try {
+      const svg = exportToSvgString(drawElements, isDark, false)
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+    } catch {
+      return ''
+    }
+  }, [drawElements, isDark, isDrawScene])
+
+  // Bounding box calculation for legacy JSON canvas fallback
   const svgBounds = useMemo(() => {
     if (nodes.length === 0) return { minX: 0, minY: 0, width: 240, height: 140 }
     let minX = Infinity
@@ -235,6 +256,12 @@ const CanvasPreviewCard: React.FC<{ item: any }> = ({ item }) => {
     }
   }, [nodes])
 
+  const drawConnectorCount = useMemo(
+    () => drawElements.filter((el: any) => el.type === 'arrow' || el.type === 'line').length,
+    [drawElements]
+  )
+  const drawShapeCount = drawElements.length - drawConnectorCount
+
   const nodeColorMap: Record<string, string> = {
     red: '#f87171',
     orange: '#fb923c',
@@ -253,7 +280,14 @@ const CanvasPreviewCard: React.FC<{ item: any }> = ({ item }) => {
       </div>
 
       <div className="tooltip-canvas-viewport">
-        {nodes.length > 0 ? (
+        {isDrawScene && drawPreviewDataUrl ? (
+          <img
+            src={drawPreviewDataUrl}
+            alt={item.title || item.fileName || 'Canvas preview'}
+            className="tooltip-canvas-svg"
+            draggable={false}
+          />
+        ) : nodes.length > 0 ? (
           <svg
             className="tooltip-canvas-svg"
             viewBox={`${svgBounds.minX} ${svgBounds.minY} ${svgBounds.width} ${svgBounds.height}`}
@@ -352,13 +386,28 @@ const CanvasPreviewCard: React.FC<{ item: any }> = ({ item }) => {
       </div>
 
       <div className="tooltip-card-meta">
-        <span>
-          {nodes.length} {nodes.length === 1 ? 'node' : 'nodes'}
-        </span>
-        {edges.length > 0 && (
-          <span>
-            · {edges.length} {edges.length === 1 ? 'connection' : 'connections'}
-          </span>
+        {isDrawScene ? (
+          <>
+            <span>
+              {drawShapeCount} {drawShapeCount === 1 ? 'element' : 'elements'}
+            </span>
+            {drawConnectorCount > 0 && (
+              <span>
+                · {drawConnectorCount} {drawConnectorCount === 1 ? 'connector' : 'connectors'}
+              </span>
+            )}
+          </>
+        ) : (
+          <>
+            <span>
+              {nodes.length} {nodes.length === 1 ? 'node' : 'nodes'}
+            </span>
+            {edges.length > 0 && (
+              <span>
+                · {edges.length} {edges.length === 1 ? 'connection' : 'connections'}
+              </span>
+            )}
+          </>
         )}
       </div>
     </div>

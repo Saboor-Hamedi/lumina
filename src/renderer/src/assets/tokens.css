@@ -103,6 +103,8 @@ html.theme-switching *::after {
 }
 
 /* Freeze only structural shell transitions during OS window resize/maximize (avoids GPU layer thrash & full-DOM recalc) */
+html.is-window-resizing .lumina-backdrop-stage,
+html.is-window-resizing .lumina-backdrop-frame,
 html.is-window-resizing .lumina-isolated-dock,
 html.is-window-resizing .lumina-browser-dock,
 html.is-window-resizing .title-bar,

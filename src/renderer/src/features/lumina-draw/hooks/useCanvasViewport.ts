@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MAX_ZOOM, MIN_ZOOM } from '../constants/defaults';
 import { clamp, getSelectionBounds } from '../geometry/math';
@@ -117,6 +118,57 @@ export function useCanvasViewport() {
     [cancelCameraAnimation]
   );
 
+  const computeSteppedZoom = (currentZoom: number, deltaPct: number): number => {
+    const minPct = Math.round(MIN_ZOOM * 100);
+    const maxPct = Math.round(MAX_ZOOM * 100);
+    const step = Math.max(1, Math.abs(Math.round(deltaPct)));
+    const currentPct = Math.round(currentZoom * 100);
+    const nextPct =
+      deltaPct > 0
+        ? Math.min(maxPct, Math.floor(currentPct / step) * step + step)
+        : Math.max(minPct, Math.ceil(currentPct / step) * step - step);
+    return clamp(nextPct / 100, MIN_ZOOM, MAX_ZOOM);
+  };
+
+  const stepZoom = useCallback(
+    (deltaPct: number, screenX: number, screenY: number) => {
+      cancelCameraAnimation();
+      setCameraState((prev) => {
+        const nextZoom = computeSteppedZoom(prev.zoom, deltaPct);
+        if (Math.abs(nextZoom - prev.zoom) < 1e-4) return prev;
+        const sceneX = (screenX - prev.x) / prev.zoom;
+        const sceneY = (screenY - prev.y) / prev.zoom;
+        return {
+          x: screenX - sceneX * nextZoom,
+          y: screenY - sceneY * nextZoom,
+          zoom: nextZoom,
+        };
+      });
+    },
+    [cancelCameraAnimation]
+  );
+
+  const stepZoomCenter = useCallback(
+    (deltaPct: number, viewW: number, viewH: number) => {
+      const curr = cameraRef.current;
+      const nextZoom = computeSteppedZoom(curr.zoom, deltaPct);
+      if (Math.abs(nextZoom - curr.zoom) < 1e-4) return;
+      const cx = viewW / 2;
+      const cy = viewH / 2;
+      const sceneX = (cx - curr.x) / curr.zoom;
+      const sceneY = (cy - curr.y) / curr.zoom;
+      animateCameraTo(
+        {
+          x: cx - sceneX * nextZoom,
+          y: cy - sceneY * nextZoom,
+          zoom: nextZoom,
+        },
+        130
+      );
+    },
+    [animateCameraTo]
+  );
+
   const zoomByFactor = useCallback(
     (factor: number, viewW: number, viewH: number) => {
       const curr = cameraRef.current;
@@ -219,8 +271,49 @@ export function useCanvasViewport() {
     panBy,
     centerOnPoint,
     zoomAtPoint,
+    stepZoom,
+    stepZoomCenter,
     zoomByFactor,
     resetZoom,
     zoomToFit,
   };
+}
+
+/** Measures the canvas host container via ResizeObserver and auto-fits initial non-empty scenes once visible. */
+export function useObservedCanvasViewport(
+  containerRef: React.RefObject<HTMLDivElement | null>,
+  elementsRef: React.MutableRefObject<DrawElement[]>,
+  isActive: boolean,
+  zoomToFit: (els: DrawElement[], viewW: number, viewH: number, maxFitZoom?: number) => void
+) {
+  const [viewportSize, setViewportSize] = useState({ width: 960, height: 640 });
+  const hasMeasuredRef = useRef(false);
+  const didInitialFitRef = useRef(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const syncSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        hasMeasuredRef.current = true;
+        setViewportSize({ width: Math.floor(rect.width), height: Math.floor(rect.height) });
+      }
+    };
+    syncSize();
+    const ro = new ResizeObserver(syncSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [containerRef]);
+
+  useEffect(() => {
+    if (didInitialFitRef.current || !isActive || !hasMeasuredRef.current) return;
+    if (viewportSize.width <= 0 || viewportSize.height <= 0) return;
+    didInitialFitRef.current = true;
+    if (elementsRef.current.length > 0) {
+      zoomToFit(elementsRef.current, viewportSize.width, viewportSize.height);
+    }
+  }, [elementsRef, isActive, viewportSize.height, viewportSize.width, zoomToFit]);
+
+  return viewportSize;
 }

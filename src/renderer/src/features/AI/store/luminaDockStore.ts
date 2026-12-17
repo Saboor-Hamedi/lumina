@@ -21,6 +21,31 @@ function clampDockWidth(width: number): number {
   return Math.round(Math.max(LUMINA_DOCK_MIN_WIDTH, Math.min(resolveMaxLuminaDockWidth(), width)))
 }
 
+function readInitialOpen(): boolean {
+  const fromStore = useSettingsStore.getState().settings?.luminaDockOpen
+  if (typeof fromStore === 'boolean') return fromStore
+  if (typeof localStorage !== 'undefined') {
+    const cached = localStorage.getItem('lumina_dock_open')
+    if (cached === 'false') return false
+    if (cached === 'true') return true
+  }
+  return true
+}
+
+function persistDockOpen(isOpen: boolean): void {
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem('lumina_dock_open', String(isOpen))
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  const currentSetting = useSettingsStore.getState().settings?.luminaDockOpen
+  if (currentSetting !== isOpen) {
+    void useSettingsStore.getState().updateSetting('luminaDockOpen', isOpen)
+  }
+}
+
 function readInitialWidth(): number {
   const w = useSettingsStore.getState().settings?.luminaDockWidth
   if (typeof w === 'number' && Number.isFinite(w)) {
@@ -59,14 +84,24 @@ interface LuminaDockState {
 }
 
 export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
-  isOpen: true,
+  isOpen: readInitialOpen(),
   width: readInitialWidth(),
   isKeyboardResizing: false,
   isMouseInteracting: false,
 
-  open: () => set({ isOpen: true }),
-  close: () => set({ isOpen: false }),
-  toggle: () => set((s) => ({ isOpen: !s.isOpen })),
+  open: () => {
+    if (!get().isOpen) set({ isOpen: true })
+    persistDockOpen(true)
+  },
+  close: () => {
+    if (get().isOpen) set({ isOpen: false })
+    persistDockOpen(false)
+  },
+  toggle: () => {
+    const next = !get().isOpen
+    set({ isOpen: next })
+    persistDockOpen(next)
+  },
   setKeyboardResizing: (active) => {
     if (get().isKeyboardResizing !== active) {
       set({ isKeyboardResizing: active })
@@ -85,6 +120,7 @@ export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
     }
     if (isOpen && width <= LUMINA_DOCK_CLOSE_THRESHOLD) {
       set({ isOpen: false, width: LUMINA_DOCK_MIN_WIDTH })
+      persistDockOpen(false)
     }
   },
 
@@ -136,6 +172,7 @@ export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
       if (!isOpeningDir) return false
       const targetWidth = clampDockWidth(get().width || LUMINA_DOCK_DEFAULT_WIDTH)
       set({ isOpen: true, width: targetWidth })
+      persistDockOpen(true)
       schedulePersistWidth(targetWidth)
       return true
     }
@@ -157,6 +194,7 @@ export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
     const nextRaw = Math.round(current - stepPx)
     if (nextRaw <= LUMINA_DOCK_CLOSE_THRESHOLD) {
       set({ isOpen: false, width: LUMINA_DOCK_MIN_WIDTH })
+      persistDockOpen(false)
       return true
     }
 
@@ -167,3 +205,24 @@ export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
     return true
   }
 }))
+
+// Hydrate & keep Lumina dock open/width state synced whenever `settings.json` loads or changes
+useSettingsStore.subscribe((state, prevState) => {
+  const nextOpen = state.settings?.luminaDockOpen
+  if (typeof nextOpen === 'boolean' && nextOpen !== prevState.settings?.luminaDockOpen) {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('lumina_dock_open', String(nextOpen))
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    if (useLuminaDockStore.getState().isOpen !== nextOpen) {
+      useLuminaDockStore.setState({ isOpen: nextOpen })
+    }
+  }
+  const nextWidth = state.settings?.luminaDockWidth
+  if (typeof nextWidth === 'number' && nextWidth !== prevState.settings?.luminaDockWidth) {
+    useLuminaDockStore.getState().syncWidthFromSettings(nextWidth)
+  }
+})

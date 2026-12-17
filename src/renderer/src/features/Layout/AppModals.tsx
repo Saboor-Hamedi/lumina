@@ -28,6 +28,7 @@ import { VoiceCapsule } from '../voice'
 
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 import { useLuminaDockStore } from '../AI/store/luminaDockStore'
+import { useSettingsStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { renameNote, renameFolderItem } from '../../core/hooks/renameNote'
 import { openSidebarView, clearModalActivityItem } from '../Navigation/sidebarViewStore'
@@ -174,6 +175,10 @@ export const AppModals: React.FC<AppModalsProps> = ({
               onClose={() => {
                 setShowAIChatModal(false)
                 setSavedRightSidebarState(null)
+                const prev = (useSettingsStore.getState().settings as any)?.aiChatModalState || {}
+                void useSettingsStore
+                  .getState()
+                  .updateSetting('aiChatModalState', { ...prev, isOpen: false })
               }}
             />
           </React.Suspense>

@@ -24,10 +24,12 @@ export const SILENT_SETTING_KEYS = new Set([
   'aiModalMaximized',
   'sidebar',
   'rightSidebar',
+  'luminaDockOpen',
   'luminaDockWidth',
   'luminaDockSide',
   'expandedFolders',
   'sidebarCollapsedSections',
+  'explorerSectionWeights',
   'drawGridMode',
   'aiAvailableModelsByProvider',
   'activeModelProvider',
@@ -123,6 +125,16 @@ export function mergeSettingsWithDefaults(base: Settings, incoming: Partial<Sett
       typeof incoming.sidebarCollapsedSections === 'object'
         ? incoming.sidebarCollapsedSections
         : {})
+    },
+    explorerSectionWeights: {
+      notes: 1,
+      canvases: 1,
+      pdfs: 1,
+      ...(base.explorerSectionWeights || {}),
+      ...(incoming.explorerSectionWeights &&
+      typeof incoming.explorerSectionWeights === 'object'
+        ? incoming.explorerSectionWeights
+        : {})
     }
   }
 }
@@ -195,6 +207,10 @@ export function createInitialSettings(): Settings {
     aiAvailableModelsByProvider: null,
     activeAIMode: 'Code',
     aiChatDisplayMode: 'sidebar',
+    luminaDockOpen:
+      typeof localStorage !== 'undefined' && localStorage.getItem('lumina_dock_open') === 'false'
+        ? false
+        : true,
     luminaDockSide: 'right',
     luminaDockWidth: 390,
     openaiKey: null,
@@ -286,6 +302,13 @@ export function createInitialSettings(): Settings {
     emailDetailOpen: true,
 
     // Integrated Terminal default shell
-    defaultTerminalShell: 'bash.exe'
+    defaultTerminalShell: 'bash.exe',
+
+    // File Explorer 3-pane flex weights (Notes / Canvases / PDFs)
+    explorerSectionWeights: {
+      notes: 1,
+      canvases: 1,
+      pdfs: 1
+    }
   }
 }

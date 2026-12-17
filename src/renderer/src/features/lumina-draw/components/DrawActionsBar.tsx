@@ -13,11 +13,11 @@ import {
   LayoutTemplate,
   Magnet,
   Map as MapIcon,
-  Maximize2,
   Menu,
   Minus,
   Plus,
   Redo2,
+  Scan,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -102,13 +102,13 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
   }, [exportOpen, menuOpen]);
 
   const pillBtnCls =
-    'w-8 h-8 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0';
+    'w-[34px] h-[34px] box-border rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0';
 
   const menuItemCls =
     'w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer text-left transition-colors';
 
   const popoverCls =
-    'absolute top-10 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-xl p-1.5 space-y-0.5 z-50';
+    'absolute top-[40px] rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-xl p-1.5 space-y-0.5 z-50 max-h-[calc(100vh-140px)] overflow-y-auto';
 
   const gridLabel = !gridEnabled ? 'Clean' : gridStyle === 'dots' ? 'Dots' : 'Lines';
 
@@ -127,7 +127,7 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
           aria-expanded={menuOpen}
           className={`${pillBtnCls} ${menuOpen ? 'border-[var(--text-accent)] text-[var(--text-accent)]' : ''}`}
         >
-          <Menu className="w-4 h-4" />
+          <Menu className="w-3.5 h-3.5" />
         </button>
 
         {menuOpen && (
@@ -252,7 +252,7 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
             onClick={onToggleProperties}
             data-lumina-tooltip="Show style inspector"
             aria-label="Show style inspector"
-            className="h-8 px-2 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center gap-1.5 text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+            className="h-[34px] box-border px-2 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center gap-1.5 text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
           >
             <span
               className="w-2.5 h-2.5 rounded-sm border border-[var(--border-main)] shrink-0"
@@ -274,7 +274,7 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
             aria-expanded={exportOpen}
             className={`${pillBtnCls} ${exportOpen ? 'border-[var(--text-accent)] text-[var(--text-accent)]' : ''}`}
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-3.5 h-3.5" />
           </button>
 
           {exportOpen && (
@@ -353,8 +353,11 @@ interface DrawBottomBarProps {
   canRedo: boolean;
   elementCount: number;
   containerWidth: number;
+  gridEnabled: boolean;
+  gridStyle: GridStyleMode;
   minimapOpen: boolean;
   layersOpen: boolean;
+  onCycleGridMode: () => void;
   onToggleLayers: () => void;
   onToggleMinimap: () => void;
   onOpenSearch: () => void;
@@ -373,8 +376,11 @@ export const DrawBottomBar = memo(function DrawBottomBar({
   canRedo,
   elementCount,
   containerWidth,
+  gridEnabled,
+  gridStyle,
   minimapOpen,
   layersOpen,
+  onCycleGridMode,
   onToggleLayers,
   onToggleMinimap,
   onOpenSearch,
@@ -386,61 +392,121 @@ export const DrawBottomBar = memo(function DrawBottomBar({
   onZoomToFit,
   onToggleShortcuts,
 }: DrawBottomBarProps) {
+  const surfaceModeLabel = !gridEnabled ? 'Clean' : gridStyle === 'dots' ? 'Dots' : 'Lines';
   const ultraNarrow = containerWidth < 460;
-  const barCls =
-    'flex items-center gap-0.5 p-0.5 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md';
+  const dockCls =
+    'flex items-center gap-0.5 p-1 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_22px_-6px_rgba(0,0,0,0.32)] backdrop-blur-md';
   const btnCls =
-    'w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed transition-colors';
+    'w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed transition-[background-color,color,transform] duration-150 active:scale-[0.94]';
 
   return (
     <div className="pointer-events-none absolute bottom-3 inset-x-3 z-20 flex items-center justify-between gap-2 select-none">
-      <div className="pointer-events-auto flex items-center gap-1.5">
-        <div className={barCls}>
-          <button type="button" onClick={onZoomOut} data-lumina-tooltip="Zoom out" aria-label="Zoom out" className={btnCls}>
-            <Minus className="w-3.5 h-3.5" />
-          </button>
+      {/* Unified Bottom-Left Dock: Undo/Redo + Stepped Zoom */}
+      <div className={`pointer-events-auto ${dockCls}`}>
+        <button
+          type="button"
+          disabled={!canUndo}
+          onClick={onUndo}
+          data-lumina-tooltip="Undo (Ctrl+Z)"
+          aria-label="Undo"
+          className={btnCls}
+        >
+          <Undo2 className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          disabled={!canRedo}
+          onClick={onRedo}
+          data-lumina-tooltip="Redo (Ctrl+Y)"
+          aria-label="Redo"
+          className={btnCls}
+        >
+          <Redo2 className="w-3.5 h-3.5" />
+        </button>
+        <div className="w-px h-4 bg-[var(--border-subtle)] mx-0.5" />
+        <button
+          type="button"
+          onClick={onZoomOut}
+          data-lumina-tooltip="Zoom out (-10%)"
+          aria-label="Zoom out"
+          className={btnCls}
+        >
+          <Minus className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onResetZoom}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            if (elementCount > 0) onZoomToFit();
+          }}
+          data-lumina-tooltip="Click: 100% · Double-click: Fit all (Ctrl+0)"
+          className="min-w-[44px] h-7 px-1 rounded-lg text-[11px] font-mono tabular-nums text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={onZoomIn}
+          data-lumina-tooltip="Zoom in (+10%)"
+          aria-label="Zoom in"
+          className={btnCls}
+        >
+          <Plus className="w-3.5 h-3.5" />
+        </button>
+        {!ultraNarrow && (
           <button
             type="button"
-            onClick={onResetZoom}
-            data-lumina-tooltip="Reset zoom to 100% (Ctrl+0)"
-            className="min-w-[44px] h-7 px-1 rounded-lg text-[11px] font-mono tabular-nums text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
+            onClick={onZoomToFit}
+            disabled={elementCount === 0}
+            data-lumina-tooltip="Zoom to fit content (Shift+1)"
+            aria-label="Zoom to fit"
+            className={btnCls}
           >
-            {Math.round(zoom * 100)}%
+            <Scan className="w-3.5 h-3.5" />
           </button>
-          <button type="button" onClick={onZoomIn} data-lumina-tooltip="Zoom in" aria-label="Zoom in" className={btnCls}>
-            <Plus className="w-3.5 h-3.5" />
-          </button>
-          {!ultraNarrow && (
-            <button
-              type="button"
-              onClick={onZoomToFit}
-              disabled={elementCount === 0}
-              data-lumina-tooltip="Zoom to fit content (Shift+1)"
-              aria-label="Zoom to fit"
-              className={btnCls}
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        <div className={barCls}>
-          <button type="button" disabled={!canUndo} onClick={onUndo} data-lumina-tooltip="Undo (Ctrl+Z)" aria-label="Undo" className={btnCls}>
-            <Undo2 className="w-3.5 h-3.5" />
-          </button>
-          <button type="button" disabled={!canRedo} onClick={onRedo} data-lumina-tooltip="Redo (Ctrl+Y)" aria-label="Redo" className={btnCls}>
-            <Redo2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        )}
       </div>
 
-      <div className="pointer-events-auto flex items-center gap-1.5">
+      {/* Unified Bottom-Right Dock: Surface, Layers, Search, Minimap, Shortcuts (158px exact match with Minimap) */}
+      <div
+        className={`pointer-events-auto ${dockCls} ${
+          !ultraNarrow ? 'w-[158px] box-border justify-between' : ''
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onCycleGridMode}
+          data-lumina-tooltip={`Canvas surface: ${surfaceModeLabel} (click to switch)`}
+          aria-label={`Canvas surface: ${surfaceModeLabel}`}
+          className={`${btnCls} ${
+            gridEnabled ? 'bg-[var(--bg-active)] text-[var(--text-accent)]' : ''
+          }`}
+        >
+          {!gridEnabled ? (
+            <span className="w-3.5 h-3.5 rounded-[3px] border-[1.5px] border-current block" />
+          ) : gridStyle === 'dots' ? (
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+              <circle cx="3" cy="3" r="1.25" />
+              <circle cx="7" cy="3" r="1.25" />
+              <circle cx="11" cy="3" r="1.25" />
+              <circle cx="3" cy="7" r="1.25" />
+              <circle cx="7" cy="7" r="1.25" />
+              <circle cx="11" cy="7" r="1.25" />
+              <circle cx="3" cy="11" r="1.25" />
+              <circle cx="7" cy="11" r="1.25" />
+              <circle cx="11" cy="11" r="1.25" />
+            </svg>
+          ) : (
+            <Grid className="w-3.5 h-3.5" />
+          )}
+        </button>
         {!ultraNarrow && (
-          <div className={barCls}>
+          <>
             <button
               type="button"
               onClick={onToggleLayers}
-              data-lumina-tooltip={layersOpen ? 'Hide layers & groups (Ctrl+Shift+O)' : 'Show layers & groups (Ctrl+Shift+O)'}
+              data-lumina-tooltip={layersOpen ? 'Hide layers (Ctrl+Shift+O)' : 'Layers & groups (Ctrl+Shift+O)'}
               aria-label="Toggle layers panel"
               aria-pressed={layersOpen}
               className={`${btnCls} ${
@@ -471,15 +537,14 @@ export const DrawBottomBar = memo(function DrawBottomBar({
             >
               <MapIcon className="w-3.5 h-3.5" />
             </button>
-          </div>
+          </>
         )}
-
         <button
           type="button"
           onClick={onToggleShortcuts}
           data-lumina-tooltip="Canvas keyboard & touch shortcuts (?)"
           aria-label="Canvas keyboard shortcuts"
-          className="w-8 h-8 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0"
+          className={btnCls}
         >
           <HelpCircle className="w-3.5 h-3.5" />
         </button>

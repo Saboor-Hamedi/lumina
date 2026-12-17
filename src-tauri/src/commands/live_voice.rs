@@ -10,8 +10,11 @@
 //! inside a synchronous `#[tauri::command]` or `run_on_main_thread` — otherwise
 //! WebView2's synchronous COM initialization deadlocks the UI thread.
 
+#[cfg(target_os = "windows")]
 use super::common::{get_app_config_path, read_json_file};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+#[cfg(target_os = "windows")]
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -38,6 +41,7 @@ fn spotlight_hotkey_override() -> &'static Mutex<Option<String>> {
     OVERRIDE.get_or_init(|| Mutex::new(None))
 }
 
+#[cfg(target_os = "windows")]
 fn resolve_spotlight_shortcut_string() -> String {
     if let Ok(guard) = spotlight_hotkey_override().lock() {
         if let Some(ref s) = *guard {

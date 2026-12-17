@@ -161,6 +161,7 @@ export interface Settings {
   aiAvailableModelsByProvider: Record<string, string[]> | null
   activeAIMode: string
   aiChatDisplayMode: string
+  luminaDockOpen?: boolean
   luminaDockSide?: 'left' | 'right'
   luminaDockWidth?: number
   openaiKey: string | null
@@ -258,6 +259,13 @@ export interface Settings {
     targetTimestamp: number
   } | null
   calendarCoverTheme?: number
+
+  // Persisted flex weights for the 3 File Explorer section panes (Notes / Canvases / PDFs)
+  explorerSectionWeights?: {
+    notes: number
+    canvases: number
+    pdfs: number
+  }
 
   // Extensible for dynamic properties (e.g. googleUser, sound settings, shortcuts)
   [key: string]: any

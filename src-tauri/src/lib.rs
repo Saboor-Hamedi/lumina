@@ -10,6 +10,10 @@ pub use mcp::*;
 pub fn run() {
     #[cfg(target_os = "windows")]
     static BLUR_TRIM_EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    #[cfg(target_os = "windows")]
+    static LAST_MAIN_W: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+    #[cfg(target_os = "windows")]
+    static LAST_MAIN_H: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
@@ -30,6 +34,51 @@ pub fn run() {
                         commands::sync_in_app_browser_with_main(window.app_handle(), false);
                         if size.width > 0 && size.height > 0 {
                             commands::clamp_browser_tabs_to_window(window.app_handle(), *size);
+                            #[cfg(target_os = "windows")]
+                            {
+                                use std::sync::atomic::Ordering;
+                                use webview2_com::Microsoft::Web::WebView2::Win32::{
+                                    ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+                                };
+                                use windows::core::Interface;
+                                LAST_MAIN_W.store(size.width as i32, Ordering::Relaxed);
+                                LAST_MAIN_H.store(size.height as i32, Ordering::Relaxed);
+                                if let Some(wv) = window.app_handle().get_webview_window("main") {
+                                    let _ = wv.with_webview(|webview| unsafe {
+                                        if let Ok(core) = webview.controller().CoreWebView2() {
+                                            if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
+                                                let _ = core19.SetMemoryUsageTargetLevel(
+                                                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+                                                );
+                                            }
+                                        }
+                                    });
+                                }
+                            }
+                        } else {
+                            // On Windows minimize (SIZE_MINIMIZED -> 0x0), wry shrinks the WebView2
+                            // controller to 0x0, causing a 1-frame blank + top-left corner flash on
+                            // taskbar restore. Keep the controller at its last non-minimized bounds
+                            // while minimized so the full DirectComposition surface is intact on restore.
+                            #[cfg(target_os = "windows")]
+                            {
+                                use std::sync::atomic::Ordering;
+                                use windows::Win32::Foundation::RECT;
+                                let w = LAST_MAIN_W.load(Ordering::Relaxed);
+                                let h = LAST_MAIN_H.load(Ordering::Relaxed);
+                                if w > 0 && h > 0 {
+                                    if let Some(wv) = window.app_handle().get_webview_window("main") {
+                                        let _ = wv.with_webview(move |webview| unsafe {
+                                            let _ = webview.controller().SetBounds(RECT {
+                                                left: 0,
+                                                top: 0,
+                                                right: w,
+                                                bottom: h,
+                                            });
+                                        });
+                                    }
+                                }
+                            }
                         }
                     }
                     tauri::WindowEvent::Destroyed => {
@@ -65,8 +114,10 @@ pub fn run() {
                         });
                     }
                 } else {
+                    // Wait 60s before trimming WebView2 GPU/image caches so quick taskbar minimize/restore
+                    // or alt-tab never evicts backdrop/frame compositor tiles and flashes blank.
                     std::thread::spawn(move || {
-                        std::thread::sleep(std::time::Duration::from_secs(5));
+                        std::thread::sleep(std::time::Duration::from_secs(60));
                         if BLUR_TRIM_EPOCH.load(Ordering::SeqCst) == epoch {
                             if let Some(wv) = app_handle.get_webview_window(&label) {
                                 let _ = wv.with_webview(|webview| unsafe {
@@ -100,6 +151,15 @@ pub fn run() {
                 use windows::core::{Interface, PWSTR};
 
                 for window in app.webview_windows().values() {
+                    if window.label() == "main" {
+                        if let Ok(sz) = window.inner_size() {
+                            if sz.width > 0 && sz.height > 0 {
+                                use std::sync::atomic::Ordering;
+                                LAST_MAIN_W.store(sz.width as i32, Ordering::Relaxed);
+                                LAST_MAIN_H.store(sz.height as i32, Ordering::Relaxed);
+                            }
+                        }
+                    }
                     let _ = window.with_webview(|webview| unsafe {
                         if let Ok(core) = webview.controller().CoreWebView2() {
                             // Auto-approve trusted local Lumina origins for mic/media permissions

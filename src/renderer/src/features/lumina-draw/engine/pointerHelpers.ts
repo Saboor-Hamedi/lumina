@@ -73,6 +73,7 @@ export type DragSession =
       elementId: string;
       startScene: Point;
       fromQuickLink?: boolean;
+      quickLinkSource?: { elementId: string; portId: AnchorPortId; normal: Point; focus: number };
     }
   | { mode: 'erase'; snapshot: DrawElement[]; markedIds: Set<string> }
   | { mode: 'laser' };
@@ -320,6 +321,12 @@ export function resolveSelectPointerDown(params: {
           elementId: arrowEl.id,
           startScene: { x: quickHit.port.perimeterX, y: quickHit.port.perimeterY },
           fromQuickLink: true,
+          quickLinkSource: {
+            elementId: quickHit.element.id,
+            portId: quickHit.port.id,
+            normal: quickHit.port.normal,
+            focus: quickHit.port.focus,
+          },
         },
       };
     }

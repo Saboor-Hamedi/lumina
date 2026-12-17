@@ -303,7 +303,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
   return (
     <aside
       aria-label="Layers and groups"
-      className="pointer-events-auto w-[248px] max-h-full flex flex-col rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-6px_rgba(0,0,0,0.5)] backdrop-blur-md overflow-hidden select-none"
+      className="pointer-events-auto w-[216px] max-h-full flex flex-col rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_28px_-6px_rgba(0,0,0,0.5)] backdrop-blur-md overflow-hidden select-none"
     >
       <div className="px-3 py-2.5 flex items-center justify-between gap-2 border-b border-[var(--border-main)]">
         <div className="flex items-center gap-1.5 min-w-0">

@@ -279,3 +279,40 @@ export function resizeBoundsByHandle(
     height: Math.max(8, Math.abs(bottom - top)),
   };
 }
+
+export interface CanvasHostRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Returns the bounding rect of the enclosing `.lumina-draw-root` canvas workspace
+ * so portal popovers (Color Picker, Insert menu, Context menu, Eyedropper badge)
+ * stay strictly clamped inside the canvas and never spill over sidebars or AI chat.
+ */
+export function getCanvasHostRect(anchorEl?: Element | null): CanvasHostRect {
+  if (typeof document !== 'undefined') {
+    const host =
+      anchorEl?.closest('.lumina-draw-root') ?? document.querySelector('.lumina-draw-root');
+    if (host) {
+      const r = host.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        return {
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+          width: r.width,
+          height: r.height,
+        };
+      }
+    }
+  }
+  const w = typeof window !== 'undefined' ? window.innerWidth : 1280;
+  const h = typeof window !== 'undefined' ? window.innerHeight : 800;
+  return { left: 0, top: 0, right: w, bottom: h, width: w, height: h };
+}

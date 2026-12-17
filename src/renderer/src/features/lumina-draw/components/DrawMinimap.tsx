@@ -13,8 +13,9 @@ interface DrawMinimapProps {
   onNavigateToScene: (sceneX: number, sceneY: number) => void;
 }
 
-const MAP_W = 168;
-const MAP_H = 108;
+// 144px canvas + 12px (p-1.5) + 2px border = 158px exact match with the bottom-right dock beneath it
+const MAP_W = 144;
+const MAP_H = 92;
 const MAP_PAD = 10;
 
 export const DrawMinimap = memo(function DrawMinimap({
@@ -153,7 +154,7 @@ export const DrawMinimap = memo(function DrawMinimap({
 
   return (
     <div
-      className="pointer-events-auto rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_24px_-8px_rgba(15,23,42,0.18)] dark:shadow-[0_10px_28px_-8px_rgba(0,0,0,0.55)] backdrop-blur-md p-1.5 select-none"
+      className="pointer-events-auto w-[158px] box-border rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_24px_-8px_rgba(15,23,42,0.18)] dark:shadow-[0_10px_28px_-8px_rgba(0,0,0,0.55)] backdrop-blur-md p-1.5 select-none"
       aria-label="Canvas minimap"
     >
       <canvas
