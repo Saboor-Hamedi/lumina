@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useAIStore } from '../../../../../src/renderer/src/features/AI/tools/lumina'
 import { getPendingTasks } from '../../../../../src/renderer/src/features/AI/services/aiWorkerManager'
+import { useSettingsStore } from '../../../../../src/renderer/src/core/store/SettingStore'
 
 // Worker is mocked in setup.js
 
@@ -133,7 +134,11 @@ describe('useAIStore', () => {
     it('should check for missing API key', async () => {
       const { result } = renderHook(() => useAIStore())
 
-      // Ensure no key is present in env or mock settings
+      // Use a provider that requires a user-supplied key and ensure none is configured
+      useSettingsStore.setState({
+        settings: { ...useSettingsStore.getState().settings, activeProvider: 'openai', openaiKey: '' }
+      })
+
       await act(async () => {
         await result.current.sendChatMessage('Hello', [])
       })

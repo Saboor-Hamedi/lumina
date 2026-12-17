@@ -1,4 +1,9 @@
 export { ExplorerSectionRow, type ExplorerSectionRowProps } from './ExplorerSectionRow'
+export {
+  ExplorerSectionMenu,
+  type ExplorerSectionMenuProps,
+  type SectionContextMenuState
+} from './ExplorerSectionMenu'
 export { NotesSectionHeader } from './NotesSectionHeader'
 export { CanvasesSectionHeader } from './CanvasesSectionHeader'
 export { PdfsSectionHeader } from './PdfsSectionHeader'

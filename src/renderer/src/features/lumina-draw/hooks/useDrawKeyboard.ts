@@ -2,13 +2,43 @@ import { useEffect, useRef } from 'react';
 import { TOOL_LIST } from '../constants/defaults';
 import { getContainedFrameElementIds } from '../geometry/align';
 import { syncBoundConnectors } from '../geometry/arrows';
-import type { DrawElement, ToolId } from '../types/draw';
+import type { DrawElement, StyleConfig, ToolId } from '../types/draw';
 
 export const LUMINA_DRAW_CLIPBOARD_PREFIX = '__LUMINA_DRAW_CLIPBOARD_V1__:';
 
 /** Shared module-level clipboard so copying in one canvas tab/file can paste into another. */
 let sharedDrawClipboard: DrawElement[] = [];
+/** Shared Format Painter style clipboard (Ctrl+Alt+C / Ctrl+Alt+V). */
+let sharedCopiedStyle: Partial<StyleConfig> | null = null;
 let pendingPasteFallbackTimer: number | null = null;
+
+export function copyStyleFromElement(el: DrawElement): Partial<StyleConfig> {
+  sharedCopiedStyle = {
+    strokeColor: el.strokeColor,
+    backgroundColor: el.backgroundColor,
+    fillStyle: el.fillStyle,
+    strokeWidth: el.strokeWidth,
+    strokeStyle: el.strokeStyle,
+    roughness: el.roughness,
+    roundness: el.roundness,
+    opacity: el.opacity,
+    fontFamily: el.fontFamily,
+    fontSize: el.fontSize,
+    textAlign: el.textAlign,
+    startArrowhead: el.startArrowhead,
+    endArrowhead: el.endArrowhead,
+    elbowed: el.elbowed,
+  };
+  return { ...sharedCopiedStyle };
+}
+
+export function getCopiedStyle(): Partial<StyleConfig> | null {
+  return sharedCopiedStyle ? { ...sharedCopiedStyle } : null;
+}
+
+export function hasCopiedStyle(): boolean {
+  return sharedCopiedStyle !== null;
+}
 
 function cloneClipboardList(elements: DrawElement[]): DrawElement[] {
   return elements.map((el) => ({
@@ -75,6 +105,8 @@ interface UseDrawKeyboardArgs {
   onToggleLockElements: () => void;
   onToggleLayers?: () => void;
   onToggleProperties?: () => void;
+  onCopyStyle?: () => void;
+  onPasteStyle?: () => void;
   onRenameSelected?: () => void;
   onEditSelectedText?: () => void;
   onOpenSearch?: () => void;
@@ -141,6 +173,20 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
       if (mod && key === 'a') {
         e.preventDefault();
         a.setSelectedIds(a.elementsRef.current.filter((el) => !el.isHidden).map((el) => el.id));
+        return;
+      }
+      if (mod && e.altKey && key === 'c') {
+        if (a.selectedElements.length > 0 && a.onCopyStyle) {
+          e.preventDefault();
+          a.onCopyStyle();
+        }
+        return;
+      }
+      if (mod && e.altKey && key === 'v') {
+        if (a.selectedElements.length > 0 && a.onPasteStyle) {
+          e.preventDefault();
+          a.onPasteStyle();
+        }
         return;
       }
       if (mod && key === 'c') {

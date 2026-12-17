@@ -94,10 +94,10 @@ function MiniSeg({
       type="button"
       onClick={onClick}
       data-lumina-tooltip={title}
-      className={`h-[22px] px-1.5 rounded-[5px] text-[10px] font-medium whitespace-nowrap transition-colors inline-flex items-center justify-center cursor-pointer ${
+      className={`h-[20px] px-1 rounded-[5px] text-[9.5px] font-medium whitespace-nowrap transition-colors inline-flex items-center justify-center cursor-pointer ${
         active
-          ? 'bg-[#2563EB] text-white dark:bg-[#3B82F6] shadow-2xs'
-          : 'text-[var(--text-main)] hover:bg-black/[0.06] dark:hover:bg-white/[0.08]'
+          ? 'bg-[var(--text-accent)] text-white shadow-2xs'
+          : 'text-[var(--text-main)] opacity-80 hover:opacity-100 hover:bg-[var(--bg-hover)]'
       } ${className}`}
     >
       {children}
@@ -364,19 +364,19 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
     Boolean(onUpdateGeometry);
 
   const trackCls =
-    'p-0.5 rounded-[7px] bg-black/[0.04] dark:bg-white/[0.05] grid gap-0.5';
+    'p-0.5 rounded-[6px] bg-[var(--bg-card)]/70 border border-[var(--border-subtle)] grid gap-0.5';
   const iconBtnCls =
-    'h-6 w-6 rounded-md hover:bg-[var(--bg-hover)] text-[var(--text-main)] inline-flex items-center justify-center cursor-pointer transition-colors';
+    'h-[22px] w-[22px] rounded-md hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] inline-flex items-center justify-center cursor-pointer transition-colors';
   const geomInputCls =
-    'w-full h-[22px] pl-4 pr-1 rounded-[5px] border border-[var(--border-main)] bg-black/[0.025] dark:bg-white/[0.04] text-[10px] font-mono tabular-nums text-[var(--text-main)] outline-none focus:border-[var(--text-accent)] dark:focus:border-[#60A5FA]';
+    'w-full h-[20px] pl-3.5 pr-1 rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-editor)] text-[9.5px] font-mono tabular-nums text-[var(--text-main)] outline-none focus:border-[var(--text-accent)]';
 
   return (
     <aside
       aria-label="Shape properties"
-      className="pointer-events-auto w-[188px] sm:w-[196px] max-w-[calc(100vw-24px)] max-h-full overflow-y-auto island-scroll rounded-xl bg-white/94 dark:bg-[#151923]/94 border border-[var(--border-main)] shadow-[0_6px_20px_-6px_rgba(15,23,42,0.14)] dark:shadow-[0_8px_24px_-6px_rgba(0,0,0,0.5)] backdrop-blur-md p-2.5 space-y-2 select-none"
+      className="pointer-events-auto w-[166px] max-w-[calc(100vw-24px)] max-h-full overflow-y-auto island-scroll rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-lg backdrop-blur-md p-2 space-y-1.5 select-none"
     >
       {/* Compact Header with Inline Rename + Dimensions Chip */}
-      <div className="flex items-center justify-between gap-1 pb-1.5 border-b border-[var(--border-main)]">
+      <div className="flex items-center justify-between gap-1 pb-1 border-b border-[var(--border-subtle)]">
         {isRenamingHeader && renameTarget ? (
           <form
             className="flex-1 min-w-0 flex items-center gap-1"
@@ -563,19 +563,19 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
       {/* Stroke Color */}
       {!isStickyTool && !(hasSelection && selectedElements.every((e) => e.type === 'sticky')) && (
         <div className="space-y-1">
-          <div className="text-[10px] font-medium text-[var(--text-muted)]">Stroke</div>
+          <div className="text-[9.5px] font-medium text-[var(--text-muted)]">Stroke</div>
           <div className="flex items-center gap-1 flex-wrap">
-            {STROKE_SWATCHES.map((s) => (
+            {STROKE_SWATCHES.slice(0, 6).map((s) => (
               <button
                 key={s.value}
                 type="button"
                 onClick={() => onChangeStyle({ strokeColor: s.value })}
                 data-lumina-tooltip={`Stroke: ${s.label}`}
                 aria-label={`Stroke ${s.label}`}
-                className={`w-[18px] h-[18px] rounded-[5px] border cursor-pointer transition-transform ${
+                className={`w-4 h-4 rounded-[4px] border cursor-pointer transition-transform ${
                   current.strokeColor.toLowerCase() === s.value.toLowerCase()
-                    ? 'ring-2 ring-[#2563EB] dark:ring-[#60A5FA] ring-offset-1 dark:ring-offset-[#151923] scale-105'
-                    : 'border-black/15 dark:border-white/15 hover:scale-105'
+                    ? 'ring-2 ring-[var(--text-accent)] ring-offset-1 ring-offset-[var(--bg-panel)] scale-105 border-transparent'
+                    : 'border-[var(--border-main)] hover:scale-105'
                 }`}
                 style={{ backgroundColor: s.value }}
               />
@@ -588,7 +588,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
               }}
               data-lumina-tooltip="More stroke colors"
               aria-label="More stroke colors"
-              className="w-[18px] h-[18px] rounded-[5px] border border-[var(--border-main)] flex items-center justify-center text-[10px] font-mono text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              className="w-4 h-4 rounded-[4px] border border-[var(--border-main)] flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
               style={{
                 background:
                   'conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ec4899, #ef4444)',
@@ -649,28 +649,28 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
       {/* Fill Color & Pattern */}
       {hasFillBg && (
         <div className="space-y-1">
-          <div className="text-[10px] font-medium text-[var(--text-muted)]">
+          <div className="text-[9.5px] font-medium text-[var(--text-muted)]">
             {isStickyTool || (hasSelection && selectedElements.every((e) => e.type === 'sticky'))
               ? 'Paper'
               : 'Fill'}
           </div>
           <div className="flex items-center gap-1 flex-wrap">
-            {FILL_SWATCHES.map((s) => (
+            {FILL_SWATCHES.slice(0, 7).map((s) => (
               <button
                 key={s.value}
                 type="button"
                 onClick={() => onChangeStyle({ backgroundColor: s.value })}
                 data-lumina-tooltip={`Fill: ${s.label}`}
                 aria-label={`Fill ${s.label}`}
-                className={`w-[18px] h-[18px] rounded-[5px] border cursor-pointer transition-transform ${
+                className={`w-4 h-4 rounded-[4px] border cursor-pointer transition-transform ${
                   current.backgroundColor.toLowerCase() === s.value.toLowerCase()
-                    ? 'ring-2 ring-[#2563EB] dark:ring-[#60A5FA] ring-offset-1 dark:ring-offset-[#151923] scale-105'
-                    : 'border-black/15 dark:border-white/15 hover:scale-105'
+                    ? 'ring-2 ring-[var(--text-accent)] ring-offset-1 ring-offset-[var(--bg-panel)] scale-105 border-transparent'
+                    : 'border-[var(--border-main)] hover:scale-105'
                 }`}
                 style={{
                   background:
                     s.value === 'transparent'
-                      ? 'repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 7px 7px'
+                      ? 'repeating-conic-gradient(#cbd5e1 0% 25%, transparent 0% 50%) 50% / 6px 6px'
                       : s.value,
                 }}
               />
@@ -883,8 +883,8 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
       )}
 
       {/* Single-Row Inline Opacity Slider */}
-      <div className="flex items-center gap-2 pt-0.5">
-        <span className="text-[10px] font-medium text-[var(--text-muted)] shrink-0">
+      <div className="flex items-center gap-1.5">
+        <span className="text-[9.5px] font-medium text-[var(--text-muted)] shrink-0">
           Opacity
         </span>
         <input
@@ -906,7 +906,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
           aria-label="Opacity"
           className="flex-1 min-w-0 accent-[var(--text-accent)] cursor-pointer h-1"
         />
-        <span className="text-[10px] font-mono tabular-nums text-[var(--text-muted)] w-7 text-right shrink-0">
+        <span className="text-[9.5px] font-mono tabular-nums text-[var(--text-muted)] w-6 text-right shrink-0">
           {current.opacity}%
         </span>
       </div>

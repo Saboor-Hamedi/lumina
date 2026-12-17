@@ -2,31 +2,46 @@
  * sections/NotesSectionHeader.tsx
  *
  * Collapsible section header for Markdown notes (.md) and folders in FileExplorer.
+ * Supports click to collapse/expand, Alt+Click to focus only Notes, and right-click
+ * for section actions (New Note, New Folder, Collapse All Folders, Focus).
  */
 import React from 'react'
 import { ChevronRight, FileText } from 'lucide-react'
 import type { ExplorerSectionHeaderProps } from './types'
 
 export const NotesSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.memo(
-  ({ count, collapsed, onToggle }) => (
+  ({ count, collapsed, hasActiveItem = false, onToggle, onContextMenu }) => (
     <button
       type="button"
-      className={`explorer-section-header ${collapsed ? 'is-collapsed' : ''}`}
+      className={`explorer-section-header is-notes ${collapsed ? 'is-collapsed' : ''} ${
+        hasActiveItem ? 'has-active-item' : ''
+      }`}
       aria-expanded={!collapsed}
+      data-lumina-tooltip={`Notes (${count}) · Alt+Click to focus · Right-click for actions`}
       onClick={(e) => {
         e.stopPropagation()
-        onToggle()
+        onToggle(e)
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onContextMenu?.(e)
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
       <ChevronRight
         size={12}
-        strokeWidth={2}
+        strokeWidth={2.2}
         className={`explorer-section-chevron ${collapsed ? '' : 'is-expanded'}`}
         aria-hidden="true"
       />
-      <FileText size={12} strokeWidth={1.85} className="explorer-section-icon is-notes" aria-hidden="true" />
+      <span className="explorer-section-badge is-notes" aria-hidden="true">
+        <FileText size={11} strokeWidth={2} />
+      </span>
       <span className="explorer-section-label">Notes</span>
+      {collapsed && hasActiveItem && (
+        <span className="explorer-section-active-dot is-notes" aria-label="Contains active tab" />
+      )}
       <span className="explorer-section-count">{count}</span>
     </button>
   )

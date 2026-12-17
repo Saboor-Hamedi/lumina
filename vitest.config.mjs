@@ -15,8 +15,8 @@ export default defineConfig({
     // ("Timeout waiting for worker to respond"). Override with
     // VITEST_MAX_WORKERS on larger CI runners.
     maxWorkers: process.env.VITEST_MAX_WORKERS
-      ? Math.max(1, Number(process.env.VITEST_MAX_WORKERS) || 4)
-      : 4,
+      ? Math.max(1, Number(process.env.VITEST_MAX_WORKERS) || 2)
+      : 2,
     setupFiles: ['./src/test/setup.ts'],
     include: [
       '**/*.{test,spec}.{js,jsx,ts,tsx}',

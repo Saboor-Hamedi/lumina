@@ -145,6 +145,14 @@ describe('InlineLumina', () => {
     })
 
     it('shows missing API key error when no key configured', async () => {
+      useSettingsStore.setState({
+        settings: {
+          activeProvider: 'openai',
+          deepSeekKey: null,
+          openaiKey: null,
+          anthropicKey: null
+        }
+      })
       renderOpen()
       const input = screen.getByPlaceholderText('Ask Lumina...')
       await userEvent.type(input, 'expand this')
@@ -170,7 +178,7 @@ describe('InlineLumina', () => {
         expect(screen.getByText(/Hello world/)).toBeInTheDocument()
       })
       expect(global.fetch).toHaveBeenCalledWith(
-        'https://api.deepseek.com/chat/completions',
+        'https://share.luminatabula.com/api/pro/chat',
         expect.objectContaining({ method: 'POST' })
       )
     })

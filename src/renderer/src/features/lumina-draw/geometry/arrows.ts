@@ -1,4 +1,4 @@
-import type { BindingRef, DrawElement, Point } from '../types/draw';
+import type { BindingRef, Bounds, DrawElement, Point } from '../types/draw';
 import { isPointInsideShape } from './hitTest';
 import { clamp, evalQuadratic, getElementBounds, getElementCenter, hitTestElement, rotatePoint } from './math';
 
@@ -29,6 +29,8 @@ export interface ConnectorRoutingHints {
   startNormal?: Point | null;
   endNormal?: Point | null;
   prevPoints?: Point[];
+  /** Optional obstacle shape bounds (scene space) that elbow connectors should route around. */
+  obstacles?: Bounds[];
 }
 
 const QUICK_LINK_TYPES = new Set<DrawElement['type']>([
@@ -412,6 +414,111 @@ function routeElbowPoints(
   ]);
 }
 
+function orthogonalSegmentHitsBox(a: Point, b: Point, box: Bounds, pad = 12): boolean {
+  const minX = box.x - pad;
+  const maxX = box.x + box.width + pad;
+  const minY = box.y - pad;
+  const maxY = box.y + box.height + pad;
+
+  const segMinX = Math.min(a.x, b.x);
+  const segMaxX = Math.max(a.x, b.x);
+  const segMinY = Math.min(a.y, b.y);
+  const segMaxY = Math.max(a.y, b.y);
+
+  return segMaxX > minX && segMinX < maxX && segMaxY > minY && segMinY < maxY;
+}
+
+function countPathObstacleHits(absPts: Point[], obstacles: Bounds[], pad = 12): number {
+  let hits = 0;
+  for (const box of obstacles) {
+    for (let i = 0; i < absPts.length - 1; i += 1) {
+      if (orthogonalSegmentHitsBox(absPts[i], absPts[i + 1], box, pad)) {
+        hits += 1;
+        break;
+      }
+    }
+  }
+  return hits;
+}
+
+function manhattanPathLength(pts: Point[]): number {
+  let len = 0;
+  for (let i = 0; i < pts.length - 1; i += 1) {
+    len += Math.abs(pts[i + 1].x - pts[i].x) + Math.abs(pts[i + 1].y - pts[i].y);
+  }
+  return len;
+}
+
+function avoidObstaclesInElbowPath(
+  startAbs: Point,
+  endAbs: Point,
+  relPts: Point[],
+  obstacles: Bounds[]
+): Point[] {
+  if (obstacles.length === 0 || relPts.length < 2) return relPts;
+
+  const toAbs = (pts: Point[]) => pts.map((p) => ({ x: startAbs.x + p.x, y: startAbs.y + p.y }));
+  const baseAbs = toAbs(relPts);
+  const baseHits = countPathObstacleHits(baseAbs, obstacles, 12);
+  if (baseHits === 0) return relPts;
+
+  // Compute union bounding box of all obstacles hit by the default path
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const box of obstacles) {
+    let hit = false;
+    for (let i = 0; i < baseAbs.length - 1; i += 1) {
+      if (orthogonalSegmentHitsBox(baseAbs[i], baseAbs[i + 1], box, 12)) {
+        hit = true;
+        break;
+      }
+    }
+    if (hit) {
+      minX = Math.min(minX, box.x);
+      minY = Math.min(minY, box.y);
+      maxX = Math.max(maxX, box.x + box.width);
+      maxY = Math.max(maxY, box.y + box.height);
+    }
+  }
+  if (!Number.isFinite(minX)) return relPts;
+
+  const clearance = 24;
+  const topY = minY - clearance;
+  const bottomY = maxY + clearance;
+  const leftX = minX - clearance;
+  const rightX = maxX + clearance;
+
+  const candidatesAbs: Point[][] = [
+    // Detour above obstacle cluster
+    [startAbs, { x: startAbs.x, y: topY }, { x: endAbs.x, y: topY }, endAbs],
+    // Detour below obstacle cluster
+    [startAbs, { x: startAbs.x, y: bottomY }, { x: endAbs.x, y: bottomY }, endAbs],
+    // Detour left of obstacle cluster
+    [startAbs, { x: leftX, y: startAbs.y }, { x: leftX, y: endAbs.y }, endAbs],
+    // Detour right of obstacle cluster
+    [startAbs, { x: rightX, y: startAbs.y }, { x: rightX, y: endAbs.y }, endAbs],
+  ];
+
+  let bestAbs = baseAbs;
+  let bestHits = baseHits;
+  let bestLen = manhattanPathLength(baseAbs);
+
+  for (const rawCand of candidatesAbs) {
+    const simplified = simplifyOrthogonalPoints(rawCand);
+    const hits = countPathObstacleHits(simplified, obstacles, 12);
+    const len = manhattanPathLength(simplified);
+    if (hits < bestHits || (hits === bestHits && len < bestLen)) {
+      bestAbs = simplified;
+      bestHits = hits;
+      bestLen = len;
+    }
+  }
+
+  return bestAbs.map((p) => ({ x: p.x - startAbs.x, y: p.y - startAbs.y }));
+}
+
 export function buildConnectorPoints(
   startAbs: Point,
   endAbs: Point,
@@ -436,10 +543,16 @@ export function buildConnectorPoints(
     };
   }
 
+  const basePts = routeElbowPoints(dx, dy, hints);
+  const routedPts =
+    hints?.obstacles && hints.obstacles.length > 0
+      ? avoidObstaclesInElbowPath(startAbs, endAbs, basePts, hints.obstacles)
+      : basePts;
+
   return {
     x: startAbs.x,
     y: startAbs.y,
-    points: routeElbowPoints(dx, dy, hints),
+    points: routedPts,
   };
 }
 
@@ -538,10 +651,27 @@ export function syncBoundConnectors(elements: DrawElement[], changedIds: Set<str
       );
     }
 
+    const obstacles: Bounds[] | undefined = el.elbowed
+      ? elements
+          .filter(
+            (cand) =>
+              !cand.isHidden &&
+              cand.id !== el.id &&
+              cand.id !== startTarget?.id &&
+              cand.id !== endTarget?.id &&
+              cand.type !== 'arrow' &&
+              cand.type !== 'line' &&
+              cand.type !== 'freedraw' &&
+              cand.type !== 'frame'
+          )
+          .map((cand) => getElementBounds(cand))
+      : undefined;
+
     const routed = buildConnectorPoints(nextStart, nextEnd, Boolean(el.elbowed), {
       startNormal: startTarget ? getShapeAnchorNormal(startTarget, nextStart) : null,
       endNormal: endTarget ? getShapeAnchorNormal(endTarget, nextEnd) : null,
       prevPoints: el.points,
+      obstacles,
     });
 
     return {

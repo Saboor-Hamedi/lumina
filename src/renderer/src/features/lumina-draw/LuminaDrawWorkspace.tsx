@@ -50,7 +50,10 @@ import { useCanvasViewport } from './hooks/useCanvasViewport';
 import { useDrawHistory, type InitialDrawScene } from './hooks/useDrawHistory';
 import { useDrawInteraction } from './hooks/useDrawInteraction';
 import {
+  copyStyleFromElement,
+  getCopiedStyle,
   getSharedDrawClipboard,
+  hasCopiedStyle,
   notifyNativePasteHandled,
   parseClipboardElements,
   useDrawKeyboard,
@@ -876,6 +879,21 @@ export function LuminaDrawWorkspace({
 
   const handleToggleLayers = useCallback(() => setLayersOpen((v) => !v), []);
 
+  // Format Painter: Copy Style (Ctrl+Alt+C) & Paste Style (Ctrl+Alt+V)
+  const handleCopyStyle = useCallback(() => {
+    const primary = selectedElements[0];
+    if (!primary) return;
+    copyStyleFromElement(primary);
+    onNotifyRef.current?.('Style copied', 'Select shapes and press Ctrl+Alt+V to paste style', 'info');
+  }, [selectedElements]);
+
+  const handlePasteStyle = useCallback(() => {
+    const style = getCopiedStyle();
+    if (!style || selectedIds.length === 0) return;
+    handleStyleChange(style);
+    onNotifyRef.current?.('Style pasted', `Applied style to ${selectedIds.length} element(s)`, 'info');
+  }, [handleStyleChange, selectedIds.length]);
+
   useDrawKeyboard({
     enabled:
       isActive &&
@@ -905,6 +923,8 @@ export function LuminaDrawWorkspace({
     onToggleLockElements: handleToggleLockElements,
     onToggleLayers: handleToggleLayers,
     onToggleProperties: () => setPropertiesHidden((v) => !v),
+    onCopyStyle: handleCopyStyle,
+    onPasteStyle: handlePasteStyle,
     onRenameSelected: handleTriggerRename,
     onOpenSearch: handleOpenSearch,
     onEditSelectedText: handleEditSelectedText,
@@ -965,6 +985,7 @@ export function LuminaDrawWorkspace({
         isInGroup: Boolean(editingGroupId),
         anyLocked: selEls.some((el) => el.isLocked),
         canResetLayout,
+        hasCopiedStyle: hasCopiedStyle(),
       });
     },
     [
@@ -1672,6 +1693,8 @@ export function LuminaDrawWorkspace({
         onRename={handleTriggerRename}
         onEditText={handleEditSelectedText}
         onDuplicate={() => duplicateSelection()}
+        onCopyStyle={handleCopyStyle}
+        onPasteStyle={handlePasteStyle}
         onGroup={handleGroup}
         onUngroup={handleUngroup}
         onEnterGroup={() => {

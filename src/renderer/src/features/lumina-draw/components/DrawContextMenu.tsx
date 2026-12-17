@@ -13,6 +13,7 @@ import {
   Lock,
   LockOpen,
   Maximize2,
+  Paintbrush,
   Pencil,
   RotateCcw,
   Scan,
@@ -33,6 +34,7 @@ export interface CanvasContextMenuState {
   isInGroup: boolean;
   anyLocked: boolean;
   canResetLayout: boolean;
+  hasCopiedStyle: boolean;
 }
 
 interface DrawContextMenuProps {
@@ -41,6 +43,8 @@ interface DrawContextMenuProps {
   onRename: () => void;
   onEditText: () => void;
   onDuplicate: () => void;
+  onCopyStyle?: () => void;
+  onPasteStyle?: () => void;
   onGroup: () => void;
   onUngroup: () => void;
   onEnterGroup: () => void;
@@ -61,6 +65,8 @@ export function DrawContextMenu({
   onRename,
   onEditText,
   onDuplicate,
+  onCopyStyle,
+  onPasteStyle,
   onGroup,
   onUngroup,
   onEnterGroup,
@@ -162,6 +168,31 @@ export function DrawContextMenu({
             </span>
             <kbd className="text-[10px] font-mono text-[#64748B]">Ctrl+D</kbd>
           </button>
+
+          {onCopyStyle && (
+            <button type="button" onClick={() => run(onCopyStyle)} className={itemCls}>
+              <span className="inline-flex items-center gap-2">
+                <Paintbrush className="w-3.5 h-3.5 text-[#64748B]" />
+                <span>Copy style</span>
+              </span>
+              <kbd className="text-[10px] font-mono text-[#64748B]">Ctrl+Alt+C</kbd>
+            </button>
+          )}
+
+          {onPasteStyle && menu.hasCopiedStyle && (
+            <button
+              type="button"
+              disabled={menu.anyLocked}
+              onClick={() => run(onPasteStyle)}
+              className={itemCls}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Paintbrush className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                <span>Paste style</span>
+              </span>
+              <kbd className="text-[10px] font-mono text-[#64748B]">Ctrl+Alt+V</kbd>
+            </button>
+          )}
 
           <div className="my-1 border-t border-[var(--border-main)]" />
 

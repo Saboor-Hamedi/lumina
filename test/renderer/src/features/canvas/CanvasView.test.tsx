@@ -368,6 +368,42 @@ describe('CanvasView (TypeScript)', () => {
 
 describe('CanvasTabPane (TypeScript)', () => {
   it('renders canvas from snippet.code and auto-saves on mutation', async () => {
+    const originalGetContext = HTMLCanvasElement.prototype.getContext
+    const originalResizeObserver = (globalThis as any).ResizeObserver
+    const canvasContext: Record<string, any> = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      scale: vi.fn(),
+      clearRect: vi.fn(),
+      strokeRect: vi.fn(),
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      closePath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      arc: vi.fn(),
+      ellipse: vi.fn(),
+      rect: vi.fn(),
+      roundRect: vi.fn(),
+      stroke: vi.fn(),
+      fill: vi.fn(),
+      clip: vi.fn(),
+      drawImage: vi.fn(),
+      fillText: vi.fn(),
+      measureText: vi.fn(() => ({ width: 0 })),
+      setLineDash: vi.fn(),
+      translate: vi.fn(),
+      rotate: vi.fn(),
+      createPattern: vi.fn(() => null)
+    }
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => canvasContext) as any
+    ;(globalThis as any).ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+
     const onSaveMock = vi.fn().mockResolvedValue({})
     const snippet = {
       id: 'snippet-canvas-1',
@@ -396,18 +432,32 @@ describe('CanvasTabPane (TypeScript)', () => {
     useWorkspaceStore.setState({ notes: [snippet as any], snippets: [snippet as any] } as any)
 
     try {
-      render(<CanvasTabPane snippet={snippet} onSave={onSaveMock} isSelected={true} />)
-      expect(screen.getByText('Concept 1')).toBeInTheDocument()
+      const { container } = render(
+        <CanvasTabPane snippet={snippet} onSave={onSaveMock} isSelected={true} />
+      )
+      expect(container.querySelector('canvas')).toBeInTheDocument()
+      expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeInTheDocument()
 
-      // Add sticky
-      const addStickyBtn = screen.getByLabelText('Add Sticky Note')
-      fireEvent.click(addStickyBtn)
+      fireEvent.click(screen.getByLabelText('Toggle layers panel'))
+      const layerLabel = screen.getByText('Exploring ideas')
+      expect(layerLabel).toBeInTheDocument()
+
+      fireEvent.doubleClick(layerLabel)
+      const renameInput = screen.getByDisplayValue('Exploring ideas')
+      fireEvent.change(renameInput, { target: { value: 'Renamed Concept' } })
+      fireEvent.keyDown(renameInput, { key: 'Enter' })
 
       await waitFor(() => {
         expect(onSaveMock).toHaveBeenCalled()
       })
     } finally {
       useWorkspaceStore.setState({ notes: previousNotes, snippets: previousNotes } as any)
+      HTMLCanvasElement.prototype.getContext = originalGetContext
+      if (originalResizeObserver === undefined) {
+        delete (globalThis as any).ResizeObserver
+      } else {
+        ;(globalThis as any).ResizeObserver = originalResizeObserver
+      }
     }
   })
 })

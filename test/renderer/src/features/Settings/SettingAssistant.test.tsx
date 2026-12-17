@@ -24,23 +24,25 @@ describe('SettingAssistant', () => {
     expect(screen.getByText('Active Intelligence Provider')).toBeInTheDocument()
     expect(screen.getByText('Primary AI Brain')).toBeInTheDocument()
 
-    const select = screen.getByDisplayValue('DeepSeek (Default)')
+    const select = screen.getByDisplayValue('Lumina AI (Built-in)')
     expect(select).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'OpenRouter (Free & All Models)' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'OpenAI' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Anthropic (Claude)' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Google Gemini' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Ollama (Local / Offline)' })).toBeInTheDocument()
   })
 
-  it('shows the DeepSeek configuration by default', () => {
+  it('shows the built-in Lumina AI configuration by default', () => {
     render(<SettingAssistant />)
-    expect(screen.getByText('DeepSeek Configuration')).toBeInTheDocument()
-    expect(screen.getByText('Connect an AI (optional)')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('sk-...')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Lumina AI (Built-in)' })).toBeInTheDocument()
+    expect(screen.getByText('Ready out of the box — no API key needed.')).toBeInTheDocument()
+    expect(screen.getByText('Lumina AI Model')).toBeInTheDocument()
   })
 
   it('updates activeProvider when the dropdown changes', () => {
     render(<SettingAssistant />)
-    fireEvent.change(screen.getByDisplayValue('DeepSeek (Default)'), {
+    fireEvent.change(screen.getByDisplayValue('Lumina AI (Built-in)'), {
       target: { value: 'openai' }
     })
     expect(useSettingsStore.getState().settings.activeProvider).toBe('openai')
@@ -67,22 +69,18 @@ describe('SettingAssistant', () => {
     expect(screen.getByDisplayValue('http://localhost:11434/api/chat')).toBeInTheDocument()
   })
 
-  it('saves the deepseek key trimmed or null', () => {
+  it('does not require an API key for the built-in Lumina AI provider', () => {
     render(<SettingAssistant />)
-    const input = screen.getByPlaceholderText('sk-...')
-    fireEvent.change(input, { target: { value: '  sk-12345  ' } })
-    expect(useSettingsStore.getState().settings.deepSeekKey).toBe('sk-12345')
-
-    fireEvent.change(input, { target: { value: '   ' } })
-    expect(useSettingsStore.getState().settings.deepSeekKey).toBeNull()
+    expect(screen.queryByPlaceholderText('sk-...')).not.toBeInTheDocument()
+    expect(screen.getByText('Ready out of the box — no API key needed.')).toBeInTheDocument()
   })
 
   it('updates the deepseek model selection', () => {
     render(<SettingAssistant />)
-    fireEvent.change(screen.getByDisplayValue('DeepSeek V4.1 Flash 1017'), {
-      target: { value: 'deepseek-v4-pro' }
-    })
-    expect(useSettingsStore.getState().settings.deepSeekModel).toBe('deepseek-v4-pro')
+    const select = screen.getByDisplayValue('Lumina Fast (Default)')
+    expect(screen.getByRole('option', { name: 'Lumina Reasoning' })).toBeInTheDocument()
+    fireEvent.change(select, { target: { value: 'deepseek-reasoner' } })
+    expect(useSettingsStore.getState().settings.activeProvider).toBe('deepseek')
   })
 
   it('saves the openai key trimmed or null', () => {

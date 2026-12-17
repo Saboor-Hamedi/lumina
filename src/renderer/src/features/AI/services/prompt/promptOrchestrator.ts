@@ -41,6 +41,7 @@ import {
   resolvePdfRelativePath,
   searchPdfIndex
 } from '../../../media/pdf'
+import { formatCanvasForPrompt, isCanvasSnippetOrPath } from './canvasContextFormatter'
 import {
   buildSettingsAwarenessBlock,
   buildLuminaIntelligenceBlock,
@@ -164,6 +165,11 @@ export const buildSystemPrompt = async ({
           : drafts?.[snip.id] !== undefined
             ? drafts[snip.id]
             : snip.code || ''
+      if (isCanvasSnippetOrPath(snip)) {
+        const formattedCanvas = formatCanvasForPrompt(snip.title || displayPath, currentContent)
+        systemPrompt += `[Target Canvas: ${displayPath}]\n${truncateForContext(formattedCanvas, perNoteBudget)}\n\n`
+        continue
+      }
       systemPrompt += `[Target Note: ${displayPath}]\n${truncateForContext(currentContent, perNoteBudget)}\n\n`
     }
     systemPrompt +=
@@ -187,7 +193,10 @@ export const buildSystemPrompt = async ({
         const currentContent =
           drafts?.[f.id] !== undefined ? drafts[f.id] : f.code || ''
         const displayPath = f.folderId ? `${f.folderId}/${f.title}` : f.title
-        systemPrompt += `--- ${displayPath} ---\n${truncateForContext(currentContent, perFileBudget)}\n`
+        const formatted = isCanvasSnippetOrPath(f)
+          ? formatCanvasForPrompt(f.title || displayPath, currentContent)
+          : currentContent
+        systemPrompt += `--- ${displayPath} ---\n${truncateForContext(formatted, perFileBudget)}\n`
       }
     })
     systemPrompt +=
@@ -217,13 +226,24 @@ export const buildSystemPrompt = async ({
         drafts?.[selectedSnippet.id] !== undefined
           ? drafts[selectedSnippet.id]
           : selectedSnippet.code || ''
-      systemPrompt +=
-        `\n\n**🎯 CURRENTLY OPEN ACTIVE NOTE IN EDITOR: [Note: ${selectedSnippet.title}]**\n` +
-        `${truncateForContext(activeCode, 25000)}\n\n` +
-        `CRITICAL DIRECTIVE:\n` +
-        `1. The user is currently viewing this open note in their workspace editor (even if newly opened, empty, or an unsaved draft buffer).\n` +
-        `2. When they ask "what do you see", "what do you read", "what is this", or ask questions about their note or what tab they are on, acknowledge this active note directly. Never claim it does not exist or hasn't synced to disk.\n` +
-        `3. Answer and explain immediately based on this content without calling readFile or saying "let me read it"!\n`
+      if (isCanvasSnippetOrPath(selectedSnippet)) {
+        const formattedCanvas = formatCanvasForPrompt(selectedSnippet.title, activeCode)
+        systemPrompt +=
+          `\n\n**🎯 CURRENTLY OPEN ACTIVE LUMINA CANVAS: [Canvas: ${selectedSnippet.title}]**\n` +
+          `${truncateForContext(formattedCanvas, 25000)}\n\n` +
+          `CRITICAL DIRECTIVE:\n` +
+          `1. The user is currently viewing and editing this live Lumina Canvas diagram (auto-saved in real time).\n` +
+          `2. When they ask about "this canvas", "my diagram", "what do you see", "explain this", "what's missing", or ask to review/improve it, answer directly and thoroughly from the semantic sections, elements, and connections above without calling readFile.\n` +
+          `3. If the user asks you to update, expand, or redesign this active canvas, call \`createCanvasDiagram\` with \`title: "${selectedSnippet.title}"\` and \`ifExists: "upsert"\`.\n`
+      } else {
+        systemPrompt +=
+          `\n\n**🎯 CURRENTLY OPEN ACTIVE NOTE IN EDITOR: [Note: ${selectedSnippet.title}]**\n` +
+          `${truncateForContext(activeCode, 25000)}\n\n` +
+          `CRITICAL DIRECTIVE:\n` +
+          `1. The user is currently viewing this open note in their workspace editor (even if newly opened, empty, or an unsaved draft buffer).\n` +
+          `2. When they ask "what do you see", "what do you read", "what is this", or ask questions about their note or what tab they are on, acknowledge this active note directly. Never claim it does not exist or hasn't synced to disk.\n` +
+          `3. Answer and explain immediately based on this content without calling readFile or saying "let me read it"!\n`
+      }
     }
   }
 
@@ -233,7 +253,10 @@ export const buildSystemPrompt = async ({
     contextSnippets.forEach((snip: any) => {
       const currentCode =
         drafts?.[snip.id] !== undefined ? drafts[snip.id] : snip.code || ''
-      systemPrompt += `[File: ${snip.title}]\n${truncateForContext(currentCode, 1500)}\n\n`
+      const formatted = isCanvasSnippetOrPath(snip)
+        ? formatCanvasForPrompt(snip.title, currentCode)
+        : currentCode
+      systemPrompt += `[File: ${snip.title}]\n${truncateForContext(formatted, 1500)}\n\n`
     })
   }
 

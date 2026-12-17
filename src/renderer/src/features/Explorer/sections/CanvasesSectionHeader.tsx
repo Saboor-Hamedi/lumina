@@ -2,31 +2,46 @@
  * sections/CanvasesSectionHeader.tsx
  *
  * Collapsible section header for Lumina Canvas (.canvas) files in FileExplorer.
+ * Supports click to collapse/expand, Alt+Click to focus only Canvases, and right-click
+ * for section actions (New Canvas, Focus, Expand All).
  */
 import React from 'react'
 import { ChevronRight, Shapes } from 'lucide-react'
 import type { ExplorerSectionHeaderProps } from './types'
 
 export const CanvasesSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.memo(
-  ({ count, collapsed, onToggle }) => (
+  ({ count, collapsed, hasActiveItem = false, onToggle, onContextMenu }) => (
     <button
       type="button"
-      className={`explorer-section-header ${collapsed ? 'is-collapsed' : ''}`}
+      className={`explorer-section-header is-canvases ${collapsed ? 'is-collapsed' : ''} ${
+        hasActiveItem ? 'has-active-item' : ''
+      }`}
       aria-expanded={!collapsed}
+      data-lumina-tooltip={`Canvases (${count}) · Alt+Click to focus · Right-click for actions`}
       onClick={(e) => {
         e.stopPropagation()
-        onToggle()
+        onToggle(e)
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onContextMenu?.(e)
       }}
       onPointerDown={(e) => e.stopPropagation()}
     >
       <ChevronRight
         size={12}
-        strokeWidth={2}
+        strokeWidth={2.2}
         className={`explorer-section-chevron ${collapsed ? '' : 'is-expanded'}`}
         aria-hidden="true"
       />
-      <Shapes size={12} strokeWidth={1.85} className="explorer-section-icon is-canvases" aria-hidden="true" />
+      <span className="explorer-section-badge is-canvases" aria-hidden="true">
+        <Shapes size={11} strokeWidth={2} />
+      </span>
       <span className="explorer-section-label">Canvases</span>
+      {collapsed && hasActiveItem && (
+        <span className="explorer-section-active-dot is-canvases" aria-label="Contains active tab" />
+      )}
       <span className="explorer-section-count">{count}</span>
     </button>
   )

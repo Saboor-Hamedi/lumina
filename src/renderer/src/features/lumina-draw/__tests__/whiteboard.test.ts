@@ -23,7 +23,7 @@ import { elementIntersectsRect, pickElementAtPoint } from '../geometry/hitTest';
 import { getElementBounds, hitTestElement, resizeBoundsByHandle } from '../geometry/math';
 import { measureTextBlock, resolveCommittedTextElements } from '../geometry/textMetrics';
 import { autoLayoutElements } from '../geometry/autoLayout';
-import { applyCreateDragTransform } from '../engine/dragTransforms';
+import { applyCreateDragTransform, applyResizeTransform } from '../engine/dragTransforms';
 import {
   buildDiagramChatSummary,
   exportToSvgString,
@@ -33,7 +33,10 @@ import {
 } from '../engine/exportScene';
 import {
   LUMINA_DRAW_CLIPBOARD_PREFIX,
+  copyStyleFromElement,
+  getCopiedStyle,
   getSharedDrawClipboard,
+  hasCopiedStyle,
   parseClipboardElements,
   serializeClipboardElements,
   setSharedDrawClipboard,
@@ -44,6 +47,7 @@ import {
   cloneElementsPreserveBindings,
   resolveSelectPointerDown,
 } from '../engine/pointerHelpers';
+import { formatCanvasForPrompt, isCanvasSnippetOrPath } from '../../AI/services/prompt/canvasContextFormatter';
 import type { DrawElement } from '../types/draw';
 
 function makeRect(id: string, x: number, y: number, width = 100, height = 60, extra: Partial<DrawElement> = {}): DrawElement {
@@ -729,6 +733,78 @@ test('parseDiagramTextToElements converts sequenceDiagram, stateDiagram-v2, and 
   assert.equal(mm.nodeCount, 4);
   assert.equal(mm.edgeCount, 3);
   assert.ok(mm.elements.some((el) => el.type === 'ellipse' && el.text === 'Lumina'));
+});
+
+test('obstacle-aware elbow connector routing detours around blocking shapes cleanly', () => {
+  // Obstacle sits directly between start (0, 50) and end (400, 50)
+  const obstacle = { x: 160, y: 10, width: 80, height: 80 };
+  const routed = buildConnectorPoints({ x: 0, y: 50 }, { x: 400, y: 50 }, true, {
+    startNormal: { x: 1, y: 0 },
+    endNormal: { x: -1, y: 0 },
+    obstacles: [obstacle],
+  });
+  const absPts = routed.points.map((p) => ({ x: routed.x + p.x, y: routed.y + p.y }));
+  assert.ok(absPts.length >= 4, 'Detour path should bend around obstacle');
+  // Every intermediate waypoint should clear the obstacle vertically (above y=10 or below y=90)
+  const detourYs = absPts.slice(1, -1).map((p) => p.y);
+  assert.ok(
+    detourYs.every((y) => y <= 10 || y >= 90),
+    `Expected detour Y outside [10, 90], got ${JSON.stringify(detourYs)}`
+  );
+});
+
+test('Format Painter copies/restores visual style and Shift-resize scales fontSize proportionally', () => {
+  const styled = makeRect('s1', 0, 0, 120, 60, {
+    strokeColor: '#7c3aed',
+    backgroundColor: '#ede9fe',
+    strokeWidth: 4,
+    roughness: 0,
+    fontSize: 20,
+    text: 'Service',
+  });
+
+  copyStyleFromElement(styled);
+  assert.equal(hasCopiedStyle(), true);
+  const copied = getCopiedStyle();
+  assert.equal(copied?.strokeColor, '#7c3aed');
+  assert.equal(copied?.backgroundColor, '#ede9fe');
+  assert.equal(copied?.strokeWidth, 4);
+
+  // Proportional Shift-resize (2x size) scales fontSize cleanly from 20 -> 40
+  const resized = applyResizeTransform(
+    [styled],
+    new Map([['s1', styled]]),
+    { x: 0, y: 0, width: 120, height: 60 },
+    'se',
+    ['s1'],
+    { x: 240, y: 120 },
+    false,
+    true
+  );
+  assert.equal(resized[0].fontSize, 40);
+});
+
+test('formatCanvasForPrompt summarizes active canvas sections, elements, and connections cleanly for Lumina AI', () => {
+  assert.equal(isCanvasSnippetOrPath({ type: 'canvas', fileName: 'Arch.canvas' }), true);
+  assert.equal(isCanvasSnippetOrPath({ type: 'snippet', fileName: 'Notes.md' }), false);
+
+  const frame: DrawElement = { ...makeRect('f1', 0, 0, 420, 220, { text: 'Backend' }), type: 'frame' };
+  const api = makeRect('n1', 30, 60, 120, 60, { text: 'API Gateway' });
+  const db = makeRect('n2', 240, 60, 120, 60, { text: 'Postgres' });
+  const edge: DrawElement = {
+    ...makeRect('e1', 156, 90, 1, 1, { text: 'SQL' }),
+    type: 'arrow',
+    points: [{ x: 0, y: 0 }, { x: 78, y: 0 }],
+    startBinding: { elementId: 'n1', focus: 0, gap: 6 },
+    endBinding: { elementId: 'n2', focus: Math.PI, gap: 6 },
+  };
+  const json = serializeScene([frame, api, db, edge], true, false, 'dots');
+  const briefing = formatCanvasForPrompt('System Arch', json);
+
+  assert.ok(briefing.includes('Lumina Canvas "System Arch"'));
+  assert.ok(briefing.includes('Backend: contains API Gateway, Postgres'));
+  assert.ok(briefing.includes('API Gateway --> [SQL] Postgres'));
+  assert.ok(briefing.includes('```mermaid'));
 });
 
 

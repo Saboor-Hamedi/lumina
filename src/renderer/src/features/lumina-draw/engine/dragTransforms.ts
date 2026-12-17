@@ -155,14 +155,21 @@ export function applyResizeTransform(
       const scaleX = nextLocal.width / Math.max(1, origBox.width);
       const scaleY = nextLocal.height / Math.max(1, origBox.height);
 
+      const fontScale = keepRatio ? Math.sqrt(Math.max(0.1, scaleX * scaleY)) : 1;
+
       const resizedSingle = elements.map((el) => {
         if (el.id !== singleOrig.id) return el;
+        const nextFontSize =
+          keepRatio && (singleOrig.type === 'text' || Boolean(singleOrig.text))
+            ? Math.max(10, Math.min(72, Math.round(singleOrig.fontSize * fontScale)))
+            : singleOrig.fontSize;
         return {
           ...singleOrig,
           x: worldNewCenter.x - nextLocal.width / 2,
           y: worldNewCenter.y - nextLocal.height / 2,
           width: Math.max(8, nextLocal.width),
           height: Math.max(8, nextLocal.height),
+          fontSize: nextFontSize,
           points: singleOrig.points?.map((p) => ({ x: p.x * scaleX, y: p.y * scaleY })),
           curvePoint: singleOrig.curvePoint
             ? { x: singleOrig.curvePoint.x * scaleX, y: singleOrig.curvePoint.y * scaleY }
@@ -185,17 +192,24 @@ export function applyResizeTransform(
   const scaleX = nextBox.width / Math.max(1, origBox.width);
   const scaleY = nextBox.height / Math.max(1, origBox.height);
 
+  const fontScale = keepRatio ? Math.sqrt(Math.max(0.1, scaleX * scaleY)) : 1;
+
   const resized = elements.map((el) => {
     const origEl = origMap.get(el.id);
     if (!origEl) return el;
     const relX = origEl.x - origBox.x;
     const relY = origEl.y - origBox.y;
+    const nextFontSize =
+      keepRatio && (origEl.type === 'text' || Boolean(origEl.text))
+        ? Math.max(10, Math.min(72, Math.round(origEl.fontSize * fontScale)))
+        : origEl.fontSize;
     return {
       ...origEl,
       x: nextBox.x + relX * scaleX,
       y: nextBox.y + relY * scaleY,
       width: Math.max(8, origEl.width * scaleX),
       height: Math.max(8, origEl.height * scaleY),
+      fontSize: nextFontSize,
       points: origEl.points?.map((p) => ({ x: p.x * scaleX, y: p.y * scaleY })),
       curvePoint: origEl.curvePoint
         ? { x: origEl.curvePoint.x * scaleX, y: origEl.curvePoint.y * scaleY }

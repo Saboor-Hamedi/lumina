@@ -1,0 +1,1998 @@
+npm notice run lumina@3.4.0 npx
+npm notice run vitest run --reporter=verbose
+
+ RUN  v4.1.11 B:/electron/lumina
+
+stderr | test/renderer/src/features/AI/LuminaChat.test.js
+[DB] Initial IndexedDB open failed: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+stderr | test/renderer/src/features/AI/LuminaChat.test.js
+[DB] Recreate LuminaVault_v2 failed, attempting clean LuminaVault_v3 partition: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+stderr | test/renderer/src/features/AI/LuminaChat.test.js
+[DB] IndexedDB unavailable in this environment, activating in-memory fallback: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+ × test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > renders the provider selector with all providers 2355ms
+   → Unable to find an element with the display value: DeepSeek (Default).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"settings-pane"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"settings-pane-header"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-pane-header-info"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"settings-pane-title"[39m
+          [36m>[39m
+            [0mAI Assistant[0m
+          [36m</h2>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"settings-pane-subtitle"[39m
+          [36m>[39m
+            [0mModel providers and API credentials.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<section>[39m
+        [36m<h3>[39m
+          [0mActive Intelligence Provider[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-label"[39m
+            [36m>[39m
+              [0mPrimary AI Brain[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+            [36m>[39m
+              [0mChoose which model powers chat and smart features.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"settings-custom-select "[39m
+          [36m>[39m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Primary AI Brain"[39m
+              [33mclass[39m=[32m"settings-custom-select-native"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deepseek"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openrouter"[39m
+              [36m>[39m
+                [0mOpenRouter (Free & All Models)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openai"[39m
+              [36m>[39m
+                [0mOpenAI[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"anthropic"[39m
+              [36m>[39m
+                [0mAnthropic (Claude)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"gemini"[39m
+              [36m>[39m
+                [0mGoogle Gemini[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"ollama"[39m
+              [36m>[39m
+                [0mOllama (Local / Offline)[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33mclass[39m=[32m"settings-custom-select-trigger"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"settings-custom-select-label"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down settings-custom-select-chevron"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"13"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"13"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<section[39m
+        [33mstyle[39m=[32m"margin-top: 24px; animation: fadeIn 0.3s;"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mLumina AI (Built-in)[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+          [33mstyle[39m=[32m"align-items: center;"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+            [33mstyle[39m=[32m"flex: 1 1 0%; min-width: 0;"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mstyle[39m=[32m"display: flex; align-items: center; justify-content: space-between; gap: 10px;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"row-label"[39m
+              [36m>[39m
+                [0mGuest Trial[0m
+              [36m</div>[39m
+              [36m<span[39m
+                [33mstyle[39m=[32m"font-size: 12px; font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums;"[39m
+              [36m>[39m
+                [0mChecking…[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Lumina AI remaining usage"[39m
+              [33maria-valuemax[39m=[32m"100"[39m
+              [33maria-valuemin[39m=[32m"0"[39m
+              [33maria-valuenow[39m=[32m"100"[39m
+              [33mrole[39m=[32m"progressbar"[39m
+              [33mstyle[39m=[32m"margin-top: 8px; width: 100%; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-main) 12%, transparent); overflow: hidden;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mstyle[39m=[32m"width: 100%; height: 100%; border-radius: 999px; background: var(--text-accent); transition: width 0.35s ease;"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+              [33mstyle[39m=[32m"margin-top: 6px;"[39m
+            [36m>[39m
+              [0mReady out of the box — no API key needed.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mstyle[39m=[32m"display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: 12px;"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"settings-action-btn"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtitle[39m=[32m"Refresh Lumina AI balance"[39m
+   ...
+ × test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > shows the DeepSeek configuration by default 525ms
+   → Unable to find an element with the text: DeepSeek Configuration. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"settings-pane"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"settings-pane-header"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-pane-header-info"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"settings-pane-title"[39m
+          [36m>[39m
+            [0mAI Assistant[0m
+          [36m</h2>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"settings-pane-subtitle"[39m
+          [36m>[39m
+            [0mModel providers and API credentials.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<section>[39m
+        [36m<h3>[39m
+          [0mActive Intelligence Provider[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-label"[39m
+            [36m>[39m
+              [0mPrimary AI Brain[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+            [36m>[39m
+              [0mChoose which model powers chat and smart features.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"settings-custom-select "[39m
+          [36m>[39m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Primary AI Brain"[39m
+              [33mclass[39m=[32m"settings-custom-select-native"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deepseek"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openrouter"[39m
+              [36m>[39m
+                [0mOpenRouter (Free & All Models)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openai"[39m
+              [36m>[39m
+                [0mOpenAI[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"anthropic"[39m
+              [36m>[39m
+                [0mAnthropic (Claude)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"gemini"[39m
+              [36m>[39m
+                [0mGoogle Gemini[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"ollama"[39m
+              [36m>[39m
+                [0mOllama (Local / Offline)[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33mclass[39m=[32m"settings-custom-select-trigger"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"settings-custom-select-label"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down settings-custom-select-chevron"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"13"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"13"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<section[39m
+        [33mstyle[39m=[32m"margin-top: 24px; animation: fadeIn 0.3s;"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mLumina AI (Built-in)[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+          [33mstyle[39m=[32m"align-items: center;"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+            [33mstyle[39m=[32m"flex: 1 1 0%; min-width: 0;"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mstyle[39m=[32m"display: flex; align-items: center; justify-content: space-between; gap: 10px;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"row-label"[39m
+              [36m>[39m
+                [0mGuest Trial[0m
+              [36m</div>[39m
+              [36m<span[39m
+                [33mstyle[39m=[32m"font-size: 12px; font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums;"[39m
+              [36m>[39m
+                [0mChecking…[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Lumina AI remaining usage"[39m
+              [33maria-valuemax[39m=[32m"100"[39m
+              [33maria-valuemin[39m=[32m"0"[39m
+              [33maria-valuenow[39m=[32m"100"[39m
+              [33mrole[39m=[32m"progressbar"[39m
+              [33mstyle[39m=[32m"margin-top: 8px; width: 100%; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-main) 12%, transparent); overflow: hidden;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mstyle[39m=[32m"width: 100%; height: 100%; border-radius: 999px; background: var(--text-accent); transition: width 0.35s ease;"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+              [33mstyle[39m=[32m"margin-top: 6px;"[39m
+            [36m>[39m
+              [0mReady out of the box — no API key needed.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mstyle[39m=[32m"display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: 12px;"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"settings-action-btn"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtitle[39m=[32m"Refresh Lumina AI balance"[39m
+   ...
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > rendering > renders nothing when closed 209ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > rendering > renders the modal and input when open 437ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > rendering > shows selection-specific placeholder when text is selected 140ms
+ × test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > updates activeProvider when the dropdown changes 415ms
+   → Unable to find an element with the display value: DeepSeek (Default).
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"settings-pane"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"settings-pane-header"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-pane-header-info"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"settings-pane-title"[39m
+          [36m>[39m
+            [0mAI Assistant[0m
+          [36m</h2>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"settings-pane-subtitle"[39m
+          [36m>[39m
+            [0mModel providers and API credentials.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<section>[39m
+        [36m<h3>[39m
+          [0mActive Intelligence Provider[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-label"[39m
+            [36m>[39m
+              [0mPrimary AI Brain[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+            [36m>[39m
+              [0mChoose which model powers chat and smart features.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"settings-custom-select "[39m
+          [36m>[39m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Primary AI Brain"[39m
+              [33mclass[39m=[32m"settings-custom-select-native"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deepseek"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openrouter"[39m
+              [36m>[39m
+                [0mOpenRouter (Free & All Models)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openai"[39m
+              [36m>[39m
+                [0mOpenAI[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"anthropic"[39m
+              [36m>[39m
+                [0mAnthropic (Claude)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"gemini"[39m
+              [36m>[39m
+                [0mGoogle Gemini[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"ollama"[39m
+              [36m>[39m
+                [0mOllama (Local / Offline)[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33mclass[39m=[32m"settings-custom-select-trigger"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"settings-custom-select-label"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down settings-custom-select-chevron"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"13"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"13"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<section[39m
+        [33mstyle[39m=[32m"margin-top: 24px; animation: fadeIn 0.3s;"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mLumina AI (Built-in)[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+          [33mstyle[39m=[32m"align-items: center;"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+            [33mstyle[39m=[32m"flex: 1 1 0%; min-width: 0;"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mstyle[39m=[32m"display: flex; align-items: center; justify-content: space-between; gap: 10px;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"row-label"[39m
+              [36m>[39m
+                [0mGuest Trial[0m
+              [36m</div>[39m
+              [36m<span[39m
+                [33mstyle[39m=[32m"font-size: 12px; font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums;"[39m
+              [36m>[39m
+                [0mChecking…[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Lumina AI remaining usage"[39m
+              [33maria-valuemax[39m=[32m"100"[39m
+              [33maria-valuemin[39m=[32m"0"[39m
+              [33maria-valuenow[39m=[32m"100"[39m
+              [33mrole[39m=[32m"progressbar"[39m
+              [33mstyle[39m=[32m"margin-top: 8px; width: 100%; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-main) 12%, transparent); overflow: hidden;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mstyle[39m=[32m"width: 100%; height: 100%; border-radius: 999px; background: var(--text-accent); transition: width 0.35s ease;"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+              [33mstyle[39m=[32m"margin-top: 6px;"[39m
+            [36m>[39m
+              [0mReady out of the box — no API key needed.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mstyle[39m=[32m"display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: 12px;"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"settings-action-btn"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtitle[39m=[32m"Refresh Lumina AI balance"[39m
+   ...
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > rendering > shows "Ask Lumina..." placeholder when no selection 108ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > input & submit > submit button is disabled when query empty 116ms
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > shows OpenAI configuration when openai provider is selected 299ms
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > shows Anthropic configuration when anthropic provider is selected 226ms
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > shows Ollama configuration when ollama provider is selected 216ms
+ × test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > saves the deepseek key trimmed or null 269ms
+   → Unable to find an element with the placeholder text of: sk-...
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"settings-pane"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"settings-pane-header"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-pane-header-info"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"settings-pane-title"[39m
+          [36m>[39m
+            [0mAI Assistant[0m
+          [36m</h2>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"settings-pane-subtitle"[39m
+          [36m>[39m
+            [0mModel providers and API credentials.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<section>[39m
+        [36m<h3>[39m
+          [0mActive Intelligence Provider[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-label"[39m
+            [36m>[39m
+              [0mPrimary AI Brain[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+            [36m>[39m
+              [0mChoose which model powers chat and smart features.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"settings-custom-select "[39m
+          [36m>[39m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Primary AI Brain"[39m
+              [33mclass[39m=[32m"settings-custom-select-native"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deepseek"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openrouter"[39m
+              [36m>[39m
+                [0mOpenRouter (Free & All Models)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openai"[39m
+              [36m>[39m
+                [0mOpenAI[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"anthropic"[39m
+              [36m>[39m
+                [0mAnthropic (Claude)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"gemini"[39m
+              [36m>[39m
+                [0mGoogle Gemini[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"ollama"[39m
+              [36m>[39m
+                [0mOllama (Local / Offline)[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33mclass[39m=[32m"settings-custom-select-trigger"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"settings-custom-select-label"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down settings-custom-select-chevron"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"13"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"13"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<section[39m
+        [33mstyle[39m=[32m"margin-top: 24px; animation: fadeIn 0.3s;"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mLumina AI (Built-in)[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+          [33mstyle[39m=[32m"align-items: center;"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+            [33mstyle[39m=[32m"flex: 1 1 0%; min-width: 0;"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mstyle[39m=[32m"display: flex; align-items: center; justify-content: space-between; gap: 10px;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"row-label"[39m
+              [36m>[39m
+                [0mGuest Trial[0m
+              [36m</div>[39m
+              [36m<span[39m
+                [33mstyle[39m=[32m"font-size: 12px; font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums;"[39m
+              [36m>[39m
+                [0mChecking…[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Lumina AI remaining usage"[39m
+              [33maria-valuemax[39m=[32m"100"[39m
+              [33maria-valuemin[39m=[32m"0"[39m
+              [33maria-valuenow[39m=[32m"100"[39m
+              [33mrole[39m=[32m"progressbar"[39m
+              [33mstyle[39m=[32m"margin-top: 8px; width: 100%; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-main) 12%, transparent); overflow: hidden;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mstyle[39m=[32m"width: 100%; height: 100%; border-radius: 999px; background: var(--text-accent); transition: width 0.35s ease;"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+              [33mstyle[39m=[32m"margin-top: 6px;"[39m
+            [36m>[39m
+              [0mReady out of the box — no API key needed.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mstyle[39m=[32m"display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: 12px;"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"settings-action-btn"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtitle[39m=[32m"Refresh Lumina AI balance"[39m
+   ...
+ × test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > updates the deepseek model selection 432ms
+   → Unable to find an element with the display value: DeepSeek V4.1 Flash 1017.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"settings-pane"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"settings-pane-header"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-pane-header-info"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"settings-pane-title"[39m
+          [36m>[39m
+            [0mAI Assistant[0m
+          [36m</h2>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"settings-pane-subtitle"[39m
+          [36m>[39m
+            [0mModel providers and API credentials.[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<section>[39m
+        [36m<h3>[39m
+          [0mActive Intelligence Provider[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-label"[39m
+            [36m>[39m
+              [0mPrimary AI Brain[0m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+            [36m>[39m
+              [0mChoose which model powers chat and smart features.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"settings-custom-select "[39m
+          [36m>[39m
+            [36m<select[39m
+              [33maria-label[39m=[32m"Primary AI Brain"[39m
+              [33mclass[39m=[32m"settings-custom-select-native"[39m
+              [33mtabindex[39m=[32m"-1"[39m
+            [36m>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"deepseek"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openrouter"[39m
+              [36m>[39m
+                [0mOpenRouter (Free & All Models)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"openai"[39m
+              [36m>[39m
+                [0mOpenAI[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"anthropic"[39m
+              [36m>[39m
+                [0mAnthropic (Claude)[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"gemini"[39m
+              [36m>[39m
+                [0mGoogle Gemini[0m
+              [36m</option>[39m
+              [36m<option[39m
+                [33mvalue[39m=[32m"ollama"[39m
+              [36m>[39m
+                [0mOllama (Local / Offline)[0m
+              [36m</option>[39m
+            [36m</select>[39m
+            [36m<button[39m
+              [33maria-expanded[39m=[32m"false"[39m
+              [33maria-haspopup[39m=[32m"listbox"[39m
+              [33mclass[39m=[32m"settings-custom-select-trigger"[39m
+              [33mtype[39m=[32m"button"[39m
+            [36m>[39m
+              [36m<span[39m
+                [33mclass[39m=[32m"settings-custom-select-label"[39m
+              [36m>[39m
+                [0mLumina AI (Built-in)[0m
+              [36m</span>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-chevron-down settings-custom-select-chevron"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"13"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"13"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"m6 9 6 6 6-6"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+            [36m</button>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</section>[39m
+      [36m<section[39m
+        [33mstyle[39m=[32m"margin-top: 24px; animation: fadeIn 0.3s;"[39m
+      [36m>[39m
+        [36m<h3>[39m
+          [0mLumina AI (Built-in)[0m
+        [36m</h3>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"settings-row"[39m
+          [33mstyle[39m=[32m"align-items: center;"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"row-info"[39m
+            [33mstyle[39m=[32m"flex: 1 1 0%; min-width: 0;"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mstyle[39m=[32m"display: flex; align-items: center; justify-content: space-between; gap: 10px;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"row-label"[39m
+              [36m>[39m
+                [0mGuest Trial[0m
+              [36m</div>[39m
+              [36m<span[39m
+                [33mstyle[39m=[32m"font-size: 12px; font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums;"[39m
+              [36m>[39m
+                [0mChecking…[0m
+              [36m</span>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Lumina AI remaining usage"[39m
+              [33maria-valuemax[39m=[32m"100"[39m
+              [33maria-valuemin[39m=[32m"0"[39m
+              [33maria-valuenow[39m=[32m"100"[39m
+              [33mrole[39m=[32m"progressbar"[39m
+              [33mstyle[39m=[32m"margin-top: 8px; width: 100%; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-main) 12%, transparent); overflow: hidden;"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mstyle[39m=[32m"width: 100%; height: 100%; border-radius: 999px; background: var(--text-accent); transition: width 0.35s ease;"[39m
+              [36m/>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"row-hint"[39m
+              [33mstyle[39m=[32m"margin-top: 6px;"[39m
+            [36m>[39m
+              [0mReady out of the box — no API key needed.[0m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mstyle[39m=[32m"display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: 12px;"[39m
+          [36m>[39m
+            [36m<button[39m
+              [33mclass[39m=[32m"settings-action-btn"[39m
+              [33mdisabled[39m=[32m""[39m
+              [33mtitle[39m=[32m"Refresh Lumina AI balance"[39m
+   ...
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > saves the openai key trimmed or null 196ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > input & submit > submit button is enabled after typing 1340ms
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > saves the ollama url 207ms
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > toggles Smart Search (enableLocalAI) 368ms
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > fetches Ollama models and auto-selects 3.5 by default if available 571ms
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > auto-selects phi when 3.5 is not present 266ms
+ ✓ test/renderer/src/features/Settings/SettingAssistant.test.tsx > SettingAssistant > allows the user to switch Ollama models in the dropdown 263ms
+ × test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > input & submit > shows missing API key error when no key configured 2243ms
+   → Unable to find an element with the text: /Missing API Key/. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div />[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"inline-lumina-overlay"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"inline-lumina-modal"[39m
+      [33mstyle[39m=[32m"top: 120px; left: 292px; transform: none;"[39m
+    [36m>[39m
+      [36m<form[39m
+        [33mclass[39m=[32m"inline-lumina-form-compact"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"inline-lumina-drag-handle"[39m
+          [33mtitle[39m=[32m"Drag"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-grip-vertical"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"14"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"14"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"9"[39m
+              [33mcy[39m=[32m"12"[39m
+              [33mr[39m=[32m"1"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"9"[39m
+              [33mcy[39m=[32m"5"[39m
+              [33mr[39m=[32m"1"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"9"[39m
+              [33mcy[39m=[32m"19"[39m
+              [33mr[39m=[32m"1"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"15"[39m
+              [33mcy[39m=[32m"12"[39m
+              [33mr[39m=[32m"1"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"15"[39m
+              [33mcy[39m=[32m"5"[39m
+              [33mr[39m=[32m"1"[39m
+            [36m/>[39m
+            [36m<circle[39m
+              [33mcx[39m=[32m"15"[39m
+              [33mcy[39m=[32m"19"[39m
+              [33mr[39m=[32m"1"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</div>[39m
+        [36m<input[39m
+          [33mclass[39m=[32m"inline-lumina-input-compact"[39m
+          [33mplaceholder[39m=[32m"Ask Lumina..."[39m
+          [33mtype[39m=[32m"text"[39m
+          [33mvalue[39m=[32m""[39m
+        [36m/>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"inline-lumina-send-btn"[39m
+          [33mdisabled[39m=[32m""[39m
+          [33mtitle[39m=[32m"Send (Enter)"[39m
+          [33mtype[39m=[32m"submit"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-check"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"14"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"14"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M20 6 9 17l-5-5"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"inline-lumina-send-btn"[39m
+          [33mtitle[39m=[32m"Close (Esc)"[39m
+          [33mtype[39m=[32m"button"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-x"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"14"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"14"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M18 6 6 18"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"m6 6 12 12"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</button>[39m
+      [36m</form>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"inline-lumina-response-compact"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"inline-lumina-response-content"[39m
+        [36m>[39m
+          [36m<p>[39m
+            [36m<strong>[39m
+              [0mError:[0m
+            [36m</strong>[39m
+            [0m API Error: 401[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"inline-lumina-actions-compact"[39m
+      [36m>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"inline-lumina-btn-compact inline-lumina-btn-insert"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-check"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"14"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"14"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M20 6 9 17l-5-5"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [0mInsert[0m
+        [36m</button>[39m
+        [36m<button[39m
+          [33mclass[39m=[32m"inline-lumina-btn-compact"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-copy"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"14"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"14"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<rect[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mrx[39m=[32m"2"[39m
+              [33mry[39m=[32m"2"[39m
+              [33mwidth[39m=[32m"14"[39m
+              [33mx[39m=[32m"8"[39m
+              [33my[39m=[32m"8"[39m
+            [36m/>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [0mCopy[0m
+        [36m</button>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div />[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"inline-lumina-overlay"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"inline-lumina-modal"[39m
+        [33mstyle[39m=[32m"top: 120px; left: 292px; transform: none;"[39m
+      [36m>[39m
+        [36m<form[39m
+          [33mclass[39m=[32m"inline-lumina-form-compact"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"inline-lumina-drag-handle"[39m
+            [33mtitle[39m=[32m"Drag"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-grip-vertical"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"14"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"9"[39m
+                [33mcy[39m=[32m"12"[39m
+                [33mr[39m=[32m"1"[39m
+              [36m/>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"9"[39m
+                [33mcy[39m=[32m"5"[39m
+                [33mr[39m=[32m"1"[39m
+              [36m/>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"9"[39m
+                [33mcy[39m=[32m"19"[39m
+                [33mr[39m=[32m"1"[39m
+              [36m/>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"15"[39m
+                [33mcy[39m=[32m"12"[39m
+                [33mr[39m=[32m"1"[39m
+              [36m/>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"15"[39m
+                [33mcy[39m=[32m"5"[39m
+                [33mr[39m=[32m"1"[39m
+              [36m/>[39m
+              [36m<circle[39m
+                [33mcx[39m=[32m"15"[39m
+                [33mcy[39m=[32m"19"[39m
+                [33mr[39m=[32m"1"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</div>[39m
+          [36m<input[39m
+            [33mclass[39m=[32m"inline-lumina-input-compact"[39m
+            [33mplaceholder[39m=[32m"Ask Lumina..."[39m
+            [33mtype[39m=[32m"text"[39m
+            [33mvalue[39m=[32m""[39m
+          [36m/>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-lumina-send-btn"[39m
+            [33mdisabled[39m=[32m""[39m
+            [33mtitle[39m=[32m"Send (Enter)"[39m
+            [33mtype[39m=[32m"submit"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-check"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"14"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 6 9 17l-5-5"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-lumina-send-btn"[39m
+            [33mtitle[39m=[32m"Close (Esc)"[39m
+            [33mtype[39m=[32m"button"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-x"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"14"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M18 6 6 18"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"m6 6 12 12"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+          [36m</button>[39m
+        [36m</form>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"inline-lumina-response-compact"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"inline-lumina-response-content"[39m
+          [36m>[39m
+            [36m<p>[39m
+              [36m<strong>[39m
+                [0mError:[0m
+              [36m</strong>[39m
+              [0m API Error: 401[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"inline-lumina-actions-compact"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-lumina-btn-compact inline-lumina-btn-insert"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-check"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"14"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M20 6 9 17l-5-5"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+            [0mInsert[0m
+          [36m</button>[39m
+          [36m<button[39m
+            [33mclass[39m=[32m"inline-lumina-btn-compact"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"lucide lucide-copy"[39m
+              [33mfill[39m=[32m"none"[39m
+              [33mheight[39m=[32m"14"[39m
+              [33mstroke[39m=[32m"currentColor"[39m
+              [33mstroke-linecap[39m=[32m"round"[39m
+              [33mstroke-linejoin[39m=[32m"round"[39m
+              [33mstroke-width[39m=[32m"2"[39m
+              [33mviewBox[39m=[32m"0 0 24 24"[39m
+              [33mwidth[39m=[32m"14"[39m
+              [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+            [36m>[39m
+              [36m<rect[39m
+                [33mheight[39m=[32m"14"[39m
+                [33mrx[39m=[32m"2"[39m
+                [33mry[39m=[32m"2"[39m
+                [33mwidth[39m=[32m"14"[39m
+                [33mx[39m=[32m"8"[39m
+                [33my[39m=[32m"8"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"[39m
+              [36m/>[39m
+            [36m</svg>[39m
+            [0mCopy[0m
+          [36m</button>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ × test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > input & submit > renders a streaming response when a key is configured 874ms
+   → expected "vi.fn()" to be called with arguments: [ …(2) ]
+
+Received:
+
+  1st vi.fn() call:
+
+  [
+-   "https://api.deepseek.com/chat/completions",
+-   ObjectContaining {
++   "https://share.luminatabula.com/api/pro/chat",
++   {
++     "body": "{\"model\":\"deepseek-chat\",\"messages\":[{\"role\":\"system\",\"content\":\"You are a premium AI writing assistant integrated directly into a user's text editor.\\n\\nCRITICAL INSTRUCTIONS:\\n1. You have access to the Full File Contents. Use this to deeply understand the topic, links, tags, and tone of the entire document.\\n2. When the user asks you to modify, expand, or rewrite the Target Block (their selection/cursor position), you MUST use the Full File Context to inform your changes. Ensure your output seamlessly integrates with the rest of the document.\\n3. If modifying text, output ONLY the final text for the Target Block. DO NOT include conversational filler like \\\"Here is the expanded text:\\\".\\n4. DO NOT wrap the text in markdown code blocks (```) unless the user explicitly asks for code.\\n5. If the user asks a general question (e.g., \\\"what is this file about\\\", \\\"summarize\\\", \\\"what is the file name\\\"), answer concisely based on the Full File Contents.\"},{\"role\":\"user\",\"content\":\"expand this\"}],\"temperature\":0.7,\"max_tokens\":8192,\"thinking\":{\"type\":\"disabled\"},\"stream\":true}",
++     "headers": {
++       "Content-Type": "application/json",
++       "X-Lumina-Device-Id": "lum-dev-mock-uuid-m49sur3if",
++       "X-Lumina-Guest-Id": "mock-uuid-odfdbm11l",
++     },
+      "method": "POST",
++     "signal": AbortSignal {
++       Symbol(kEvents): undefined,
++       Symbol(events.maxEventTargetListeners): 0,
++       Symbol(events.maxEventTargetListenersWarned): false,
++       Symbol(kHandlers): undefined,
++       Symbol(kAborted): false,
++       Symbol(kReason): undefined,
++       Symbol(kComposite): false,
++     },
+    },
+  ]
+
+
+Number of calls: 1
+
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > input & submit > shows error message when API returns non-ok 813ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > actions > calls onInsert with response when Insert clicked 855ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > actions > passes from/to range to onInsert when selection context exists 612ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > actions > copies response to clipboard 973ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > actions > calls onClose when close button clicked 800ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > actions > closes on Escape key when no response 81ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > actions > closes when clicking overlay background 76ms
+ ✓ test/renderer/src/features/Overlays/InlineLumina.test.jsx > InlineLumina > reset > clears state when closed again 713ms
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > generateEmbedding > should create a pending task and post message to worker 308ms
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > generateEmbedding > should resolve when worker responds with complete status 52ms
+stderr | test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > searchNotes > should handle API errors gracefully
+[AIStore] Workspace search failed: Error: Search failed
+    at B:/electron/lumina/test/renderer/src/features/AI/LuminaChat.test.js:112:48
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64
+
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > searchNotes > should return empty array for empty query 29ms
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > searchNotes > should call searchVault API and map results 39ms
+stderr | test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > chat functionality > should check for missing API key
+[AIPromptBuilder] Workspace search failed: Error: Search failed
+    at B:/electron/lumina/test/renderer/src/features/AI/LuminaChat.test.js:112:48
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64
+
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > searchNotes > should handle API errors gracefully 61ms
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > chat functionality > should handle empty messages 38ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > renders initial node card with title and text 1282ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > renders canvas toolbar with sticky, tool modes, and zoom tools 640ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > adds a new sticky note when Add Sticky Note is clicked 560ms
+stderr | test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > chat functionality > should check for missing API key
+APICallError [AI_APICallError]: 
+    at file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2997:14
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at postToApi (file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2679:28)
+    at DeepSeekChatLanguageModel.doStream (file:///B:/electron/lumina/node_modules/@ai-sdk/deepseek/dist/index.mjs:909:50)
+    at fn (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8343:27)
+    at file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:2489:24
+    at retryWithExponentialBackoffInternal (file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2834:12)
+    at streamStep (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8299:17)
+    at fn (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8736:9)
+    at file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:2489:24 {
+  cause: undefined,
+  url: 'https://share.luminatabula.com/api/pro/chat/completions',
+  requestBodyValues: {
+    model: 'deepseek-chat',
+    max_tokens: undefined,
+    temperature: 0.2,
+    top_p: undefined,
+    frequency_penalty: undefined,
+    presence_penalty: undefined,
+    response_format: undefined,
+    stop: undefined,
+    messages: [ [Object], [Object] ],
+    tools: [
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object]
+    ],
+    tool_choice: 'auto',
+    thinking: { type: 'disabled' },
+    stream: true,
+    stream_options: { include_usage: true }
+  },
+  statusCode: 401,
+  responseHeaders: {
+    'access-control-allow-headers': 'Content-Type, Authorization, X-Lumina-Device-Id, X-Lumina-Guest-Id',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-origin': '*',
+    'cache-control': 'public, max-age=0, must-revalidate',
+    'content-length': '81',
+    'content-type': 'application/json; charset=utf-8',
+    date: 'Wed, 16 Dec 2026 17:04:58 GMT',
+    etag: 'W/"51-eiX1qus4H6k62SbTh7oiayXpqnU"',
+    server: 'Vercel',
+    'strict-transport-security': 'max-age=63072000',
+    'x-vercel-cache': 'MISS',
+    'x-vercel-id': 'sin1::iad1::dgw67-1797440698029-04a825cb57a0'
+  },
+  responseBody: '{"error":"Authentication or guest session ID is required.","code":"UNAUTHORIZED"}',
+  isRetryable: false,
+  data: undefined,
+  Symbol(vercel.ai.error): true,
+  Symbol(vercel.ai.error.AI_APICallError): true
+}
+
+stderr | test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > chat functionality > should check for missing API key
+Stream error: APICallError [AI_APICallError]: 
+    at file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2997:14
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at postToApi (file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2679:28)
+    at DeepSeekChatLanguageModel.doStream (file:///B:/electron/lumina/node_modules/@ai-sdk/deepseek/dist/index.mjs:909:50)
+    at fn (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8343:27)
+    at file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:2489:24
+    at retryWithExponentialBackoffInternal (file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2834:12)
+    at streamStep (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8299:17)
+    at fn (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8736:9)
+    at file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:2489:24 {
+  cause: undefined,
+  url: 'https://share.luminatabula.com/api/pro/chat/completions',
+  requestBodyValues: {
+    model: 'deepseek-chat',
+    max_tokens: undefined,
+    temperature: 0.2,
+    top_p: undefined,
+    frequency_penalty: undefined,
+    presence_penalty: undefined,
+    response_format: undefined,
+    stop: undefined,
+    messages: [ [Object], [Object] ],
+    tools: [
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object]
+    ],
+    tool_choice: 'auto',
+    thinking: { type: 'disabled' },
+    stream: true,
+    stream_options: { include_usage: true }
+  },
+  statusCode: 401,
+  responseHeaders: {
+    'access-control-allow-headers': 'Content-Type, Authorization, X-Lumina-Device-Id, X-Lumina-Guest-Id',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-origin': '*',
+    'cache-control': 'public, max-age=0, must-revalidate',
+    'content-length': '81',
+    'content-type': 'application/json; charset=utf-8',
+    date: 'Wed, 16 Dec 2026 17:04:58 GMT',
+    etag: 'W/"51-eiX1qus4H6k62SbTh7oiayXpqnU"',
+    server: 'Vercel',
+    'strict-transport-security': 'max-age=63072000',
+    'x-vercel-cache': 'MISS',
+    'x-vercel-id': 'sin1::iad1::dgw67-1797440698029-04a825cb57a0'
+  },
+  responseBody: '{"error":"Authentication or guest session ID is required.","code":"UNAUTHORIZED"}',
+  isRetryable: false,
+  data: undefined,
+  Symbol(vercel.ai.error): true,
+  Symbol(vercel.ai.error.AI_APICallError): true
+}
+
+stderr | test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > chat functionality > should check for missing API key
+[AIStore] Chat Error: APICallError [AI_APICallError]: 
+    at file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2997:14
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at postToApi (file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2679:28)
+    at DeepSeekChatLanguageModel.doStream (file:///B:/electron/lumina/node_modules/@ai-sdk/deepseek/dist/index.mjs:909:50)
+    at fn (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8343:27)
+    at file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:2489:24
+    at retryWithExponentialBackoffInternal (file:///B:/electron/lumina/node_modules/@ai-sdk/provider-utils/dist/index.mjs:2834:12)
+    at streamStep (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8299:17)
+    at fn (file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:8736:9)
+    at file:///B:/electron/lumina/node_modules/ai/dist/index.mjs:2489:24 {
+  cause: undefined,
+  url: 'https://share.luminatabula.com/api/pro/chat/completions',
+  requestBodyValues: {
+    model: 'deepseek-chat',
+    max_tokens: undefined,
+    temperature: 0.2,
+    top_p: undefined,
+    frequency_penalty: undefined,
+    presence_penalty: undefined,
+    response_format: undefined,
+    stop: undefined,
+    messages: [ [Object], [Object] ],
+    tools: [
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object],
+      [Object], [Object], [Object], [Object]
+    ],
+    tool_choice: 'auto',
+    thinking: { type: 'disabled' },
+    stream: true,
+    stream_options: { include_usage: true }
+  },
+  statusCode: 401,
+  responseHeaders: {
+    'access-control-allow-headers': 'Content-Type, Authorization, X-Lumina-Device-Id, X-Lumina-Guest-Id',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-origin': '*',
+    'cache-control': 'public, max-age=0, must-revalidate',
+    'content-length': '81',
+    'content-type': 'application/json; charset=utf-8',
+    date: 'Wed, 16 Dec 2026 17:04:58 GMT',
+    etag: 'W/"51-eiX1qus4H6k62SbTh7oiayXpqnU"',
+    server: 'Vercel',
+    'strict-transport-security': 'max-age=63072000',
+    'x-vercel-cache': 'MISS',
+    'x-vercel-id': 'sin1::iad1::dgw67-1797440698029-04a825cb57a0'
+  },
+  responseBody: '{"error":"Authentication or guest session ID is required.","code":"UNAUTHORIZED"}',
+  isRetryable: false,
+  data: undefined,
+  Symbol(vercel.ai.error): true,
+  Symbol(vercel.ai.error.AI_APICallError): true
+}
+
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > allows double clicking to edit node text inline 628ms
+stderr | test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > chat functionality > should clear chat messages
+An update to TestComponent inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ × test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > chat functionality > should check for missing API key 2039ms
+   → expected 'An unexpected error occurred.' to contain 'Missing API Key'
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > chat functionality > should clear chat messages 37ms
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > model loading progress > should update progress when worker sends progress message 24ms
+ ✓ test/renderer/src/features/AI/LuminaChat.test.js > useAIStore > model loading progress > should set model ready when status is ready 26ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > cycles card colors when color button is clicked 493ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > handles HTML5 dropped note snippets from FileExplorer 622ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > preserves PDF file types when dropped onto canvas 570ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > handles dropped image snippets and renders an image node 641ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > allows linking two nodes by clicking on connection ports 794ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > sets edge arrow and stroke color matching target sticky note color 378ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > renders colored SVG arrow markers in defs for all node colors 384ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > switches between Select and Hand/Pan tool modes 612ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > renders Export / Copy as Image button and opens export flyout menu 449ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > triggers Notification when Copy as Image is clicked 615ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > pastes an image file onto canvas when paste event fires 1087ms
+ ✓ test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasView (TypeScript) > renders image preview card with fallback and image tag 745ms
+ × test/renderer/src/features/canvas/CanvasView.test.tsx > CanvasTabPane (TypeScript) > renders canvas from snippet.code and auto-saves on mutation 558ms
+   → ctx.strokeRect is not a function
+   → ResizeObserver is not defined
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > donateConfig helpers > clamps amounts between $2 and $100 22ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > donateConfig helpers > builds valid PayPal, Buy Me a Coffee, and Saweria URLs 5ms
+stderr | test/renderer/src/features/export/ExportContainer.test.tsx > ExportContainer > stops loading spinner and shows error message when preview generation rejects
+[ExportContainer] Preview failed: Error: Preview engine boom
+    at B:/electron/lumina/test/renderer/src/features/export/ExportContainer.test.tsx:73:62
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20
+    at new Promise (<anonymous>)
+    at runWithCancel (file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)
+    at file:///B:/electron/lumina/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64
+
+ ✓ test/renderer/src/features/export/ExportContainer.test.tsx > ExportContainer > renders Formats above Options, shows Plain Text toggles without jumping/clipping, and never spins forever 4228ms
+ ✓ test/renderer/src/features/export/ExportContainer.test.tsx > ExportContainer > stops loading spinner and shows error message when preview generation rejects 522ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > DonateButton & DonateModal > opens the borderless donate modal when clicking the status bar Donate button 1757ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > DonateButton & DonateModal > lets users pick presets or enter custom amounts between $2 and $100 3613ms
+ ✓ test/renderer/src/features/export/ExportContainer.test.tsx > ExportContainer > completes PDF export and shows Open file and Open folder actions 1989ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > DonateButton & DonateModal > opens PayPal with the selected USD amount and shows thank-you confirmation 1900ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > DonateButton & DonateModal > opens Buy Me a Coffee and Saweria when clicked and shows thank-you confirmation 1293ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > DonateButton & DonateModal > closes when clicking the close button 194ms
+ ✓ test/renderer/src/features/Settings/SettingShortcuts.test.tsx > SettingShortcuts > renders search input and shortcut categories 993ms
+ ✓ test/renderer/src/features/export/ExportContainer.test.tsx > ExportContainer > exports Plain Text, HTML (with theme), and Markdown directly via their file exporters 3689ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > DonateButton & DonateModal > copies PayPal, Buy Me a Coffee, and Saweria links to clipboard 931ms
+ ✓ test/renderer/src/features/Settings/SettingShortcuts.test.tsx > SettingShortcuts > filters shortcuts based on search query 383ms
+ ✓ test/renderer/src/features/export/ExportContainer.test.tsx > BatchExportDialog > places compact Merged/Separate tabs at the very top without any bottom dropdown, and restores Merged after leaving ZIP 692ms
+ ✓ test/renderer/src/features/Settings/SettingShortcuts.test.tsx > SettingShortcuts > clears search input when clear button is clicked 869ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > DonateButton & DonateModal > renders the QR code prominently at the top and switches between PayPal, Buy Me a Coffee, and Saweria 534ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > DonateButton & DonateModal > switches cleanly between Subscription (with progress bar & percent) and Donate tabs 678ms
+ ✓ test/renderer/src/features/support/LuminaSupport.test.tsx > Donate feature > generateQrMatrix > generates a valid Version 3-M (29x29) QR matrix with finder and timing patterns 5ms
+ ✓ test/renderer/src/features/export/ExportContainer.test.tsx > BatchExportDialog > hides Merged/Separate tabs for a single note and saves HTML/Markdown/Text directly via exportCombined 451ms
+ ✓ test/renderer/src/features/export/ExportContainer.test.tsx > PreviewFrame wheel & pinch zoom > supports Ctrl+Wheel, trackpad pinch accumulation, and iframe postMessage zoom without rewriting srcDoc 106ms
+ ✓ test/renderer/src/features/Settings/SettingShortcuts.test.tsx > SettingShortcuts > renders no results message when query has no matches 309ms
+ ✓ test/renderer/src/features/Settings/SettingShortcuts.test.tsx > SettingShortcuts > records 3-key shortcuts like Alt + Shift + L and Ctrl + Alt + Backspace inline 8175ms
+stderr | test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > copies full path on clicking dedicated copy path button
+An update to Breadcrumbs inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > renders Workspace root, folder, note title, and active heading 732ms
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > copies full path on clicking dedicated copy path button 224ms
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > opens BreadcrumbDropdown with root when Workspace is clicked 268ms
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > opens BreadcrumbDropdown with folder parent and current id when a folder segment is clicked 284ms
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > opens BreadcrumbDropdown with note folder and current note id when active note is clicked 92ms
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > opens BreadcrumbOutlineDropdown when heading segment is clicked 74ms
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > moves note on drag and drop onto a folder segment 98ms
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > opens active segment dropdown on focus-breadcrumbs event 56ms
+ ✓ test/renderer/src/features/Breadcrumbs/Breadcrumbs.test.jsx > Breadcrumbs Component > handles extremely long titles (80 words) with proper title text class 31ms
+ ✓ test/renderer/src/features/Icons/IconPicker.test.jsx > IconPicker.jsx Modal > renders nothing when isOpen is false 326ms
+ ✓ test/renderer/src/features/Icons/IconPicker.test.jsx > IconPicker.jsx Modal > has no duplicate icons in the library 8ms
+stderr | test/renderer/src/features/recorder/LuminaRecorder.test.tsx
+[DB] Initial IndexedDB open failed: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+stderr | test/renderer/src/features/recorder/LuminaRecorder.test.tsx
+[DB] Recreate LuminaVault_v2 failed, attempting clean LuminaVault_v3 partition: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+stderr | test/renderer/src/features/recorder/LuminaRecorder.test.tsx
+[DB] IndexedDB unavailable in this environment, activating in-memory fallback: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+ ✓ test/renderer/src/features/Icons/IconPicker.test.jsx > IconPicker.jsx Modal > renders modal header with title and icon count 3485ms
+ ✓ test/renderer/src/features/Icons/IconPicker.test.jsx > IconPicker.jsx Modal > renders search input and stats bar 2452ms
+ ✓ test/renderer/src/features/Icons/IconPicker.test.jsx > IconPicker.jsx Modal > filters icons when search query is entered 1846ms
+ ✓ test/renderer/src/features/Icons/IconPicker.test.jsx > IconPicker.jsx Modal > calls onSelect when an icon is clicked 2318ms
+ ✓ test/renderer/src/features/theme/Theme.test.jsx > Theme.jsx Modal > renders nothing when isOpen is false 293ms
+ ✓ test/renderer/src/features/Icons/IconPicker.test.jsx > IconPicker.jsx Modal > calls onClose when close button is clicked 2896ms
+ ✓ test/renderer/src/features/Icons/IconPicker.test.jsx > IconPicker.jsx Modal > shows empty state and clears search 3986ms
+ ✓ test/renderer/src/features/theme/Theme.test.jsx > Theme.jsx Modal > renders theme sidebar header with title and available count 5592ms
+ ✓ test/renderer/src/features/theme/Theme.test.jsx > Theme.jsx Modal > renders search input and theme cards 2493ms
+ ✓ test/renderer/src/features/theme/Theme.test.jsx > Theme.jsx Modal > filters themes based on search query 2213ms
+ ✓ test/renderer/src/features/theme/Theme.test.jsx > Theme.jsx Modal > calls onClose when close button is clicked 1788ms
+ ✓ test/renderer/src/features/theme/Theme.test.jsx > Theme.jsx Modal > selects a theme when card is clicked and updates document 3301ms
+ ✓ test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > formats durations, byte sizes, and filenames cleanly 27ms
+stderr | test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > opens BackdropPopover from ActivityBar with >= 10 presets and smooth sliders
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to ActivityBarItemSlot inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to LuminaRecordingDock inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > opens and closes LuminaRecorder from the ActivityBar button and toggles options 5759ms
+ ✓ test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > opens BackdropPopover from ActivityBar with >= 10 presets and smooth sliders 2397ms
+stderr | test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > surfaces crash-recovered recording drafts and allows discarding them cleanly
+An update to LuminaRecordingDock inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > closes overlays in LIFO order on Escape without exiting Zen Mode until all modals are closed 824ms
+ ✓ test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > patches missing EBML Duration into a Chromium-style WebM Blob while preserving trailing Cluster bytes 48ms
+stderr | test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > renders ShortsStudioModal with smart presets, safe-zone toggle, hook title, and 60s badge
+An update to LuminaShortsStudioModal inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > surfaces crash-recovered recording drafts and allows discarding them cleanly 433ms
+ ✓ test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > computes accurate 9:16 layouts for Studio Frame and Focus Crop with clamping 10ms
+ ✓ test/renderer/src/features/recorder/LuminaRecorder.test.tsx > LuminaRecorder feature > renders ShortsStudioModal with smart presets, safe-zone toggle, hook title, and 60s badge 4075ms
+stderr | test/renderer/src/features/AI/components/entityRendering.test.tsx
+[DB] Initial IndexedDB open failed: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+stderr | test/renderer/src/features/AI/components/entityRendering.test.tsx
+[DB] Recreate LuminaVault_v2 failed, attempting clean LuminaVault_v3 partition: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+stderr | test/renderer/src/features/AI/components/entityRendering.test.tsx
+[DB] IndexedDB unavailable in this environment, activating in-memory fallback: IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb
+
+ ✓ test/renderer/src/features/AI/components/entityRendering.test.tsx > Lumina Rich Entity Resolution, Icons & Structured Folder Rendering (bugs.md) > 1 & 2. Renders folder mentions with folder icons and note mentions with document icons 691ms
+ ✓ test/renderer/src/features/AI/components/entityRendering.test.tsx > Lumina Rich Entity Resolution, Icons & Structured Folder Rendering (bugs.md) > 3. Renders images, diagrams, PDFs, and code files with their correct semantic icons 451ms
+ ✓ test/renderer/src/features/AI/components/entityRendering.test.tsx > Lumina Rich Entity Resolution, Icons & Structured Folder Rendering (bugs.md) > 4, 5, 6, 7. Preserves folder hierarchy, mixed entity types, and nested folders in AI markdown responses 1191ms
+ ✓ test/renderer/src/features/AI/components/entityRendering.test.tsx > Lumina Rich Entity Resolution, Icons & Structured Folder Rendering (bugs.md) > 8. Clicking a note or folder entity navigates to the correct destination 220ms
+ ✓ test/renderer/src/features/AI/components/entityRendering.test.tsx > Lumina Rich Entity Resolution, Icons & Structured Folder Rendering (bugs.md) > 9. Duplicate names in different directories resolve accurately using path or folder context 20ms
+ ✓ test/renderer/src/features/AI/components/entityRendering.test.tsx > Lumina Rich Entity Resolution, Icons & Structured Folder Rendering (bugs.md) > 10. Missing or deleted entities display a graceful fallback without crashing 49ms
+ ✓ test/renderer/src/features/AI/components/entityRendering.test.tsx > Lumina Rich Entity Resolution, Icons & Structured Folder Rendering (bugs.md) > 11 & 12. Preserves ordinary Markdown formatting, external URLs, code blocks, and streaming stability 574ms
+ ✓ test/renderer/src/features/AI/components/entityRendering.test.tsx > Lumina Rich Entity Resolution, Icons & Structured Folder Rendering (bugs.md) > 14 & 15. Handles large folder listings responsively and buildSystemPrompt runs without ReferenceError 198ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode and Command Palette Shortcuts > registers zenMode shortcut as Ctrl + . in DEFAULT_SHORTCUTS 62ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode and Command Palette Shortcuts > registers commandPalette shortcut as Ctrl + Shift + P in DEFAULT_SHORTCUTS 2ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode and Command Palette Shortcuts > matches Ctrl + . specifically and does NOT match Ctrl + Shift + . 52ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode and Command Palette Shortcuts > matches Ctrl + Shift + P for commandPalette 25ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode Escape Exit Behavior > exits Zen Mode on Escape when nothing else is open, including inside .cm-content editor 1053ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode Escape Exit Behavior > does NOT enter Zen Mode or call exitZenMode when Zen Mode is disabled 147ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode Escape Exit Behavior > closes an open registered onEscape modal first and exits Zen Mode only on the second Escape 765ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode Escape Exit Behavior > does NOT exit Zen Mode when DOM overlays/menus/lightboxes/hover cards are open (even with late bubble listeners omitting preventDefault) 1642ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode Escape Exit Behavior > ignores hidden overlays (display: none or aria-hidden="true") and exits Zen Mode 109ms
+ ✓ test/renderer/src/core/shortcuts/ZenModeAndPaletteShortcuts.test.ts > Zen Mode Escape Exit Behavior > does NOT exit Zen Mode in terminal, inputs, table cell editor, shortcut recording, composing, repeat, or modified Escape 184ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > renders command palette in command mode when initialQuery is ">" 2945ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > strictly shows only notes (never settings or commands) in Ctrl+P note search mode 390ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > filters commands when typing query after ">" 1367ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > executes a command when clicked 328ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > toggles a boolean setting directly from the command palette 242ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > opens enum sub-picker for enum settings and allows selecting an option 390ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > opens prompt for number setting and updates value 650ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > navigates with ArrowDown and ArrowUp keys 950ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > displays split-pane preview for selected command or setting 55ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > finds and executes Window: Close Window when searching ">windows close" 86ms
+ ✓ test/renderer/src/features/commandpalette/CommandPaletteSystem.test.tsx > Command Palette & Settings Discovery System > finds and executes Application: Close the App when searching ">close the app" 76ms
+ ✓ test/renderer/src/features/theme/ThemeSidebar.test.tsx > Theme.tsx (Embedded Sidebar) > renders 18 curated themes with count badge and search input 2103ms
+ ✓ test/renderer/src/features/theme/ThemeSidebar.test.tsx > Theme.tsx (Embedded Sidebar) > filters themes by tone tabs (All / Dark / Light) and search query 886ms
+ ✓ test/renderer/src/features/theme/ThemeSidebar.test.tsx > Theme.tsx (Embedded Sidebar) > moves highlight on ArrowDown and applies on Enter without closing sidebar 418ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > renders the modal with a Settings title 231ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > shows the workspace pane by default 71ms
+ ✓ test/renderer/src/features/AI/LuminaEmailBadge.test.tsx > LuminaEmailBadge & <lumina-email> parser > parses <lumina-email> blocks into email message blocks 17ms
+ ✓ test/renderer/src/features/AI/LuminaEmailBadge.test.tsx > LuminaEmailBadge & <lumina-email> parser > renders borderless card, opens editable modal on click, and sends via gmailClient 610ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > shows tabs for all sections 547ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > switches to the assistant pane when the AI Assistant tab is clicked 197ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > switches to the workspace pane when the Workspace tab is clicked 132ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > switches to the advanced pane when the Advanced tab is clicked 159ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > initialTab mapping > maps legacy "ai" tab to assistant 56ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > initialTab mapping > maps "workspace" tab to workspace 42ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > initialTab mapping > maps legacy "appearance" and "type" tabs to look-and-feel 50ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > initialTab mapping > maps legacy "shortcuts" tab to shortcuts 45ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > initialTab mapping > maps legacy "graph" and "advanced" tabs to advanced 40ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > initialTab mapping > falls back to workspace for unknown tabs 46ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > closing > calls onClose when the overlay background is clicked 50ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > closing > does not close when clicking inside the modal container 52ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > closing > calls onClose when the header close button is clicked 57ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > closing > closes on Escape via the keyboard shortcut stack 67ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > calls onOpenTheme when the theme gallery is requested 48ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > keyboard tab navigation > switches to the next tab on Ctrl+Tab 126ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > keyboard tab navigation > switches to the previous tab on Ctrl+Shift+Tab 84ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > keyboard tab navigation > switches to the previous tab on Shift+Tab when not focused in an input 79ms
+ ✓ test/renderer/src/features/Settings/Settings.test.tsx > Settings > keyboard tab navigation > jumps directly to tabs via Ctrl + 1..6 134ms
+ ✓ test/renderer/src/features/Editor/meta/MetaBackground.test.tsx > MetaBackground cover image GPU safeguards > renders an existing cover image with async decoding and bounded positioning 160ms
+ ✓ test/renderer/src/features/Editor/meta/MetaBackground.test.tsx > MetaBackground cover image GPU safeguards > downscales an uploaded cover to a 1200px in-memory JPEG before persisting it 261ms
+ ✓ test/renderer/src/features/Editor/meta/MetaBackground.test.tsx > MetaBackground cover image GPU safeguards > keeps the original upload when it is already within the 1200px budget 90ms
+ ✓ test/renderer/src/ui/Primitives.test.tsx > UI Primitives & TitleBar Chrome > renders Button and IconButton variants, loading, click, and disabled states 1467ms
+ ✓ test/renderer/src/ui/Primitives.test.tsx > UI Primitives & TitleBar Chrome > supports Field and SearchInput change, clear button, and ref forwarding 292ms
+ ✓ test/renderer/src/ui/Primitives.test.tsx > UI Primitives & TitleBar Chrome > renders Dialog in portal and handles overlay click and Escape stopPropagation 122ms
+stderr | test/renderer/src/ui/Primitives.test.tsx > UI Primitives & TitleBar Chrome > renders TitleBar without Lumina app-logo icon and freezes resize transitions on maximize
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+An update to TitleBar inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+ ✓ test/renderer/src/ui/Primitives.test.tsx > UI Primitives & TitleBar Chrome > renders Popover and Menu, closes on item click and Escape 160ms
+ ✓ test/renderer/src/ui/Primitives.test.tsx > UI Primitives & TitleBar Chrome > renders TitleBar without Lumina app-logo icon and freezes resize transitions on maximize 456ms
+ ✓ test/renderer/src/features/Settings/SettingMeta.test.tsx > SettingMeta > renders the Meta Menu title and description 463ms
+ ✓ test/renderer/src/features/Settings/SettingMeta.test.tsx > SettingMeta > renders Enable Note Menu toggle setting 651ms
+ ✓ test/renderer/src/features/Settings/SettingMeta.test.tsx > SettingMeta > updates inlineMetadata to false when toggle is unchecked 229ms
+ ✓ test/renderer/src/features/Settings/SettingMeta.test.tsx > SettingMeta > updates inlineMetadata back to true when toggle is checked 83ms

@@ -362,7 +362,9 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
             count={item.count}
             collapsed={item.collapsed}
             isSubsequent={index > 0}
+            hasActiveItem={context?.activeSectionId === item.id}
             onToggleSection={context?.toggleSection}
+            onSectionContextMenu={context?.handleSectionContextMenu}
           />
         )
       }

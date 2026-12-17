@@ -20,7 +20,10 @@ export interface SectionClassifiableItem {
 export interface ExplorerSectionHeaderProps {
   count: number
   collapsed: boolean
-  onToggle: () => void
+  /** True when the currently active editor tab belongs to this section. */
+  hasActiveItem?: boolean
+  onToggle: (e: React.MouseEvent) => void
+  onContextMenu?: (e: React.MouseEvent) => void
 }
 
 export const COLLAPSED_SECTIONS_STORAGE_KEY = 'lumina:explorer-collapsed-sections'

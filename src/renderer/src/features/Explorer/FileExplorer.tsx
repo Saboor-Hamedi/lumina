@@ -35,10 +35,12 @@ import { ExplorerHeader } from './components'
 import { useExternalFileDrop } from './drop'
 import { useFileTree } from './hooks/FileTree'
 import {
+  ExplorerSectionMenu,
   getSnippetSection,
   persistCollapsedSections,
   readInitialCollapsedSections,
-  type ExplorerSectionId
+  type ExplorerSectionId,
+  type SectionContextMenuState
 } from './sections'
 import { useExplorerSelection } from './hooks/ExplorerSelection'
 import { useExplorerDnd } from './hooks/ExplorerDnd'
@@ -229,19 +231,73 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   const [collapsedSections, setCollapsedSections] = useState<Set<ExplorerSectionId>>(
     readInitialCollapsedSections
   )
+  const [sectionMenu, setSectionMenu] = useState<SectionContextMenuState | null>(null)
 
-  const toggleSection = useCallback((sectionId: ExplorerSectionId) => {
+  const focusSection = useCallback((targetId: ExplorerSectionId) => {
     setCollapsedSections((prev) => {
-      const next = new Set(prev)
-      if (next.has(sectionId)) {
-        next.delete(sectionId)
-      } else {
-        next.add(sectionId)
-      }
+      const others: ExplorerSectionId[] = (['notes', 'canvases', 'pdfs'] as const).filter(
+        (id) => id !== targetId
+      )
+      const alreadyFocused = !prev.has(targetId) && others.every((id) => prev.has(id))
+      const next: Set<ExplorerSectionId> = alreadyFocused ? new Set() : new Set(others)
       persistCollapsedSections(next)
       return next
     })
   }, [])
+
+  const expandAllSections = useCallback(() => {
+    const next = new Set<ExplorerSectionId>()
+    setCollapsedSections(next)
+    persistCollapsedSections(next)
+  }, [])
+
+  const toggleSection = useCallback(
+    (sectionId: ExplorerSectionId, e?: React.MouseEvent) => {
+      if (e?.altKey) {
+        focusSection(sectionId)
+        return
+      }
+      setCollapsedSections((prev) => {
+        const next = new Set(prev)
+        if (next.has(sectionId)) {
+          next.delete(sectionId)
+        } else {
+          next.add(sectionId)
+        }
+        persistCollapsedSections(next)
+        return next
+      })
+    },
+    [focusSection]
+  )
+
+  const handleSectionContextMenu = useCallback(
+    (sectionId: ExplorerSectionId, e: React.MouseEvent) => {
+      setFolderContext(null)
+      setSectionMenu({ sectionId, x: e.clientX, y: e.clientY })
+    },
+    []
+  )
+
+  const handleImportExternalFiles = useCallback(async () => {
+    try {
+      const api = (window as any).api
+      const picked = await api?.pickImportFilesDialog?.()
+      if (Array.isArray(picked) && picked.length > 0) {
+        await api?.importExternalPaths?.(picked, '')
+        await loadWorkspace()
+      }
+    } catch (err) {
+      console.error('[FileExplorer] Failed to import files:', err)
+    }
+  }, [loadWorkspace])
+
+  // Determine which section owns the currently active tab (shown as a subtle dot when collapsed)
+  const activeSectionId = useMemo<ExplorerSectionId | null>(() => {
+    if (!selectedSnippetId) return null
+    const active = allSnippets.find((s: any) => s.id === selectedSnippetId)
+    return active ? getSnippetSection(active) : null
+  }, [allSnippets, selectedSnippetId])
 
   // Flattens partitioned sections (Notes, Canvases, PDFs) into a single 1D array for O(1) virtualization
   const flatTree = useFileTree({
@@ -558,6 +614,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       setSelectedIndex,
       toggleFolder,
       toggleSection,
+      handleSectionContextMenu,
+      activeSectionId,
       handleFolderContextMenu,
       handleNoteClick,
       handleSelect,
@@ -583,6 +641,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       setSelectedIndex,
       toggleFolder,
       toggleSection,
+      handleSectionContextMenu,
+      activeSectionId,
       handleFolderContextMenu,
       handleNoteClick,
       handleSelect,
@@ -821,6 +881,35 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                 totalSelectedCount={totalSelectedCount}
                 selectedFolderIds={selectedFolderIds}
                 selectedNoteIds={selectedNoteIds}
+              />
+
+              <ExplorerSectionMenu
+                menu={sectionMenu}
+                onClose={() => setSectionMenu(null)}
+                onNewNote={() => {
+                  setCollapsedSections((prev) => {
+                    if (!prev.has('notes')) return prev
+                    const next = new Set(prev)
+                    next.delete('notes')
+                    persistCollapsedSections(next)
+                    return next
+                  })
+                  setCreating({ type: 'file', parentId: '' })
+                }}
+                onNewFolder={() => {
+                  setCollapsedSections((prev) => {
+                    if (!prev.has('notes')) return prev
+                    const next = new Set(prev)
+                    next.delete('notes')
+                    persistCollapsedSections(next)
+                    return next
+                  })
+                  setCreating({ type: 'folder', parentId: null })
+                }}
+                onCollapseAllFolders={collapseAllFolders}
+                onFocusSection={focusSection}
+                onExpandAllSections={expandAllSections}
+                onImportFiles={handleImportExternalFiles}
               />
             </DndContext>
           </div>
