@@ -1,8 +1,5 @@
 import { DEFAULT_STYLE } from '../constants/defaults';
-import {
-  expandGroupSelection,
-  getContainedFrameElementIds,
-} from '../geometry/align';
+import { expandGroupSelection, getContainedFrameElementIds } from '../geometry/align';
 import {
   type AnchorPortId,
   getShapeQuickPorts,
@@ -361,11 +358,16 @@ export function resolveSelectPointerDown(params: {
 
     const selObjs = currentEls.filter((el) => nextSel.includes(el.id) && !el.isHidden);
     if (selObjs.length > 0 && !selObjs.some((el) => el.isLocked)) {
-      // Opt-in frame containment: Section Frames are free by default so shapes never get stuck.
-      // Only move contained unlocked elements when the user explicitly attached them (`frameMoveChildren: true`).
+      // Grouped frames NEVER absorb unrelated drawings underneath them.
+      // Only an explicitly attached, ungrouped frame (`frameMoveChildren === true`) moves contained children.
       const selectedFrameIds = new Set(
         selObjs
-          .filter((el) => el.type === 'frame' && el.frameMoveChildren === true)
+          .filter(
+            (el) =>
+              el.type === 'frame' &&
+              el.frameMoveChildren === true &&
+              !(el.groupIds && el.groupIds.length > 0)
+          )
           .map((el) => el.id)
       );
       const containedIds =

@@ -40,7 +40,7 @@ export function drawFrame(
 
   ctx.save();
   if (bg && bg !== 'transparent') {
-    ctx.globalAlpha *= isDark ? 0.24 : 0.32;
+    ctx.globalAlpha *= el.fillStyle === 'solid' ? 0.94 : isDark ? 0.24 : 0.32;
     ctx.fillStyle = bg;
   } else {
     ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.05)' : 'rgba(15, 23, 42, 0.025)';

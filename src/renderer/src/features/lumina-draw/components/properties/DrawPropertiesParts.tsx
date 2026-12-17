@@ -8,29 +8,27 @@ import {
   AlignStartVertical,
   ArrowDownToLine,
   ArrowUpToLine,
-  ChevronDown,
-  ChevronUp,
   Copy,
   FolderInput,
   FolderOutput,
   Group,
-  Link2,
   Lock,
   LockOpen,
   RotateCcw,
   Trash2,
   Ungroup,
-  Unlink,
   Workflow,
 } from 'lucide-react';
 import type { LuminaSelectOption } from '../DrawSelect';
 import type {
   AlignMode,
   ArrowheadType,
+  BrushType,
   DrawElement,
   FontFamilyType,
   ResearchCardKind,
   StyleConfig,
+  SymmetryMode,
   TextAlignType,
 } from '../../types/draw';
 
@@ -288,44 +286,78 @@ export function DrawPropertiesActionsSection({
   onEnterGroup,
   onExitGroup,
 }: ActionsSectionProps) {
+  const isSingleFrame =
+    selectedElements.length === 1 && selectedElements[0].type === 'frame' && !anyGrouped;
+  const canShowGroupBtn =
+    (selectedElements.length >= 2 && !sharedOuterGroupId) || isSingleFrame;
+
   return (
-    <div className="pt-1.5 border-t border-[var(--border-main)] space-y-1">
-      {hasSelectedFrames && onToggleFrameAttach && (
-        <button
-          type="button"
-          disabled={anyLocked}
-          onClick={onToggleFrameAttach}
-          data-lumina-tooltip={
-            frameAttached
-              ? 'Moving shapes with frame — click to detach'
-              : 'Frame moves freely — click to move shapes inside with it'
-          }
-          className={`w-full h-6 px-2 rounded-md text-[10px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-40 ${
-            frameAttached
-              ? 'bg-[var(--bg-active)] text-[var(--text-accent)]'
-              : 'bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
-          }`}
-        >
-          {frameAttached ? <Link2 className="w-3 h-3" /> : <Unlink className="w-3 h-3" />}
-          <span>{frameAttached ? 'Attached to shapes' : 'Move frame freely'}</span>
-        </button>
+    <div className="pt-1.5 border-t border-[var(--border-main)] space-y-1.5">
+      {/* Prominent Group / Ungroup controls (also supports 1-click grouping a Frame with its shapes) */}
+      {(canShowGroupBtn || anyGrouped || editingGroupId) && (
+        <div className="flex items-center gap-1 flex-wrap">
+          {canShowGroupBtn && (
+            <button
+              type="button"
+              disabled={anyLocked}
+              onClick={onGroup}
+              data-lumina-tooltip={
+                isSingleFrame
+                  ? 'Group frame with all shapes inside so they move & resize together (Ctrl+G)'
+                  : 'Group selected shapes together (Ctrl+G)'
+              }
+              className="flex-1 h-7 px-2 rounded-md bg-[var(--text-accent)]/12 hover:bg-[var(--text-accent)]/20 border border-[var(--text-accent)]/35 text-[10.5px] font-medium text-[var(--text-accent)] inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
+            >
+              <Group className="w-3.5 h-3.5" />
+              <span>{isSingleFrame ? 'Group frame & shapes' : 'Group'}</span>
+            </button>
+          )}
+          {sharedOuterGroupId && onEnterGroup && editingGroupId !== sharedOuterGroupId && (
+            <button
+              type="button"
+              onClick={() => onEnterGroup(sharedOuterGroupId)}
+              data-lumina-tooltip="Edit inside group (Double-click)"
+              className="flex-1 h-7 px-2 rounded-md bg-violet-500/10 hover:bg-violet-500/18 text-[10.5px] font-medium text-violet-700 dark:text-violet-300 inline-flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <FolderInput className="w-3.5 h-3.5" />
+              <span>Edit inside</span>
+            </button>
+          )}
+          {editingGroupId && onExitGroup && (
+            <button
+              type="button"
+              onClick={onExitGroup}
+              data-lumina-tooltip="Exit group (Esc)"
+              className="flex-1 h-7 px-2 rounded-md bg-violet-500/10 hover:bg-violet-500/18 text-[10.5px] font-medium text-violet-700 dark:text-violet-300 inline-flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <FolderOutput className="w-3.5 h-3.5" />
+              <span>Exit group</span>
+            </button>
+          )}
+          {anyGrouped && (
+            <button
+              type="button"
+              onClick={onUngroup}
+              data-lumina-tooltip="Ungroup selection (Ctrl+Shift+G)"
+              className="flex-1 h-7 px-2 rounded-md bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] text-[10.5px] font-medium text-[var(--text-main)] inline-flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <Ungroup className="w-3.5 h-3.5" />
+              <span>Ungroup</span>
+            </button>
+          )}
+        </div>
       )}
 
+      {/* Clean single-row utility bar: Send to back, Bring to front, Duplicate, Lock, Delete */}
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => onReorder('back')} data-lumina-tooltip="Send to back (Ctrl+[)" className={iconBtnCls}>
-          <ArrowDownToLine className="w-3 h-3" />
-        </button>
-        <button type="button" onClick={() => onReorder('backward')} data-lumina-tooltip="Send backward ([)" className={iconBtnCls}>
-          <ChevronDown className="w-3 h-3" />
-        </button>
-        <button type="button" onClick={() => onReorder('forward')} data-lumina-tooltip="Bring forward (])" className={iconBtnCls}>
-          <ChevronUp className="w-3 h-3" />
+          <ArrowDownToLine className="w-3.5 h-3.5" />
         </button>
         <button type="button" onClick={() => onReorder('front')} data-lumina-tooltip="Bring to front (Ctrl+])" className={iconBtnCls}>
-          <ArrowUpToLine className="w-3 h-3" />
+          <ArrowUpToLine className="w-3.5 h-3.5" />
         </button>
         <button type="button" onClick={onDuplicate} data-lumina-tooltip="Duplicate (Ctrl+D)" className={iconBtnCls}>
-          <Copy className="w-3 h-3" />
+          <Copy className="w-3.5 h-3.5" />
         </button>
         <button
           type="button"
@@ -335,7 +367,7 @@ export function DrawPropertiesActionsSection({
             anyLocked ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : ''
           }`}
         >
-          {anyLocked ? <LockOpen className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+          {anyLocked ? <LockOpen className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
         </button>
         <button
           type="button"
@@ -344,58 +376,9 @@ export function DrawPropertiesActionsSection({
           data-lumina-tooltip="Delete (Del)"
           className="h-6 w-6 rounded-md hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center cursor-pointer disabled:opacity-35 transition-colors"
         >
-          <Trash2 className="w-3 h-3" />
+          <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
-
-      {(selectedElements.length >= 2 || anyGrouped || editingGroupId) && (
-        <div className="flex items-center gap-1 flex-wrap">
-          {selectedElements.length >= 2 && !sharedOuterGroupId && (
-            <button
-              type="button"
-              onClick={onGroup}
-              data-lumina-tooltip="Group selection (Ctrl+G)"
-              className="flex-1 h-6 px-1.5 rounded-md bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[10px] font-medium text-[var(--text-main)] inline-flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Group className="w-3 h-3" />
-              <span>Group</span>
-            </button>
-          )}
-          {sharedOuterGroupId && onEnterGroup && editingGroupId !== sharedOuterGroupId && (
-            <button
-              type="button"
-              onClick={() => onEnterGroup(sharedOuterGroupId)}
-              data-lumina-tooltip="Edit inside group (Double-click)"
-              className="flex-1 h-6 px-1.5 rounded-md bg-violet-500/10 hover:bg-violet-500/18 text-[10px] font-medium text-violet-700 dark:text-violet-300 inline-flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <FolderInput className="w-3 h-3" />
-              <span>Edit inside</span>
-            </button>
-          )}
-          {editingGroupId && onExitGroup && (
-            <button
-              type="button"
-              onClick={onExitGroup}
-              data-lumina-tooltip="Exit group (Esc)"
-              className="flex-1 h-6 px-1.5 rounded-md bg-violet-500/10 hover:bg-violet-500/18 text-[10px] font-medium text-violet-700 dark:text-violet-300 inline-flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <FolderOutput className="w-3 h-3" />
-              <span>Exit group</span>
-            </button>
-          )}
-          {anyGrouped && (
-            <button
-              type="button"
-              onClick={onUngroup}
-              data-lumina-tooltip="Ungroup selection (Ctrl+Shift+G)"
-              className="flex-1 h-6 px-1.5 rounded-md bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[10px] font-medium text-[var(--text-main)] inline-flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <Ungroup className="w-3 h-3" />
-              <span>Ungroup</span>
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -576,6 +559,75 @@ export function DrawPropertiesOpacityRow({
       <span className="text-[9.5px] font-mono tabular-nums text-[var(--text-muted)] w-6 text-right shrink-0">
         {opacity}%
       </span>
+    </div>
+  );
+}
+
+/** Compact Creative Brush Studio controls (Brush type + Symmetry Mirror) shown only for Draw tool / Ink strokes. */
+export function DrawPropertiesBrushStudio({
+  brushType,
+  symmetryMode,
+  showSymmetry,
+  onChangeStyle,
+}: {
+  brushType: BrushType;
+  symmetryMode: SymmetryMode;
+  showSymmetry: boolean;
+  onChangeStyle: (patch: Partial<StyleConfig>) => void;
+}) {
+  const track =
+    'p-0.5 rounded-[7px] bg-[var(--bg-card)] border border-[var(--border-subtle)] grid gap-0.5';
+  return (
+    <div className="space-y-1.5">
+      <div className={`${track} grid-cols-4`}>
+        {(
+          [
+            { id: 'pen', label: 'Pen', tip: 'Smooth Pencil / Ink Pen' },
+            { id: 'highlighter', label: 'Marker', tip: 'Translucent Highlighter Marker' },
+            { id: 'crayon', label: 'Crayon', tip: 'Textured Coloring Crayon' },
+            { id: 'rainbow', label: 'Magic', tip: 'Rainbow Magic Brush' },
+          ] as const
+        ).map((b) => (
+          <MiniSeg
+            key={b.id}
+            active={brushType === b.id}
+            onClick={() => onChangeStyle({ brushType: b.id })}
+            title={b.tip}
+            className="px-0 text-[9.5px]"
+          >
+            {b.label}
+          </MiniSeg>
+        ))}
+      </div>
+      {showSymmetry && (
+        <div className="flex items-center gap-1.5">
+          <span
+            className="text-[9.5px] font-medium text-[var(--text-muted)] shrink-0"
+            data-lumina-tooltip="Mirror drawing copies your stroke across the canvas"
+          >
+            Mirror
+          </span>
+          <div className={`${track} grid-cols-3 flex-1`}>
+            {(
+              [
+                { id: 'none', label: 'Off', tip: 'Normal single-stroke drawing' },
+                { id: 'horizontal', label: '2×', tip: 'Mirror 2× (draws left & right sides)' },
+                { id: 'quad', label: '4×', tip: 'Mirror 4× (draws all 4 corners)' },
+              ] as const
+            ).map((m) => (
+              <MiniSeg
+                key={m.id}
+                active={symmetryMode === m.id}
+                onClick={() => onChangeStyle({ symmetryMode: m.id })}
+                title={m.tip}
+                className="px-0 text-[9.5px]"
+              >
+                {m.label}
+              </MiniSeg>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

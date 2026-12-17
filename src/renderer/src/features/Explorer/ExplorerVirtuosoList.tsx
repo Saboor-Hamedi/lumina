@@ -26,6 +26,10 @@ import { useSettingsStore } from '../../core/store/SettingStore'
 import { SortableListItem } from './components'
 import { ExplorerSectionRow } from './sections'
 import { DroppableFolderItem, ExternalDropOverlay } from './drop'
+import {
+  EXPLORER_SECTION_DROP_EVENT,
+  type ExplorerSectionDropOverlayState
+} from './drop/hooks/useWorkspaceDrop'
 import { isSnippetActive } from './utils/explorerSelectionHelper'
 import { beginExplorerPerf, countExplorerPerfRender } from './utils/explorerPerf'
 
@@ -625,6 +629,29 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
   sectionWeightsRef.current = sectionWeights
   const sectionPaneRefs = useRef<Partial<Record<SectionKey, HTMLElement | null>>>({})
   const [resizingDivider, setResizingDivider] = useState<string | null>(null)
+  const [sectionDropOverlay, setSectionDropOverlay] = useState<ExplorerSectionDropOverlayState>({
+    sectionId: null,
+    allowed: true,
+    label: '',
+    count: 0
+  })
+
+  useEffect(() => {
+    const onSectionDrop = (e: Event) => {
+      const detail = (e as CustomEvent<ExplorerSectionDropOverlayState>).detail
+      if (!detail) return
+      setSectionDropOverlay((prev) =>
+        prev.sectionId === detail.sectionId &&
+        prev.allowed === detail.allowed &&
+        prev.label === detail.label &&
+        prev.count === detail.count
+          ? prev
+          : detail
+      )
+    }
+    window.addEventListener(EXPLORER_SECTION_DROP_EVENT, onSectionDrop)
+    return () => window.removeEventListener(EXPLORER_SECTION_DROP_EVENT, onSectionDrop)
+  }, [])
 
   useEffect(() => {
     if (resizingDivider) return
@@ -786,9 +813,16 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
                           sectionPaneRefs.current[sectionKey] = el
                         }}
                         className={`explorer-section-pane ${isCollapsed ? 'is-collapsed' : 'is-expanded'} ${paneIdx > 0 ? 'is-subsequent' : ''}`}
-                        style={!isCollapsed ? { flex: `${paneWeight} 1 0px` } : undefined}
+                        style={!isCollapsed ? { flex: `${paneWeight} 1 0px`, position: 'relative' } : { position: 'relative' }}
                         data-explorer-section={pane.header.id}
                       >
+                        {sectionDropOverlay.sectionId === sectionKey && (
+                          <ExternalDropOverlay
+                            label={sectionDropOverlay.label}
+                            count={sectionDropOverlay.count}
+                            blocked={!sectionDropOverlay.allowed}
+                          />
+                        )}
                         <div className="explorer-section-pane-header">
                           {renderItemContent(pane.headerIndex, pane.header, virtuosoContext)}
                         </div>

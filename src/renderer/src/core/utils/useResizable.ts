@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type RefObject
 } from 'react'
 import { useSettingsStore } from '../store/SettingStore'
@@ -17,7 +18,10 @@ export type ResizeDirection = string | string[]
 
 export interface UseResizableReturn {
   size: ModalSize
-  handleResizeStart: (e: ReactMouseEvent | MouseEvent, direction: ResizeDirection) => void
+  handleResizeStart: (
+    e: ReactMouseEvent | ReactPointerEvent | MouseEvent | PointerEvent,
+    direction: ResizeDirection
+  ) => void
 }
 
 export const useResizable = (
@@ -48,7 +52,10 @@ export const useResizable = (
   }, [settings.explorerModalWidth, settings.explorerModalHeight])
 
   const handleResizeStart = useCallback(
-    (e: ReactMouseEvent | MouseEvent, direction: ResizeDirection): void => {
+    (
+      e: ReactMouseEvent | ReactPointerEvent | MouseEvent | PointerEvent,
+      direction: ResizeDirection
+    ): void => {
       e.preventDefault()
       e.stopPropagation()
       isResizing.current = true
@@ -59,7 +66,7 @@ export const useResizable = (
         modalRef.current.style.transition = 'none'
       }
 
-      const handleMouseMove = (moveEvent: MouseEvent): void => {
+      const handlePointerMove = (moveEvent: PointerEvent): void => {
         const deltaX = moveEvent.clientX - startPos.current.x
         const deltaY = startPos.current.y - moveEvent.clientY
 
@@ -80,9 +87,10 @@ export const useResizable = (
         setSize(latestSize.current)
       }
 
-      const handleMouseUp = (): void => {
-        document.removeEventListener('mousemove', handleMouseMove)
-        document.removeEventListener('mouseup', handleMouseUp)
+      const handlePointerUp = (): void => {
+        document.removeEventListener('pointermove', handlePointerMove)
+        document.removeEventListener('pointerup', handlePointerUp)
+        document.removeEventListener('pointercancel', handlePointerUp)
 
         if (modalRef.current) {
           modalRef.current.style.transition = ''
@@ -93,8 +101,9 @@ export const useResizable = (
         isResizing.current = false
       }
 
-      document.addEventListener('mousemove', handleMouseMove)
-      document.addEventListener('mouseup', handleMouseUp)
+      document.addEventListener('pointermove', handlePointerMove)
+      document.addEventListener('pointerup', handlePointerUp)
+      document.addEventListener('pointercancel', handlePointerUp)
     },
     [size, modalRef]
   )

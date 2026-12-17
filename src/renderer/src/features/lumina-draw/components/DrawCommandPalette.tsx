@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { COLORING_PAGE_TEMPLATES } from '../templates/coloringPages';
 import { STARTER_TEMPLATES, type DiagramTemplate } from '../templates/starterDiagrams';
 import type { DrawElement } from '../types/draw';
 
@@ -192,14 +193,24 @@ export function DrawCommandPalette({
       },
     ];
 
-    const templates: PaletteItem[] = STARTER_TEMPLATES.map((tpl) => ({
-      id: `tpl-${tpl.id}`,
-      group: 'Templates',
-      label: `Insert template: ${tpl.label}`,
-      keywords: `template starter diagram ${tpl.label.toLowerCase()}`,
-      icon: <Sparkles className="w-3.5 h-3.5 text-[var(--text-accent)]" />,
-      run: () => onInsertTemplate(tpl),
-    }));
+    const templates: PaletteItem[] = [
+      ...STARTER_TEMPLATES.map((tpl) => ({
+        id: `tpl-${tpl.id}`,
+        group: 'Templates' as const,
+        label: `Insert template: ${tpl.label}`,
+        keywords: `template starter diagram ${tpl.label.toLowerCase()}`,
+        icon: <Sparkles className="w-3.5 h-3.5 text-[var(--text-accent)]" />,
+        run: () => onInsertTemplate(tpl),
+      })),
+      ...COLORING_PAGE_TEMPLATES.map((tpl) => ({
+        id: `color-${tpl.id}`,
+        group: 'Templates' as const,
+        label: `Coloring page: ${tpl.label}`,
+        keywords: `coloring page kids draw animal color ${tpl.label.toLowerCase()} ${tpl.description.toLowerCase()}`,
+        icon: <Sparkles className="w-3.5 h-3.5 text-[var(--text-accent)]" />,
+        run: () => onInsertTemplate(tpl),
+      })),
+    ];
 
     const namedElements: PaletteItem[] = elements
       .filter((el) => (el.name || el.text || el.cardTitle || '').trim().length > 0)

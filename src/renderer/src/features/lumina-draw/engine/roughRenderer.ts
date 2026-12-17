@@ -7,6 +7,7 @@ import {
 import { getConnectorLabelCenter } from '../geometry/arrows';
 import { createRng, getElementBounds } from '../geometry/math';
 import { measureTextBlock, wrapTextWithCtx } from '../geometry/textMetrics';
+import { drawCreativeFreedraw } from './brushRenderer';
 import { getCachedImage } from './imageCache';
 import {
   buildConnectorSegmentCoords,
@@ -588,7 +589,11 @@ export function renderDrawElement(
     drawConnector(ctx, el);
     if (!hideText && el.text) drawConnectorLabel(ctx, el, stroke, isDark);
   } else if (el.type === 'freedraw') {
-    drawFreedraw(ctx, el);
+    if ((el.brushType && el.brushType !== 'pen') || (el.points && el.points.length === 1)) {
+      drawCreativeFreedraw(ctx, el);
+    } else {
+      drawFreedraw(ctx, el);
+    }
   } else if (el.type === 'image') {
     drawEmbeddedImage(ctx, el, isDark, onImageReady);
   } else if (el.type === 'text' && !hideText) {

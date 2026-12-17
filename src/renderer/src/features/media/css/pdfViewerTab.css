@@ -31,6 +31,11 @@
   background: transparent;
 }
 
+/* Prevent embedded PDF iframe from swallowing pointer/drag events while dragging folders or files */
+html.is-dragging-active .pdf-viewer-frame {
+  pointer-events: none !important;
+}
+
 /* Crisp daylight / white PDF pages */
 .pdf-viewer-frame-wrapper.theme-original {
   filter: none;

@@ -3,15 +3,9 @@ import { ArrowLeftRight, Check, Circle, Diamond, Pencil, Square, X } from 'lucid
 import { LuminaSelect } from './DrawSelect';
 import { DrawColorPicker } from './DrawColorPicker';
 import {
-  CARD_KINDS,
-  DrawPropertiesActionsSection,
-  DrawPropertiesAlignSection,
-  DrawPropertiesGeometrySection,
-  DrawPropertiesOpacityRow,
-  DrawPropertiesTypographySection,
-  END_ARROWHEAD_OPTIONS,
-  MiniSeg,
-  START_ARROWHEAD_OPTIONS,
+  CARD_KINDS, DrawPropertiesActionsSection, DrawPropertiesAlignSection, DrawPropertiesBrushStudio,
+  DrawPropertiesGeometrySection, DrawPropertiesOpacityRow, DrawPropertiesTypographySection,
+  END_ARROWHEAD_OPTIONS, MiniSeg, START_ARROWHEAD_OPTIONS,
 } from './properties/DrawPropertiesParts';
 import { RESEARCH_CARD_META } from '../constants/defaults';
 import { getElementDisplayName, getOutermostGroupId } from '../geometry/align';
@@ -162,6 +156,8 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
         endArrowhead: first.endArrowhead ?? (first.type === 'arrow' ? 'arrow' : 'none'),
         elbowed: Boolean(first.elbowed),
         cardKind: first.cardKind ?? 'paper',
+        brushType: first.brushType ?? styleConfig.brushType,
+        symmetryMode: styleConfig.symmetryMode,
       }
     : styleConfig;
 
@@ -189,7 +185,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
           e.type === 'sticky' ||
           e.type === 'frame'
       )
-    : isShapeTool || isStickyTool || isFrameTool;
+    : isShapeTool || isStickyTool || isFrameTool || activeTool === 'fill';
   const hasShapes = hasSelection
     ? selectedElements.some(
         (e) => e.type === 'rectangle' || e.type === 'diamond' || e.type === 'ellipse'
@@ -220,7 +216,8 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
     card: 'Card',
     sticky: 'Note',
     frame: 'Frame',
-    freedraw: 'Ink',
+    freedraw: 'Draw',
+    fill: 'Fill',
     text: 'Text',
   };
 
@@ -425,6 +422,10 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
             );
           })}
         </div>
+      )}
+
+      {(activeTool === 'freedraw' || (hasSelection && selectedElements.every((e) => e.type === 'freedraw'))) && (
+        <DrawPropertiesBrushStudio brushType={first?.brushType ?? styleConfig.brushType} symmetryMode={styleConfig.symmetryMode} showSymmetry={activeTool === 'freedraw'} onChangeStyle={onChangeStyle} />
       )}
 
       {/* Compact Standalone Stroke & Fill Color Pickers (Portal Popover + Eyedropper) */}

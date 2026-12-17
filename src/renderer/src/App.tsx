@@ -10,6 +10,7 @@ import { markWindowResizing } from './core/tauriBridge'
 import { LuminaLiveVoiceBar } from './features/voice'
 import { AppBackdrop } from './features/backdrop'
 import { LuminaRecordingDock } from './features/recorder'
+import { LuminaTooltipDelegate } from './components/atoms/LuminaTooltipDelegate'
 import './assets/globalErrorHandler.css'
 
 interface AppErrorData {
@@ -116,6 +117,7 @@ function App() {
           <LuminaRecordingDock />
         </div>
       </AppBackdrop>
+      <LuminaTooltipDelegate />
     </GlobalErrorHandler>
   )
 }

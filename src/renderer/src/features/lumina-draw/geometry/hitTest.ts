@@ -225,21 +225,20 @@ export function pickElementAtPoint(
 ): DrawElement | null {
   const selectedSet = new Set(selectedIds);
 
-  // First pass: prioritize non-frame elements above frames so inner shapes inside a frame are always crisp to pick
+  // First pass: true top-to-bottom z-order so "Bring to front" always wins cleanly.
+  // Frames only hit-test on their 32px header bar or 9px border, so shapes inside a frame remain effortlessly clickable.
   for (let i = elements.length - 1; i >= 0; i -= 1) {
     const el = elements[i];
-    if (el.isHidden || el.type === 'frame') continue;
+    if (el.isHidden) continue;
     if (hitTestElement(el, scenePt, tolerance)) return el;
-    if (selectedSet.has(el.id) && !el.isLocked && isPointInsideShape(el, scenePt, tolerance * 0.5)) {
+    if (
+      el.type !== 'frame' &&
+      selectedSet.has(el.id) &&
+      !el.isLocked &&
+      isPointInsideShape(el, scenePt, tolerance * 0.5)
+    ) {
       return el;
     }
-  }
-
-  // Second pass: frames (header bar / border only, never swallowing empty interior clicks)
-  for (let i = elements.length - 1; i >= 0; i -= 1) {
-    const el = elements[i];
-    if (el.isHidden || el.type !== 'frame') continue;
-    if (hitTestElement(el, scenePt, tolerance)) return el;
   }
 
   // Third pass: smallest-area unlocked hollow shape

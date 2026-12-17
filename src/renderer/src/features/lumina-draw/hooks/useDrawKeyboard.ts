@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { getActiveShortcut, matchesShortcutEvent } from '../../../core/shortcuts/defaultShortcuts';
+import { useSettingsStore } from '../../../core/store/SettingStore';
 import { TOOL_LIST } from '../constants/defaults';
-import { getContainedFrameElementIds } from '../geometry/align';
 import { syncBoundConnectors } from '../geometry/arrows';
 import type { DrawElement, StyleConfig, ToolId } from '../types/draw';
 
@@ -153,24 +154,101 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
         a.redo();
         return;
       }
-      if (mod && key === 'g') {
+      const customShortcuts = useSettingsStore.getState?.()?.settings?.shortcuts;
+      const hitShortcut = (id: string) =>
+        matchesShortcutEvent(e, getActiveShortcut(id, customShortcuts));
+
+      if (hitShortcut('canvasUngroup') || (mod && e.shiftKey && key === 'g')) {
         e.preventDefault();
-        if (e.shiftKey) a.onUngroup();
-        else a.onGroup();
+        a.onUngroup();
         return;
       }
-      if (mod && e.shiftKey && key === 'l') {
+      if (hitShortcut('canvasGroup') || (mod && !e.shiftKey && key === 'g')) {
+        e.preventDefault();
+        a.onGroup();
+        return;
+      }
+      if (hitShortcut('canvasLock') || (mod && e.shiftKey && key === 'l')) {
         e.preventDefault();
         a.onToggleLockElements();
         return;
       }
-      if (mod && e.shiftKey && key === 'o') {
+      if (hitShortcut('canvasLayers') || (mod && e.shiftKey && key === 'o')) {
         if (a.onToggleLayers) {
           e.preventDefault();
           a.onToggleLayers();
         }
         return;
       }
+      if (hitShortcut('canvasDuplicate')) {
+        if (a.selectedElements.length > 0) {
+          e.preventDefault();
+          a.duplicateSelection();
+        }
+        return;
+      }
+      if ((hitShortcut('canvasCommandPalette') || (mod && key === 'k')) && a.onOpenCommandPalette) {
+        e.preventDefault();
+        a.onOpenCommandPalette();
+        return;
+      }
+      if (hitShortcut('canvasZoomReset')) {
+        e.preventDefault();
+        a.resetZoom(a.viewportSize.width, a.viewportSize.height);
+        return;
+      }
+      if (hitShortcut('canvasZoomFit') || (e.shiftKey && e.key === '!')) {
+        e.preventDefault();
+        a.zoomToFit(a.elementsRef.current, a.viewportSize.width, a.viewportSize.height);
+        return;
+      }
+      if (hitShortcut('canvasBringFront')) {
+        e.preventDefault();
+        a.reorderSelection('front');
+        return;
+      }
+      if (hitShortcut('canvasSendBack')) {
+        e.preventDefault();
+        a.reorderSelection('back');
+        return;
+      }
+      if (hitShortcut('canvasKeepTool')) {
+        e.preventDefault();
+        a.setToolLocked((v) => !v);
+        return;
+      }
+      if (hitShortcut('canvasInspector') && a.onToggleProperties) {
+        e.preventDefault();
+        a.onToggleProperties();
+        return;
+      }
+
+      // Check customizable Canvas tool shortcuts from Settings -> Shortcuts
+      const canvasToolMap: Array<[string, ToolId]> = [
+        ['canvasHand', 'hand'],
+        ['canvasSelect', 'select'],
+        ['canvasRectangle', 'rectangle'],
+        ['canvasDiamond', 'diamond'],
+        ['canvasEllipse', 'ellipse'],
+        ['canvasArrow', 'arrow'],
+        ['canvasLine', 'line'],
+        ['canvasFrame', 'frame'],
+        ['canvasSticky', 'sticky'],
+        ['canvasCard', 'card'],
+        ['canvasDraw', 'freedraw'],
+        ['canvasFill', 'fill'],
+        ['canvasText', 'text'],
+        ['canvasEraser', 'eraser'],
+        ['canvasLaser', 'laser'],
+      ];
+      for (const [shortcutId, toolId] of canvasToolMap) {
+        if (hitShortcut(shortcutId)) {
+          e.preventDefault();
+          a.setActiveTool(toolId);
+          return;
+        }
+      }
+
       if (mod && key === 'a') {
         e.preventDefault();
         a.setSelectedIds(a.elementsRef.current.filter((el) => !el.isHidden).map((el) => el.id));
@@ -326,20 +404,7 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
         const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
         const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
         a.applyChange((prev) => {
-          const frameIds = new Set(
-            prev
-              .filter(
-                (el) =>
-                  a.selectedIds.includes(el.id) &&
-                  el.type === 'frame' &&
-                  el.frameMoveChildren === true &&
-                  !el.isLocked
-              )
-              .map((el) => el.id)
-          );
-          const contained =
-            frameIds.size > 0 ? getContainedFrameElementIds(prev, frameIds) : [];
-          const moveSet = new Set([...a.selectedIds, ...contained]);
+          const moveSet = new Set(a.selectedIds);
           return syncBoundConnectors(
             prev.map((el) =>
               moveSet.has(el.id) && !el.isLocked ? { ...el, x: el.x + dx, y: el.y + dy } : el

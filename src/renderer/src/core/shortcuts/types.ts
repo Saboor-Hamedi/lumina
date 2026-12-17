@@ -1,4 +1,4 @@
-export type ShortcutCategory = 'General' | 'File' | 'Navigation' | 'Editor' | 'Formatting'
+export type ShortcutCategory = 'General' | 'File' | 'Navigation' | 'Editor' | 'Formatting' | 'Canvas'
 
 export interface ShortcutDefinition {
   id: string

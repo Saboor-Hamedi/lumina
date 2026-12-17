@@ -22,6 +22,7 @@ export type ToolId =
   | 'arrow'
   | 'line'
   | 'freedraw'
+  | 'fill'
   | 'text'
   | 'eraser'
   | 'laser';
@@ -46,8 +47,10 @@ export type RoundnessType = 'sharp' | 'round';
 export type ArrowheadType = 'none' | 'arrow' | 'triangle' | 'dot';
 export type FontFamilyType = 'hand' | 'sans' | 'mono';
 export type TextAlignType = 'left' | 'center' | 'right';
-export type GridStyleMode = 'dots' | 'lines';
-export type DrawGridSettingMode = 'dots' | 'lines' | 'clean';
+export type GridStyleMode = 'dots' | 'lines' | 'ruled';
+export type DrawGridSettingMode = 'dots' | 'lines' | 'ruled' | 'clean';
+export type BrushType = 'pen' | 'highlighter' | 'crayon' | 'rainbow';
+export type SymmetryMode = 'none' | 'horizontal' | 'quad';
 export type ResearchCardKind = 'paper' | 'claim' | 'query' | 'metric' | 'code';
 
 export type AlignMode =
@@ -86,6 +89,8 @@ export interface StyleConfig {
   endArrowhead: ArrowheadType;
   elbowed: boolean;
   cardKind: ResearchCardKind;
+  brushType: BrushType;
+  symmetryMode: SymmetryMode;
 }
 
 export interface DrawElement {
@@ -111,6 +116,8 @@ export interface DrawElement {
   points?: Point[];
   /** Normalized pressure samples matching freedraw `points` (0..1). */
   pressures?: number[];
+  /** Creative brush style for `type === 'freedraw'` (pen, highlighter, crayon, rainbow). */
+  brushType?: BrushType;
   /** Relative quadratic control point from (x, y) when arrow/line is curved. */
   curvePoint?: Point | null;
   /** Embedded data URL for `type === 'image'`. */

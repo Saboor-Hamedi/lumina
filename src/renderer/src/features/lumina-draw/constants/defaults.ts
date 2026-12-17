@@ -25,7 +25,8 @@ export const TOOL_LIST: ToolMeta[] = [
   { id: 'frame', label: 'Section Frame', shortcut: 'F', group: 'lumina' },
   { id: 'sticky', label: 'Research Note', shortcut: 'N', group: 'lumina' },
   { id: 'card', label: 'Knowledge Card', shortcut: 'C', group: 'lumina' },
-  { id: 'freedraw', label: 'Calligraphy Ink', shortcut: 'P', numericKey: '7', group: 'draw' },
+  { id: 'freedraw', label: 'Draw Brush', shortcut: 'P', numericKey: '7', group: 'draw' },
+  { id: 'fill', label: 'Paint Bucket', shortcut: 'B', group: 'draw' },
   { id: 'text', label: 'Text', shortcut: 'T', numericKey: '8', group: 'draw' },
   { id: 'eraser', label: 'Eraser', shortcut: 'E', numericKey: '9', group: 'draw' },
   { id: 'laser', label: 'Laser Pointer', shortcut: 'K', numericKey: '0', group: 'draw' },
@@ -115,6 +116,8 @@ export const DEFAULT_STYLE: StyleConfig = {
   endArrowhead: 'arrow',
   elbowed: false,
   cardKind: 'paper',
+  brushType: 'pen',
+  symmetryMode: 'none',
 };
 
 /**

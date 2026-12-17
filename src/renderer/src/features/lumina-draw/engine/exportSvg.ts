@@ -8,6 +8,7 @@ import { getConnectorLabelCenter } from '../geometry/arrows';
 import { getSelectionBounds } from '../geometry/math';
 import { measureTextBlock } from '../geometry/textMetrics';
 import type { ArrowheadType, DrawElement, Point } from '../types/draw';
+import { buildCreativeFreedrawSvg } from './brushRenderer';
 import { buildInkRibbonOutline } from './inkSmoothing';
 import { wrapTextLines } from './roughRenderer';
 
@@ -256,9 +257,14 @@ export function exportToSvgString(
         );
       }
     } else if (el.type === 'freedraw' && el.points && el.points.length >= 1) {
-      const outline = buildInkRibbonOutline(el.points, el.pressures, el.strokeWidth, el.x, el.y);
-      const d = buildInkOutlineSvgPath(outline);
-      body.push(d ? `<g${op}${rot}><path d="${d}" fill="${stroke}" />` : `<g${op}${rot}>`);
+      const creative = buildCreativeFreedrawSvg(el, stroke, op, rot);
+      if (creative) {
+        body.push(creative);
+      } else {
+        const outline = buildInkRibbonOutline(el.points, el.pressures, el.strokeWidth, el.x, el.y);
+        const d = buildInkOutlineSvgPath(outline);
+        body.push(d ? `<g${op}${rot}><path d="${d}" fill="${stroke}" />` : `<g${op}${rot}>`);
+      }
     } else if ((el.type === 'line' || el.type === 'arrow') && el.points && el.points.length >= 2) {
       const absPts = el.points.map((p) => ({ x: el.x + p.x, y: el.y + p.y }));
       const p0 = absPts[0];

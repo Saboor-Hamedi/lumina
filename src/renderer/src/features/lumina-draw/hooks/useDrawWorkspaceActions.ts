@@ -5,6 +5,7 @@ import { cloneElementsPreserveBindings } from '../engine/pointerHelpers';
 import {
   alignElements,
   expandGroupSelection,
+  getContainedFrameElementIds,
   getOutermostGroupId,
   getParentGroupId,
   groupElements,
@@ -323,14 +324,36 @@ export function useDrawWorkspaceActions({
   );
 
   const handleGroup = useCallback(() => {
-    const res = groupElements(elementsRef.current, selectedIds);
+    let targetIds = selectedIds;
+    // If a single Frame is selected, group the Frame together with all unlocked shapes inside it
+    if (selectedIds.length === 1) {
+      const single = elementsRef.current.find((el) => el.id === selectedIds[0]);
+      if (single?.type === 'frame') {
+        const contained = getContainedFrameElementIds(elementsRef.current, new Set([single.id]));
+        if (contained.length > 0) {
+          targetIds = [single.id, ...contained];
+        } else {
+          onNotifyRef.current?.('Nothing inside frame', 'Place shapes inside the frame to group them together', 'info');
+          return;
+        }
+      }
+    }
+    const res = groupElements(elementsRef.current, targetIds);
     if (res.nextElements === elementsRef.current) return;
-    commitSnapshot(elementsRef.current, res.nextElements);
+    // Clear legacy frameMoveChildren on grouped frames so moving the group over other drawings never sticks to them
+    const targetSet = new Set(targetIds);
+    const cleanedElements = res.nextElements.map((el) =>
+      targetSet.has(el.id) && el.type === 'frame' && el.frameMoveChildren
+        ? { ...el, frameMoveChildren: false }
+        : el
+    );
+    commitSnapshot(elementsRef.current, cleanedElements);
+    setSelectedIds(targetIds);
     if (res.groupId) {
       setGroupName(res.groupId, `Group ${Object.keys(groupNames).length + 1}`);
     }
-    onNotifyRef.current?.('Grouped', `${selectedIds.length} elements grouped`, 'info');
-  }, [commitSnapshot, elementsRef, groupNames, onNotifyRef, selectedIds, setGroupName]);
+    onNotifyRef.current?.('Grouped', `${targetIds.length} elements grouped`, 'info');
+  }, [commitSnapshot, elementsRef, groupNames, onNotifyRef, selectedIds, setGroupName, setSelectedIds]);
 
   const handleUngroup = useCallback(() => {
     const next = ungroupElements(elementsRef.current, selectedIds);
@@ -551,13 +574,18 @@ export function useDrawWorkspaceActions({
         singleEl && !singleEl.isLocked && singleEl.type !== 'freedraw' && singleEl.type !== 'image'
       );
 
+      const singleFrameCanGroup = Boolean(
+        singleEl?.type === 'frame' &&
+          getContainedFrameElementIds(elementsRef.current, new Set([singleEl.id])).length > 0
+      );
+
       setContextMenu({
         x: e.clientX,
         y: e.clientY,
         hasSelection: selEls.length > 0,
         selectionCount: selEls.length,
         canEditText,
-        canGroup: selEls.length >= 2 && !singleOuterGroup,
+        canGroup: (selEls.length >= 2 && !singleOuterGroup) || singleFrameCanGroup,
         canUngroup: selEls.some((el) => (el.groupIds?.length ?? 0) > 0),
         canEnterGroup: Boolean(singleOuterGroup && editingGroupId !== singleOuterGroup),
         isInGroup: Boolean(editingGroupId),

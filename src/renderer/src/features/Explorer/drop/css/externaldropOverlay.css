@@ -17,6 +17,24 @@
   pointer-events: none;
 }
 
+.external-drop-overlay.is-blocked {
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px dashed rgba(244, 63, 94, 0.45);
+}
+
+.external-drop-overlay.is-blocked .external-drop-pill {
+  border-color: rgba(244, 63, 94, 0.42);
+}
+
+.external-drop-overlay.is-blocked .external-drop-icon {
+  color: #f43f5e;
+}
+
+.external-drop-overlay.is-blocked .external-drop-text {
+  font-size: 11.5px;
+  color: #fb7185;
+}
+
 .external-drop-pill {
   display: inline-flex;
   align-items: center;

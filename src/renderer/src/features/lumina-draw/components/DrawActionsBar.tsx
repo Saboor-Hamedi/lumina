@@ -15,6 +15,7 @@ import {
   Map as MapIcon,
   Menu,
   Minus,
+  Palette,
   Plus,
   Redo2,
   Scan,
@@ -24,6 +25,7 @@ import {
   Undo2,
   Workflow,
 } from 'lucide-react';
+import { COLORING_PAGE_TEMPLATES } from '../templates/coloringPages';
 import { STARTER_TEMPLATES, type DiagramTemplate } from '../templates/starterDiagrams';
 import type { GridStyleMode } from '../types/draw';
 
@@ -82,6 +84,7 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
 }: DrawFloatingTopControlsProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [templatesExpanded, setTemplatesExpanded] = useState(false);
+  const [coloringExpanded, setColoringExpanded] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
@@ -92,6 +95,7 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
       if (menuOpen && menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
         setTemplatesExpanded(false);
+        setColoringExpanded(false);
       }
       if (exportOpen && exportRef.current && !exportRef.current.contains(e.target as Node)) {
         setExportOpen(false);
@@ -223,6 +227,35 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
                     <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
                       {tpl.category}
                     </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setColoringExpanded((v) => !v)}
+              className={menuItemCls}
+            >
+              <Palette className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+              <span className="flex-1">Coloring pages</span>
+              <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                {coloringExpanded ? '−' : '+'}
+              </span>
+            </button>
+            {coloringExpanded && (
+              <div className="pl-2 space-y-0.5 py-0.5">
+                {COLORING_PAGE_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setColoringExpanded(false);
+                      onInsertTemplate(tpl);
+                    }}
+                    className={menuItemCls}
+                  >
+                    <span className="truncate flex-1">{tpl.label}</span>
                   </button>
                 ))}
               </div>
@@ -392,7 +425,13 @@ export const DrawBottomBar = memo(function DrawBottomBar({
   onZoomToFit,
   onToggleShortcuts,
 }: DrawBottomBarProps) {
-  const surfaceModeLabel = !gridEnabled ? 'Clean' : gridStyle === 'dots' ? 'Dots' : 'Lines';
+  const surfaceModeLabel = !gridEnabled
+    ? 'Clean'
+    : gridStyle === 'dots'
+      ? 'Dots'
+      : gridStyle === 'ruled'
+        ? 'Ruled Paper'
+        : 'Lines';
   const ultraNarrow = containerWidth < 460;
   const dockCls =
     'flex items-center gap-0.5 p-1 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_22px_-6px_rgba(0,0,0,0.32)] backdrop-blur-md';

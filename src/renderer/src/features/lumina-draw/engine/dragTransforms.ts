@@ -73,6 +73,7 @@ export function createElementFromStyle(
     roughness: type === 'frame' || type === 'sticky' || type === 'card' ? 0 : style.roughness,
     roundness: style.roundness,
     opacity: style.opacity,
+    brushType: type === 'freedraw' ? style.brushType : undefined,
     text: type === 'frame' ? 'Section Frame' : undefined,
     cardKind: type === 'card' ? style.cardKind : undefined,
     cardTitle: type === 'card' ? 'Research Insight' : undefined,
@@ -393,6 +394,7 @@ export function applyCreateDragTransform(
   const maxGap = 24 / Math.max(0.25, zoom);
   const byId = new Map(elements.map((e) => [e.id, e]));
 
+  let mutated = false;
   const nextElements = elements.map((el) => {
     if (el.id !== elementId) return el;
 
@@ -404,12 +406,14 @@ export function applyCreateDragTransform(
       const relY = scenePt.y - el.y;
       const dx = relX - last.x;
       const dy = relY - last.y;
-      if (Math.hypot(dx, dy) < 1.8) return el;
+      if (Math.hypot(dx, dy) < 2.6) return el;
+      mutated = true;
       const p = resolveStrokePressure(rawPressure, pointerType, dx, dy, pressures[pressures.length - 1] ?? 0.6);
       const nextPts = [...pts, { x: relX, y: relY }];
       const span = computePointsSpan(nextPts);
       return { ...el, width: span.width, height: span.height, points: nextPts, pressures: [...pressures, p] };
     }
+    mutated = true;
 
     if (el.type === 'arrow' || el.type === 'line') {
       const exclude = new Set([el.id]);
@@ -497,5 +501,5 @@ export function applyCreateDragTransform(
     };
   });
 
-  return { nextElements, bindTarget, bindPoint };
+  return { nextElements: mutated ? nextElements : elements, bindTarget, bindPoint };
 }

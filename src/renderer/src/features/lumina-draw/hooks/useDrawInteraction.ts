@@ -4,6 +4,7 @@ import {
   applyCreateDragTransform,
   createElementFromStyle,
 } from '../engine/dragTransforms';
+import { applyPaintBucketFill } from '../engine/brushRenderer';
 import {
   finalizePointerUpDrag,
   runCanvasDoubleClick,
@@ -196,6 +197,12 @@ export function useDrawInteraction({
       if (activeTool === 'laser') {
         dragRef.current = { mode: 'laser' };
         setLaserPoints([{ x: scenePt.x, y: scenePt.y, createdAt: Date.now() }]);
+        return;
+      }
+
+      if (activeTool === 'fill') {
+        const next = applyPaintBucketFill(elementsRef.current, scenePt, cameraRef.current.zoom, touchScale, styleConfig);
+        if (next) { commitSnapshot(elementsRef.current, next); onManualEdit?.(); }
         return;
       }
 
@@ -532,9 +539,12 @@ export function useDrawInteraction({
           e.pointerType,
           cameraRef.current.zoom
         );
+        if (res.nextElements === elementsRef.current) return;
         setLiveElements(res.nextElements);
-        setSnapBindTarget(res.bindTarget);
-        setSnapBindPoint(res.bindPoint);
+        if (activeTool === 'arrow' || activeTool === 'line') {
+          setSnapBindTarget(res.bindTarget);
+          setSnapBindPoint(res.bindPoint);
+        }
         const created = res.nextElements.find((el) => el.id === drag.elementId);
         if (
           created &&
@@ -586,37 +596,17 @@ export function useDrawInteraction({
       dragRef.current = { mode: 'none' };
       clearTransientOverlays();
 
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const symmetryAxis = rect ? screenToScene(rect.width / 2, rect.height / 2) : undefined;
       finalizePointerUpDrag({
-        drag,
-        elements: elementsRef.current,
-        activeTool,
-        toolLocked,
-        spacePressed,
-        styleConfig,
-        setCursorStyle,
-        setEraseHoverIds,
-        setSelectedIds,
-        setLiveElements,
-        setActiveTool,
-        commitSnapshot,
-        onManualEdit,
-        onStartEditText,
+        drag, elements: elementsRef.current, activeTool, toolLocked, spacePressed, styleConfig, symmetryAxis,
+        setCursorStyle, setEraseHoverIds, setSelectedIds, setLiveElements, setActiveTool, commitSnapshot, onManualEdit, onStartEditText,
       });
     },
     [
-      activeTool,
-      clearTransientOverlays,
-      commitSnapshot,
-      elementsRef,
-      flushPendingMove,
-      onManualEdit,
-      onStartEditText,
-      setActiveTool,
-      setLiveElements,
-      setSelectedIds,
-      spacePressed,
-      styleConfig,
-      toolLocked,
+      activeTool, canvasRef, clearTransientOverlays, commitSnapshot, elementsRef, flushPendingMove,
+      onManualEdit, onStartEditText, screenToScene, setActiveTool, setLiveElements, setSelectedIds,
+      spacePressed, styleConfig, toolLocked,
     ]
   );
 

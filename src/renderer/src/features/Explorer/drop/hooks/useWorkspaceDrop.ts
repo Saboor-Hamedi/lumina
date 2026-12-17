@@ -1,12 +1,83 @@
 import { useState, useEffect, useRef, useCallback, useMemo, type DragEvent as ReactDragEvent } from 'react'
+import { useSettingsStore } from '../../../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../../../core/store/workspaceStore'
 import { enqueueManyPdfs, isPdfSnippetOrPath, resolvePdfRelativePath } from '../../../media/pdf'
 import { encodeMarkdownImageUrl } from '../../../media/utils/assetUrl'
 
 const IMAGE_PATH_REGEX = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i
+const PDF_PATH_REGEX = /\.pdf$/i
+const CANVAS_PATH_REGEX = /\.(canvas|excalidraw)$/i
 
 function isImagePath(p: string): boolean {
   return IMAGE_PATH_REGEX.test(String(p || '').trim())
+}
+
+function isPdfPath(p: string): boolean {
+  return PDF_PATH_REGEX.test(String(p || '').trim())
+}
+
+function isCanvasPath(p: string): boolean {
+  return CANVAS_PATH_REGEX.test(String(p || '').trim())
+}
+
+function isLikelyFolderPath(p: string): boolean {
+  const base = String(p || '').trim().replace(/[\\/]+$/, '').split(/[\\/]/).pop() || ''
+  return base.length > 0 && !/\.[a-z0-9]{1,8}$/i.test(base)
+}
+
+export type ExplorerDropSectionId = 'notes' | 'canvases' | 'pdfs'
+
+export interface ExplorerSectionDropOverlayState {
+  sectionId: ExplorerDropSectionId | null
+  allowed: boolean
+  label: string
+  count: number
+}
+
+export const EXPLORER_SECTION_DROP_EVENT = 'lumina:explorer-section-drop-state'
+
+function dispatchSectionDropState(detail: ExplorerSectionDropOverlayState): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(EXPLORER_SECTION_DROP_EVENT, { detail }))
+}
+
+function resolveExplorerSectionAtElement(el: Element | null): ExplorerDropSectionId | null {
+  const pane = el?.closest?.('[data-explorer-section]') as HTMLElement | null
+  const id = pane?.getAttribute('data-explorer-section')
+  if (id === 'notes' || id === 'canvases' || id === 'pdfs') return id
+  return null
+}
+
+function evaluateSectionDrop(
+  paths: string[],
+  sectionId: ExplorerDropSectionId
+): { allowed: boolean; label: string } {
+  if (paths.length === 0) {
+    return { allowed: true, label: `Drop into ${sectionId}` }
+  }
+  const hasFolder = paths.some(isLikelyFolderPath)
+  const allPdfs = paths.every(isPdfPath)
+  const allCanvases = paths.every(isCanvasPath)
+
+  if (sectionId === 'pdfs') {
+    if (allPdfs) return { allowed: true, label: paths.length > 1 ? `Drop ${paths.length} PDFs here` : 'Drop PDF here' }
+    if (hasFolder) return { allowed: true, label: 'Drop folder to import' }
+    if (allCanvases) return { allowed: false, label: 'Drop canvases in Canvases' }
+    return { allowed: false, label: 'Drop notes in Notes' }
+  }
+
+  if (sectionId === 'canvases') {
+    if (allCanvases) return { allowed: true, label: paths.length > 1 ? `Drop ${paths.length} canvases` : 'Drop canvas here' }
+    if (hasFolder) return { allowed: true, label: 'Drop folder to import' }
+    if (allPdfs) return { allowed: false, label: 'Drop PDFs in PDFs' }
+    return { allowed: false, label: 'Drop notes in Notes' }
+  }
+
+  // `notes` section
+  if (allPdfs) return { allowed: false, label: 'Drop PDFs in PDFs' }
+  if (allCanvases) return { allowed: false, label: 'Drop canvases in Canvases' }
+  if (hasFolder) return { allowed: true, label: 'Drop folder into Notes' }
+  return { allowed: true, label: paths.length > 1 ? `Drop ${paths.length} files into Notes` : 'Drop into Notes' }
 }
 
 function resolveElementAtTauriPos(pos?: { x?: number; y?: number } | null): {
@@ -84,33 +155,59 @@ export function useWorkspaceDrop(): {
             const type = payload?.type
 
             if (type === 'enter' || type === 'over') {
+              document.documentElement.classList.add('is-dragging-active')
               const paths: string[] = Array.isArray(payload?.paths)
                 ? payload.paths.filter((p: unknown): p is string => typeof p === 'string' && p.length > 0)
                 : []
               const { el } = resolveElementAtTauriPos(payload?.position)
-              const allImagesOverEditor =
-                paths.length > 0 && paths.every(isImagePath) && isElementInsideMarkdownEditor(el)
+              const hoveredSection = resolveExplorerSectionAtElement(el)
+              const count = paths.length > 0 ? paths.length : 1
 
-              if (allImagesOverEditor) {
-                // Dragging images directly onto a note editor should NOT cover the editor with a full-pane placeholder
+              if (hoveredSection) {
+                // Keep Editor/Canvas/Graph completely clean when hovering a sidebar section;
+                // show a section-scoped allowed or blocked overlay inside that section only.
+                const verdict = evaluateSectionDrop(paths, hoveredSection)
+                dispatchSectionDropState({
+                  sectionId: hoveredSection,
+                  allowed: verdict.allowed,
+                  label: verdict.label,
+                  count
+                })
                 setDropState((prev) =>
                   prev.isOver ? { isOver: false, isExternal: false, title: '', count: 1 } : prev
                 )
               } else {
-                const count = paths.length > 0 ? paths.length : 1
-                setDropState((prev) =>
-                  prev.isOver && prev.isExternal && prev.count === count
-                    ? prev
-                    : { isOver: true, isExternal: true, title: 'Files', count }
-                )
+                dispatchSectionDropState({ sectionId: null, allowed: true, label: '', count: 0 })
+                const allImagesOverEditor =
+                  paths.length > 0 && paths.every(isImagePath) && isElementInsideMarkdownEditor(el)
+                const allPdfsOverWorkspace = paths.length > 0 && paths.every(isPdfPath)
+
+                if (allImagesOverEditor || allPdfsOverWorkspace) {
+                  // Do not cover Canvas/Editor/Graph with a full-pane placeholder for inline images or PDFs
+                  setDropState((prev) =>
+                    prev.isOver ? { isOver: false, isExternal: false, title: '', count: 1 } : prev
+                  )
+                } else {
+                  const hasFolder = paths.some(isLikelyFolderPath)
+                  const title = hasFolder ? 'Folder' : 'Files'
+                  setDropState((prev) =>
+                    prev.isOver && prev.isExternal && prev.count === count && prev.title === title
+                      ? prev
+                      : { isOver: true, isExternal: true, title, count }
+                  )
+                }
               }
             } else if (type === 'leave') {
+              document.documentElement.classList.remove('is-dragging-active')
               dragCounterRef.current = 0
+              dispatchSectionDropState({ sectionId: null, allowed: true, label: '', count: 0 })
               setDropState((prev) =>
                 prev.isOver ? { isOver: false, isExternal: false, title: '', count: 1 } : prev
               )
             } else if (type === 'drop') {
+              document.documentElement.classList.remove('is-dragging-active')
               dragCounterRef.current = 0
+              dispatchSectionDropState({ sectionId: null, allowed: true, label: '', count: 0 })
               setDropState({ isOver: false, isExternal: false, title: '', count: 1 })
 
               const paths: string[] = Array.isArray(payload?.paths)
@@ -119,6 +216,11 @@ export function useWorkspaceDrop(): {
               if (paths.length === 0) return
 
               const { el, clientX, clientY } = resolveElementAtTauriPos(payload?.position)
+              const droppedSection = resolveExplorerSectionAtElement(el)
+              if (droppedSection) {
+                const verdict = evaluateSectionDrop(paths, droppedSection)
+                if (!verdict.allowed) return
+              }
 
               // Dropping image(s) directly onto the Markdown Editor inserts them inline into the note
               if (
@@ -166,6 +268,11 @@ export function useWorkspaceDrop(): {
               try {
                 const res = await (window as any).api.importExternalPaths(paths, targetFolder)
                 await useWorkspaceStore.getState().loadWorkspace()
+                if (Array.isArray(res?.importedFolderIds) && res.importedFolderIds.length > 0) {
+                  const currentExpanded = useSettingsStore.getState().settings.expandedFolders || []
+                  const nextExpanded = Array.from(new Set([...currentExpanded, ...res.importedFolderIds]))
+                  void useSettingsStore.getState().updateSetting('expandedFolders', nextExpanded)
+                }
                 const importedIds = res?.importedNoteIds || res?.importedSnippetIds || []
                 if (importedIds.length > 0) {
                   const allNotes = useWorkspaceStore.getState().notes || []

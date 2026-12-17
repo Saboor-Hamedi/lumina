@@ -1,6 +1,10 @@
 import type React from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
+  renderRuledPaperOverlay,
+  renderSymmetryGuideOverlay,
+} from '../engine/brushRenderer';
+import {
   renderBackgroundAndGrid,
   renderLaserTrail,
   renderSelectionAndGuides,
@@ -16,6 +20,8 @@ import type {
   GridStyleMode,
   LaserPoint,
   Point,
+  SymmetryMode,
+  ToolId,
 } from '../types/draw';
 
 /**
@@ -32,6 +38,8 @@ interface UseDrawCanvasPaintArgs {
   surface: { bgCanvas: string; accentRgb: string };
   gridEnabled: boolean;
   gridStyle: GridStyleMode;
+  activeTool?: ToolId;
+  symmetryMode?: SymmetryMode;
   elements: DrawElement[];
   selectedIds: string[];
   editingGroupId: string | null;
@@ -58,6 +66,8 @@ export function useDrawCanvasPaint({
   surface,
   gridEnabled,
   gridStyle,
+  activeTool,
+  symmetryMode = 'none',
   elements,
   selectedIds,
   editingGroupId,
@@ -94,10 +104,22 @@ export function useDrawCanvasPaint({
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    renderBackgroundAndGrid(ctx, w, h, camera, isDark, gridEnabled, gridStyle, {
-      bgCanvas: surface.bgCanvas,
-      accentRgb: surface.accentRgb,
-    });
+    renderBackgroundAndGrid(
+      ctx,
+      w,
+      h,
+      camera,
+      isDark,
+      gridEnabled && gridStyle !== 'ruled',
+      gridStyle === 'ruled' ? 'dots' : gridStyle,
+      { bgCanvas: surface.bgCanvas, accentRgb: surface.accentRgb }
+    );
+    if (gridEnabled && gridStyle === 'ruled') {
+      renderRuledPaperOverlay(ctx, w, h, camera, isDark);
+    }
+    if (activeTool === 'freedraw' && symmetryMode !== 'none') {
+      renderSymmetryGuideOverlay(ctx, w, h, symmetryMode, surface.accentRgb);
+    }
 
     ctx.save();
     ctx.translate(camera.x, camera.y);

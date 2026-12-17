@@ -29,6 +29,11 @@
   animation: tooltipFadePop var(--dur-fast, 100ms) var(--ease-snappy, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 }
 
+/* Immediately hide any active tooltip portal while dragging files, folders, or tabs */
+html.is-dragging-active .tooltip-portal {
+  display: none !important;
+}
+
 @keyframes tooltipFadePop {
   from {
     opacity: 0;

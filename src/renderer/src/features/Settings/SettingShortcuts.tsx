@@ -62,7 +62,7 @@ export const SettingShortcuts: React.FC = () => {
     }
   }, [])
 
-  const categories = ['All', 'General', 'File', 'Navigation', 'Editor', 'Formatting']
+  const categories = ['All', 'General', 'File', 'Navigation', 'Editor', 'Formatting', 'Canvas']
 
   const visibleGroups = useMemo(() => {
     if (activeCategory === 'All') return filteredGroups

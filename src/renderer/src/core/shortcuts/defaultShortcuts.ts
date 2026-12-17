@@ -98,7 +98,36 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'insertWikilink', label: 'Insert Wikilink', defaultKey: 'Ctrl + Alt + K', category: 'Formatting' },
   { id: 'insertTable', label: 'Insert Table', defaultKey: 'Ctrl + Alt + T', category: 'Formatting' },
   { id: 'insertCallout', label: 'Insert Callout Block', defaultKey: 'Ctrl + Alt + O', category: 'Formatting' },
-  { id: 'insertDivider', label: 'Insert Horizontal Rule', defaultKey: 'Ctrl + Alt + H', category: 'Formatting' }
+  { id: 'insertDivider', label: 'Insert Horizontal Rule', defaultKey: 'Ctrl + Alt + H', category: 'Formatting' },
+
+  // Canvas (customizable drawing tools & canvas actions)
+  { id: 'canvasHand', label: 'Hand Tool (Pan)', defaultKey: 'H', category: 'Canvas' },
+  { id: 'canvasSelect', label: 'Selection Tool', defaultKey: 'V', category: 'Canvas' },
+  { id: 'canvasRectangle', label: 'Rectangle Tool', defaultKey: 'R', category: 'Canvas' },
+  { id: 'canvasDiamond', label: 'Diamond Tool', defaultKey: 'D', category: 'Canvas' },
+  { id: 'canvasEllipse', label: 'Ellipse Tool', defaultKey: 'O', category: 'Canvas' },
+  { id: 'canvasArrow', label: 'Arrow Tool', defaultKey: 'A', category: 'Canvas' },
+  { id: 'canvasLine', label: 'Line Tool', defaultKey: 'L', category: 'Canvas' },
+  { id: 'canvasFrame', label: 'Section Frame Tool', defaultKey: 'F', category: 'Canvas' },
+  { id: 'canvasSticky', label: 'Sticky Note Tool', defaultKey: 'N', category: 'Canvas' },
+  { id: 'canvasCard', label: 'Knowledge Card Tool', defaultKey: 'C', category: 'Canvas' },
+  { id: 'canvasDraw', label: 'Draw Brush (Pen / Marker / Crayon / Magic)', defaultKey: 'P', category: 'Canvas' },
+  { id: 'canvasFill', label: 'Paint Bucket Fill', defaultKey: 'B', category: 'Canvas' },
+  { id: 'canvasText', label: 'Text Tool', defaultKey: 'T', category: 'Canvas' },
+  { id: 'canvasEraser', label: 'Eraser Tool', defaultKey: 'E', category: 'Canvas' },
+  { id: 'canvasLaser', label: 'Laser Pointer', defaultKey: 'K', category: 'Canvas' },
+  { id: 'canvasKeepTool', label: 'Keep Tool Active', defaultKey: 'Q', category: 'Canvas' },
+  { id: 'canvasInspector', label: 'Toggle Style Inspector', defaultKey: 'I', category: 'Canvas' },
+  { id: 'canvasGroup', label: 'Group Selection / Frame', defaultKey: 'Alt + Shift + G', category: 'Canvas' },
+  { id: 'canvasUngroup', label: 'Ungroup Selection', defaultKey: 'Ctrl + Shift + G', category: 'Canvas' },
+  { id: 'canvasDuplicate', label: 'Duplicate Selection', defaultKey: 'Ctrl + D', category: 'Canvas' },
+  { id: 'canvasLock', label: 'Lock / Unlock Selection', defaultKey: 'Alt + L', category: 'Canvas' },
+  { id: 'canvasLayers', label: 'Toggle Layers Panel', defaultKey: 'Alt + Shift + O', category: 'Canvas' },
+  { id: 'canvasCommandPalette', label: 'Canvas Command Palette', defaultKey: 'Alt + K', category: 'Canvas' },
+  { id: 'canvasZoomReset', label: 'Reset Zoom (100%)', defaultKey: 'Ctrl + 0', category: 'Canvas' },
+  { id: 'canvasZoomFit', label: 'Zoom to Fit All', defaultKey: 'Shift + 1', category: 'Canvas' },
+  { id: 'canvasBringFront', label: 'Bring to Front', defaultKey: 'Ctrl + ]', category: 'Canvas' },
+  { id: 'canvasSendBack', label: 'Send to Back', defaultKey: 'Ctrl + [', category: 'Canvas' }
 ]
 
 export function normalizeShortcutString(str: string): string {
@@ -230,7 +259,7 @@ export function getActiveShortcut(id: string, customShortcuts?: ShortcutMap): st
 }
 
 export function buildShortcutGroups(customShortcuts?: ShortcutMap): ShortcutGroup[] {
-  const categories: ShortcutGroup['title'][] = ['General', 'File', 'Navigation', 'Editor', 'Formatting']
+  const categories: ShortcutGroup['title'][] = ['General', 'File', 'Navigation', 'Editor', 'Formatting', 'Canvas']
 
   return categories.map((category) => {
     const items = DEFAULT_SHORTCUTS.filter((s) => s.category === category).map((def) => {

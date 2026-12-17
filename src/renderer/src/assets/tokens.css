@@ -132,3 +132,57 @@ html.is-window-resizing .zen-collapsible-bar > * {
     --dur-slow: 0.001ms;
   }
 }
+
+/* ============================================================================
+ * Global Touchscreen Computer Ergonomics (Windows Touch / 2-in-1 / Tablets)
+ * - Eliminates 300ms tap delay & accidental double-tap browser zoom on UI chrome
+ * - Keeps drag-resizers and canvas touch gestures conflict-free (`touch-action`)
+ * - Smooth momentum finger-scrolling on scrollable containers
+ * ============================================================================ */
+button,
+[role='button'],
+[role='tab'],
+[role='menuitem'],
+a,
+input[type='range'],
+input[type='checkbox'],
+select,
+.workspace-tab,
+.control-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sidebar-resizer,
+.explorer-section-resizer,
+.lumina-draw-root canvas {
+  touch-action: none;
+}
+
+.explorer-section-pane-body [data-virtuoso-scroller='true'],
+.cm-scroller,
+.ProseMirror {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+@media (pointer: coarse) {
+  /* Generous finger-drag grab targets on touchscreen computers */
+  .sidebar-resizer {
+    width: 10px !important;
+  }
+
+  .explorer-section-resizer {
+    height: 10px;
+    margin: -4px 0;
+  }
+
+  .explorer-section-resizer::after {
+    top: 4px;
+  }
+
+  /* Ensure touch users can scroll Explorer panes without needing hover */
+  .explorer-section-pane [data-virtuoso-scroller='true'].explorer-section-scroller {
+    scrollbar-color: var(--scroll-thumb, var(--border-subtle, rgba(255, 255, 255, 0.22))) transparent;
+  }
+}

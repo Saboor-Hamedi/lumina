@@ -207,22 +207,24 @@ export const useLuminaDockStore = create<LuminaDockState>((set, get) => ({
 }))
 
 // Hydrate & keep Lumina dock open/width state synced whenever `settings.json` loads or changes
-useSettingsStore.subscribe((state, prevState) => {
-  const nextOpen = state.settings?.luminaDockOpen
-  if (typeof nextOpen === 'boolean' && nextOpen !== prevState.settings?.luminaDockOpen) {
-    if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem('lumina_dock_open', String(nextOpen))
-      } catch {
-        // Ignore storage quota errors
+if (typeof useSettingsStore.subscribe === 'function') {
+  useSettingsStore.subscribe((state, prevState) => {
+    const nextOpen = state.settings?.luminaDockOpen
+    if (typeof nextOpen === 'boolean' && nextOpen !== prevState.settings?.luminaDockOpen) {
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('lumina_dock_open', String(nextOpen))
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      if (useLuminaDockStore.getState().isOpen !== nextOpen) {
+        useLuminaDockStore.setState({ isOpen: nextOpen })
       }
     }
-    if (useLuminaDockStore.getState().isOpen !== nextOpen) {
-      useLuminaDockStore.setState({ isOpen: nextOpen })
+    const nextWidth = state.settings?.luminaDockWidth
+    if (typeof nextWidth === 'number' && nextWidth !== prevState.settings?.luminaDockWidth) {
+      useLuminaDockStore.getState().syncWidthFromSettings(nextWidth)
     }
-  }
-  const nextWidth = state.settings?.luminaDockWidth
-  if (typeof nextWidth === 'number' && nextWidth !== prevState.settings?.luminaDockWidth) {
-    useLuminaDockStore.getState().syncWidthFromSettings(nextWidth)
-  }
-})
+  })
+}

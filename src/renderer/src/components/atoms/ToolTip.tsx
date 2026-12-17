@@ -151,6 +151,7 @@ export const ToolTip: React.FC<ToolTipProps> = ({
       childProps.onMouseEnter(e)
     }
     if (disabled || !text) return
+    if (e.buttons !== 0 || document.documentElement.classList.contains('is-dragging-active')) return
 
     if (timeoutRef.current) clearTimeout(timeoutRef.current)
 
@@ -263,6 +264,15 @@ export const ToolTip: React.FC<ToolTipProps> = ({
     setIsVisible(false)
   }
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    const childProps = children?.props as any
+    if (childProps?.onPointerDown) {
+      childProps.onPointerDown(e)
+    }
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    setIsVisible(false)
+  }
+
   /**
    * Post-render collision correction:
    * Keeps tooltip within viewport bounds and ensures the arrow pointer
@@ -359,6 +369,7 @@ export const ToolTip: React.FC<ToolTipProps> = ({
     'aria-label': ariaLabelVal,
     onMouseEnter: handleMouseEnter,
     onMouseLeave: handleMouseLeave,
+    onPointerDown: handlePointerDown,
     onClick: handleClick
   })
 

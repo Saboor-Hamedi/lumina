@@ -8,11 +8,11 @@ import { DrawEyedropperOverlay, useCanvasEyedropper } from './components/DrawEye
 import { DrawMinimap } from './components/DrawMinimap';
 import { DrawRightDock } from './components/DrawRightDock';
 import { DrawSearchOverlay } from './components/DrawSearchOverlay';
-import { DrawSelectionMiniBar } from './components/DrawSelectionMiniBar';
 import { DrawTextOverlay } from './components/DrawTextOverlay';
 import { DrawToolbar } from './components/DrawToolbar';
 import { DrawWorkspaceModals } from './components/DrawWorkspaceModals';
 import { DEFAULT_STYLE } from './constants/defaults';
+import { resolveCanvasToolCursor } from './engine/toolCursors';
 import { getOutermostGroupId } from './geometry/align';
 import { getElementCenter } from './geometry/math';
 import { useCanvasViewport, useObservedCanvasViewport } from './hooks/useCanvasViewport';
@@ -279,6 +279,8 @@ export function LuminaDrawWorkspace({
     surface,
     gridEnabled,
     gridStyle,
+    activeTool,
+    symmetryMode: styleConfig.symmetryMode,
     elements,
     selectedIds,
     editingGroupId,
@@ -331,19 +333,17 @@ export function LuminaDrawWorkspace({
     [panBy, stepZoom]
   );
 
-  // Cycle strictly Dots -> Lines -> Clean -> Dots and persist in OS app-data settings.json
+  // Cycle Dots -> Lines -> Ruled Paper -> Clean -> Dots and persist in settings.json
   const handleCycleGridMode = useCallback(() => {
     const nextMode: DrawGridSettingMode = !gridEnabled
       ? 'dots'
       : gridStyle === 'dots'
         ? 'lines'
-        : 'clean';
-    if (nextMode === 'clean') {
-      setGridEnabled(false);
-    } else {
-      setGridStyle(nextMode);
-      setGridEnabled(true);
-    }
+        : gridStyle === 'lines'
+          ? 'ruled'
+          : 'clean';
+    if (nextMode === 'clean') setGridEnabled(false);
+    else { setGridStyle(nextMode); setGridEnabled(true); }
     void useSettingsStore.getState().updateSetting('drawGridMode', nextMode);
   }, [gridEnabled, gridStyle, setGridEnabled, setGridStyle]);
 
@@ -417,6 +417,11 @@ export function LuminaDrawWorkspace({
     return gids.size === 1 ? Array.from(gids)[0] ?? null : null;
   }, [actions.selectedElements]);
 
+  const canvasCursor = useMemo(
+    () => resolveCanvasToolCursor(activeTool, styleConfig.brushType, styleConfig.strokeColor, styleConfig.backgroundColor, interaction.cursorStyle),
+    [activeTool, interaction.cursorStyle, styleConfig.backgroundColor, styleConfig.brushType, styleConfig.strokeColor]
+  );
+
   return (
     <div
       onDragOver={(e) => {
@@ -436,7 +441,7 @@ export function LuminaDrawWorkspace({
           onDoubleClick={interaction.handleDoubleClick}
           onContextMenu={actions.handleCanvasContextMenu}
           onWheel={handleWheel}
-          style={{ cursor: interaction.cursorStyle, touchAction: 'none' }}
+          style={{ cursor: canvasCursor, touchAction: 'none' }}
           className="block w-full h-full"
         />
 
@@ -484,26 +489,6 @@ export function LuminaDrawWorkspace({
           />
         )}
 
-        {actions.selectedElements.length > 0 &&
-          !interaction.isInteracting &&
-          !editingText &&
-          !contextMenu && (
-            <DrawSelectionMiniBar
-              selectedElements={actions.selectedElements}
-              sceneToScreen={sceneToScreen}
-              viewportSize={viewportSize}
-              isDark={isDark}
-              propertiesOpen={showProperties}
-              onChangeStyle={actions.handleStyleChange}
-              onDuplicate={() => actions.duplicateSelection()}
-              onBringToFront={() => actions.reorderSelection('front')}
-              onToggleLock={actions.handleToggleLockElements}
-              onToggleFrameAttach={actions.handleToggleFrameAttach}
-              onToggleProperties={handleToggleInspector}
-              onDelete={actions.deleteSelection}
-            />
-          )}
-
         <div className="pointer-events-none absolute top-3 inset-x-3 z-20 flex justify-center">
           <DrawToolbar
             activeTool={activeTool}
@@ -511,9 +496,7 @@ export function LuminaDrawWorkspace({
             penOnlyDraw={penOnlyDraw}
             isDark={isDark}
             strokeColor={actions.selectedElements[0]?.strokeColor ?? styleConfig.strokeColor}
-            backgroundColor={
-              actions.selectedElements[0]?.backgroundColor ?? styleConfig.backgroundColor
-            }
+            backgroundColor={actions.selectedElements[0]?.backgroundColor ?? styleConfig.backgroundColor}
             fillStyle={actions.selectedElements[0]?.fillStyle ?? styleConfig.fillStyle}
             onChangeStyle={actions.handleStyleChange}
             onPreviewStyle={actions.handlePreviewStyle}
@@ -523,15 +506,10 @@ export function LuminaDrawWorkspace({
             onTogglePenOnly={() => {
               const next = !penOnlyDraw;
               setPenOnlyDraw(next);
-              onNotifyRef.current?.(
-                next ? 'Stylus Palm Rejection ON' : 'Touch & Stylus Drawing ON',
-                next
-                  ? 'Touch gestures now pan; stylus pen draws'
-                  : 'Finger touch and stylus both draw',
-                'info'
-              );
+              onNotifyRef.current?.(next ? 'Stylus Palm Rejection ON' : 'Touch & Stylus Drawing ON', next ? 'Touch gestures now pan; stylus pen draws' : 'Finger touch and stylus both draw', 'info');
             }}
             onInsertImage={() => imageInputRef.current?.click()}
+            onInsertTemplate={fileIO.handleInsertTemplate}
           />
         </div>
 

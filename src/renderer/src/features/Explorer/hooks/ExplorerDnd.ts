@@ -274,8 +274,11 @@ export function useExplorerDnd({
       })
     }
 
+    // Prevent embedded iframes (e.g. open PDFViewerTab) from swallowing pointermove during drag
+    document.documentElement.classList.add('is-dragging-active')
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     return () => {
+      document.documentElement.classList.remove('is-dragging-active')
       if (rafId !== null) cancelAnimationFrame(rafId)
       window.removeEventListener('pointermove', onPointerMove)
       useTabDragStore.getState().setDropTarget(null)

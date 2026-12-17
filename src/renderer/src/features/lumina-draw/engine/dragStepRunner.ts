@@ -17,6 +17,7 @@ import type {
   StyleConfig,
   ToolId,
 } from '../types/draw';
+import { buildMirroredFreedrawStrokes } from './brushRenderer';
 import {
   applyCurveHandleTransform,
   applyEndpointTransform,
@@ -301,6 +302,7 @@ export interface PointerUpCommitArgs {
   toolLocked: boolean;
   spacePressed: boolean;
   styleConfig: StyleConfig;
+  symmetryAxis?: Point;
   setCursorStyle: (cursor: string) => void;
   setEraseHoverIds: (ids: Set<string>) => void;
   setSelectedIds: (updater: string[] | ((prev: string[]) => string[])) => void;
@@ -401,6 +403,7 @@ export function finalizePointerUpDrag({
   toolLocked,
   spacePressed,
   styleConfig,
+  symmetryAxis,
   setCursorStyle,
   setEraseHoverIds,
   setSelectedIds,
@@ -456,7 +459,7 @@ export function finalizePointerUpDrag({
     const created = elements.find((el) => el.id === drag.elementId);
     let tooTiny = !created;
     if (created) {
-      if (created.type === 'freedraw') tooTiny = (created.points?.length ?? 0) < 2;
+      if (created.type === 'freedraw') tooTiny = (created.points?.length ?? 0) < 1;
       else if (created.type === 'arrow' || created.type === 'line') {
         const pts = created.points ?? [];
         const p0 = pts[0] ?? { x: 0, y: 0 };
@@ -499,7 +502,12 @@ export function finalizePointerUpDrag({
       setLiveElements(drag.snapshot);
       if (!drag.fromQuickLink) setSelectedIds([]);
     } else {
-      commitSnapshot(drag.snapshot, elements);
+      const mirrored =
+        created.type === 'freedraw' && styleConfig.symmetryMode !== 'none' && symmetryAxis
+          ? buildMirroredFreedrawStrokes(created, styleConfig.symmetryMode, symmetryAxis)
+          : [];
+      const finalElements = mirrored.length > 0 ? [...elements, ...mirrored] : elements;
+      commitSnapshot(drag.snapshot, finalElements);
       onManualEdit?.();
       if (drag.fromQuickLink) {
         setSelectedIds([created.id]);
