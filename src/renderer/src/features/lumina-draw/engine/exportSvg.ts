@@ -135,10 +135,19 @@ function buildSvgArrowhead(
   return `<path d="M ${p1x.toFixed(1)} ${p1y.toFixed(1)} L ${tip.x.toFixed(1)} ${tip.y.toFixed(1)} L ${p2x.toFixed(1)} ${p2y.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
 }
 
+export interface SvgThemeSurface {
+  bgCanvas?: string;
+  bgPanel?: string;
+  textMain?: string;
+  accent?: string;
+}
+
 export function exportToSvgString(
   elements: DrawElement[],
   isDark: boolean,
-  includeBackground = true
+  includeBackground = true,
+  canvasBg?: string,
+  themeSurface?: SvgThemeSurface
 ): string {
   const visible = elements.filter((el) => !el.isHidden);
   const bounds = getSelectionBounds(visible) ?? { x: 0, y: 0, width: 800, height: 500 };
@@ -148,19 +157,57 @@ export function exportToSvgString(
   const vw = Math.max(120, Math.ceil(bounds.width + pad * 2));
   const vh = Math.max(120, Math.ceil(bounds.height + pad * 2));
 
+  const resolvedCanvasBg = canvasBg || themeSurface?.bgCanvas || (isDark ? '#0f1219' : '#f9fafc');
+  const resolvedPanelBg = themeSurface?.bgPanel || (isDark ? '#181c26' : '#ffffff');
+  const resolvedTextMain = themeSurface?.textMain || (isDark ? '#f1f5f9' : '#181b20');
+
   const measureCtx =
     typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+  const defs: string[] = [];
+  const patternIds = new Map<string, string>();
+  const getHatchPatternId = (color: string, cross: boolean): string => {
+    const key = `${cross ? 'x' : 'h'}:${color}`;
+    const existing = patternIds.get(key);
+    if (existing) return existing;
+    const id = `lumina-pat-${patternIds.size}`;
+    patternIds.set(key, id);
+    const lines = cross
+      ? `<path d="M 0 8 L 8 0 M -2 2 L 2 -2 M 6 10 L 10 6 M 0 0 L 8 8 M -2 6 L 2 10 M 6 -2 L 10 2" stroke="${color}" stroke-width="1.35" stroke-opacity="0.72" />`
+      : `<path d="M 0 8 L 8 0 M -2 2 L 2 -2 M 6 10 L 10 6" stroke="${color}" stroke-width="1.35" stroke-opacity="0.72" />`;
+    defs.push(`<pattern id="${id}" width="8" height="8" patternUnits="userSpaceOnUse">${lines}</pattern>`);
+    return id;
+  };
+
   const body: string[] = [];
   if (includeBackground) {
     body.push(
-      `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${isDark ? '#0f1219' : '#f9fafc'}" />`
+      `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${resolvedCanvasBg}" />`
     );
   }
 
   for (const el of visible) {
-    const stroke = resolveStrokeForTheme(el.strokeColor, isDark);
+    const rawStroke = resolveStrokeForTheme(el.strokeColor, isDark);
+    const isDefaultInk =
+      el.strokeColor.toLowerCase() === '#1e1e1e' ||
+      el.strokeColor.toLowerCase() === '#181b20' ||
+      el.strokeColor.toLowerCase() === '#eceff4' ||
+      el.strokeColor.toLowerCase() === '#f8fafc';
+    const stroke = isDefaultInk && themeSurface?.textMain ? resolvedTextMain : rawStroke;
     const fill = resolveBgForTheme(el.backgroundColor, isDark);
-    const fillOp = el.fillStyle === 'tint' ? ` fill-opacity="${isDark ? '0.56' : '0.72'}"` : '';
+    const useHatch =
+      fill !== 'transparent' && (el.fillStyle === 'hachure' || el.fillStyle === 'cross-hatch');
+    const shapeFillAttr =
+      fill === 'transparent'
+        ? 'none'
+        : useHatch
+          ? `url(#${getHatchPatternId(fill, el.fillStyle === 'cross-hatch')})`
+          : fill;
+    const fillOp =
+      !useHatch && el.fillStyle === 'tint' ? ` fill-opacity="${isDark ? '0.56' : '0.72'}"` : '';
+    const strokeAttrs =
+      el.strokeWidth <= 0
+        ? ' stroke="none" stroke-width="0"'
+        : ` stroke="${stroke}" stroke-width="${el.strokeWidth}"`;
     const dashAttr =
       el.strokeStyle === 'dashed'
         ? ` stroke-dasharray="${Math.max(8, el.strokeWidth * 4)} ${Math.max(6, el.strokeWidth * 3)}"`
@@ -175,8 +222,8 @@ export function exportToSvgString(
     const op = ` opacity="${(el.opacity / 100).toFixed(2)}"`;
 
     if (el.type === 'frame') {
-      const frameBg = fill === 'transparent' ? (isDark ? '#94a3b8' : '#0f172a') : fill;
-      const frameOp = fill === 'transparent' ? '0.05' : isDark ? '0.22' : '0.3';
+      const frameBg = fill === 'transparent' ? resolvedPanelBg : fill;
+      const frameOp = fill === 'transparent' ? '0.88' : '0.94';
       body.push(
         `<g${op}${rot}><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="12" fill="${frameBg}" fill-opacity="${frameOp}" stroke="${stroke}" stroke-opacity="0.5" stroke-width="1.5" stroke-dasharray="8 6" />`
       );
@@ -213,7 +260,7 @@ export function exportToSvgString(
       const meta = RESEARCH_CARD_META[el.cardKind ?? 'paper'];
       const accent = isDark ? meta.accentDark : meta.accentLight;
       const tint = isDark ? meta.tintDark : meta.tintLight;
-      const surface = isDark ? '#181c26' : '#ffffff';
+      const surface = resolvedPanelBg;
       const title = el.cardTitle?.trim() || (el.text?.split('\n')[0] ?? 'Knowledge Card');
       const sourceText = `${meta.label}${el.cardSource ? ` · ${el.cardSource}` : ''}`;
       body.push(
@@ -226,7 +273,7 @@ export function exportToSvgString(
         `<text x="${el.x + 12}" y="${el.y + 18}" fill="${accent}" font-size="10.5" font-weight="600" font-family="JetBrains Mono, monospace">${escapeXml(sourceText)}</text>`
       );
       body.push(
-        `<text x="${el.x + 12}" y="${el.y + 50}" fill="${isDark ? '#f1f5f9' : '#0f172a'}" font-size="14" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">${escapeXml(title)}</text></g>`
+        `<text x="${el.x + 12}" y="${el.y + 50}" fill="${resolvedTextMain}" font-size="14" font-weight="600" font-family="Plus Jakarta Sans, sans-serif">${escapeXml(title)}</text></g>`
       );
       continue;
     }
@@ -238,22 +285,22 @@ export function exportToSvgString(
     } else if (el.type === 'rectangle') {
       const rx = el.roundness === 'round' ? Math.min(18, Math.min(el.width, el.height) * 0.2) : 0;
       body.push(
-        `<g${op}${rot}><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${rx}" fill="${fill === 'transparent' ? 'none' : fill}"${fillOp} stroke="${stroke}" stroke-width="${el.strokeWidth}"${dashAttr} />`
+        `<g${op}${rot}><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${rx}" fill="${shapeFillAttr}"${fillOp}${strokeAttrs}${dashAttr} />`
       );
     } else if (el.type === 'ellipse') {
       body.push(
-        `<g${op}${rot}><ellipse cx="${cx}" cy="${cy}" rx="${el.width / 2}" ry="${el.height / 2}" fill="${fill === 'transparent' ? 'none' : fill}"${fillOp} stroke="${stroke}" stroke-width="${el.strokeWidth}"${dashAttr} />`
+        `<g${op}${rot}><ellipse cx="${cx}" cy="${cy}" rx="${el.width / 2}" ry="${el.height / 2}" fill="${shapeFillAttr}"${fillOp}${strokeAttrs}${dashAttr} />`
       );
     } else if (el.type === 'diamond') {
       if (el.roundness === 'round') {
         const d = buildRoundedDiamondSvgPath(el.x, el.y, el.width, el.height, 0.14);
         body.push(
-          `<g${op}${rot}><path d="${d}" fill="${fill === 'transparent' ? 'none' : fill}"${fillOp} stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linejoin="round"${dashAttr} />`
+          `<g${op}${rot}><path d="${d}" fill="${shapeFillAttr}"${fillOp}${strokeAttrs} stroke-linejoin="round"${dashAttr} />`
         );
       } else {
         const pts = `${cx},${el.y} ${el.x + el.width},${cy} ${cx},${el.y + el.height} ${el.x},${cy}`;
         body.push(
-          `<g${op}${rot}><polygon points="${pts}" fill="${fill === 'transparent' ? 'none' : fill}"${fillOp} stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linejoin="round"${dashAttr} />`
+          `<g${op}${rot}><polygon points="${pts}" fill="${shapeFillAttr}"${fillOp}${strokeAttrs} stroke-linejoin="round"${dashAttr} />`
         );
       }
     } else if (el.type === 'freedraw' && el.points && el.points.length >= 1) {
@@ -319,7 +366,7 @@ export function exportToSvgString(
         const mid = getConnectorLabelCenter(el);
         const fSize = Math.min(el.fontSize, 18);
         const measured = measureTextBlock(el.text, el.fontFamily, fSize, 220);
-        const bgHex = isDark ? '#0f1219' : '#f9fafc';
+        const bgHex = resolvedCanvasBg;
         const pillBorder = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.14)';
         const boxW = measured.width + 14;
         const boxH = measured.height + 6;
@@ -334,8 +381,9 @@ export function exportToSvgString(
         });
       } else {
         const isShape = el.type !== 'text';
+        const isBorderlessSticker = isShape && el.strokeWidth <= 0 && fill === 'transparent';
         const textFill = isShape ? resolveLabelColorForFill(stroke, fill, el.fillStyle) : stroke;
-        const fSize = isShape ? Math.min(el.fontSize, 22) : el.fontSize;
+        const fSize = isShape && !isBorderlessSticker ? Math.min(el.fontSize, 22) : el.fontSize;
         const lh = fSize * 1.28;
         let lines = el.text.split('\n');
         if (measureCtx && isShape) {
@@ -367,5 +415,6 @@ export function exportToSvgString(
     body.push('</g>');
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}">\n${body.join('\n')}\n</svg>`;
+  const defsBlock = defs.length > 0 ? `<defs>${defs.join('')}</defs>\n` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}">\n${defsBlock}${body.join('\n')}\n</svg>`;
 }

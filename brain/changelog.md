@@ -1,12 +1,35 @@
+# Lumina v3.4.2 — Changelog
+
+## New Features
+
+- **Lumina Canvas Studio Overhaul**: Rebuilt `.canvas` with instant note-style auto-save, a clean default whiteboard (Dots / Lines / Ruled Notebook Paper / Clean persisted in `settings.json`), smooth drag-to-place for Shapes, Sticky Notes, Knowledge Cards, Stickers, and Coloring Art, magnetic Quick-Connect ports, and context-aware Lumina AI + MCP diagram generation.
+- **Creative Brush Studio & Kid-Friendly Mode**: Added 4 expressive brushes (**Pen**, **Marker**, **Crayon**, **Magic** rainbow) with single-click dot support and custom tool cursors, **Mirror 2× / 4×** symmetry drawing, **Paint Bucket** (`B`), 5 curated color palettes (**Std · Crayons · Pastel · Neon · Ocean**), grouped coloring templates, centered stickers, **Stylus Palm Rejection**, and a 1-click **Undo** banner after clearing a board.
+- **Per-Canvas Paper Tint**: Choose from 6 per-board backgrounds (**Auto**, **Warm Cream**, **Soft Sky**, **Mint Paper**, **Chalkboard**, **Midnight**) saved inside each `.canvas` file and preserved across PNG, SVG, and PDF exports.
+- **Multi-Frame Slide Deck & Native PDF Export**: Turn Section Frames (`F`) into a keyboard-driven presentation (`←` / `→` / `Space` / `Esc`) and export slides to crisp landscape vector PDFs via the native OS save picker.
+- **Live `![[diagram.canvas]]` Embeds & 1-Click Mermaid → Canvas**: Embed `.canvas` boards directly inside Markdown notes with live theme-aware previews, or click **Open in Canvas** on any Mermaid diagram in notes or AI chat to edit it visually.
+- **Canvas Command Palette & 28 Customizable Shortcuts**: Press `Ctrl + K` (or `/`) inside Canvas for instant fuzzy search across actions, templates, and elements, and customize all 28 Canvas shortcuts under **Settings → Keyboard Shortcuts → Canvas**.
+- **3-Section File Explorer & Workspace Hover Menu**: Split the sidebar into clean, drag-resizable **Notes**, **Canvases**, and **PDFs** sections (saved in `settings.json`) with hover `+` creation buttons, isolated per-section hover scrollbars, theme-aware Canvas SVG hover previews, and a hover Workspace menu.
+
+## Improvements & Fixes
+
+- **Native Save Pickers for All Canvas Exports**: PNG (2×), Selection-Only PNG/SVG, Vector SVG, `.lumina.json`, `.excalidraw`, and Slide PDF exports all open the native OS save dialog.
+- **Shortcut & Window Drag Polish**: Excluded Canvas surfaces from `Alt + Click` window dragging so `Alt + Drag` duplicates shapes smoothly; moved **Documentation** to `Ctrl + Alt + D` so `Ctrl + D` duplicates on Canvas without conflicting with Documentation or `Ctrl + Shift + D` (Delete).
+- **Section-Specific Drag & Drop + PDF Pass-Through**: Dragging external files onto the sidebar now shows allowed/blocked feedback per section (Notes / Canvases / PDFs) and passes smoothly over open PDF tabs without freezing tooltips.
+- **Global Touchscreen Ergonomics & Theme Consistency**: Improved touch/pinch gestures (10% atomic Canvas zoom steps), unified Canvas tooltips with Lumina's native tooltip system, matched Layer/Modal rename inputs to the active theme, auto-closed the Browser dock when closing its last tab, and improved Windows minimize/restore repaint behavior.
+
+---
+
 # Lumina v3.3.7 — Changelog
 
 ## New Features
+
 - **Live Mermaid Preview While Editing**: Editing inside any ` ```mermaid ` fence now renders a blazing-fast, zero-shake live preview directly below the block (matching KaTeX UX), keeping the last valid diagram visible with a subtle status indicator while typing incomplete syntax.
 - **Publication-Grade Transparent HD Mermaid Export**: Upgraded **Copy as Image** on Mermaid diagrams to export pure-transparent 3×–4× vector-native HD PNGs (no background card or border) with crisp inlined typography — ready to paste directly into theses, papers, and slides.
 - **Automatic External Agent Markdown Normalization (MCP)**: Notes created or updated by external MCP agents (Claude, Cursor, OpenCode, etc.) via `lumina_create_note` / `lumina_update_note` are automatically normalized to Lumina's native format — preserving existing YAML frontmatter (`id`, `title`, `createdAt`, `tags`), stripping conflicting `%%{init: ...}%%` Mermaid theme overrides, and normalizing line endings and spacing.
 - **Lumina Recording Dock, Webcam PiP & Cinematic Studio**: Added a complete local screen recording suite (`LuminaRecordingDock`, `LuminaWebcamBubble`, `LuminaKeystrokeOverlay`, `LuminaRecordingReviewModal`, and `LuminaShortsStudioModal`) featuring live Picture-in-Picture & titlebar-safe expanded webcam modes (Circle, Rounded, 16:9, Mirror, 1-click Low-Light boost, and GPU-direct drag), synchronized webcam track capture, crash-safe disk draft streaming via Tauri's `assetProtocol`, and 9:16 / 16:9 / 1:1 Studio export with 3D perspective tilt, click ripples, and audio enhancement.
 
 ## Improvements
+
 - **High-Performance Multi-Mermaid & Code Block Rendering**: Added lazy offscreen Mermaid rendering (`IntersectionObserver` with `beforeprint` flush), replaced per-widget React roots with lightweight native DOM buttons in both Mermaid and Code Block headers, shared a single batched `ResizeObserver` across diagrams, added frame-yielding between queued renders, and capped the SVG cache with a 120-entry LRU.
 - **Seamless Hover-Only Code & Mermaid Headers**: Removed the header divider border and matched header/body surfaces on both Mermaid and fenced code block wrappers — language labels and action buttons stay hidden at rest and fade in smoothly on hover.
 - **Studio Mermaid Typography & Gantt Support**: Upgraded Mermaid to `theme: 'base'` with full-contrast titles, subgraphs, edge-line label pills, clean ER/Class table hairlines, and dedicated Gantt chart theming.
@@ -17,6 +40,7 @@
 - **Faster Startup & Lazy Recorder Boot**: Lazy-loaded `LuminaRecordingReviewModal`, `LuminaShortsStudioModal`, and `LuminaWebcamBubble` via `React.lazy`, deferred startup draft/webcam IPC by `350ms` to avoid boot contention, and persisted webcam preferences in `app_config.json`.
 
 ## Fixed
+
 - **Sidebar Notes Turning Into PDFs on Scroll (Duplicate Key Bug)**: Deduplicated note paths and disambiguated colliding note IDs in `workspaceStore`, scoped `react-virtuoso` item keys by item type + path (`ExplorerVirtuosoList`), and included `snippet.type` in `SortableListItem` memoization — completely eliminating React duplicate-key recycling bugs when scrolling the Explorer.
 - **Workspace Re-Add Not Indexing**: Moved the initial indexing guard inside the `setTimeout` callback in `MainLayout` so React StrictMode double-mount cleanup no longer cancels workspace indexing after removing and re-adding a workspace.
 - **Blank Gantt Mermaid Diagrams**: Passed a sized offscreen scratch container for width-dependent Mermaid diagrams (`gantt`, `journey`, `timeline`) and switched `.mermaid-content` to full-width flex so Gantt charts never collapse to `0px` wide.

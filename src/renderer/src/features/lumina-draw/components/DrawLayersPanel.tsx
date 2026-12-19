@@ -235,7 +235,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
                 setRenamingKey(null);
               }
             }}
-            className="flex-1 min-w-0 h-6 px-1.5 rounded border border-[#2563EB] bg-white dark:bg-[#10131a] text-xs text-[var(--text-main)] outline-none"
+            className="flex-1 min-w-0 h-6 px-1.5 rounded border border-[var(--text-accent)] bg-[var(--bg-editor)] text-xs text-[var(--text-main)] caret-[var(--text-accent)] outline-none"
           />
         ) : (
           <span className="flex-1 min-w-0 truncate font-medium">{label}</span>
@@ -423,7 +423,7 @@ export const DrawLayersPanel = memo(function DrawLayersPanel({
                           setRenamingKey(null);
                         }
                       }}
-                      className="flex-1 min-w-0 h-6 px-1.5 rounded border border-violet-500 bg-white dark:bg-[#10131a] text-xs text-[var(--text-main)] outline-none"
+                      className="flex-1 min-w-0 h-6 px-1.5 rounded border border-[var(--text-accent)] bg-[var(--bg-editor)] text-xs text-[var(--text-main)] caret-[var(--text-accent)] outline-none"
                     />
                   ) : (
                     <span className="flex-1 min-w-0 truncate font-medium">

@@ -830,8 +830,15 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
-      // Open Docs (Ctrl+D)
-      const docsKey = userShortcuts['openDocs'] || 'Ctrl + D'
+      // Block native WebView2/Chromium "Find Previous" (Ctrl+Shift+G) globally so it never opens
+      // the browser find bar (Canvas uses Ctrl+Shift+G for Ungroup Selection).
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault()
+        return
+      }
+
+      // Open Docs (Ctrl+Alt+D — leaves Ctrl+D free for Canvas Duplicate and Ctrl+Shift+D for Delete Note)
+      const docsKey = getKey('openDocs') || 'Ctrl + Alt + D'
       if (matchesShortcut(e, docsKey) && shortcutsRef.current.onOpenDocs) {
         e.preventDefault()
         shortcutsRef.current.onOpenDocs()

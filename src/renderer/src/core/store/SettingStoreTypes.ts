@@ -75,7 +75,7 @@ export interface Settings {
   cursor?: { [key: string]: any }
   smoothScrolling: boolean
   /** Lumina Canvas grid surface mode persisted in OS app-data settings.json. */
-  drawGridMode?: 'dots' | 'lines' | 'clean'
+  drawGridMode?: 'dots' | 'lines' | 'ruled' | 'clean'
   /** Reserved editor keymap mode slot (`'default'` | `'vim'`). Vim mode wired later. */
   editorKeymapMode?: 'default' | 'vim'
   sidebarCollapsedSections: SidebarSectionCollapsedState

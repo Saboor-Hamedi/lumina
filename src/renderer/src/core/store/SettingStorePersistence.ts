@@ -412,6 +412,8 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
       voiceAutoSend: false,
       statusBarItems: null,
       shortcuts: {},
+      drawGridMode: 'clean',
+      explorerSectionWeights: { notes: 1, canvases: 1, pdfs: 1 },
       sidebar: { width: 220, isLeftOpen: true },
       rightSidebar: { width: 220, isRightOpen: false },
       titleBarVisible: true,

@@ -112,6 +112,8 @@ interface UseDrawKeyboardArgs {
   onEditSelectedText?: () => void;
   onOpenSearch?: () => void;
   onOpenCommandPalette?: () => void;
+  onToggleFocusMode?: () => void;
+  focusMode?: boolean;
   applyChange: (updater: (prev: DrawElement[]) => DrawElement[]) => void;
   resetZoom: (w: number, h: number) => void;
   zoomToFit: (elements: DrawElement[], w: number, h: number) => void;
@@ -160,6 +162,7 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
 
       if (hitShortcut('canvasUngroup') || (mod && e.shiftKey && key === 'g')) {
         e.preventDefault();
+        e.stopPropagation();
         a.onUngroup();
         return;
       }
@@ -181,8 +184,9 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
         return;
       }
       if (hitShortcut('canvasDuplicate')) {
+        e.preventDefault();
+        e.stopPropagation();
         if (a.selectedElements.length > 0) {
-          e.preventDefault();
           a.duplicateSelection();
         }
         return;
@@ -220,6 +224,11 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
       if (hitShortcut('canvasInspector') && a.onToggleProperties) {
         e.preventDefault();
         a.onToggleProperties();
+        return;
+      }
+      if (hitShortcut('canvasFocusMode') && a.onToggleFocusMode) {
+        e.preventDefault();
+        a.onToggleFocusMode();
         return;
       }
 
@@ -359,6 +368,11 @@ export function useDrawKeyboard(args: UseDrawKeyboardArgs) {
         return;
       }
       if (e.key === 'Escape') {
+        if (a.focusMode && a.onToggleFocusMode) {
+          e.preventDefault();
+          a.onToggleFocusMode();
+          return;
+        }
         if (a.editingGroupId) {
           a.onExitGroup();
           return;

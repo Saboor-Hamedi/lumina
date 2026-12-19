@@ -126,7 +126,7 @@ export function useWorkspaceActions({
         type: 'lumina-draw',
         version: 2,
         elements: [],
-        gridEnabled: true,
+        gridEnabled: false,
         snapToGrid: false,
         gridStyle: 'dots'
       }

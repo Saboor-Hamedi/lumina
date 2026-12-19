@@ -36,6 +36,8 @@ export function createLuminaWikiLinks(config: LuminaWikiLinksConfig = {}): Exten
       let match: RegExpExecArray | null
       WIKILINK_REGEX.lastIndex = 0
       while ((match = WIKILINK_REGEX.exec(text)) !== null) {
+        // Leave `![[...]]` embeds to dedicated embed extensions (e.g. canvasEmbedExtension)
+        if (match.index > 0 && text[match.index - 1] === '!') continue
         const fullMatch = match[0]
         const target = match[1].trim()
         const alias = match[2]?.trim()

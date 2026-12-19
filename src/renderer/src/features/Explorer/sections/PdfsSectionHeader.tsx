@@ -6,8 +6,10 @@
  * for section actions (Import PDF, Focus, Expand All).
  */
 import React from 'react'
-import { BookOpen, ChevronRight } from 'lucide-react'
+import { BookOpen, ChevronRight, Plus } from 'lucide-react'
 import type { ExplorerSectionHeaderProps } from './types'
+import { useWorkspaceStore } from '../../../core/store/workspaceStore'
+import { enqueueManyPdfs, isPdfSnippetOrPath, resolvePdfRelativePath } from '../../media/pdf'
 
 export const PdfsSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.memo(
   ({ count, collapsed, hasActiveItem = false, onToggle, onContextMenu }) => (
@@ -42,6 +44,38 @@ export const PdfsSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.mem
       {collapsed && hasActiveItem && (
         <span className="explorer-section-active-dot is-pdfs" aria-label="Contains active tab" />
       )}
+      <span
+        role="button"
+        tabIndex={-1}
+        className="explorer-section-quick-add"
+        data-lumina-tooltip="Import PDF…"
+        aria-label="Import PDF"
+        onClick={(e) => {
+          e.stopPropagation()
+          void (async () => {
+            const api = (window as any).api
+            const paths: string[] = (await api?.pickImportFiles?.()) || []
+            if (paths.length === 0 || !api?.importExternalPaths) return
+            const res = await api.importExternalPaths(paths, '')
+            await useWorkspaceStore.getState().loadWorkspace()
+            const ids: string[] = res?.importedNoteIds || res?.importedSnippetIds || []
+            if (ids.length > 0) {
+              const allNotes = useWorkspaceStore.getState().notes || []
+              const pdfPaths = ids
+                .map((id) => allNotes.find((n: any) => n.id === id))
+                .filter((n: any) => isPdfSnippetOrPath(n))
+                .map((n: any) => resolvePdfRelativePath(n))
+                .filter(Boolean)
+              if (pdfPaths.length > 0) void enqueueManyPdfs(pdfPaths)
+              const first = allNotes.find((n: any) => n.id === ids[0])
+              if (first) useWorkspaceStore.getState().setSelectedNote(first)
+            }
+          })()
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <Plus size={11} strokeWidth={2.2} />
+      </span>
       <span className="explorer-section-count">{count}</span>
     </button>
   )

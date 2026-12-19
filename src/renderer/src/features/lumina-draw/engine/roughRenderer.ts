@@ -473,9 +473,10 @@ export function wrapTextLines(ctx: CanvasRenderingContext2D, text: string, maxWi
 function drawElementText(ctx: CanvasRenderingContext2D, el: DrawElement, strokeColor: string, isShapeLabel: boolean) {
   if (!el.text) return;
   ctx.save();
-  const fontSize = isShapeLabel ? Math.min(el.fontSize, 22) : el.fontSize;
+  const isBorderlessSticker = isShapeLabel && el.strokeWidth === 0;
+  const fontSize = isShapeLabel && !isBorderlessSticker ? Math.min(el.fontSize, 22) : el.fontSize;
   ctx.font = getFontCss(el.fontFamily, fontSize);
-  ctx.fillStyle = strokeColor;
+  ctx.fillStyle = strokeColor === 'transparent' ? '#181b20' : strokeColor;
 
   const lineHeight = fontSize * 1.28;
   const horizPad = el.type === 'diamond' ? Math.max(24, el.width * 0.26) : 20;
@@ -577,10 +578,12 @@ export function renderDrawElement(
     drawResearchCard(ctx, el, stroke, isDark, hideText);
   } else if (el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse') {
     drawFillPattern(ctx, el, bg, isDark);
-    applyStrokeDash(ctx, el.strokeStyle, el.strokeWidth);
-    if (el.type === 'rectangle') drawRoughRectangle(ctx, el, rng);
-    else if (el.type === 'diamond') drawRoughDiamond(ctx, el, rng);
-    else drawRoughEllipse(ctx, el, rng);
+    if (el.strokeWidth > 0 && el.strokeColor !== 'transparent') {
+      applyStrokeDash(ctx, el.strokeStyle, el.strokeWidth);
+      if (el.type === 'rectangle') drawRoughRectangle(ctx, el, rng);
+      else if (el.type === 'diamond') drawRoughDiamond(ctx, el, rng);
+      else drawRoughEllipse(ctx, el, rng);
+    }
     if (!hideText && el.text) {
       drawElementText(ctx, el, resolveLabelColorForFill(stroke, bg, el.fillStyle), true);
     }

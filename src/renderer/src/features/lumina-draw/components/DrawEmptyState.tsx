@@ -2,8 +2,9 @@ import { ArrowUpRight, Command, Square, StickyNote } from 'lucide-react';
 import type { ToolId } from '../types/draw';
 
 /**
- * Subtle, non-blocking quick-start hint shown only when a Lumina Canvas is completely empty.
- * Vanishes the moment the first element is drawn or inserted.
+ * Minimal, transparent placeholder + 4 tiny quick-start chips shown on a blank canvas.
+ * No overlay layer or backdrop — leaves the clean whiteboard fully visible and vanishes
+ * the instant the user draws or inserts the first element.
  */
 interface DrawEmptyStateProps {
   visible: boolean;
@@ -19,42 +20,42 @@ export function DrawEmptyState({
   if (!visible) return null;
 
   const chipCls =
-    'pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-panel)]/85 border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] hover:border-[var(--border-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer backdrop-blur-sm shadow-sm';
+    'pointer-events-auto inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-[var(--border-subtle)]/70 text-[10.5px] font-medium text-[var(--text-faint)] hover:text-[var(--text-main)] hover:border-[var(--border-main)] hover:bg-[var(--bg-hover)]/60 transition-colors cursor-pointer';
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center select-none px-4"
+      className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center gap-2 select-none"
     >
-      <div className="flex flex-wrap items-center justify-center gap-1.5">
+      <p className="text-xs font-medium text-[var(--text-faint)]/80 tracking-wide">
+        Start drawing, drop a file, or pick a tool
+      </p>
+
+      <div className="flex items-center justify-center gap-1.5">
         <button type="button" onClick={() => onSelectTool('rectangle')} className={chipCls}>
-          <Square className="w-3 h-3 text-[var(--text-accent)]" />
+          <Square className="w-2.5 h-2.5 text-[var(--text-accent)]/80" />
           <span>Shape</span>
-          <kbd className="ml-0.5 text-[10px] font-mono text-[var(--text-faint)]">R</kbd>
+          <kbd className="text-[9.5px] font-mono opacity-65">R</kbd>
         </button>
 
         <button type="button" onClick={() => onSelectTool('arrow')} className={chipCls}>
-          <ArrowUpRight className="w-3 h-3 text-[var(--text-accent)]" />
+          <ArrowUpRight className="w-2.5 h-2.5 text-[var(--text-accent)]/80" />
           <span>Arrow</span>
-          <kbd className="ml-0.5 text-[10px] font-mono text-[var(--text-faint)]">A</kbd>
+          <kbd className="text-[9.5px] font-mono opacity-65">A</kbd>
         </button>
 
         <button type="button" onClick={() => onSelectTool('sticky')} className={chipCls}>
-          <StickyNote className="w-3 h-3 text-[var(--text-accent)]" />
+          <StickyNote className="w-2.5 h-2.5 text-[var(--text-accent)]/80" />
           <span>Sticky</span>
-          <kbd className="ml-0.5 text-[10px] font-mono text-[var(--text-faint)]">N</kbd>
+          <kbd className="text-[9.5px] font-mono opacity-65">N</kbd>
         </button>
 
         <button type="button" onClick={onOpenCommandPalette} className={chipCls}>
-          <Command className="w-3 h-3 text-[var(--text-accent)]" />
+          <Command className="w-2.5 h-2.5 text-[var(--text-accent)]/80" />
           <span>Commands</span>
-          <kbd className="ml-0.5 text-[10px] font-mono text-[var(--text-faint)]">Ctrl+K</kbd>
+          <kbd className="text-[9.5px] font-mono opacity-65">Ctrl+K</kbd>
         </button>
       </div>
-
-      <p className="mt-2.5 text-[11px] text-[var(--text-faint)] tracking-wide">
-        Drag to draw · Drop image or <span className="font-mono">.excalidraw</span> · Click any shape port to quick-connect
-      </p>
     </div>
   );
 }

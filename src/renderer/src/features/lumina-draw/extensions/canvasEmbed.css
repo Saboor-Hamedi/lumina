@@ -1,0 +1,125 @@
+/*
+ * Lumina Canvas Live Embed Card (`![[diagram]]` / `![[diagram.canvas]]`)
+ * Styled in 1:1 visual parity with Lumina's `.cm-mermaid-widget` and fenced code blocks:
+ * full-width seamless container, hover-only header, and zero layout thrash (`contain: layout style`).
+ */
+
+.lumina-canvas-embed {
+  position: relative;
+  width: 100%;
+  margin: 6px 0;
+  box-sizing: border-box;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1px solid var(--border-color, var(--border-main));
+  background: color-mix(in srgb, var(--bg-panel) 32%, var(--bg-surface, var(--bg-editor)));
+  contain: layout style;
+  user-select: none;
+  cursor: default;
+  transition: border-color 0.14s ease;
+}
+
+.lumina-canvas-embed.is-inline {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.lumina-canvas-embed:hover {
+  border-color: color-mix(in srgb, var(--text-accent) 42%, var(--border-color, var(--border-main)));
+}
+
+.lumina-canvas-embed-header {
+  position: relative;
+  width: 100%;
+  height: 26px;
+  background: transparent;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px 0;
+  box-sizing: border-box;
+}
+
+.lumina-canvas-embed-label,
+.lumina-canvas-embed-actions {
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.lumina-canvas-embed:hover .lumina-canvas-embed-label,
+.lumina-canvas-embed:hover .lumina-canvas-embed-actions,
+.lumina-canvas-embed:focus-within .lumina-canvas-embed-label,
+.lumina-canvas-embed:focus-within .lumina-canvas-embed-actions {
+  opacity: 1;
+}
+
+.lumina-canvas-embed-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lumina-canvas-embed-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.lumina-canvas-embed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 20px;
+  min-width: 20px;
+  padding: 0 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.lumina-canvas-embed-btn:hover {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--text-accent) 24%, transparent);
+}
+
+.lumina-canvas-embed-body {
+  min-height: 112px;
+  max-height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 16px 14px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.lumina-canvas-embed-img {
+  max-width: 100%;
+  max-height: 332px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  border-radius: 4px;
+}
+
+.lumina-canvas-embed-status {
+  font-size: 11.5px;
+  color: var(--text-faint, var(--text-muted));
+  padding: 18px 0;
+}

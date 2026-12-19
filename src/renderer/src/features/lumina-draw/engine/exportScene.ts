@@ -3,6 +3,7 @@ import { getSelectionBounds, randomSeed, uid } from '../geometry/math';
 import { renderDrawElement } from './roughRenderer';
 import type {
   AskLuminaMode,
+  Camera,
   DrawElement,
   DrawScene,
   FontFamilyType,
@@ -19,7 +20,9 @@ export function serializeScene(
   gridEnabled: boolean,
   snapToGrid: boolean,
   gridStyle: GridStyleMode = 'dots',
-  groupNames?: Record<string, string>
+  groupNames?: Record<string, string>,
+  canvasBg?: string,
+  camera?: Camera
 ): string {
   const compactElements = elements.map((el) => {
     const clean: Record<string, unknown> = {};
@@ -33,6 +36,10 @@ export function serializeScene(
     version: 2,
     elements: compactElements,
     ...(groupNames && Object.keys(groupNames).length > 0 ? { groupNames } : {}),
+    ...(canvasBg ? { canvasBg } : {}),
+    ...(camera && Number.isFinite(camera.x) && Number.isFinite(camera.y) && Number.isFinite(camera.zoom)
+      ? { camera: { x: Math.round(camera.x * 100) / 100, y: Math.round(camera.y * 100) / 100, zoom: Math.round(camera.zoom * 10000) / 10000 } }
+      : {}),
     gridEnabled,
     snapToGrid,
     gridStyle,
@@ -60,6 +67,8 @@ const VALID_CARD_KINDS = new Set<ResearchCardKind>(['paper', 'claim', 'query', '
 export function parseSceneJson(rawText: string): {
   elements: DrawElement[];
   groupNames?: Record<string, string>;
+  canvasBg?: string;
+  camera?: Camera;
   gridEnabled?: boolean;
   snapToGrid?: boolean;
   gridStyle?: GridStyleMode;
@@ -290,10 +299,31 @@ export function parseSceneJson(rawText: string): {
   return {
     elements,
     groupNames: rawGroupNames,
+    canvasBg: typeof parsed.canvasBg === 'string' ? parsed.canvasBg : undefined,
+    camera: (() => {
+      const c = parsed.camera as Record<string, unknown> | undefined;
+      if (
+        c &&
+        typeof c === 'object' &&
+        typeof c.x === 'number' && Number.isFinite(c.x) &&
+        typeof c.y === 'number' && Number.isFinite(c.y) &&
+        typeof c.zoom === 'number' && Number.isFinite(c.zoom) && c.zoom > 0
+      ) {
+        return { x: c.x, y: c.y, zoom: Math.min(4, Math.max(0.1, c.zoom)) };
+      }
+      return undefined;
+    })(),
     gridEnabled: typeof parsed.gridEnabled === 'boolean' ? parsed.gridEnabled : undefined,
     snapToGrid: typeof parsed.snapToGrid === 'boolean' ? parsed.snapToGrid : undefined,
     // Map legacy 'blueprint' scenes cleanly to 'lines'
-    gridStyle: gs === 'dots' ? 'dots' : gs === 'lines' || gs === 'blueprint' ? 'lines' : undefined,
+    gridStyle:
+      gs === 'dots'
+        ? 'dots'
+        : gs === 'ruled'
+          ? 'ruled'
+          : gs === 'lines' || gs === 'blueprint'
+            ? 'lines'
+            : undefined,
     sourceFormat: isExcalidraw ? 'excalidraw' : 'lumina',
   };
 }
@@ -444,7 +474,12 @@ export function serializeExcalidrawScene(elements: DrawElement[]): string {
   );
 }
 
-export function exportToPngBlob(elements: DrawElement[], isDark: boolean, includeBackground = true): Promise<Blob> {
+export function exportToPngBlob(
+  elements: DrawElement[],
+  isDark: boolean,
+  includeBackground = true,
+  canvasBg?: string
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const visible = elements.filter((el) => !el.isHidden);
     const bounds = getSelectionBounds(visible) ?? { x: 0, y: 0, width: 800, height: 500 };
@@ -465,7 +500,7 @@ export function exportToPngBlob(elements: DrawElement[], isDark: boolean, includ
 
     ctx.scale(scale, scale);
     if (includeBackground) {
-      ctx.fillStyle = isDark ? '#0f1219' : '#f9fafc';
+      ctx.fillStyle = canvasBg || (isDark ? '#0f1219' : '#f9fafc');
       ctx.fillRect(0, 0, width, height);
     }
 

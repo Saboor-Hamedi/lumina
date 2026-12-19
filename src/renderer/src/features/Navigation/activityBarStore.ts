@@ -91,7 +91,7 @@ export const ACTIVITY_BAR_ITEM_META: Record<ActivityBarItemId, ActivityBarItemMe
     label: 'Screen Recorder',
     shortcut: (m) => (m ? '⌘⇧R' : 'Ctrl+Shift+R')
   },
-  docs: { id: 'docs', label: 'Documentation', shortcut: (m) => (m ? '⌘D' : 'Ctrl+D') },
+  docs: { id: 'docs', label: 'Documentation', shortcut: (m) => (m ? '⌘⌥D' : 'Ctrl+Alt+D') },
   mail: { id: 'mail', label: 'Lumina Mail' },
   settings: { id: 'settings', label: 'Settings', shortcut: (m) => (m ? '⌘,' : 'Ctrl+,') },
   details: { id: 'details', label: 'Note Details' },

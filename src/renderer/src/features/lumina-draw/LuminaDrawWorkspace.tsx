@@ -21,6 +21,7 @@ import { safeParseInitialScene, useDrawFileIO } from './hooks/useDrawFileIO';
 import { useDrawHistory, type InitialDrawScene } from './hooks/useDrawHistory';
 import { useDrawInteraction } from './hooks/useDrawInteraction';
 import { useDrawKeyboard } from './hooks/useDrawKeyboard';
+import { useDrawSlides } from './hooks/useDrawSlides';
 import { useDrawTextEditing } from './hooks/useDrawTextEditing';
 import { useDrawTheme } from './hooks/useDrawTheme';
 import { useDrawWorkspaceActions } from './hooks/useDrawWorkspaceActions';
@@ -67,7 +68,7 @@ export function LuminaDrawWorkspace({
 }: LuminaDrawWorkspaceProps) {
   const { isDark, surface } = useDrawTheme();
   const savedDrawGridMode = useSettingsStore(
-    (state) => state.settings.drawGridMode ?? 'dots'
+    (state) => state.settings.drawGridMode ?? 'clean'
   ) as DrawGridSettingMode;
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -98,6 +99,8 @@ export function LuminaDrawWorkspace({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [clearedUndoVisible, setClearedUndoVisible] = useState(false);
   const [layersOpen, setLayersOpen] = useState(false);
   const [minimapOpen, setMinimapOpen] = useState(true);
   const [renameRequestTick, setRenameRequestTick] = useState(0);
@@ -112,24 +115,10 @@ export function LuminaDrawWorkspace({
   }, []);
 
   const {
-    elements,
-    elementsRef,
-    groupNames,
-    renameGroup: setGroupName,
-    gridEnabled,
-    setGridEnabled,
-    gridStyle,
-    setGridStyle,
-    snapToGrid,
-    setSnapToGrid,
-    canUndo,
-    canRedo,
-    setLiveElements,
-    commitSnapshot,
-    applyChange,
-    undo,
-    redo,
-    resetScene,
+    elements, elementsRef, groupNames, renameGroup: setGroupName,
+    gridEnabled, setGridEnabled, gridStyle, setGridStyle, snapToGrid, setSnapToGrid,
+    canvasBg, setCanvasBg, canUndo, canRedo,
+    setLiveElements, commitSnapshot, applyChange, undo, redo, resetScene,
   } = useDrawHistory(initialSceneRef.current);
 
   // Hydrate and keep grid mode synced with OS app-data settings.json (`drawGridMode`).
@@ -154,9 +143,11 @@ export function LuminaDrawWorkspace({
     stepZoomCenter,
     resetZoom,
     zoomToFit,
-  } = useCanvasViewport();
+  } = useCanvasViewport(initialSceneRef.current?.camera);
 
-  const viewportSize = useObservedCanvasViewport(containerRef, elementsRef, isActive, zoomToFit);
+  const viewportSize = useObservedCanvasViewport(containerRef, elementsRef, isActive, zoomToFit, Boolean(initialSceneRef.current?.camera));
+  const slides = useDrawSlides({ elements, viewportSize, zoomToFit, setFocusMode, setSelectedIds, onNotifyRef });
+  const effectiveSurface = useMemo(() => (canvasBg ? { ...surface, bgCanvas: canvasBg } : surface), [canvasBg, surface]);
 
   const { eyedropperState, setEyedropperState, sampleCanvasPixelHex } =
     useCanvasEyedropper(canvasRef);
@@ -245,6 +236,8 @@ export function LuminaDrawWorkspace({
     gridStyle,
     snapToGrid,
     setSnapToGrid,
+    canvasBg,
+    camera,
     savedDrawGridMode,
     isDark,
     isActive,
@@ -276,7 +269,7 @@ export function LuminaDrawWorkspace({
     viewportSize,
     camera,
     isDark,
-    surface,
+    surface: effectiveSurface,
     gridEnabled,
     gridStyle,
     activeTool,
@@ -365,7 +358,7 @@ export function LuminaDrawWorkspace({
   }, []);
 
   useDrawKeyboard({
-    enabled: isActive && !editingText && !shortcutsOpen && !confirmClearOpen && !searchOpen && !commandPaletteOpen && !contextMenu,
+    enabled: isActive && !editingText && !shortcutsOpen && !confirmClearOpen && !searchOpen && !commandPaletteOpen && !contextMenu && !slides.slideMode,
     elementsRef,
     selectedIds,
     selectedElements: actions.selectedElements,
@@ -392,6 +385,8 @@ export function LuminaDrawWorkspace({
     onRenameSelected: handleTriggerRename,
     onOpenSearch: handleOpenSearch,
     onOpenCommandPalette: () => setCommandPaletteOpen((v) => !v),
+    onToggleFocusMode: () => setFocusMode((v) => !v),
+    focusMode,
     onEditSelectedText: actions.handleEditSelectedText,
     applyChange,
     resetZoom,
@@ -445,30 +440,37 @@ export function LuminaDrawWorkspace({
           className="block w-full h-full"
         />
 
-        <DrawStudioHeader
-          gridEnabled={gridEnabled}
-          gridStyle={gridStyle}
-          snapToGrid={snapToGrid}
-          elementCount={elements.length}
-          activeStrokeColor={activeStrokeColor}
-          showStyleToggle={hasStyleContext}
-          propertiesOpen={showProperties}
-          onToggleProperties={handleToggleInspector}
-          onCycleGridMode={handleCycleGridMode}
-          onToggleSnap={() => setSnapToGrid((v) => !v)}
-          onOpenFile={() => fileInputRef.current?.click()}
-          onImportExcalidraw={() => excalidrawInputRef.current?.click()}
-          onSaveJson={fileIO.handleSaveJson}
-          onExportExcalidraw={fileIO.handleExportExcalidraw}
-          onExportPng={() => void fileIO.handleExportPng()}
-          onCopyPng={() => void fileIO.handleCopyPng()}
-          onExportSvg={fileIO.handleExportSvg}
-          onAutoLayoutBoard={actions.handleAutoLayout}
-          canResetLayout={actions.canResetLayout}
-          onResetLayout={actions.handleResetLayout}
-          onInsertTemplate={fileIO.handleInsertTemplate}
-          onRequestClear={() => setConfirmClearOpen(true)}
-        />
+        {!focusMode && (
+          <DrawStudioHeader
+            gridEnabled={gridEnabled}
+            gridStyle={gridStyle}
+            snapToGrid={snapToGrid}
+            canvasBg={canvasBg}
+            onChangeCanvasBg={setCanvasBg}
+            slideCount={slides.slideFrames.length}
+            onStartSlides={slides.startSlides}
+            onExportSlidesPdf={() => void fileIO.handleExportSlidesPdf()}
+            elementCount={elements.length}
+            activeStrokeColor={activeStrokeColor}
+            showStyleToggle={hasStyleContext}
+            propertiesOpen={showProperties}
+            onToggleProperties={handleToggleInspector}
+            onCycleGridMode={handleCycleGridMode}
+            onToggleSnap={() => setSnapToGrid((v) => !v)}
+            onOpenFile={() => fileInputRef.current?.click()}
+            onImportExcalidraw={() => excalidrawInputRef.current?.click()}
+            onSaveJson={fileIO.handleSaveJson}
+            onExportExcalidraw={fileIO.handleExportExcalidraw}
+            onExportPng={() => void fileIO.handleExportPng()}
+            onCopyPng={() => void fileIO.handleCopyPng()}
+            onExportSvg={fileIO.handleExportSvg}
+            onAutoLayoutBoard={actions.handleAutoLayout}
+            canResetLayout={actions.canResetLayout}
+            onResetLayout={actions.handleResetLayout}
+            onInsertTemplate={fileIO.handleInsertTemplate}
+            onRequestClear={() => setConfirmClearOpen(true)}
+          />
+        )}
 
         <DrawEyedropperOverlay
           state={eyedropperState}
@@ -489,33 +491,37 @@ export function LuminaDrawWorkspace({
           />
         )}
 
-        <div className="pointer-events-none absolute top-3 inset-x-3 z-20 flex justify-center">
-          <DrawToolbar
-            activeTool={activeTool}
-            toolLocked={toolLocked}
-            penOnlyDraw={penOnlyDraw}
-            isDark={isDark}
-            strokeColor={actions.selectedElements[0]?.strokeColor ?? styleConfig.strokeColor}
-            backgroundColor={actions.selectedElements[0]?.backgroundColor ?? styleConfig.backgroundColor}
-            fillStyle={actions.selectedElements[0]?.fillStyle ?? styleConfig.fillStyle}
-            onChangeStyle={actions.handleStyleChange}
-            onPreviewStyle={actions.handlePreviewStyle}
-            onCommitPreviewStyle={actions.handleCommitPreviewStyle}
-            onSelectTool={handleSelectTool}
-            onToggleLock={() => setToolLocked((v) => !v)}
-            onTogglePenOnly={() => {
-              const next = !penOnlyDraw;
-              setPenOnlyDraw(next);
-              onNotifyRef.current?.(next ? 'Stylus Palm Rejection ON' : 'Touch & Stylus Drawing ON', next ? 'Touch gestures now pan; stylus pen draws' : 'Finger touch and stylus both draw', 'info');
-            }}
-            onInsertImage={() => imageInputRef.current?.click()}
-            onInsertTemplate={fileIO.handleInsertTemplate}
-          />
-        </div>
+        {!focusMode && (
+          <div className="pointer-events-none absolute top-3 inset-x-3 z-20 flex justify-center">
+            <DrawToolbar
+              activeTool={activeTool}
+              toolLocked={toolLocked}
+              penOnlyDraw={penOnlyDraw}
+              isDark={isDark}
+              strokeColor={actions.selectedElements[0]?.strokeColor ?? styleConfig.strokeColor}
+              backgroundColor={actions.selectedElements[0]?.backgroundColor ?? styleConfig.backgroundColor}
+              fillStyle={actions.selectedElements[0]?.fillStyle ?? styleConfig.fillStyle}
+              onChangeStyle={actions.handleStyleChange}
+              onPreviewStyle={actions.handlePreviewStyle}
+              onCommitPreviewStyle={actions.handleCommitPreviewStyle}
+              onSelectTool={handleSelectTool}
+              onToggleLock={() => setToolLocked((v) => !v)}
+              onTogglePenOnly={() => {
+                const next = !penOnlyDraw;
+                setPenOnlyDraw(next);
+                onNotifyRef.current?.(next ? 'Stylus Palm Rejection ON' : 'Touch & Stylus Drawing ON', next ? 'Touch gestures now pan; stylus pen draws' : 'Finger touch and stylus both draw', 'info');
+              }}
+              onInsertImage={() => imageInputRef.current?.click()}
+              onInsertTemplate={fileIO.handleInsertTemplate}
+              onDropTemplateAt={fileIO.handleDropTemplateAt}
+              onDropShapeAt={(type, x, y) => fileIO.handleDropShapeAt(type, x, y, styleConfig)}
+            />
+          </div>
+        )}
 
         <DrawRightDock
-          showProperties={showProperties}
-          layersOpen={layersOpen}
+          showProperties={showProperties && !focusMode}
+          layersOpen={layersOpen && !focusMode}
           activeTool={activeTool}
           styleConfig={styleConfig}
           elements={elements}
@@ -574,48 +580,44 @@ export function LuminaDrawWorkspace({
           </div>
         )}
 
-        {minimapOpen &&
-          !layersOpen &&
-          !showProperties &&
-          elements.length > 0 &&
-          viewportSize.width >= 560 && (
-            <div className="pointer-events-none absolute bottom-14 right-3 z-20">
-              <DrawMinimap
-                elements={elements}
-                camera={camera}
-                viewportWidth={viewportSize.width}
-                viewportHeight={viewportSize.height}
-                isDark={isDark}
-                isInteracting={interaction.isInteracting}
-                onNavigateToScene={(sx, sy) =>
-                  centerOnPoint(sx, sy, viewportSize.width, viewportSize.height)
-                }
-              />
-            </div>
-          )}
+        {!focusMode && minimapOpen && !layersOpen && !showProperties && elements.length > 0 && viewportSize.width >= 560 && (
+          <div className="pointer-events-none absolute bottom-14 right-3 z-20">
+            <DrawMinimap
+              elements={elements}
+              camera={camera}
+              viewportWidth={viewportSize.width}
+              viewportHeight={viewportSize.height}
+              isDark={isDark}
+              isInteracting={interaction.isInteracting}
+              onNavigateToScene={(sx, sy) => centerOnPoint(sx, sy, viewportSize.width, viewportSize.height)}
+            />
+          </div>
+        )}
 
-        <DrawBottomBar
-          zoom={camera.zoom}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          elementCount={elements.length}
-          containerWidth={viewportSize.width}
-          gridEnabled={gridEnabled}
-          gridStyle={gridStyle}
-          minimapOpen={minimapOpen}
-          layersOpen={layersOpen}
-          onCycleGridMode={handleCycleGridMode}
-          onToggleLayers={handleToggleLayers}
-          onToggleMinimap={() => setMinimapOpen((v) => !v)}
-          onOpenSearch={() => setSearchOpen((v) => !v)}
-          onUndo={() => actions.handleUndo()}
-          onRedo={() => actions.handleRedo()}
-          onZoomIn={() => stepZoomCenter(10, viewportSize.width, viewportSize.height)}
-          onZoomOut={() => stepZoomCenter(-10, viewportSize.width, viewportSize.height)}
-          onResetZoom={() => resetZoom(viewportSize.width, viewportSize.height)}
-          onZoomToFit={() => zoomToFit(elements, viewportSize.width, viewportSize.height)}
-          onToggleShortcuts={() => setShortcutsOpen((v) => !v)}
-        />
+        {!focusMode && (
+          <DrawBottomBar
+            zoom={camera.zoom}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            elementCount={elements.length}
+            containerWidth={viewportSize.width}
+            gridEnabled={gridEnabled}
+            gridStyle={gridStyle}
+            minimapOpen={minimapOpen}
+            layersOpen={layersOpen}
+            onCycleGridMode={handleCycleGridMode}
+            onToggleLayers={handleToggleLayers}
+            onToggleMinimap={() => setMinimapOpen((v) => !v)}
+            onOpenSearch={() => setSearchOpen((v) => !v)}
+            onUndo={() => actions.handleUndo()}
+            onRedo={() => actions.handleRedo()}
+            onZoomIn={() => stepZoomCenter(10, viewportSize.width, viewportSize.height)}
+            onZoomOut={() => stepZoomCenter(-10, viewportSize.width, viewportSize.height)}
+            onResetZoom={() => resetZoom(viewportSize.width, viewportSize.height)}
+            onZoomToFit={() => zoomToFit(elements, viewportSize.width, viewportSize.height)}
+            onToggleShortcuts={() => setShortcutsOpen((v) => !v)}
+          />
+        )}
       </div>
 
       <DrawWorkspaceModals
@@ -656,14 +658,27 @@ export function LuminaDrawWorkspace({
           setSelectedIds([]);
           setEditingGroupId(null);
           setConfirmClearOpen(false);
+          setClearedUndoVisible(true);
         }}
         onCancelClear={closeConfirmClear}
         onCloseShortcuts={closeShortcuts}
+        focusMode={focusMode}
+        onExitFocusMode={() => setFocusMode(false)}
+        slideMode={slides.slideMode}
+        slideFrames={slides.slideFrames}
+        slideIndex={slides.slideIndex}
+        onChangeSlide={slides.goToSlide}
+        onExportSlidesPdf={() => void fileIO.handleExportSlidesPdf()}
+        onExitSlides={slides.exitSlides}
+        clearedUndoVisible={clearedUndoVisible && elements.length === 0 && canUndo}
+        onUndoClear={() => { actions.handleUndo(); setClearedUndoVisible(false); }}
+        onDismissClearBanner={() => setClearedUndoVisible(false)}
         commandPalette={{
-          open: commandPaletteOpen, elements, snapToGrid, minimapOpen, layersOpen,
+          open: commandPaletteOpen, elements, snapToGrid, minimapOpen, layersOpen, focusMode,
           onClose: () => setCommandPaletteOpen(false), onAutoLayout: actions.handleAutoLayout,
           onCycleGridMode: handleCycleGridMode, onToggleSnap: () => setSnapToGrid((v) => !v),
           onToggleMinimap: () => setMinimapOpen((v) => !v), onToggleLayers: handleToggleLayers,
+          onToggleFocusMode: () => setFocusMode((v) => !v),
           onZoomToFit: () => zoomToFit(elementsRef.current, viewportSize.width, viewportSize.height),
           onResetZoom: () => resetZoom(viewportSize.width, viewportSize.height),
           onExportPng: () => void fileIO.handleExportPng(false), onCopyPng: () => void fileIO.handleCopyPng(),

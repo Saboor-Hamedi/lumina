@@ -213,3 +213,46 @@ export const COLORING_PAGE_TEMPLATES: DiagramTemplate[] = [
   { id: 'color-whale', label: 'Happy Whale', category: 'Coloring', description: 'Ocean whale with water spout', createElements: () => withGroup(createHappyWhale()) },
   { id: 'color-rainbow', label: 'Sun & Rainbow', category: 'Coloring', description: 'Rainbow arches, clouds & sun', createElements: () => withGroup(createSunAndRainbow()) },
 ];
+
+function createSticker(emoji: string, name: string): DrawElement[] {
+  return [
+    shape('rectangle', 220, 180, 64, 64, {
+      name,
+      text: emoji,
+      fontSize: 42,
+      fontFamily: 'sans',
+      textAlign: 'center',
+      strokeColor: 'transparent',
+      backgroundColor: 'transparent',
+      strokeWidth: 0,
+    }),
+  ];
+}
+
+function createSpeechBubbleSticker(): DrawElement[] {
+  return withGroup([
+    shape('ellipse', 180, 150, 180, 104, {
+      name: 'Speech Bubble',
+      backgroundColor: '#ffffff',
+      strokeWidth: 2.5,
+      text: 'Hi!',
+      fontSize: 22,
+    }),
+    shape('diamond', 210, 236, 26, 26, {
+      name: 'Bubble Tail',
+      backgroundColor: '#ffffff',
+      strokeWidth: 2.5,
+    }),
+  ]);
+}
+
+export const COLORING_STICKERS: DiagramTemplate[] = [
+  { id: 'sticker-star', label: '⭐', category: 'Stickers', description: 'Star sticker', createElements: () => createSticker('⭐', 'Star Sticker') },
+  { id: 'sticker-heart', label: '❤️', category: 'Stickers', description: 'Heart sticker', createElements: () => createSticker('❤️', 'Heart Sticker') },
+  { id: 'sticker-cloud', label: '☁️', category: 'Stickers', description: 'Cloud sticker', createElements: () => createSticker('☁️', 'Cloud Sticker') },
+  { id: 'sticker-crown', label: '👑', category: 'Stickers', description: 'Crown sticker', createElements: () => createSticker('👑', 'Crown Sticker') },
+  { id: 'sticker-flower', label: '🌸', category: 'Stickers', description: 'Flower sticker', createElements: () => createSticker('🌸', 'Flower Sticker') },
+  { id: 'sticker-bolt', label: '⚡', category: 'Stickers', description: 'Lightning sticker', createElements: () => createSticker('⚡', 'Lightning Sticker') },
+  { id: 'sticker-trophy', label: '🏆', category: 'Stickers', description: 'Trophy sticker', createElements: () => createSticker('🏆', 'Trophy Sticker') },
+  { id: 'sticker-bubble', label: '💬', category: 'Stickers', description: 'Speech bubble', createElements: createSpeechBubbleSticker },
+];

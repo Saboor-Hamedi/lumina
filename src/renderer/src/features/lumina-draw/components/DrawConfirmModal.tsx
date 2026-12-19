@@ -128,7 +128,7 @@ export function DrawConfirmModal({
                 onChange={(e) => setTypedText(e.target.value)}
                 disabled={busy}
                 autoFocus
-                className="w-full px-3 py-1.5 rounded-lg text-xs border border-[var(--border-main)] bg-[#F7F8FA] dark:bg-[#10131A] text-[var(--text-main)] focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-1.5 rounded-lg text-xs border border-[var(--border-main)] bg-[var(--bg-editor)] text-[var(--text-main)] caret-[var(--text-accent)] focus:outline-none focus:border-[var(--text-accent)]"
               />
             </div>
           )}

@@ -9,8 +9,12 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function useCanvasViewport() {
-  const [camera, setCameraState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
+export function useCanvasViewport(initialCamera?: Camera) {
+  const [camera, setCameraState] = useState<Camera>(() =>
+    initialCamera && Number.isFinite(initialCamera.x) && Number.isFinite(initialCamera.y) && Number.isFinite(initialCamera.zoom)
+      ? { x: initialCamera.x, y: initialCamera.y, zoom: clamp(initialCamera.zoom, MIN_ZOOM, MAX_ZOOM) }
+      : { x: 0, y: 0, zoom: 1 }
+  );
   const cameraRef = useRef<Camera>(camera);
   cameraRef.current = camera;
 
@@ -284,11 +288,12 @@ export function useObservedCanvasViewport(
   containerRef: React.RefObject<HTMLDivElement | null>,
   elementsRef: React.MutableRefObject<DrawElement[]>,
   isActive: boolean,
-  zoomToFit: (els: DrawElement[], viewW: number, viewH: number, maxFitZoom?: number) => void
+  zoomToFit: (els: DrawElement[], viewW: number, viewH: number, maxFitZoom?: number) => void,
+  hasSavedCamera = false
 ) {
   const [viewportSize, setViewportSize] = useState({ width: 960, height: 640 });
   const hasMeasuredRef = useRef(false);
-  const didInitialFitRef = useRef(false);
+  const didInitialFitRef = useRef(hasSavedCamera);
 
   useEffect(() => {
     const el = containerRef.current;

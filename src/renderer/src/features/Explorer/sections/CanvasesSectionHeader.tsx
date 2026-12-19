@@ -6,7 +6,7 @@
  * for section actions (New Canvas, Focus, Expand All).
  */
 import React from 'react'
-import { ChevronRight, Shapes } from 'lucide-react'
+import { ChevronRight, Plus, Shapes } from 'lucide-react'
 import type { ExplorerSectionHeaderProps } from './types'
 
 export const CanvasesSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.memo(
@@ -42,6 +42,20 @@ export const CanvasesSectionHeader: React.FC<ExplorerSectionHeaderProps> = React
       {collapsed && hasActiveItem && (
         <span className="explorer-section-active-dot is-canvases" aria-label="Contains active tab" />
       )}
+      <span
+        role="button"
+        tabIndex={-1}
+        className="explorer-section-quick-add"
+        data-lumina-tooltip="New Canvas"
+        aria-label="New Canvas"
+        onClick={(e) => {
+          e.stopPropagation()
+          window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <Plus size={11} strokeWidth={2.2} />
+      </span>
       <span className="explorer-section-count">{count}</span>
     </button>
   )

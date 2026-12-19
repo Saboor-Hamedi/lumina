@@ -8,6 +8,7 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'spotlight', label: 'Floating Live Voice (Global)', defaultKey: 'Ctrl + Space', category: 'General', isGlobal: true },
   { id: 'commandPalette', label: 'Command Palette', defaultKey: 'Ctrl + Shift + P', category: 'General' },
   { id: 'settings', label: 'Settings', defaultKey: 'Ctrl + ,', category: 'General' },
+  { id: 'openDocs', label: 'Documentation', defaultKey: 'Ctrl + Alt + D', category: 'General' },
   { id: 'shortcuts', label: 'Keyboard Shortcuts', defaultKey: 'Ctrl + /', category: 'General' },
   { id: 'quickSearch', label: 'Quick Search', defaultKey: 'Ctrl + P', category: 'General' },
   { id: 'globalSearch', label: 'Global Search', defaultKey: 'Ctrl + Shift + F', category: 'General' },
@@ -127,7 +128,8 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   { id: 'canvasZoomReset', label: 'Reset Zoom (100%)', defaultKey: 'Ctrl + 0', category: 'Canvas' },
   { id: 'canvasZoomFit', label: 'Zoom to Fit All', defaultKey: 'Shift + 1', category: 'Canvas' },
   { id: 'canvasBringFront', label: 'Bring to Front', defaultKey: 'Ctrl + ]', category: 'Canvas' },
-  { id: 'canvasSendBack', label: 'Send to Back', defaultKey: 'Ctrl + [', category: 'Canvas' }
+  { id: 'canvasSendBack', label: 'Send to Back', defaultKey: 'Ctrl + [', category: 'Canvas' },
+  { id: 'canvasFocusMode', label: 'Presentation / Focus Mode', defaultKey: 'Shift + F', category: 'Canvas' }
 ]
 
 export function normalizeShortcutString(str: string): string {

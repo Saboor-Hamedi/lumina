@@ -478,12 +478,12 @@ const Guide: React.FC<GuideProps> = memo(({ isOpen, onClose, onLoadStarterNotes,
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             {onOpenDocs && (
-              <ToolTip text="Documentation (Ctrl + D)" position="bottom">
+              <ToolTip text="Documentation (Ctrl + Alt + D)" position="bottom">
                 <button
                   type="button"
                   className="guide-header-btn"
                   onClick={handleOpenDocs}
-                  aria-label="Documentation (Ctrl + D)"
+                  aria-label="Documentation (Ctrl + Alt + D)"
                 >
                   <BookOpen size={13} />
                   <span>Docs</span>
@@ -566,7 +566,7 @@ const Guide: React.FC<GuideProps> = memo(({ isOpen, onClose, onLoadStarterNotes,
                 type="button"
                 className="guide-btn guide-btn-secondary"
                 onClick={handleOpenDocs}
-                aria-label="Documentation (Ctrl + D)"
+                aria-label="Documentation (Ctrl + Alt + D)"
               >
                 <BookOpen size={14} />
                 <span>Documentation</span>

@@ -60,7 +60,7 @@ describe('Guide.jsx Modal', () => {
     const props = defaultProps()
     render(<Guide {...props} />)
 
-    const docsBtn = screen.getAllByLabelText('Documentation (Ctrl + D)')[0]
+    const docsBtn = screen.getAllByLabelText('Documentation (Ctrl + Alt + D)')[0]
     fireEvent.click(docsBtn)
 
     expect(props.onOpenDocs).toHaveBeenCalled()

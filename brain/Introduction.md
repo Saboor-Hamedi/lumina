@@ -14,11 +14,14 @@ Write in plain Markdown with live formatting as you type:
 ### Connected Notes & Graph
 Type `[[` anywhere to link one note to another. Open the **Knowledge Graph** (`Ctrl + G`) or **Local Graph** (`Alt + G`) to see how your notes connect and spot orphan pages.
 
+### 3-Section File Explorer
+Your sidebar cleanly separates **Notes** (`.md`), **Canvases** (`.canvas`), and **PDFs** (`.pdf`) into drag-resizable sections with hover `+` quick-create buttons, theme-aware Canvas previews, and section-aware drag-and-drop.
+
 ### Built-in PDF Reader & Search
 Open PDFs directly in tabs beside your notes. Lumina indexes pages locally in the background so you can search across your PDFs or reference them in AI chat with page citations.
 
-### Spatial Canvas
-Create `.canvas` files for flowcharts, architecture diagrams, mind maps, and freehand sketches. Drag notes, PDFs, or images straight from the sidebar onto the board, connect shapes with smart arrows, and export to PNG or SVG.
+### Lumina Canvas Studio
+Create `.canvas` files for flowcharts, architecture diagrams, mind maps, freehand art, and slide decks. Drag-to-place shapes, sticky notes, knowledge cards, stickers, and coloring pages; draw with expressive brushes (**Pen**, **Marker**, **Crayon**, **Magic** + Mirror symmetry); apply per-canvas Paper Tints; embed live canvases in notes via `![[diagram.canvas]]`; present Section Frames as slides; and export to PNG, SVG, Excalidraw, or multi-page landscape PDF.
 
 ### Lumina AI, Email Composer & Live Voice
 - **Detached Side Dock**: Lumina AI lives in an always-available, draggable side frame (`Ctrl + Shift + \`) on the right or left edge—even in Zen Mode. Ask questions about your notes and PDFs using `@mentions`, summarize long documents, or generate editable `.canvas` diagrams.

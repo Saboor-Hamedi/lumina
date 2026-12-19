@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
-import type { DrawElement, GridStyleMode } from '../types/draw';
+import type { Camera, DrawElement, GridStyleMode } from '../types/draw';
 
 const MAX_HISTORY = 80;
 
 export interface InitialDrawScene {
   elements: DrawElement[];
   groupNames?: Record<string, string>;
+  canvasBg?: string;
+  camera?: Camera;
   gridEnabled?: boolean;
   snapToGrid?: boolean;
   gridStyle?: GridStyleMode;
@@ -21,9 +23,10 @@ export function useDrawHistory(initial?: InitialDrawScene) {
   const [groupNames, setGroupNamesState] = useState<Record<string, string>>(
     () => initial?.groupNames ?? {}
   );
-  const [gridEnabled, setGridEnabled] = useState<boolean>(() => initial?.gridEnabled ?? true);
+  const [gridEnabled, setGridEnabled] = useState<boolean>(() => initial?.gridEnabled ?? false);
   const [snapToGrid, setSnapToGrid] = useState<boolean>(() => initial?.snapToGrid ?? false);
   const [gridStyle, setGridStyle] = useState<GridStyleMode>(() => initial?.gridStyle ?? 'dots');
+  const [canvasBg, setCanvasBg] = useState<string>(() => initial?.canvasBg ?? '');
 
   const elementsRef = useRef<DrawElement[]>(elements);
   elementsRef.current = elements;
@@ -100,6 +103,7 @@ export function useDrawHistory(initial?: InitialDrawScene) {
     if (typeof scene.gridEnabled === 'boolean') setGridEnabled(scene.gridEnabled);
     if (typeof scene.snapToGrid === 'boolean') setSnapToGrid(scene.snapToGrid);
     if (scene.gridStyle) setGridStyle(scene.gridStyle);
+    setCanvasBg(scene.canvasBg ?? '');
     setHistoryTick((t) => t + 1);
   }, []);
 
@@ -123,6 +127,7 @@ export function useDrawHistory(initial?: InitialDrawScene) {
     gridEnabled,
     snapToGrid,
     gridStyle,
+    canvasBg,
     setLiveElements,
     commitSnapshot,
     applyChange,
@@ -134,6 +139,7 @@ export function useDrawHistory(initial?: InitialDrawScene) {
     setGridEnabled,
     setGridStyle,
     setSnapToGrid,
+    setCanvasBg,
     renameGroup,
   };
 }

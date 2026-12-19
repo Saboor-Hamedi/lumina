@@ -8,15 +8,19 @@ import {
   serializeExcalidrawScene,
   serializeScene,
 } from '../engine/exportScene';
+import { exportSlidesToPdf, getOrderedSlideFrames } from '../engine/exportSlidesPdf';
+import { createElementFromStyle } from '../engine/dragTransforms';
 import { createImageElementFromBlob } from '../engine/imageCache';
 import { getSelectionBounds } from '../geometry/math';
 import type { DiagramTemplate } from '../templates/starterDiagrams';
 import type {
+  Camera,
   DrawElement,
   DrawGridSettingMode,
   EditingTextState,
   GridStyleMode,
   Point,
+  StyleConfig,
   ToolId,
 } from '../types/draw';
 import type { InitialDrawScene } from './useDrawHistory';
@@ -34,19 +38,21 @@ import type { DrawNotifyFn } from './useDrawWorkspaceActions';
 
 export function safeParseInitialScene(raw?: string): InitialDrawScene {
   if (!raw || !raw.trim()) {
-    return { elements: [], gridEnabled: true, snapToGrid: false, gridStyle: 'dots' };
+    return { elements: [], gridEnabled: false, snapToGrid: false, gridStyle: 'dots' };
   }
   try {
     const parsed = parseSceneJson(raw);
     return {
       elements: parsed.elements,
       groupNames: parsed.groupNames,
-      gridEnabled: parsed.gridEnabled ?? true,
+      canvasBg: parsed.canvasBg,
+      camera: parsed.camera,
+      gridEnabled: parsed.gridEnabled ?? false,
       snapToGrid: parsed.snapToGrid ?? false,
       gridStyle: parsed.gridStyle ?? 'dots',
     };
   } catch {
-    return { elements: [], gridEnabled: true, snapToGrid: false, gridStyle: 'dots' };
+    return { elements: [], gridEnabled: false, snapToGrid: false, gridStyle: 'dots' };
   }
 }
 
@@ -56,6 +62,8 @@ interface UseDrawFileIOArgs {
   selectedElements: DrawElement[];
   elementsRef: React.MutableRefObject<DrawElement[]>;
   groupNames: Record<string, string>;
+  canvasBg?: string;
+  camera?: Camera;
   gridEnabled: boolean;
   gridStyle: GridStyleMode;
   snapToGrid: boolean;
@@ -92,6 +100,8 @@ export function useDrawFileIO({
   selectedElements,
   elementsRef,
   groupNames,
+  canvasBg = '',
+  camera,
   gridEnabled,
   gridStyle,
   snapToGrid,
@@ -122,8 +132,8 @@ export function useDrawFileIO({
   resetZoom,
 }: UseDrawFileIOArgs) {
   const serializeCurrentScene = useCallback((): string => {
-    return serializeScene(elementsRef.current, gridEnabled, snapToGrid, gridStyle, groupNames);
-  }, [elementsRef, gridEnabled, gridStyle, groupNames, snapToGrid]);
+    return serializeScene(elementsRef.current, gridEnabled, snapToGrid, gridStyle, groupNames, canvasBg, camera);
+  }, [camera, canvasBg, elementsRef, gridEnabled, gridStyle, groupNames, snapToGrid]);
 
   const lastExternalVersionRef = useRef<number>(externalSceneVersion);
   const suppressNextAutosaveRef = useRef<boolean>(true);
@@ -163,8 +173,8 @@ export function useDrawFileIO({
     zoomToFit,
   ]);
 
-  const latestSceneMetaRef = useRef({ gridEnabled, snapToGrid, gridStyle, groupNames });
-  latestSceneMetaRef.current = { gridEnabled, snapToGrid, gridStyle, groupNames };
+  const latestSceneMetaRef = useRef({ gridEnabled, snapToGrid, gridStyle, groupNames, canvasBg, camera });
+  latestSceneMetaRef.current = { gridEnabled, snapToGrid, gridStyle, groupNames, canvasBg, camera };
 
   const flushSaveNow = useCallback(async () => {
     if (pendingSaveTimerRef.current !== null) {
@@ -178,7 +188,9 @@ export function useDrawFileIO({
       meta.gridEnabled,
       meta.snapToGrid,
       meta.gridStyle,
-      meta.groupNames
+      meta.groupNames,
+      meta.canvasBg,
+      meta.camera
     );
     await onSaveContentRef.current(payload);
   }, [elementsRef, onSaveContentRef]);
@@ -209,6 +221,7 @@ export function useDrawFileIO({
       }
     };
   }, [
+    camera,
     editingText,
     elements,
     gridEnabled,
@@ -234,7 +247,9 @@ export function useDrawFileIO({
               meta.gridEnabled,
               meta.snapToGrid,
               meta.gridStyle,
-              meta.groupNames
+              meta.groupNames,
+              meta.canvasBg,
+              meta.camera
             )
           );
         }
@@ -437,7 +452,7 @@ export function useDrawFileIO({
     try {
       const target = selectionOnly && selectedElements.length > 0 ? selectedElements : elements;
       const suffix = selectionOnly && selectedElements.length > 0 ? '-selection' : '';
-      const blob = await exportToPngBlob(target, isDark, true);
+      const blob = await exportToPngBlob(target, isDark, true, canvasBg);
       const res = await saveExportedFileWithDialog(
         blob,
         `${activeDisplayName.toLowerCase().replace(/\s+/g, '-')}${suffix}.png`
@@ -456,7 +471,7 @@ export function useDrawFileIO({
 
   const handleCopyPng = async () => {
     try {
-      const blob = await exportToPngBlob(elements, isDark, true);
+      const blob = await exportToPngBlob(elements, isDark, true, canvasBg);
       if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         onNotifyRef.current?.('Copied PNG', 'Diagram copied to clipboard', 'info');
@@ -474,7 +489,7 @@ export function useDrawFileIO({
       try {
         const target = selectionOnly && selectedElements.length > 0 ? selectedElements : elements;
         const suffix = selectionOnly && selectedElements.length > 0 ? '-selection' : '';
-        const svg = exportToSvgString(target, isDark, true);
+        const svg = exportToSvgString(target, isDark, true, canvasBg);
         const res = await saveExportedFileWithDialog(
           new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
           `${activeDisplayName}${suffix}.svg`
@@ -495,7 +510,7 @@ export function useDrawFileIO({
   const handleSaveJson = () => {
     void (async () => {
       try {
-        const json = serializeScene(elements, gridEnabled, snapToGrid, gridStyle, groupNames);
+        const json = serializeScene(elements, gridEnabled, snapToGrid, gridStyle, groupNames, canvasBg);
         const res = await saveExportedFileWithDialog(
           new Blob([json], { type: 'application/json' }),
           `${activeDisplayName}.lumina.json`
@@ -526,6 +541,115 @@ export function useDrawFileIO({
     handleInsertImportedElements(tpl.createElements(), `Template: ${tpl.label}`);
   };
 
+  /** Smoothly drops a coloring page or sticker centered right at the released pointer coordinates. */
+  const handleDropTemplateAt = useCallback(
+    (tpl: DiagramTemplate, clientX: number, clientY: number) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) {
+        handleInsertImportedElements(tpl.createElements(), tpl.label);
+        return;
+      }
+      const scenePt = screenToScene(clientX - rect.left, clientY - rect.top);
+      const incoming = tpl.createElements();
+      if (incoming.length === 0) return;
+      clearLayoutResetBaseline();
+      const bounds = getSelectionBounds(incoming);
+      const dx = bounds ? Math.round(scenePt.x - (bounds.x + bounds.width / 2)) : 0;
+      const dy = bounds ? Math.round(scenePt.y - (bounds.y + bounds.height / 2)) : 0;
+      const placed = incoming.map((el) => ({ ...el, x: el.x + dx, y: el.y + dy }));
+      const existing = elementsRef.current;
+      commitSnapshot(existing, [...existing, ...placed]);
+      setSelectedIds(placed.map((el) => el.id));
+      setEditingGroupId(null);
+      setActiveTool('select');
+    },
+    [
+      canvasRef,
+      clearLayoutResetBaseline,
+      commitSnapshot,
+      elementsRef,
+      handleInsertImportedElements,
+      screenToScene,
+      setActiveTool,
+      setEditingGroupId,
+      setSelectedIds,
+    ]
+  );
+
+  /** Smoothly drops a single shape/sticky/card centered right at the released pointer coordinates. */
+  const handleDropShapeAt = useCallback(
+    (
+      type: 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'card',
+      clientX: number,
+      clientY: number,
+      styleConfig: StyleConfig
+    ) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const scenePt = rect
+        ? screenToScene(clientX - rect.left, clientY - rect.top)
+        : screenToScene(viewportSize.width / 2, viewportSize.height / 2);
+      const dims: Record<typeof type, [number, number]> = {
+        rectangle: [160, 96],
+        ellipse: [148, 104],
+        diamond: [136, 112],
+        sticky: [210, 150],
+        card: [256, 124],
+      };
+      const [w, h] = dims[type];
+      const base = createElementFromStyle(
+        type,
+        Math.round(scenePt.x - w / 2),
+        Math.round(scenePt.y - h / 2),
+        styleConfig
+      );
+      const placed: DrawElement = { ...base, width: w, height: h };
+      clearLayoutResetBaseline();
+      const existing = elementsRef.current;
+      commitSnapshot(existing, [...existing, placed]);
+      setSelectedIds([placed.id]);
+      setEditingGroupId(null);
+      setActiveTool('select');
+    },
+    [
+      canvasRef,
+      clearLayoutResetBaseline,
+      commitSnapshot,
+      elementsRef,
+      screenToScene,
+      setActiveTool,
+      setEditingGroupId,
+      setSelectedIds,
+      viewportSize.height,
+      viewportSize.width,
+    ]
+  );
+
+  const handleExportSlidesPdf = useCallback(async () => {
+    try {
+      const frames = getOrderedSlideFrames(elementsRef.current);
+      const res = await exportSlidesToPdf(
+        elementsRef.current,
+        frames,
+        activeDisplayName,
+        isDark,
+        canvasBg
+      );
+      if (res.saved) {
+        onNotifyRef.current?.(
+          'PDF exported',
+          `Saved ${res.slideCount} slide page(s) to PDF`,
+          'info'
+        );
+      }
+    } catch (err) {
+      onNotifyRef.current?.(
+        'PDF export failed',
+        err instanceof Error ? err.message : 'Could not export PDF',
+        'error'
+      );
+    }
+  }, [activeDisplayName, canvasBg, elementsRef, isDark, onNotifyRef]);
+
   return {
     insertImageFileAt,
     handleDropFiles,
@@ -536,5 +660,8 @@ export function useDrawFileIO({
     handleSaveJson,
     handleExportExcalidraw,
     handleInsertTemplate,
+    handleDropTemplateAt,
+    handleDropShapeAt,
+    handleExportSlidesPdf,
   };
 }

@@ -22,6 +22,7 @@ Most actions in Lumina have a keyboard shortcut, and you can rebind any of them 
 | `Ctrl + J` | Toggle built-in terminal |
 | `Ctrl + Shift + R` | Open Lumina Studio Screen Recorder |
 | `Ctrl + Alt + B` | Toggle Studio App Backdrop Frame |
+| `Ctrl + Alt + D` | Open Documentation |
 | `Ctrl + /` or `Ctrl + ?` | Open Keyboard Shortcuts and focus search |
 | `Ctrl + Shift + .` | Focus breadcrumbs |
 | `Ctrl + Tab` / `Ctrl + Shift + Tab` | Next / previous tab |
@@ -100,12 +101,28 @@ All formatting shortcuts work in the Editor (and inline marks also work inside t
 | `Ctrl + ,` | Open Settings |
 | `Ctrl + /` | Open shortcuts overview |
 
-## Spatial Canvas
+## Lumina Canvas
+
+All 28 Canvas shortcuts can be customized in **Settings → Keyboard Shortcuts → Canvas**.
 
 | Shortcut | Action |
 | :--- | :--- |
+| `V` / `H` | Selection tool / Hand (Pan) tool |
+| `R` / `D` / `O` | Rectangle / Diamond / Ellipse |
+| `A` / `L` | Arrow / Line connector |
+| `F` / `N` / `C` | Section Frame / Sticky Note / Knowledge Card |
+| `P` / `B` / `T` / `E` / `K` | Draw Brush / Paint Bucket / Text / Eraser / Laser Pointer |
+| `Q` / `I` | Keep tool active / Toggle Style Inspector |
+| `Ctrl + D` or `Alt + Drag` | Duplicate selected shapes or frames |
+| `Ctrl + G` / `Alt + Shift + G` | Group selection or frame |
+| `Ctrl + Shift + G` | Ungroup selection |
+| `Ctrl + Shift + L` / `Alt + L` | Lock / unlock selection |
+| `Ctrl + Shift + O` / `Alt + Shift + O` | Toggle Layers panel |
+| `Ctrl + K` / `Alt + K` / `/` | Open Canvas Command Palette |
+| `Shift + F` | Toggle Presentation / Focus Mode |
+| `Ctrl + 0` / `Shift + 1` | Reset zoom (100%) / Zoom to fit all |
+| `Ctrl + ]` / `Ctrl + [` | Bring to front / Send to back |
 | `Ctrl + Enter` | Finish editing text inside a shape or sticky note |
-| `Escape` | Exit editing or clear selection |
-| `Alt + D` | Duplicate selected items |
 | `Delete` / `Backspace` | Delete selected items |
 | `Space + Drag` | Pan around the canvas |
+| `←` / `→` / `Space` / `Esc` | Step through slides / exit Slide Presentation |

@@ -37,9 +37,10 @@ export function useZenWindowDrag({ enabled }: UseZenWindowDragOptions): void {
       const selection = window.getSelection?.()
       if (selection && selection.toString().trim().length > 0) return
 
-      // Restrict dragging: do not drag from interactive inputs, controls, resizers, or tooltips
+      // Restrict dragging: do not drag from interactive inputs, controls, resizers, tooltips, or Canvas surfaces
+      // (Canvas uses Alt+Click / Alt+Drag for duplicating shapes and interactive canvas manipulation).
       const isInteractive = target.closest(
-        'button, input, textarea, select, [role="button"], a, .sidebar-resizer, .terminal-resizer, .floating-window-controls, .cm-tooltip'
+        'button, input, textarea, select, [role="button"], a, .sidebar-resizer, .terminal-resizer, .floating-window-controls, .cm-tooltip, .lumina-draw-root, canvas'
       )
       if (isInteractive) return
 

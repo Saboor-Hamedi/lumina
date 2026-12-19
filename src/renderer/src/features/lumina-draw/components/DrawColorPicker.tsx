@@ -36,6 +36,68 @@ const FILL_STYLE_OPTIONS: Array<{ value: FillStyle; label: string }> = [
   { value: 'cross-hatch', label: 'Cross' },
 ];
 
+type PalettePresetId = 'default' | 'crayons' | 'pastel' | 'neon' | 'ocean';
+
+const CURATED_PALETTE_PRESETS: Array<{
+  id: PalettePresetId;
+  label: string;
+  colors: DrawColorSwatch[];
+}> = [
+  { id: 'default', label: 'Std', colors: [] },
+  {
+    id: 'crayons',
+    label: 'Crayons',
+    colors: [
+      { value: '#ef4444', label: 'Cherry Red', kind: 'solid' },
+      { value: '#f97316', label: 'Tangerine', kind: 'solid' },
+      { value: '#facc15', label: 'Sunshine', kind: 'solid' },
+      { value: '#22c55e', label: 'Grass Green', kind: 'solid' },
+      { value: '#3b82f6', label: 'Sky Crayon', kind: 'solid' },
+      { value: '#a855f7', label: 'Grape', kind: 'solid' },
+      { value: '#ec4899', label: 'Bubblegum', kind: 'solid' },
+    ],
+  },
+  {
+    id: 'pastel',
+    label: 'Pastel',
+    colors: [
+      { value: '#fecdd3', label: 'Blush', kind: 'solid' },
+      { value: '#fed7aa', label: 'Peach', kind: 'solid' },
+      { value: '#fef08a', label: 'Butter', kind: 'solid' },
+      { value: '#bbf7d0', label: 'Mint', kind: 'solid' },
+      { value: '#bfdbfe', label: 'Baby Blue', kind: 'solid' },
+      { value: '#ddd6fe', label: 'Lavender', kind: 'solid' },
+      { value: '#fbcfe8', label: 'Cotton Candy', kind: 'solid' },
+    ],
+  },
+  {
+    id: 'neon',
+    label: 'Neon',
+    colors: [
+      { value: '#ff2a85', label: 'Hot Pink', kind: 'solid' },
+      { value: '#ff6b00', label: 'Laser Orange', kind: 'solid' },
+      { value: '#eaff00', label: 'Electric Lime', kind: 'solid' },
+      { value: '#00f59b', label: 'Cyber Mint', kind: 'solid' },
+      { value: '#00d4ff', label: 'Hyper Cyan', kind: 'solid' },
+      { value: '#8b5cf6', label: 'Ultraviolet', kind: 'solid' },
+      { value: '#ffffff', label: 'Pure White', kind: 'solid' },
+    ],
+  },
+  {
+    id: 'ocean',
+    label: 'Ocean',
+    colors: [
+      { value: '#0f172a', label: 'Abyss', kind: 'solid' },
+      { value: '#1e3a8a', label: 'Deep Sea', kind: 'solid' },
+      { value: '#0284c7', label: 'Lagoon', kind: 'solid' },
+      { value: '#06b6d4', label: 'Surf', kind: 'solid' },
+      { value: '#14b8a6', label: 'Coral Reef', kind: 'solid' },
+      { value: '#fb7185', label: 'Sea Coral', kind: 'solid' },
+      { value: '#fde68a', label: 'Warm Sand', kind: 'solid' },
+    ],
+  },
+];
+
 export interface DrawColorSwatch {
   value: string;
   label: string;
@@ -88,12 +150,20 @@ export const DrawColorPicker = memo(function DrawColorPicker({
   className = '',
 }: DrawColorPickerProps) {
   const [open, setOpen] = useState(false);
+  const [activePreset, setActivePreset] = useState<PalettePresetId>('default');
   const btnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number; flipUp: boolean } | null>(null);
   const hasEyedropper = useHasEyedropper();
 
-  const palette: DrawColorSwatch[] = swatches ?? (mode === 'fill' ? FILL_SWATCHES : STROKE_SWATCHES);
+  const defaultPalette: DrawColorSwatch[] = swatches ?? (mode === 'fill' ? FILL_SWATCHES : STROKE_SWATCHES);
+  const presetEntry = CURATED_PALETTE_PRESETS.find((p) => p.id === activePreset);
+  const palette: DrawColorSwatch[] =
+    activePreset === 'default' || !presetEntry
+      ? defaultPalette
+      : mode === 'fill'
+        ? [{ value: 'transparent', label: 'No Fill (Transparent)', kind: 'clear' }, ...presetEntry.colors.slice(0, 6)]
+        : presetEntry.colors;
   const isTransparent = !value || value === 'transparent';
   const displayColor = isTransparent
     ? 'transparent'
@@ -300,6 +370,24 @@ export const DrawColorPicker = memo(function DrawColorPicker({
             }}
             className="z-[10000] rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.45)] backdrop-blur-xl p-2.5 space-y-2.5 select-none"
           >
+            {/* 1-Click Color Palette Presets */}
+            <div className="grid grid-cols-5 gap-0.5 p-0.5 rounded-lg bg-[var(--bg-card)] border border-[var(--border-subtle)]">
+              {CURATED_PALETTE_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setActivePreset(p.id)}
+                  className={`h-5 rounded-md text-[9.5px] font-medium cursor-pointer transition-colors ${
+                    activePreset === p.id
+                      ? 'bg-[var(--text-accent)] text-white shadow-2xs'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
             {/* Quick Curated Swatches */}
             <div className="grid grid-cols-7 gap-1.5">
               {palette.map((swatch) => {

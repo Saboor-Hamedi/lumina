@@ -25,7 +25,7 @@ import {
   Type,
 } from 'lucide-react';
 import { getCanvasHostRect } from '../geometry/math';
-import { COLORING_PAGE_TEMPLATES } from '../templates/coloringPages';
+import { COLORING_PAGE_TEMPLATES, COLORING_STICKERS } from '../templates/coloringPages';
 import type { DiagramTemplate } from '../templates/starterDiagrams';
 import type { FillStyle, StyleConfig, ToolId } from '../types/draw';
 import { DrawColorPicker } from './DrawColorPicker';
@@ -92,6 +92,12 @@ interface DrawToolbarProps {
   onTogglePenOnly: () => void;
   onInsertImage: () => void;
   onInsertTemplate?: (tpl: DiagramTemplate) => void;
+  onDropTemplateAt?: (tpl: DiagramTemplate, clientX: number, clientY: number) => void;
+  onDropShapeAt?: (
+    type: 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'card',
+    clientX: number,
+    clientY: number
+  ) => void;
 }
 
 type ToolbarMenuId = 'shapes' | 'coloring' | 'insert';
@@ -117,9 +123,17 @@ export const DrawToolbar = memo(function DrawToolbar({
   onTogglePenOnly,
   onInsertImage,
   onInsertTemplate,
+  onDropTemplateAt,
+  onDropShapeAt,
 }: DrawToolbarProps) {
   const [openMenu, setOpenMenu] = useState<ToolbarMenuId | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [dragGhost, setDragGhost] = useState<{
+    icon: string;
+    label: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const shapesBtnRef = useRef<HTMLButtonElement | null>(null);
   const coloringBtnRef = useRef<HTMLButtonElement | null>(null);
   const insertBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -174,6 +188,94 @@ export const DrawToolbar = memo(function DrawToolbar({
   }, [openMenu]);
 
   const toggleMenu = (id: ToolbarMenuId) => setOpenMenu((cur) => (cur === id ? null : id));
+
+  /**
+   * Unified mouse + touch drag-to-place for Coloring Art & Stickers:
+   * - Drag (> 6px): closes menu, shows floating cursor ghost, drops centered right where released.
+   * - Quick click/tap (<= 6px): inserts immediately.
+   */
+  const startTemplateDrag = (
+    tpl: DiagramTemplate,
+    icon: string,
+    e: React.PointerEvent<HTMLButtonElement>
+  ) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let dragging = false;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
+        dragging = true;
+        setOpenMenu(null);
+      }
+      if (dragging) {
+        setDragGhost({ icon, label: tpl.label, x: ev.clientX, y: ev.clientY });
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setDragGhost(null);
+      if (dragging) {
+        if (onDropTemplateAt) onDropTemplateAt(tpl, ev.clientX, ev.clientY);
+        else onInsertTemplate?.(tpl);
+      } else {
+        setOpenMenu(null);
+        onInsertTemplate?.(tpl);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  /** Unified mouse + touch drag-to-place for Rectangle, Diamond, Ellipse, Sticky, and Card. */
+  const startShapeDrag = (
+    shapeType: 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'card',
+    label: string,
+    glyph: string,
+    e: React.PointerEvent<HTMLButtonElement>
+  ) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let dragging = false;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 6) {
+        dragging = true;
+        setOpenMenu(null);
+      }
+      if (dragging) {
+        setDragGhost({ icon: glyph, label, x: ev.clientX, y: ev.clientY });
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setDragGhost(null);
+      if (dragging && onDropShapeAt) {
+        onDropShapeAt(shapeType, ev.clientX, ev.clientY);
+      } else {
+        onSelectTool(shapeType);
+        setOpenMenu(null);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
 
   const renderToolBtn = (tool: PrimaryToolDef) => {
     const isActive = activeTool === tool.id;
@@ -342,15 +444,33 @@ export const DrawToolbar = memo(function DrawToolbar({
             {openMenu === 'shapes' &&
               SHAPE_MENU_TOOLS.map((item) => {
                 const isSelected = activeTool === item.id;
+                const dragGlyph =
+                  item.id === 'rectangle' ? '▭' : item.id === 'diamond' ? '◇' : item.id === 'ellipse' ? '◯' : null;
                 return (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      onSelectTool(item.id);
-                      setOpenMenu(null);
-                    }}
-                    className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors ${
+                    onPointerDown={
+                      dragGlyph && onDropShapeAt
+                        ? (e) =>
+                            startShapeDrag(
+                              item.id as 'rectangle' | 'diamond' | 'ellipse',
+                              item.label,
+                              dragGlyph,
+                              e
+                            )
+                        : undefined
+                    }
+                    onClick={
+                      dragGlyph && onDropShapeAt
+                        ? undefined
+                        : () => {
+                            onSelectTool(item.id);
+                            setOpenMenu(null);
+                          }
+                    }
+                    data-lumina-tooltip={dragGlyph ? `${item.label} (drag to drop or click)` : `${item.label} (${item.shortcut})`}
+                    className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors touch-none ${
                       isSelected
                         ? 'bg-[var(--text-accent)] text-white'
                         : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -370,24 +490,42 @@ export const DrawToolbar = memo(function DrawToolbar({
             {openMenu === 'coloring' && onInsertTemplate && (
               <div>
                 <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
-                  Tap to drop &amp; color
+                  Drag or tap to place
                 </div>
                 <div className="grid grid-cols-2 gap-1">
-                  {COLORING_PAGE_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        onInsertTemplate(tpl);
-                      }}
-                      data-lumina-tooltip={tpl.description}
-                      className="px-2 py-2 rounded-lg flex items-center gap-1.5 text-xs text-[var(--text-main)] bg-[var(--bg-card)]/60 hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] cursor-pointer transition-colors touch-manipulation"
-                    >
-                      <span className="text-sm leading-none">{COLORING_ICONS[tpl.id] ?? '🎨'}</span>
-                      <span className="truncate font-medium">{tpl.label}</span>
-                    </button>
-                  ))}
+                  {COLORING_PAGE_TEMPLATES.map((tpl) => {
+                    const icon = COLORING_ICONS[tpl.id] ?? '🎨';
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onPointerDown={(e) => startTemplateDrag(tpl, icon, e)}
+                        data-lumina-tooltip={`${tpl.description} (drag onto canvas)`}
+                        className="px-2 py-2 rounded-lg flex items-center gap-1.5 text-xs text-[var(--text-main)] bg-[var(--bg-card)]/60 hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] cursor-grab active:cursor-grabbing transition-colors touch-none"
+                      >
+                        <span className="text-sm leading-none">{icon}</span>
+                        <span className="truncate font-medium">{tpl.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-2 pt-1.5 border-t border-[var(--border-subtle)]">
+                  <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-faint)]">
+                    Stickers
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {COLORING_STICKERS.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onPointerDown={(e) => startTemplateDrag(st, st.label, e)}
+                        data-lumina-tooltip={`${st.description} (drag onto canvas)`}
+                        className="h-8 rounded-lg flex items-center justify-center text-base bg-[var(--bg-card)]/60 hover:bg-[var(--bg-hover)] border border-[var(--border-subtle)] cursor-grab active:cursor-grabbing transition-colors touch-none"
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -396,15 +534,25 @@ export const DrawToolbar = memo(function DrawToolbar({
               <>
                 {INSERT_EXTRA_TOOLS.map((item) => {
                   const isSelected = activeTool === item.id;
+                  const dragGlyph = item.id === 'sticky' ? '📝' : item.id === 'card' ? '🗂️' : null;
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => {
-                        onSelectTool(item.id);
-                        setOpenMenu(null);
-                      }}
-                      className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors ${
+                      onPointerDown={
+                        dragGlyph && onDropShapeAt
+                          ? (e) => startShapeDrag(item.id as 'sticky' | 'card', item.label, dragGlyph, e)
+                          : undefined
+                      }
+                      onClick={
+                        dragGlyph && onDropShapeAt
+                          ? undefined
+                          : () => {
+                              onSelectTool(item.id);
+                              setOpenMenu(null);
+                            }
+                      }
+                      className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors touch-none ${
                         isSelected
                           ? 'bg-[var(--text-accent)] text-white'
                           : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -458,6 +606,18 @@ export const DrawToolbar = memo(function DrawToolbar({
                 </button>
               </>
             )}
+          </div>,
+          document.body
+        )}
+      {dragGhost &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            style={{ left: dragGhost.x, top: dragGhost.y, transform: 'translate(-50%, -50%)' }}
+            className="pointer-events-none fixed z-[10000] px-2.5 py-1.5 rounded-xl bg-[var(--bg-panel)]/95 border border-[var(--text-accent)] shadow-xl backdrop-blur-md flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] select-none"
+          >
+            <span className="text-base leading-none">{dragGhost.icon}</span>
+            {dragGhost.label !== dragGhost.icon && <span>{dragGhost.label}</span>}
           </div>,
           document.body
         )}

@@ -16,6 +16,7 @@ import {
   Menu,
   Minus,
   Palette,
+  Play,
   Plus,
   Redo2,
   Scan,
@@ -29,10 +30,24 @@ import { COLORING_PAGE_TEMPLATES } from '../templates/coloringPages';
 import { STARTER_TEMPLATES, type DiagramTemplate } from '../templates/starterDiagrams';
 import type { GridStyleMode } from '../types/draw';
 
+const PAPER_TINT_PRESETS: Array<{ value: string; label: string; swatch: string }> = [
+  { value: '', label: 'Auto (Theme)', swatch: 'var(--bg-editor)' },
+  { value: '#fdf8ec', label: 'Warm Cream', swatch: '#fdf8ec' },
+  { value: '#eef6ff', label: 'Soft Sky', swatch: '#eef6ff' },
+  { value: '#eefcf5', label: 'Mint Paper', swatch: '#eefcf5' },
+  { value: '#1b2e26', label: 'Chalkboard', swatch: '#1b2e26' },
+  { value: '#0f172a', label: 'Midnight', swatch: '#0f172a' },
+];
+
 interface DrawFloatingTopControlsProps {
   gridEnabled: boolean;
   gridStyle: GridStyleMode;
   snapToGrid: boolean;
+  canvasBg?: string;
+  onChangeCanvasBg?: (bg: string) => void;
+  slideCount?: number;
+  onStartSlides?: () => void;
+  onExportSlidesPdf?: () => void;
   elementCount: number;
   activeStrokeColor: string;
   showStyleToggle: boolean;
@@ -62,6 +77,11 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
   gridEnabled,
   gridStyle,
   snapToGrid,
+  canvasBg = '',
+  onChangeCanvasBg,
+  slideCount = 0,
+  onStartSlides,
+  onExportSlidesPdf,
   elementCount,
   activeStrokeColor,
   showStyleToggle,
@@ -260,6 +280,45 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
                 ))}
               </div>
             )}
+            {onChangeCanvasBg && (
+              <div className="px-2 py-1.5">
+                <div className="text-[10px] font-medium text-[var(--text-muted)] mb-1">Paper tint</div>
+                <div className="flex items-center gap-1.5">
+                  {PAPER_TINT_PRESETS.map((p) => {
+                    const active = (canvasBg || '') === p.value;
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => onChangeCanvasBg(p.value)}
+                        data-lumina-tooltip={p.label}
+                        aria-label={`Paper tint: ${p.label}`}
+                        className={`w-5 h-5 rounded-md border cursor-pointer transition-transform ${
+                          active
+                            ? 'ring-2 ring-[var(--text-accent)] ring-offset-1 ring-offset-[var(--bg-panel)] scale-105 border-transparent'
+                            : 'border-[var(--border-main)] hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: p.swatch }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {onStartSlides && slideCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onStartSlides();
+                }}
+                className={menuItemCls}
+              >
+                <Play className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                <span className="flex-1">Present slides</span>
+                <span className="text-[10px] font-mono text-[var(--text-muted)]">{slideCount}</span>
+              </button>
+            )}
             <div className="my-1 border-t border-[var(--border-subtle)]" />
             <button
               type="button"
@@ -348,6 +407,20 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
                 <FileCode2 className="w-3.5 h-3.5 text-[var(--text-accent)]" />
                 <span>Export vector SVG</span>
               </button>
+              {onExportSlidesPdf && (
+                <button
+                  type="button"
+                  disabled={elementCount === 0}
+                  onClick={() => {
+                    setExportOpen(false);
+                    onExportSlidesPdf();
+                  }}
+                  className={`${menuItemCls} disabled:opacity-40 disabled:cursor-not-allowed`}
+                >
+                  <FileUp className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                  <span>{slideCount > 0 ? `Export ${slideCount} slides (PDF)` : 'Export board as PDF'}</span>
+                </button>
+              )}
               <div className="my-1 border-t border-[var(--border-subtle)]" />
               <button
                 type="button"

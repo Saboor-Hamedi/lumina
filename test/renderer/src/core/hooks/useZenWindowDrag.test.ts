@@ -163,4 +163,21 @@ describe('useZenWindowDrag Hook', () => {
 
     document.body.removeChild(target)
   })
+
+  it('does NOT drag window when Alt + clicking inside Canvas (.lumina-draw-root or canvas)', () => {
+    renderHook(() => useZenWindowDrag({ enabled: true }))
+
+    const drawRoot = document.createElement('div')
+    drawRoot.className = 'lumina-draw-root'
+    const canvas = document.createElement('canvas')
+    drawRoot.appendChild(canvas)
+    document.body.appendChild(drawRoot)
+
+    canvas.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, altKey: true, screenX: 100, screenY: 100 }))
+    window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, altKey: true, buttons: 1, screenX: 160, screenY: 140 }))
+
+    expect(moveWindowMock).not.toHaveBeenCalled()
+
+    document.body.removeChild(drawRoot)
+  })
 })

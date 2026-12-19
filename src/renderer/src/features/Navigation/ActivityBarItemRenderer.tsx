@@ -314,7 +314,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'docs':
           return (
-            <ToolTip text={`Documentation (${isMac ? '⌘D' : 'Ctrl+D'})`} position={tooltipPos}>
+            <ToolTip text={`Documentation (${isMac ? '⌘⌥D' : 'Ctrl+Alt+D'})`} position={tooltipPos}>
               <button
                 type="button"
                 className={`activity-bar-btn ${activeActivityItem === 'docs' ? 'active' : ''}`}

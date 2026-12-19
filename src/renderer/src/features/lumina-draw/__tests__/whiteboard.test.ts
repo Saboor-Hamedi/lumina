@@ -31,6 +31,7 @@ import {
   serializeExcalidrawScene,
   serializeScene,
 } from '../engine/exportScene';
+import { buildSlidesPdfHtml, getOrderedSlideFrames } from '../engine/exportSlidesPdf';
 import {
   LUMINA_DRAW_CLIPBOARD_PREFIX,
   copyStyleFromElement,
@@ -805,6 +806,32 @@ test('formatCanvasForPrompt summarizes active canvas sections, elements, and con
   assert.ok(briefing.includes('Backend: contains API Gateway, Postgres'));
   assert.ok(briefing.includes('API Gateway --> [SQL] Postgres'));
   assert.ok(briefing.includes('```mermaid'));
+});
+
+test('per-canvas paper tint round-trips in JSON/SVG and slide frames sort in reading order for PDF export', () => {
+  const f2: DrawElement = { ...makeRect('f2', 520, 40, 320, 220, { text: 'Slide 2' }), type: 'frame' };
+  const f1: DrawElement = { ...makeRect('f1', 40, 60, 320, 220, { text: 'Slide 1' }), type: 'frame' };
+  const f3: DrawElement = { ...makeRect('f3', 40, 420, 320, 220, { text: 'Slide 3' }), type: 'frame' };
+  const hidden: DrawElement = { ...makeRect('f4', 0, 0, 300, 200, { text: 'Hidden', isHidden: true }), type: 'frame' };
+  const inside = makeRect('box1', 80, 120, 120, 60, { text: 'Hello' });
+
+  const json = serializeScene([f2, f1, f3, hidden, inside], false, false, 'dots', undefined, '#fdf8ec', { x: -140.5, y: 82.25, zoom: 1.35 });
+  const parsed = parseSceneJson(json);
+  assert.equal(parsed.canvasBg, '#fdf8ec');
+  assert.deepEqual(parsed.camera, { x: -140.5, y: 82.25, zoom: 1.35 });
+
+  const svg = exportToSvgString([inside], false, true, '#fdf8ec');
+  assert.ok(svg.includes('#fdf8ec'));
+
+  const ordered = getOrderedSlideFrames([f2, f1, f3, hidden, inside]);
+  assert.deepEqual(ordered.map((f) => f.id), ['f1', 'f2', 'f3']);
+
+  const html = buildSlidesPdfHtml([f2, f1, f3, inside], ordered, 'Demo Deck', false, '#fdf8ec');
+  assert.ok(html.includes('Demo Deck'));
+  assert.ok(html.includes('Slide 1'));
+  assert.ok(html.includes('Slide 2'));
+  assert.ok(html.includes('Slide 3'));
+  assert.ok(html.includes('page-break-after'));
 });
 
 

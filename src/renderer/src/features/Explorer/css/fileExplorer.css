@@ -1346,6 +1346,32 @@
   opacity: 1;
 }
 
+/* Subtle hover-only + quick-action button on Canvases & PDFs section headers */
+.explorer-section-quick-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  color: var(--text-muted, #8e8e93);
+  opacity: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: opacity 130ms ease, background-color 130ms ease, color 130ms ease;
+}
+
+.explorer-section-header:hover .explorer-section-quick-add,
+.explorer-section-header:focus-within .explorer-section-quick-add {
+  opacity: 0.8;
+}
+
+.explorer-section-quick-add:hover {
+  opacity: 1 !important;
+  background: var(--bg-hover, rgba(255, 255, 255, 0.08));
+  color: var(--text-accent, #60a5fa);
+}
+
 /* Drag-resizable hairline divider between expanded Notes / Canvases / PDFs panes */
 .explorer-section-resizer {
   height: 5px;

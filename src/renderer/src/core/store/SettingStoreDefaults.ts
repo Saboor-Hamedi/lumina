@@ -304,6 +304,9 @@ export function createInitialSettings(): Settings {
     // Integrated Terminal default shell
     defaultTerminalShell: 'bash.exe',
 
+    // Default Lumina Canvas surface: clean whiteboard (no grid)
+    drawGridMode: 'clean',
+
     // File Explorer 3-pane flex weights (Notes / Canvases / PDFs)
     explorerSectionWeights: {
       notes: 1,

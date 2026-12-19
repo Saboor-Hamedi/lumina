@@ -29,12 +29,14 @@ export interface DrawCommandPaletteProps {
   snapToGrid: boolean;
   minimapOpen: boolean;
   layersOpen: boolean;
+  focusMode?: boolean;
   onClose: () => void;
   onAutoLayout: (dir: 'LR' | 'TB') => void;
   onCycleGridMode: () => void;
   onToggleSnap: () => void;
   onToggleMinimap: () => void;
   onToggleLayers: () => void;
+  onToggleFocusMode?: () => void;
   onZoomToFit: () => void;
   onResetZoom: () => void;
   onExportPng: () => void;
@@ -62,12 +64,14 @@ export function DrawCommandPalette({
   snapToGrid,
   minimapOpen,
   layersOpen,
+  focusMode = false,
   onClose,
   onAutoLayout,
   onCycleGridMode,
   onToggleSnap,
   onToggleMinimap,
   onToggleLayers,
+  onToggleFocusMode,
   onZoomToFit,
   onResetZoom,
   onExportPng,
@@ -150,6 +154,19 @@ export function DrawCommandPalette({
         icon: <Layers className="w-3.5 h-3.5" />,
         run: onToggleLayers,
       },
+      ...(onToggleFocusMode
+        ? [
+            {
+              id: 'focus-mode',
+              group: 'Actions' as const,
+              label: focusMode ? 'Exit presentation / focus mode' : 'Enter presentation / focus mode',
+              hint: 'Shift+F',
+              keywords: 'focus presentation fullscreen hide ui clean zen',
+              icon: <Maximize2 className="w-3.5 h-3.5" />,
+              run: onToggleFocusMode,
+            },
+          ]
+        : []),
       {
         id: 'minimap-toggle',
         group: 'Actions',
