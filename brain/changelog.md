@@ -1,3 +1,25 @@
+# Lumina v3.4.3 — Changelog
+
+## New Features
+
+- **Live Native PDF & Full Note Overlays on Canvas**: Drag `.pdf` files or `.md` notes from the sidebar (or drop PDFs from your computer) straight onto a Canvas to read and scroll full native PDFs and formatted Markdown notes right on the board — razor-sharp at native DPI across every zoom level, with smooth drag/resize handles, undo-safe commits, open-in-tab actions, and `pdfPath`/`noteRefId` persistence in `.canvas` JSON.
+- **Draw.io-Style Quick-Connect Arrows**: Hovering shapes, live Notes, or PDFs reveals directional cardinal arrows (`▲ ► ▼ ◄`) — click to spawn & link a connected node (without popping open a label editor) or drag onto any other element to snap and bind a magnetic connector.
+- **One-Click "Visualize on Canvas" (Offline)**: Added **Visualize on Canvas** to the Editor `⋮` menu. Deterministically converts selected text (or the full note) — including fenced ` ```mermaid ` blocks, `A -> B -> C` arrow flows, headings, bullets, and prose — into an editable `.canvas` diagram embedded inline as `![[...]]`.
+- **AI Response Translate, Cambridge Dictionary & Inline Reply**: Selecting any text inside a Lumina AI response floats a borderless **Translate | Reply** toolbar:
+  - **Dictionary** (auto-opened for single English words): Cambridge-style headword, italic part of speech, phonetic `/.../`, speaker pronunciation (wired to Lumina Live Mode DeepSeek TTS with studio audio and neural voice fallbacks), numbered definitions, bulleted examples, and clickable synonyms.
+  - **Translate**: Key-less translation across 14 languages using Lumina's custom `Popover` dropdown, selectable result text, frosted borderless surface, and viewport-aware top/bottom placement.
+  - **Reply**: Inserts a clean, truncated 15-character accent-highlighted inline reference directly inside the Composer (no backticks or top pill) that automatically expands to the full quoted block when sent.
+- **New 3D App Icon & TitleBar Polish**: Updated the app logo across all UI surfaces (optimized 128×128 and 64×64 PNGs for zero decode overhead), regenerated every Tauri/Windows/Task Manager `.ico` and app icon via `make:icons`, added `cargo:rerun-if-changed` guards in `build.rs`, placed a 21×21 hover-animated emblem above the ActivityBar with a clean `|` divider before the Workspace switcher, and removed the duplicate logo from the Workspace dropdown.
+- **Clean, Watermark-Free PDF, Word & HTML Exports**: Exported documents now strip YAML frontmatter, `![[...]]` syntax, `---` rules directly under headings, raw `[!NOTE]`/`[!IMPORTANT]` callout markers, and checkbox inputs (`☑`/`☐` symbols instead); justify prose paragraphs; remove left borders/boxes from quotes & callouts; strip Mermaid and inline `code` backgrounds; clear all `@page` headers/footers; and pre-render inline `![[canvas]]` embeds directly as SVG (PDF/HTML) or PNG (Word).
+
+## Improvements & Fixes
+
+- **Canvas Drag & Drop Polish**: Suppressed the full-screen drop placeholder over `.lumina-draw-root`, fixed sidebar drag detection so Notes/PDFs drop onto Canvas instead of opening new tabs, and eliminated duplicate canvas rendering ghosts behind live overlays.
+- **Export Modal & Preview Fixes**: Fixed `Escape` inside the sandboxed export preview iframe so pressing `Escape` closes both single and batch export modals immediately; added HTML export parity and cleaner print pagination (`break-inside: avoid-page` on code blocks, repeating `thead`/`tfoot`).
+- **Command Palette, Live Embeds & Slide Deck**: Added **Present slides** and **Export slides (PDF)** to the Canvas Command Palette, live `![[canvas]]` embed refresh via `ViewPlugin` with missing-canvas fallback cards, touch swipe controls on `DrawSlideDeck`, CSS color sanitization and empty-slide SVG fallbacks in PDF slide export, and modular extractions (`canvasGrid.ts`, `drawPropertiesMeta.ts`) keeping all `lumina-draw` source files strictly under 700 lines.
+
+---
+
 # Lumina v3.4.2 — Changelog
 
 ## New Features

@@ -131,6 +131,10 @@ export interface DrawElement {
   cardKind?: ResearchCardKind;
   cardSource?: string;
   cardRefId?: string;
+  /** Workspace-relative path for live embedded PDF cards rendered as native scrollable PDFs. */
+  pdfPath?: string;
+  /** Workspace note ID for live scrollable embedded Markdown note cards on Canvas. */
+  noteRefId?: string;
   fontFamily: FontFamilyType;
   fontSize: number;
   textAlign: TextAlignType;

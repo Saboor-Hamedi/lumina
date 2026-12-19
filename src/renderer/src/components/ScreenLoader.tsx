@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import luminaLogo from '../assets/logo.png'
 
 export interface ScreenLoaderProps {
   /**
@@ -169,62 +170,15 @@ export function ScreenLoader({
         )}
 
         <div className="screen-loader-emblem" aria-hidden="true">
-          <svg
-            width="48"
-            height="48"
-            viewBox="0 0 48 48"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M24 4L42 16V32L24 44L6 32V16L24 4Z"
-              stroke="url(#react-loader-emblem-grad)"
-              strokeWidth="2.5"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M24 4V44M6 16L42 32M6 32L42 16"
-              stroke="url(#react-loader-emblem-inner)"
-              strokeWidth="1.2"
-              strokeOpacity="0.45"
-            />
-            <circle cx="24" cy="24" r="4.5" fill="url(#react-loader-core-grad)" />
-            <defs>
-              <linearGradient
-                id="react-loader-emblem-grad"
-                x1="6"
-                y1="4"
-                x2="42"
-                y2="44"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop stopColor="#a855f7" />
-                <stop offset="1" stopColor="#6366f1" />
-              </linearGradient>
-              <linearGradient
-                id="react-loader-emblem-inner"
-                x1="6"
-                y1="16"
-                x2="42"
-                y2="32"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop stopColor="#c084fc" />
-                <stop offset="1" stopColor="#818cf8" />
-              </linearGradient>
-              <linearGradient
-                id="react-loader-core-grad"
-                x1="20"
-                y1="20"
-                x2="28"
-                y2="28"
-                gradientUnits="userSpaceOnUse"
-              >
-                <stop stopColor="#ffffff" />
-                <stop offset="1" stopColor="#c084fc" />
-              </linearGradient>
-            </defs>
-          </svg>
+          <img
+            src={luminaLogo}
+            width={48}
+            height={48}
+            alt=""
+            decoding="async"
+            draggable={false}
+            style={{ display: 'block', objectFit: 'contain', borderRadius: 12 }}
+          />
         </div>
       </div>
 

@@ -98,9 +98,14 @@ function resolveElementAtTauriPos(pos?: { x?: number; y?: number } | null): {
   return { el: document.elementFromPoint(pos.x, pos.y), clientX: pos.x, clientY: pos.y }
 }
 
+function isElementInsideCanvas(el: Element | null): boolean {
+  if (!el) return false
+  return Boolean(el.closest?.('.lumina-draw-root, .lumina-canvas-container'))
+}
+
 function isElementInsideMarkdownEditor(el: Element | null): boolean {
   if (!el) return false
-  if (el.closest?.('.shell-sidebar-left, .lumina-sidebar, .lumina-canvas-container')) {
+  if (el.closest?.('.shell-sidebar-left, .lumina-sidebar, .lumina-canvas-container, .lumina-draw-root')) {
     return false
   }
   return Boolean(el.closest?.('.editor-canvas-wrap, .cm-editor, .editor-scroller'))
@@ -181,9 +186,10 @@ export function useWorkspaceDrop(): {
                 const allImagesOverEditor =
                   paths.length > 0 && paths.every(isImagePath) && isElementInsideMarkdownEditor(el)
                 const allPdfsOverWorkspace = paths.length > 0 && paths.every(isPdfPath)
+                const overCanvas = isElementInsideCanvas(el)
 
-                if (allImagesOverEditor || allPdfsOverWorkspace) {
-                  // Do not cover Canvas/Editor/Graph with a full-pane placeholder for inline images or PDFs
+                if (allImagesOverEditor || allPdfsOverWorkspace || overCanvas) {
+                  // Do not cover Canvas/Editor/Graph with a full-pane placeholder for inline images, PDFs, or canvas drops
                   setDropState((prev) =>
                     prev.isOver ? { isOver: false, isExternal: false, title: '', count: 1 } : prev
                   )
@@ -387,7 +393,7 @@ export function useWorkspaceDrop(): {
     const isSnippet = types.includes('application/lumina-snippet')
     const isFile = types.includes('Files') && !types.includes('application/x-lumina-node')
 
-    if (isFile && isHtml5ImageDragOverEditor(e)) {
+    if ((isFile && isHtml5ImageDragOverEditor(e)) || isElementInsideCanvas(e.target as Element | null)) {
       setDropState((prev) => (prev.isOver ? { isOver: false, isExternal: false, title: '', count: 1 } : prev))
       return
     }
@@ -407,7 +413,7 @@ export function useWorkspaceDrop(): {
     const isSnippet = types.includes('application/lumina-snippet')
     const isFile = types.includes('Files') && !types.includes('application/x-lumina-node')
 
-    if (isFile && isHtml5ImageDragOverEditor(e)) {
+    if ((isFile && isHtml5ImageDragOverEditor(e)) || isElementInsideCanvas(e.target as Element | null)) {
       setDropState((prev) => (prev.isOver ? { isOver: false, isExternal: false, title: '', count: 1 } : prev))
       return
     }

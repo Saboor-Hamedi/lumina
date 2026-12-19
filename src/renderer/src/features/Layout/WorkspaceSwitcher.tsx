@@ -25,20 +25,6 @@ export interface WorkspaceSwitcherProps {
   isHidden?: boolean
 }
 
-const LuminaAvatarEmblem: React.FC = () => (
-  <span className="ws-switcher-avatar" aria-hidden="true">
-    <svg width="13" height="13" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path
-        d="M24 5L41 16V32L24 43L7 32V16L24 5Z"
-        stroke="currentColor"
-        strokeWidth="3.2"
-        strokeLinejoin="round"
-      />
-      <circle cx="24" cy="24" r="5" fill="var(--text-accent, #8b5cf6)" />
-    </svg>
-  </span>
-)
-
 export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = memo(({ isHidden = false }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
@@ -194,7 +180,6 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = memo(({ isHid
           aria-label={`Workspace switcher: ${displayName}`}
           data-testid="workspace-switcher-btn"
         >
-          <LuminaAvatarEmblem />
           <span className="ws-switcher-label">{displayName}</span>
           <ChevronDown size={12} strokeWidth={2} className="ws-switcher-chevron" />
         </button>
@@ -210,7 +195,6 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = memo(({ isHid
           <div className="ws-switcher-section-label">Current Workspace</div>
           <div className="ws-switcher-current-card">
             <div className="ws-switcher-current-main">
-              <LuminaAvatarEmblem />
               <div className="ws-switcher-item-text">
                 <div className="ws-switcher-item-title-row">
                   <span className="ws-switcher-item-name">{displayName}</span>

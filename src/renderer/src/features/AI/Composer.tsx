@@ -36,6 +36,7 @@ export const Composer: React.FC<ComposerProps> = ({
   isSidebar = false
 }) => {
   const [input, setInput] = useState<string>('')
+  const pendingReplyQuotesRef = useRef<Map<string, string>>(new Map())
   const [isDragOver, setIsDragOver] = useState<boolean>(false)
   const composerCardRef = useRef<HTMLDivElement | null>(null)
   const backdropRef = useRef<HTMLDivElement | null>(null)
@@ -102,34 +103,68 @@ export const Composer: React.FC<ComposerProps> = ({
     }
   }, [attachedMentions, workspaceNotes])
 
-  // Tokenize composer text into plain segments and inline @mention link segments
+  // Tokenize composer text into plain segments, inline @mention links, and inline reply quote highlights
   const composerMentionSegments = useMemo(() => {
-    if (!input || !mentionLookup.regex) {
-      return [{ text: input, start: 0, end: input.length, note: null as any }]
+    if (!input) {
+      return [{ text: input, start: 0, end: input.length, note: null as any, isQuote: false }]
     }
-    const segments: Array<{ text: string; start: number; end: number; note: any | null }> = []
-    const regex = new RegExp(mentionLookup.regex.source, 'gi')
+    const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const quoteTokens = Array.from(pendingReplyQuotesRef.current.keys())
+      .filter((k) => k.length > 0)
+      .sort((a, b) => b.length - a.length)
+      .map(escapeRe)
+    const mentionPart = mentionLookup.regex ? `(${mentionLookup.regex.source})` : ''
+    const quotePart = quoteTokens.length > 0 ? `(${quoteTokens.join('|')})` : ''
+    const combinedSource = [quotePart, mentionPart].filter(Boolean).join('|')
+    if (!combinedSource) {
+      return [{ text: input, start: 0, end: input.length, note: null as any, isQuote: false }]
+    }
+    const segments: Array<{
+      text: string
+      start: number
+      end: number
+      note: any | null
+      isQuote: boolean
+    }> = []
+    const regex = new RegExp(combinedSource, 'gi')
     let lastIndex = 0
     let match: RegExpExecArray | null
     while ((match = regex.exec(input)) !== null) {
       const mStart = match.index
-      const mText = match[1]
+      const mText = match[0]
       const mEnd = mStart + mText.length
       if (mStart > lastIndex) {
-        segments.push({ text: input.slice(lastIndex, mStart), start: lastIndex, end: mStart, note: null })
+        segments.push({
+          text: input.slice(lastIndex, mStart),
+          start: lastIndex,
+          end: mStart,
+          note: null,
+          isQuote: false,
+        })
       }
-      const note = mentionLookup.byTitleLower.get(mText.slice(1).toLowerCase()) || null
-      segments.push({ text: mText, start: mStart, end: mEnd, note })
+      if (pendingReplyQuotesRef.current.has(mText)) {
+        segments.push({ text: mText, start: mStart, end: mEnd, note: null, isQuote: true })
+      } else {
+        const cleanMention = mText.trim()
+        const note = mentionLookup.byTitleLower.get(cleanMention.slice(1).toLowerCase()) || null
+        segments.push({ text: mText, start: mStart, end: mEnd, note, isQuote: false })
+      }
       lastIndex = mEnd
     }
     if (lastIndex < input.length) {
-      segments.push({ text: input.slice(lastIndex), start: lastIndex, end: input.length, note: null })
+      segments.push({
+        text: input.slice(lastIndex),
+        start: lastIndex,
+        end: input.length,
+        note: null,
+        isQuote: false,
+      })
     }
     return segments
   }, [input, mentionLookup])
 
   const hasInlineMentions = useMemo(
-    () => composerMentionSegments.some((seg) => Boolean(seg.note)),
+    () => composerMentionSegments.some((seg) => Boolean(seg.note) || seg.isQuote),
     [composerMentionSegments]
   )
 
@@ -168,13 +203,23 @@ export const Composer: React.FC<ComposerProps> = ({
     const trimmedInput = input.trim()
     if ((!trimmedInput && attachedMentions.length === 0) || isLoading) return
 
+    // Expand truncated inline reply tokens (`...`) back into their full quoted text for the AI
+    let expandedInput = trimmedInput
+    for (const [token, fullText] of pendingReplyQuotesRef.current.entries()) {
+      if (expandedInput.includes(token)) {
+        const quoted = fullText.split(/\r?\n/).map((l) => `> ${l}`).join('\n')
+        expandedInput = expandedInput.replace(token, `${quoted}\n\n`)
+      }
+    }
+    pendingReplyQuotesRef.current.clear()
+
     // Prepend any attached mentions not already written inline so Lumina renders clean truncated pills
     const missingMentions = attachedMentions
       .map((m) => String(m?.title || m?.name || '').trim())
       .filter((title) => title && !trimmedInput.toLowerCase().includes(`@${title.toLowerCase()}`))
       .map((title) => `@[${title}]`)
 
-    const finalPrompt = [missingMentions.join(' '), trimmedInput].filter(Boolean).join(' ')
+    const finalPrompt = [missingMentions.join(' '), expandedInput].filter(Boolean).join(' ')
     onSend(finalPrompt, mode, attachedMentions)
     setInput('')
     setAttachedMentions([])
@@ -320,11 +365,29 @@ export const Composer: React.FC<ComposerProps> = ({
       }, 0)
     }
 
+    const onQuoteReply = (e: Event) => {
+      const fullText = String((e as CustomEvent<{ text?: string }>).detail?.text || '').trim()
+      if (!fullText) return
+      const flat = fullText.replace(/`/g, "'").replace(/\s+/g, ' ').trim()
+      const shortLabel = flat.length > 15 ? `${flat.slice(0, 15).trim()}…` : flat
+      pendingReplyQuotesRef.current.set(shortLabel, fullText)
+      setInput((prev) => (prev.trim() ? `${shortLabel} ${prev}` : `${shortLabel} `))
+      setTimeout(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus()
+          const len = textareaRef.current.value.length
+          textareaRef.current.setSelectionRange(len, len)
+        }
+      }, 0)
+    }
+
     window.addEventListener('lumina:composer-drag-hover', onComposerDragHover)
     window.addEventListener('lumina:composer-drop-note', onComposerDropNote)
+    window.addEventListener('lumina:composer-quote-reply', onQuoteReply)
     return () => {
       window.removeEventListener('lumina:composer-drag-hover', onComposerDragHover)
       window.removeEventListener('lumina:composer-drop-note', onComposerDropNote)
+      window.removeEventListener('lumina:composer-quote-reply', onQuoteReply)
     }
   }, [setInput, setAttachedMentions, textareaRef])
 
@@ -417,6 +480,13 @@ export const Composer: React.FC<ComposerProps> = ({
                   <mark key={idx} className="composer-inline-mention-link">
                     {seg.text}
                   </mark>
+                ) : seg.isQuote ? (
+                  <span
+                    key={idx}
+                    style={{ color: 'var(--text-accent)', background: 'transparent' }}
+                  >
+                    {seg.text}
+                  </span>
                 ) : (
                   <span key={idx} className="composer-inline-plain-text">
                     {seg.text}

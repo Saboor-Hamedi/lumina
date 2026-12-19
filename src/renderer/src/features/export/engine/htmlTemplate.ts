@@ -611,6 +611,58 @@ html[data-theme="light"] .theme-icon-sun { display: none; }
   border-radius: 10px;
 }
 .mermaid svg { max-width: 100% !important; height: auto !important; }
+.mermaid .labelBkg, .mermaid .label-container, .mermaid rect.labelBox, .mermaid .edgeLabel, .mermaid .edgeLabel span, .mermaid .edgeLabel p, .mermaid .edgeLabel div, .mermaid .nodeLabel {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.mermaid code {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: var(--site-accent) !important;
+}
+.export-canvas-embed {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 1.4em auto;
+  max-width: 100%;
+  break-inside: avoid;
+}
+.export-canvas-embed svg,
+.export-canvas-embed img {
+  max-width: 100% !important;
+  height: auto !important;
+  display: block;
+}
+.article-body mark {
+  background: transparent;
+  color: var(--site-accent);
+  padding: 0;
+}
+.task-checkbox {
+  display: inline-block;
+  width: 1.25em;
+  font-style: normal;
+  color: var(--site-muted);
+}
+.task-checkbox.is-checked { color: var(--site-accent); }
+.export-callout {
+  padding: 10px 14px;
+  margin: 1.2em 0;
+  background: var(--site-surface);
+  border-radius: 8px;
+  break-inside: avoid;
+}
+.export-callout-title {
+  font-weight: 700;
+  font-size: 0.95em;
+  color: var(--site-ink);
+  margin-bottom: 4px;
+}
+.export-callout p:last-child { margin-bottom: 0; }
 .mermaid-error {
   padding: 10px 14px;
   border-radius: 8px;

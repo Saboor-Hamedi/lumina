@@ -5,11 +5,14 @@ import {
   Copy,
   FileText,
   Download,
-  Edit3
+  Edit3,
+  Network
 } from 'lucide-react'
 import { useToast } from '../../../core/notification'
 import ToastNotification from '../../../core/notification'
 import ToolTip from '../../../components/atoms/ToolTip'
+import { useWorkspaceStore } from '../../../core/store/workspaceStore'
+import { buildCanvasSceneFromText } from '../../lumina-draw/engine/textToCanvas'
 
 export interface EditorMenuProps {
   title?: string
@@ -25,6 +28,7 @@ export interface EditorMenuProps {
 
 export const EditorMenu: React.FC<EditorMenuProps> = ({
   snippet,
+  onSave,
   onOpenExportDialog
 }) => {
   const [showMoreMenu, setShowMoreMenu] = useState(false)
@@ -130,6 +134,70 @@ export const EditorMenu: React.FC<EditorMenuProps> = ({
                 >
                   <span className="menu-label">Copy as Plain Text</span>
                   <Copy size={12} className="menu-icon-right" />
+                </div>
+                <div
+                  className="dropdown-item"
+                  onClick={async () => {
+                    setShowMoreMenu(false)
+                    try {
+                      const selection =
+                        typeof window !== 'undefined' ? window.getSelection()?.toString().trim() : ''
+                      const rawSource = selection || snippet?.code || ''
+                      if (!rawSource.trim()) {
+                        showToast('Add some text or select a paragraph first', 'info')
+                        return
+                      }
+                      const baseTitle = (snippet?.title || 'Visual Map')
+                        .replace(/\.md$/i, '')
+                        .replace(/[\\/:*?"<>|]/g, '')
+                        .trim() || 'Visual Map'
+                      const canvasTitle = `${baseTitle} Map`
+                      const scene = buildCanvasSceneFromText(baseTitle, rawSource)
+                      const existingNotes = useWorkspaceStore.getState().notes || []
+                      const existingMatch = existingNotes.find(
+                        (n: any) =>
+                          n?.type === 'canvas' &&
+                          String(n.title || '').toLowerCase() === canvasTitle.toLowerCase()
+                      )
+                      const canvasNote: any = {
+                        id: existingMatch?.id || `canvas-${Date.now()}`,
+                        title: canvasTitle,
+                        fileName: `${canvasTitle}.canvas`,
+                        code: JSON.stringify(scene, null, 2),
+                        language: 'canvas',
+                        type: 'canvas',
+                        tags: '',
+                        folderId: snippet?.folderId || '',
+                        timestamp: Date.now(),
+                        isPinned: false,
+                        isLearned: false
+                      }
+                      if ((window as any).api?.saveSnippet) {
+                        await (window as any).api.saveSnippet(canvasNote)
+                      }
+                      const nextNotes = existingMatch
+                        ? existingNotes.map((n: any) => (n.id === canvasNote.id ? canvasNote : n))
+                        : [...existingNotes, canvasNote]
+                      useWorkspaceStore.setState({ notes: nextNotes })
+
+                      const embedLine = `![[${canvasTitle}.canvas]]`
+                      if (snippet && !String(snippet.code || '').includes(embedLine) && onSave) {
+                        const updated = {
+                          ...snippet,
+                          code: `${String(snippet.code || '').trimEnd()}\n\n${embedLine}\n`,
+                          timestamp: Date.now()
+                        }
+                        await onSave(updated)
+                      }
+                      showToast(`Created "${canvasTitle}.canvas" and embedded inline`, 'success')
+                    } catch (err) {
+                      console.error('Failed to visualize on canvas:', err)
+                      showToast('Could not create canvas diagram', 'error')
+                    }
+                  }}
+                >
+                  <span className="menu-label">Visualize on Canvas</span>
+                  <Network size={12} className="menu-icon-right" />
                 </div>
                 <div
                   className="dropdown-item"

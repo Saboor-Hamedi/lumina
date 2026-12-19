@@ -118,8 +118,30 @@
   border-radius: 4px;
 }
 
+.lumina-canvas-embed.is-missing {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--text-faint, var(--text-muted)) 55%, transparent);
+}
+
+.lumina-canvas-embed.is-missing .lumina-canvas-embed-label,
+.lumina-canvas-embed.is-missing .lumina-canvas-embed-actions {
+  opacity: 0.9;
+}
+
 .lumina-canvas-embed-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11.5px;
   color: var(--text-faint, var(--text-muted));
   padding: 18px 0;
+}
+
+.lumina-canvas-embed-status.is-missing {
+  color: var(--text-muted);
+}
+
+.lumina-canvas-embed-status svg {
+  flex-shrink: 0;
+  opacity: 0.72;
 }

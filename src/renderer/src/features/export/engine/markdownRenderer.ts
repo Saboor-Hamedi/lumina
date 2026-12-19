@@ -2,6 +2,7 @@ import { Marked, type Tokens } from 'marked'
 import hljs from '../../../core/code/hljsCore'
 import katex from 'katex'
 import { embedImagesAsDataUri } from './assetPipeline'
+import { findCanvasNoteForExport, renderCanvasEmbedsInHtml } from './canvasEmbedExport'
 import {
   escapeHtml,
   htmlToPlainText,
@@ -9,17 +10,80 @@ import {
   type BatchExportNoteInput
 } from './types'
 
+export function stripFrontmatter(content: string): string {
+  if (!content) return ''
+  return content.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n+|$)/, '')
+}
+
 export function convertWikilinks(
   content: string,
   mode: 'span' | 'link' | 'plain' = 'span'
 ): string {
-  return (content || '').replace(/\[\[([^[\]]+)\]\]/g, (_, rawTarget) => {
+  // Handle Obsidian/Lumina embeds (`![[diagram.canvas]]`, `![[Note|Alias]]`) without leaving a stray `!`
+  const withoutEmbedBang = (content || '').replace(/!\[\[([^[\]]+)\]\]/g, (_, rawTarget) => {
+    const parts = String(rawTarget).split('|')
+    const rawLookup = (parts[0] ?? '').trim()
+    const raw = (parts[1] ?? parts[0] ?? '').trim()
+    const display = raw.replace(/\.canvas$/i, '').trim()
+    if (!display) return ''
+    if (mode !== 'plain') {
+      const matched = findCanvasNoteForExport(rawLookup)
+      if (matched) {
+        return `<span class="export-canvas-slot" data-canvas-id="${escapeHtml(matched.id)}" data-canvas-label="${escapeHtml(display)}">${escapeHtml(display)}</span>`
+      }
+    }
+    if (mode === 'plain') return display
+    if (mode === 'link') return `<a href="#embed">${escapeHtml(display)}</a>`
+    return `<span class="wikilink">${escapeHtml(display)}</span>`
+  })
+
+  return withoutEmbedBang.replace(/\[\[([^[\]]+)\]\]/g, (_, rawTarget) => {
     const parts = String(rawTarget).split('|')
     const display = (parts[1] ?? parts[0] ?? '').trim()
     if (mode === 'plain') return display
     if (mode === 'link') return `<a href="#wikilink">${escapeHtml(display)}</a>`
     return `<span class="wikilink">${escapeHtml(display)}</span>`
   })
+}
+
+function polishExportHtml(html: string): string {
+  if (!html) return ''
+
+  // Convert Obsidian/Lumina callout blockquotes (`> [!NOTE] Optional title`) into clean styled callouts
+  let out = html.replace(
+    /<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|INFO|TODO|ABSTRACT|SUMMARY|SUCCESS|DONE|QUESTION|FAILURE|DANGER|BUG|EXAMPLE|QUOTE)\]([+-])?(?:[ \t]+([^<\r\n]*))?(?:<br\s*\/?>|\r?\n)?([\s\S]*?)<\/blockquote>/gi,
+    (_, rawKind, __, rawTitle, rest) => {
+      const kind = String(rawKind).toLowerCase()
+      const label =
+        (rawTitle && String(rawTitle).trim()) ||
+        `${kind[0].toUpperCase()}${kind.slice(1)}`
+      const bodyRaw = String(rest || '').replace(/^\s*<\/p>\s*/i, '').trim()
+      let bodyHtml = ''
+      if (bodyRaw) {
+        bodyHtml = /^<(?:p|ul|ol|div|pre|table|blockquote|h[1-6])\b/i.test(bodyRaw)
+          ? bodyRaw
+          : `<p>${bodyRaw}`
+      }
+      return `<div class="export-callout export-callout-${kind}"><div class="export-callout-title">${escapeHtml(label)}</div>${bodyHtml}</div>`
+    }
+  )
+
+  // Replace raw HTML checkboxes from GFM task lists with crisp print/Word-safe Unicode symbols
+  out = out.replace(/<input\b([^>]*)>\s*/gi, (tag, attrs) => {
+    if (!/\btype\s*=\s*["']?checkbox["']?/i.test(String(attrs))) return tag
+    const isChecked = /\bchecked(?:\s*=|\b)/i.test(String(attrs))
+    return isChecked
+      ? '<span class="task-checkbox is-checked">☑</span> '
+      : '<span class="task-checkbox">☐</span> '
+  })
+
+  // Clean up redundant leading space/empty paragraphs left after stripping callout markers
+  out = out.replace(/<div class="export-callout-title">([^<]*)<\/div><p><\/p>/g, '<div class="export-callout-title">$1</div>')
+
+  // Remove horizontal rules (`---`) placed directly under headings so titles stay clean
+  out = out.replace(/(<\/h[1-6]>)\s*<hr\s*\/?>/gi, '$1')
+
+  return out
 }
 
 export function generateTOC(
@@ -92,6 +156,27 @@ export function createExportMarked(mermaidEnabled: boolean): Marked {
           } catch {
             return `<pre class="math-fallback">${escapeHtml(String(token.text || ''))}</pre>\n`
           }
+        }
+      },
+      {
+        name: 'highlightMark',
+        level: 'inline',
+        start(src: string) {
+          return src.match(/==/)?.index
+        },
+        tokenizer(src: string) {
+          const match = /^==([^\s=](?:[\s\S]*?[^\s=])?)==/.exec(src)
+          if (match) {
+            return {
+              type: 'highlightMark',
+              raw: match[0],
+              text: match[1]
+            }
+          }
+          return undefined
+        },
+        renderer(token: any) {
+          return `<mark>${escapeHtml(String(token.text || ''))}</mark>`
         }
       },
       {
@@ -207,9 +292,10 @@ async function svgElementToPngDataUrl(svgEl: SVGSVGElement): Promise<string | nu
 
 function applyMonochromePrintStyling(svgEl: SVGSVGElement): void {
   try {
+    // 1. Outlined monochrome shapes (exclude label background boxes so text labels stay borderless)
     svgEl
       .querySelectorAll(
-        '.node rect, .node circle, .node ellipse, .node polygon, .node path, .mindmap-node rect, .cluster rect, rect.actor, .actor, rect.note, .note, rect.task, .task, rect.labelBox, .labelBkg, .label-container, rect'
+        '.node rect, .node circle, .node ellipse, .node polygon, .node path, .mindmap-node rect, .cluster rect, rect.actor, .actor, rect.note, .note, rect.task, .task'
       )
       .forEach((node) => {
         const el = node as SVGElement
@@ -218,6 +304,22 @@ function applyMonochromePrintStyling(svgEl: SVGSVGElement): void {
         el.style.setProperty('stroke-width', '1px', 'important')
       })
 
+    // 2. Strip backgrounds and borders from Mermaid text/edge labels (no box behind 'Hello')
+    svgEl
+      .querySelectorAll(
+        'rect.labelBox, .labelBkg, .label-container, .edgeLabel, .edgeLabel rect, .edgeLabel span, .edgeLabel p, .edgeLabel div, .nodeLabel, foreignObject div, foreignObject span, foreignObject p'
+      )
+      .forEach((node) => {
+        const el = node as HTMLElement & SVGElement
+        el.style.setProperty('fill', 'transparent', 'important')
+        el.style.setProperty('stroke', 'none', 'important')
+        el.style.setProperty('background', 'transparent', 'important')
+        el.style.setProperty('background-color', 'transparent', 'important')
+        el.style.setProperty('border', 'none', 'important')
+        el.style.setProperty('box-shadow', 'none', 'important')
+      })
+
+    // 3. Clean monochrome text inside Mermaid
     svgEl
       .querySelectorAll('text, tspan, p, span, .label text, .edgeLabel text, .nodeLabel')
       .forEach((node) => {
@@ -226,6 +328,16 @@ function applyMonochromePrintStyling(svgEl: SVGSVGElement): void {
         el.style.setProperty('fill', '#000000', 'important')
         el.style.setProperty('stroke', 'none', 'important')
       })
+
+    // 4. Inline code inside Mermaid labels: color only, no background box
+    svgEl.querySelectorAll('code').forEach((node) => {
+      const el = node as HTMLElement
+      el.style.setProperty('background', 'transparent', 'important')
+      el.style.setProperty('background-color', 'transparent', 'important')
+      el.style.setProperty('border', 'none', 'important')
+      el.style.setProperty('padding', '0', 'important')
+      el.style.setProperty('color', '#be123c', 'important')
+    })
 
     svgEl
       .querySelectorAll(
@@ -353,14 +465,17 @@ export async function renderMarkdownForExport(
     optimizeImages = true
   } = opts
 
-  let processed = await embedImagesAsDataUri(content || '', optimizeImages)
+  let processed = stripFrontmatter(content || '')
+  processed = await embedImagesAsDataUri(processed, optimizeImages)
   processed = convertWikilinks(processed, wikilinkMode)
 
   const marked = createExportMarked(mermaidMode !== 'none')
   let html = sanitizeRenderedHtml((await marked.parse(processed)) as string)
+  html = polishExportHtml(html)
 
   if (mermaidMode !== 'none') {
     html = await renderMermaidBlocksInHtml(html, mermaidMode)
+    html = await renderCanvasEmbedsInHtml(html, mermaidMode, svgElementToPngDataUrl)
   }
 
   let tocHtml = ''
@@ -385,7 +500,7 @@ export async function buildPlainText(
 
   let body = source
   if (stripMarkdown) {
-    const cleaned = convertWikilinks(source, 'plain')
+    const cleaned = convertWikilinks(stripFrontmatter(source), 'plain')
     const marked = createExportMarked(false)
     const html = (await marked.parse(cleaned)) as string
     body = htmlToPlainText(html)

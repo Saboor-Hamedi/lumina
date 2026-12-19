@@ -3,12 +3,14 @@ import {
   Copy,
   Download,
   FileCode2,
+  FileDown,
   Grid3X3,
   Layers,
   LayoutGrid,
   Magnet,
   Map as MapIcon,
   Maximize2,
+  Presentation,
   RotateCcw,
   Search,
   Sparkles,
@@ -30,6 +32,7 @@ export interface DrawCommandPaletteProps {
   minimapOpen: boolean;
   layersOpen: boolean;
   focusMode?: boolean;
+  slideFrameCount?: number;
   onClose: () => void;
   onAutoLayout: (dir: 'LR' | 'TB') => void;
   onCycleGridMode: () => void;
@@ -37,6 +40,8 @@ export interface DrawCommandPaletteProps {
   onToggleMinimap: () => void;
   onToggleLayers: () => void;
   onToggleFocusMode?: () => void;
+  onStartSlides?: () => void;
+  onExportSlidesPdf?: () => void;
   onZoomToFit: () => void;
   onResetZoom: () => void;
   onExportPng: () => void;
@@ -65,6 +70,7 @@ export function DrawCommandPalette({
   minimapOpen,
   layersOpen,
   focusMode = false,
+  slideFrameCount = 0,
   onClose,
   onAutoLayout,
   onCycleGridMode,
@@ -72,6 +78,8 @@ export function DrawCommandPalette({
   onToggleMinimap,
   onToggleLayers,
   onToggleFocusMode,
+  onStartSlides,
+  onExportSlidesPdf,
   onZoomToFit,
   onResetZoom,
   onExportPng,
@@ -167,6 +175,32 @@ export function DrawCommandPalette({
             },
           ]
         : []),
+      ...(onStartSlides
+        ? [
+            {
+              id: 'present-slides',
+              group: 'Actions' as const,
+              label: 'Present slides',
+              hint: slideFrameCount > 0 ? `${slideFrameCount} slide${slideFrameCount === 1 ? '' : 's'}` : 'Frames',
+              keywords: 'present slides deck slideshow frames play keynote',
+              icon: <Presentation className="w-3.5 h-3.5" />,
+              run: onStartSlides,
+            },
+          ]
+        : []),
+      ...(onExportSlidesPdf
+        ? [
+            {
+              id: 'export-slides-pdf',
+              group: 'Actions' as const,
+              label: 'Export slides (PDF)',
+              hint: slideFrameCount > 0 ? `${slideFrameCount} pg` : 'PDF',
+              keywords: 'export pdf slides deck print document save',
+              icon: <FileDown className="w-3.5 h-3.5" />,
+              run: onExportSlidesPdf,
+            },
+          ]
+        : []),
       {
         id: 'minimap-toggle',
         group: 'Actions',
@@ -248,6 +282,7 @@ export function DrawCommandPalette({
     return [...actions, ...templates, ...namedElements];
   }, [
     elements,
+    focusMode,
     layersOpen,
     minimapOpen,
     onAutoLayout,
@@ -255,14 +290,18 @@ export function DrawCommandPalette({
     onCopyPng,
     onCycleGridMode,
     onExportPng,
+    onExportSlidesPdf,
     onExportSvg,
     onFocusElement,
     onInsertTemplate,
     onResetZoom,
+    onStartSlides,
+    onToggleFocusMode,
     onToggleLayers,
     onToggleMinimap,
     onToggleSnap,
     onZoomToFit,
+    slideFrameCount,
     snapToGrid,
   ]);
 

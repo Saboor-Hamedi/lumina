@@ -336,5 +336,23 @@ describe('PreviewFrame wheel & pinch zoom', () => {
     expect(screen.getByRole('button', { name: /Reset zoom/i }).textContent).toBe('110%')
     expect(postMessageSpy).toHaveBeenLastCalledWith({ type: 'lumina-preview-set-zoom', zoom: 1.1 }, '*')
     expect(iframe.getAttribute('srcdoc')).toBe(initialSrcDoc)
+    expect(initialSrcDoc).toContain('lumina-preview-escape')
+
+    // 4. Simulated Escape pressed inside the sandboxed preview iframe closes host modal
+    const onEscapeSpy = vi.fn()
+    window.addEventListener('keydown', onEscapeSpy)
+    try {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            data: { type: 'lumina-preview-escape' }
+          })
+        )
+      })
+      expect(onEscapeSpy).toHaveBeenCalledTimes(1)
+      expect((onEscapeSpy.mock.calls[0][0] as KeyboardEvent).key).toBe('Escape')
+    } finally {
+      window.removeEventListener('keydown', onEscapeSpy)
+    }
   })
 })

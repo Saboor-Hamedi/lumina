@@ -267,6 +267,8 @@ export function parseSceneJson(rawText: string): {
           : undefined,
       cardSource: typeof r.cardSource === 'string' ? r.cardSource : undefined,
       cardRefId: typeof r.cardRefId === 'string' ? r.cardRefId : undefined,
+      pdfPath: typeof r.pdfPath === 'string' ? r.pdfPath : undefined,
+      noteRefId: typeof r.noteRefId === 'string' ? r.noteRefId : undefined,
       fontFamily: boundText ? boundText.fontFamily : mapFontFromExcalidraw(r.fontFamily),
       fontSize: boundText ? boundText.fontSize : Number(r.fontSize) || 18,
       textAlign: boundText

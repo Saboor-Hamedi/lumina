@@ -6,6 +6,8 @@ import type { CanvasContextMenuState } from './components/DrawContextMenu';
 import { DrawEmptyState } from './components/DrawEmptyState';
 import { DrawEyedropperOverlay, useCanvasEyedropper } from './components/DrawEyedropperOverlay';
 import { DrawMinimap } from './components/DrawMinimap';
+import { DrawPdfOverlays } from './components/DrawPdfOverlays';
+import { buildQuickConnectElements } from './engine/quickConnect';
 import { DrawRightDock } from './components/DrawRightDock';
 import { DrawSearchOverlay } from './components/DrawSearchOverlay';
 import { DrawTextOverlay } from './components/DrawTextOverlay';
@@ -439,6 +441,7 @@ export function LuminaDrawWorkspace({
           style={{ cursor: canvasCursor, touchAction: 'none' }}
           className="block w-full h-full"
         />
+        <DrawPdfOverlays elements={elements} camera={camera} onUpdateElement={(id, patch) => commitSnapshot(elementsRef.current, elementsRef.current.map((el) => (el.id === id ? { ...el, ...patch, updatedAt: Date.now() } : el)))} onRemoveElement={(id) => commitSnapshot(elementsRef.current, elementsRef.current.filter((el) => el.id !== id))} onQuickConnect={(src, side, pt) => { const added = buildQuickConnectElements(src, side, elementsRef.current, pt); commitSnapshot(elementsRef.current, [...elementsRef.current, ...added]); if (added[0]) setSelectedIds([added[0].id]); }} />
 
         {!focusMode && (
           <DrawStudioHeader
@@ -675,10 +678,13 @@ export function LuminaDrawWorkspace({
         onDismissClearBanner={() => setClearedUndoVisible(false)}
         commandPalette={{
           open: commandPaletteOpen, elements, snapToGrid, minimapOpen, layersOpen, focusMode,
+          slideFrameCount: slides.slideFrames.length,
           onClose: () => setCommandPaletteOpen(false), onAutoLayout: actions.handleAutoLayout,
           onCycleGridMode: handleCycleGridMode, onToggleSnap: () => setSnapToGrid((v) => !v),
           onToggleMinimap: () => setMinimapOpen((v) => !v), onToggleLayers: handleToggleLayers,
           onToggleFocusMode: () => setFocusMode((v) => !v),
+          onStartSlides: slides.startSlides,
+          onExportSlidesPdf: () => void fileIO.handleExportSlidesPdf(),
           onZoomToFit: () => zoomToFit(elementsRef.current, viewportSize.width, viewportSize.height),
           onResetZoom: () => resetZoom(viewportSize.width, viewportSize.height),
           onExportPng: () => void fileIO.handleExportPng(false), onCopyPng: () => void fileIO.handleCopyPng(),

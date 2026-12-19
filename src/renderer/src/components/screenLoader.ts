@@ -1,3 +1,5 @@
+import luminaLogo from '../assets/logo.png'
+
 /**
  * Lumina Screen Loader Controller
  * Manages the Obsidian-style application boot loader, progress bar, and transitions.
@@ -40,10 +42,7 @@ const stopGlobalInlineTimer = (): void => {
  * Returns minimal monochrome SVG emblem markup for the subtle screen loader
  */
 export const getEmblemSvgMarkup = (): string => `
-  <svg width="26" height="26" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="M24 5L41 16V32L24 43L7 32V16L24 5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-opacity="0.75"/>
-    <circle cx="24" cy="24" r="3.5" fill="var(--text-accent, #8b5cf6)"/>
-  </svg>
+  <img src="${luminaLogo}" width="32" height="32" alt="" aria-hidden="true" decoding="async" style="display:block;object-fit:contain;border-radius:8px;" />
 `
 
 /**

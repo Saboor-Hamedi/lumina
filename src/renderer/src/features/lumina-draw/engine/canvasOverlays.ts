@@ -1,143 +1,9 @@
-import { GRID_SIZE } from '../constants/defaults';
 import { getEffectiveGroupId, getGroupMembers } from '../geometry/align';
 import { getShapeQuickPorts, isBindableForQuickLink } from '../geometry/arrows';
 import { getElementBounds, getSelectionBounds, getSelectionHandles } from '../geometry/math';
-import type { AlignmentGuide, Bounds, Camera, DrawElement, GridStyleMode, LaserPoint, Point } from '../types/draw';
+import type { AlignmentGuide, Bounds, DrawElement, LaserPoint, Point } from '../types/draw';
 
-export interface CanvasSurfaceTheme {
-  bgCanvas?: string;
-  accentRgb?: string;
-}
-
-// Single-tile CanvasPattern cache: turns thousands of per-frame draws into 1 GPU-accelerated fillRect
-const gridPatternCache = new Map<string, CanvasPattern | null>();
-
-function getAdaptiveGridPattern(
-  ctx: CanvasRenderingContext2D,
-  gridStyle: GridStyleMode,
-  stepPx: number,
-  densityAlpha: number,
-  isDark: boolean
-): CanvasPattern | null {
-  const tilePx = Math.max(14, Math.round(stepPx));
-  const majorPx = tilePx * 5;
-  const alphaBucket = Math.round(densityAlpha * 20) / 20;
-  const key = `${gridStyle}|${tilePx}|${alphaBucket}|${isDark ? 'd' : 'l'}`;
-  if (gridPatternCache.has(key)) {
-    return gridPatternCache.get(key) ?? null;
-  }
-
-  if (typeof document === 'undefined') return null;
-  const tile = document.createElement('canvas');
-  tile.width = majorPx;
-  tile.height = majorPx;
-  const tctx = tile.getContext('2d');
-  if (!tctx) return null;
-
-  if (gridStyle === 'dots') {
-    const minorAlpha = (isDark ? 0.14 : 0.16) * alphaBucket;
-    const majorAlpha = (isDark ? 0.28 : 0.3) * alphaBucket;
-    const minorR = tilePx < 20 ? 1.15 : 1.35;
-    const majorR = tilePx < 20 ? 1.85 : 2.15;
-
-    tctx.fillStyle = isDark ? `rgba(255, 255, 255, ${minorAlpha})` : `rgba(15, 23, 42, ${minorAlpha})`;
-    for (let x = 0; x < majorPx; x += tilePx) {
-      for (let y = 0; y < majorPx; y += tilePx) {
-        if (x === 0 && y === 0) continue;
-        tctx.fillRect(x, y, minorR, minorR);
-      }
-    }
-    tctx.fillStyle = isDark ? `rgba(255, 255, 255, ${majorAlpha})` : `rgba(15, 23, 42, ${majorAlpha})`;
-    tctx.fillRect(0, 0, majorR, majorR);
-  } else {
-    const minorAlpha = (isDark ? 0.045 : 0.05) * alphaBucket;
-    const majorAlpha = (isDark ? 0.11 : 0.11) * alphaBucket;
-    tctx.lineWidth = 1;
-
-    tctx.strokeStyle = isDark ? `rgba(255, 255, 255, ${minorAlpha})` : `rgba(15, 23, 42, ${minorAlpha})`;
-    tctx.beginPath();
-    for (let x = tilePx; x < majorPx; x += tilePx) {
-      tctx.moveTo(x + 0.5, 0);
-      tctx.lineTo(x + 0.5, majorPx);
-    }
-    for (let y = tilePx; y < majorPx; y += tilePx) {
-      tctx.moveTo(0, y + 0.5);
-      tctx.lineTo(majorPx, y + 0.5);
-    }
-    tctx.stroke();
-
-    tctx.strokeStyle = isDark ? `rgba(255, 255, 255, ${majorAlpha})` : `rgba(15, 23, 42, ${majorAlpha})`;
-    tctx.beginPath();
-    tctx.moveTo(0.5, 0);
-    tctx.lineTo(0.5, majorPx);
-    tctx.moveTo(0, 0.5);
-    tctx.lineTo(majorPx, 0.5);
-    tctx.stroke();
-  }
-
-  const pattern = ctx.createPattern(tile, 'repeat');
-  if (gridPatternCache.size > 64) gridPatternCache.clear();
-  gridPatternCache.set(key, pattern);
-  return pattern;
-}
-
-export function renderBackgroundAndGrid(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  camera: Camera,
-  isDark: boolean,
-  gridEnabled: boolean,
-  gridStyle: GridStyleMode = 'dots',
-  surfaceTheme?: CanvasSurfaceTheme
-) {
-  const baseBg = surfaceTheme?.bgCanvas || (isDark ? '#0f1219' : '#f9fafc');
-
-  ctx.fillStyle = baseBg;
-  ctx.fillRect(0, 0, width, height);
-
-  if (!gridEnabled) return;
-
-  // Adaptive multi-scale grid pitch: automatically double pitch when zoomed out
-  // so dots/lines remain crisp, legible, and fast at every zoom level.
-  let step = GRID_SIZE;
-  while (step * camera.zoom < 14) {
-    step *= 2;
-  }
-  const stepPx = step * camera.zoom;
-  const densityAlpha = Math.max(0.35, Math.min(1, (stepPx - 12) / 14));
-
-  const pattern = getAdaptiveGridPattern(ctx, gridStyle, stepPx, densityAlpha, isDark);
-  if (pattern) {
-    const tilePx = Math.max(14, Math.round(stepPx));
-    const mod = tilePx * 5;
-    const ox = ((camera.x % mod) + mod) % mod;
-    const oy = ((camera.y % mod) + mod) % mod;
-
-    ctx.save();
-    ctx.translate(ox, oy);
-    ctx.fillStyle = pattern;
-    ctx.fillRect(-ox, -oy, width + mod, height + mod);
-    ctx.restore();
-  }
-
-  // Subtle origin crosshair at scene (0, 0) when visible in viewport
-  if (camera.x >= -16 && camera.x <= width + 16 && camera.y >= -16 && camera.y <= height + 16) {
-    ctx.save();
-    ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.16)';
-    ctx.lineWidth = 1;
-    const arm = 7;
-    const cx = Math.round(camera.x) + 0.5;
-    const cy = Math.round(camera.y) + 0.5;
-    ctx.beginPath();
-    ctx.moveTo(cx - arm, cy);
-    ctx.lineTo(cx + arm, cy);
-    ctx.moveTo(cx, cy - arm);
-    ctx.lineTo(cx, cy + arm);
-    ctx.stroke();
-    ctx.restore();
-  }
-}
+export { renderBackgroundAndGrid, type CanvasSurfaceTheme } from './canvasGrid';
 
 export function renderAlignmentGuides(
   ctx: CanvasRenderingContext2D,
@@ -613,37 +479,41 @@ export function renderSelectionAndGuides(
         }
       }
 
-      // Draw 4 floating magnetic Quick-Connect ports (N, E, S, W) around a single selected bindable shape!
-      // Dragging from any port immediately links to another shape with zero tool switching.
+      // Draw 4 floating draw.io-style directional Quick-Connect arrows (N, E, S, W) around a selected shape.
+      // Dragging from any arrow immediately snaps & binds a connector to another shape, note, or PDF.
       if (single && isBindableForQuickLink(single)) {
-        const quickPorts = getShapeQuickPorts(single, 14 / zoom, 6);
+        const quickPorts = getShapeQuickPorts(single, 16 / zoom, 6);
+        const dirAngle: Record<string, number> = { n: -Math.PI / 2, e: 0, s: Math.PI / 2, w: Math.PI };
         for (const port of quickPorts) {
           const isHovered =
             hoveredQuickPort?.elementId === single.id && hoveredQuickPort?.portId === port.id;
-          const r = (isHovered ? 5.8 : 3.8) / zoom;
+          const sz = (isHovered ? 6.5 : 5) / zoom;
+          const angle = dirAngle[port.id] ?? 0;
+
+          ctx.save();
+          ctx.translate(port.x, port.y);
+          ctx.rotate(angle);
 
           if (isHovered) {
             ctx.beginPath();
-            ctx.arc(port.x, port.y, 9.5 / zoom, 0, Math.PI * 2);
-            ctx.fillStyle = isDark ? 'rgba(96, 165, 250, 0.24)' : 'rgba(37, 99, 235, 0.18)';
+            ctx.arc(0, 0, 10.5 / zoom, 0, Math.PI * 2);
+            ctx.fillStyle = isDark ? 'rgba(96, 165, 250, 0.24)' : 'rgba(37, 99, 235, 0.16)';
             ctx.fill();
           }
 
           ctx.beginPath();
-          ctx.arc(port.x, port.y, r, 0, Math.PI * 2);
+          ctx.moveTo(sz, 0);
+          ctx.lineTo(-sz * 0.75, -sz * 0.75);
+          ctx.lineTo(-sz * 0.35, 0);
+          ctx.lineTo(-sz * 0.75, sz * 0.75);
+          ctx.closePath();
           ctx.fillStyle = isHovered
             ? accent
             : isDark
-              ? 'rgba(96, 165, 250, 0.28)'
-              : 'rgba(37, 99, 235, 0.22)';
+              ? 'rgba(96, 165, 250, 0.75)'
+              : 'rgba(37, 99, 235, 0.68)';
           ctx.fill();
-          ctx.strokeStyle = isHovered
-            ? fillBg
-            : isDark
-              ? 'rgba(96, 165, 250, 0.72)'
-              : 'rgba(37, 99, 235, 0.65)';
-          ctx.lineWidth = (isHovered ? 1.6 : 1.15) / zoom;
-          ctx.stroke();
+          ctx.restore();
         }
       }
 

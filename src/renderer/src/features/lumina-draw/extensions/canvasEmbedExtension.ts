@@ -1,5 +1,5 @@
-import { RangeSetBuilder, StateField, type EditorState } from '@codemirror/state';
-import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
+import { type Extension, RangeSetBuilder, StateEffect, StateField, type EditorState } from '@codemirror/state';
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
 import { normalizeWikilinkTarget } from '../../../core/i18n';
 import { useWorkspaceStore, type WorkspaceNote } from '../../../core/store/workspaceStore';
 import { parseSceneJson } from '../engine/exportScene';
@@ -22,6 +22,9 @@ const MAX_CACHE_ENTRIES = 48;
 
 const OPEN_ICON_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`;
 const EDIT_ICON_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
+const MISSING_ICON_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
+
+const refreshCanvasEmbedsEffect = StateEffect.define<void>();
 
 interface LiveThemeSnapshot {
   isDark: boolean;
@@ -290,14 +293,28 @@ class CanvasEmbedWidget extends WidgetType {
     };
     openBtn.addEventListener('click', openCanvas);
 
-    const setStatus = (msg: string) => {
-      body.innerHTML = `<span class="lumina-canvas-embed-status">${msg}</span>`;
+    const setStatus = (msg: string, missing = false) => {
+      card.classList.toggle('is-missing', missing);
+      openBtn.style.display = missing ? 'none' : '';
+      body.innerHTML = '';
+      const span = document.createElement('span');
+      span.className = `lumina-canvas-embed-status${missing ? ' is-missing' : ''}`;
+      if (missing) {
+        const iconWrap = document.createElement('span');
+        iconWrap.innerHTML = MISSING_ICON_SVG;
+        span.appendChild(iconWrap);
+        span.setAttribute('data-lumina-tooltip', 'Canvas renamed or deleted — click Edit to update this link');
+      }
+      span.appendChild(document.createTextNode(msg));
+      body.appendChild(span);
     };
 
     const applyEntry = (entry: CachedEmbed) => {
+      card.classList.remove('is-missing');
+      openBtn.style.display = '';
       card.style.background = entry.canvasBg || '';
       if (entry.empty || !entry.dataUrl) {
-        setStatus('Empty canvas — click to draw');
+        setStatus('Empty canvas — click Open to draw');
         return;
       }
       const img = document.createElement('img');
@@ -324,7 +341,7 @@ class CanvasEmbedWidget extends WidgetType {
 
       const note = findCanvasNoteByTarget(this.target);
       if (!note) {
-        setStatus(`Canvas "${this.target}" not found in vault`);
+        setStatus(`Canvas "${this.target}" not found — click Edit to fix link`, true);
         return;
       }
 
@@ -454,15 +471,87 @@ function buildCanvasEmbedDecorations(state: EditorState): DecorationSet {
   return builder.finish();
 }
 
-export const canvasEmbedExtension = StateField.define<DecorationSet>({
+function computeCanvasCatalogSignature(): string {
+  const state = useWorkspaceStore.getState() as any;
+  const notes = (state.notes || []) as any[];
+  const drafts = (state.drafts || {}) as Record<string, string>;
+  const parts: string[] = [];
+  for (const n of notes) {
+    if (!isCanvasNote(n)) continue;
+    const draft = drafts[n.id];
+    const len = typeof draft === 'string' ? draft.length : String(n.code || '').length;
+    parts.push(`${n.id}:${n.title || ''}:${n.folderId || ''}:${n.timestamp || 0}:${len}`);
+  }
+  return parts.join('|');
+}
+
+const canvasEmbedField = StateField.define<DecorationSet>({
   create(state) {
     return buildCanvasEmbedDecorations(state);
   },
   update(value, tr) {
-    if (tr.docChanged || tr.selection) {
+    if (
+      tr.docChanged ||
+      tr.selection ||
+      tr.effects.some((e) => e.is(refreshCanvasEmbedsEffect))
+    ) {
       return buildCanvasEmbedDecorations(tr.state);
     }
     return value;
   },
   provide: (f) => EditorView.decorations.from(f),
 });
+
+/**
+ * Lightweight store watcher that keeps mounted `![[canvas]]` embeds in sync when a
+ * canvas is edited, saved, renamed, or deleted in another tab/pane.
+ */
+const canvasEmbedStoreSyncPlugin = ViewPlugin.fromClass(
+  class {
+    private unsub: (() => void) | null = null;
+    private lastSig = '';
+    private rafId = 0;
+
+    constructor(private view: EditorView) {
+      this.lastSig = computeCanvasCatalogSignature();
+      this.syncSubscription();
+    }
+
+    private syncSubscription(): void {
+      const hasEmbed = this.view.state.doc.toString().includes('![[');
+      if (hasEmbed && !this.unsub) {
+        this.unsub = useWorkspaceStore.subscribe(() => {
+          if (this.rafId) return;
+          this.rafId = window.requestAnimationFrame(() => {
+            this.rafId = 0;
+            const nextSig = computeCanvasCatalogSignature();
+            if (nextSig === this.lastSig) return;
+            this.lastSig = nextSig;
+            this.view.dispatch({ effects: refreshCanvasEmbedsEffect.of(undefined) });
+          });
+        });
+      } else if (!hasEmbed && this.unsub) {
+        this.unsub();
+        this.unsub = null;
+      }
+    }
+
+    update(update: ViewUpdate): void {
+      if (update.docChanged) {
+        this.lastSig = computeCanvasCatalogSignature();
+        this.syncSubscription();
+      }
+    }
+
+    destroy(): void {
+      if (this.rafId) {
+        window.cancelAnimationFrame(this.rafId);
+        this.rafId = 0;
+      }
+      this.unsub?.();
+      this.unsub = null;
+    }
+  }
+);
+
+export const canvasEmbedExtension: Extension = [canvasEmbedField, canvasEmbedStoreSyncPlugin];

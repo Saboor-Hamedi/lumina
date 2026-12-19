@@ -490,11 +490,6 @@ export function finalizePointerUpDrag({
         commitSnapshot(drag.snapshot, spawned.nextElements);
         onManualEdit?.();
         setSelectedIds([spawned.newNode.id]);
-        onStartEditText({
-          elementId: spawned.newNode.id,
-          initialText: '',
-          isNewTextElement: false,
-        });
       } else {
         setLiveElements(drag.snapshot);
       }

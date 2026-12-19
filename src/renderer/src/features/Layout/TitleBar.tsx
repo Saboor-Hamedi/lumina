@@ -24,6 +24,7 @@ import { useSettingStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { CalendarToggle } from '../calendar'
 import { minimizeWindow, toggleMaximizeWindow, closeWindow } from '../../core/tauriBridge'
+import luminaLogo from '../../assets/logo.png'
 import '../../assets/titlebar.css'
 
 export interface TitleBarProps {
@@ -111,6 +112,19 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
     >
       <div className="title-bar-inner" data-tauri-drag-region>
       <div className="title-left" data-tauri-drag-region>
+        {!isMac && (
+          <div className="titlebar-app-logo-wrap" aria-label="Lumina" data-tauri-drag-region>
+            <img
+              src={luminaLogo}
+              width={21}
+              height={21}
+              alt="Lumina"
+              className="titlebar-app-logo-img"
+              decoding="async"
+              draggable={false}
+            />
+          </div>
+        )}
         <ToolTip text={isLeftSidebarOpen ? 'Close Sidebar' : 'Open Sidebar'} position="bottom">
           <button
             type="button"
@@ -121,6 +135,7 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
             {isLeftSidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
           </button>
         </ToolTip>
+        <span className="titlebar-left-divider" aria-hidden="true" />
         <div className="app-logo-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '4px', position: 'relative', minWidth: 0, flexShrink: 1 }}>
           <WorkspaceSwitcher isHidden={isHidden} />
           <UpdateButton />

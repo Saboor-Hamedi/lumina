@@ -7,6 +7,7 @@ import {
   DrawPropertiesGeometrySection, DrawPropertiesOpacityRow, DrawPropertiesTypographySection,
   END_ARROWHEAD_OPTIONS, MiniSeg, START_ARROWHEAD_OPTIONS,
 } from './properties/DrawPropertiesParts';
+import { derivePropertiesMeta } from './properties/drawPropertiesMeta';
 import { RESEARCH_CARD_META } from '../constants/defaults';
 import { getElementDisplayName, getOutermostGroupId } from '../geometry/align';
 import type {
@@ -139,101 +140,31 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
     setIsRenamingHeader(false);
   };
 
-  const current: StyleConfig = first
-    ? {
-        strokeColor: first.strokeColor,
-        backgroundColor: first.backgroundColor,
-        fillStyle: first.fillStyle,
-        strokeWidth: first.strokeWidth,
-        strokeStyle: first.strokeStyle,
-        roughness: first.roughness,
-        roundness: first.roundness,
-        opacity: first.opacity,
-        fontFamily: first.fontFamily,
-        fontSize: first.fontSize,
-        textAlign: first.textAlign,
-        startArrowhead: first.startArrowhead ?? 'none',
-        endArrowhead: first.endArrowhead ?? (first.type === 'arrow' ? 'arrow' : 'none'),
-        elbowed: Boolean(first.elbowed),
-        cardKind: first.cardKind ?? 'paper',
-        brushType: first.brushType ?? styleConfig.brushType,
-        symmetryMode: styleConfig.symmetryMode,
-      }
-    : styleConfig;
-
-  const isCurved = Boolean(first?.curvePoint && !first?.elbowed);
-  const anyLocked = selectedElements.some((el) => el.isLocked);
-  const anyGrouped = selectedElements.some((el) => (el.groupIds?.length ?? 0) > 0);
-  const hasSelection = selectedElements.length > 0;
-  const isShapeTool = activeTool === 'rectangle' || activeTool === 'diamond' || activeTool === 'ellipse';
-  const isConnectorTool = activeTool === 'arrow' || activeTool === 'line';
-  const isTextTool = activeTool === 'text';
-  const isCardTool = activeTool === 'card';
-  const isStickyTool = activeTool === 'sticky';
-  const isFrameTool = activeTool === 'frame';
-  const hasSelectedFrames = hasSelection && selectedElements.some((e) => e.type === 'frame');
-  const frameAttached =
-    hasSelectedFrames && selectedElements.some((e) => e.type === 'frame' && e.frameMoveChildren === true);
-
-  const hasCards = hasSelection ? selectedElements.some((e) => e.type === 'card') : isCardTool;
-  const hasFillBg = hasSelection
-    ? selectedElements.some(
-        (e) =>
-          e.type === 'rectangle' ||
-          e.type === 'diamond' ||
-          e.type === 'ellipse' ||
-          e.type === 'sticky' ||
-          e.type === 'frame'
-      )
-    : isShapeTool || isStickyTool || isFrameTool || activeTool === 'fill';
-  const hasShapes = hasSelection
-    ? selectedElements.some(
-        (e) => e.type === 'rectangle' || e.type === 'diamond' || e.type === 'ellipse'
-      )
-    : isShapeTool;
-  const hasConnectors = hasSelection
-    ? selectedElements.some((e) => e.type === 'arrow' || e.type === 'line')
-    : isConnectorTool;
-  const hasStrokeControls = hasSelection
-    ? selectedElements.some((e) => e.type !== 'text' && e.type !== 'image' && e.type !== 'sticky')
-    : !isTextTool && !isStickyTool;
-  const hasTextOrShape = hasSelection
-    ? selectedElements.some(
-        (e) =>
-          e.type === 'text' ||
-          e.type === 'rectangle' ||
-          e.type === 'diamond' ||
-          e.type === 'ellipse' ||
-          e.type === 'sticky' ||
-          e.type === 'card' ||
-          e.type === 'frame' ||
-          e.type === 'arrow' ||
-          e.type === 'line'
-      )
-    : isShapeTool || isConnectorTool || isTextTool || isStickyTool || isCardTool || isFrameTool;
-
-  const typeLabelMap: Record<string, string> = {
-    card: 'Card',
-    sticky: 'Note',
-    frame: 'Frame',
-    freedraw: 'Draw',
-    fill: 'Fill',
-    text: 'Text',
-  };
-
-  const panelTitle = renameTarget
-    ? renameTarget.current
-    : hasSelection
-      ? `${selectedElements.length} selected`
-      : typeLabelMap[activeTool] ?? `${activeTool[0].toUpperCase()}${activeTool.slice(1)}`;
-
-  const canShowGeometry =
-    Boolean(single) &&
-    !single!.isLocked &&
-    single!.type !== 'arrow' &&
-    single!.type !== 'line' &&
-    single!.type !== 'freedraw' &&
-    Boolean(onUpdateGeometry);
+  const {
+    current,
+    isCurved,
+    anyLocked,
+    anyGrouped,
+    hasSelection,
+    hasSelectedFrames,
+    frameAttached,
+    hasCards,
+    hasFillBg,
+    hasShapes,
+    hasConnectors,
+    hasStrokeControls,
+    hasTextOrShape,
+    panelTitle,
+    canShowGeometry,
+  } = derivePropertiesMeta({
+    activeTool,
+    styleConfig,
+    selectedElements,
+    first,
+    single,
+    renameTargetCurrent: renameTarget?.current ?? null,
+    hasUpdateGeometry: Boolean(onUpdateGeometry),
+  });
 
   const trackCls =
     'p-0.5 rounded-[7px] bg-[var(--bg-card)] border border-[var(--border-subtle)] grid gap-0.5';
@@ -431,7 +362,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
       {/* Compact Standalone Stroke & Fill Color Pickers (Portal Popover + Eyedropper) */}
       {(() => {
         const isOnlySticky =
-          isStickyTool || (hasSelection && selectedElements.every((e) => e.type === 'sticky'));
+          activeTool === 'sticky' || (hasSelection && selectedElements.every((e) => e.type === 'sticky'));
         const showStroke = !isOnlySticky;
         if (!showStroke && !hasFillBg) return null;
         return (

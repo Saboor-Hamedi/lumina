@@ -9,6 +9,7 @@ import {
   serializeScene,
 } from '../engine/exportScene';
 import { exportSlidesToPdf, getOrderedSlideFrames } from '../engine/exportSlidesPdf';
+import { createDroppedSnippetCards, createPdfReferenceCard, registerExternalPdfBlob } from '../engine/pdfCanvasCard';
 import { createElementFromStyle } from '../engine/dragTransforms';
 import { createImageElementFromBlob } from '../engine/imageCache';
 import { getSelectionBounds } from '../geometry/math';
@@ -430,6 +431,19 @@ export function useDrawFileIO({
       return;
     }
 
+    const pdfFile = files.find((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    if (pdfFile) {
+      e.preventDefault(); clearLayoutResetBaseline();
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const pt = screenToScene(rect ? e.clientX - rect.left : viewportSize.width / 2, rect ? e.clientY - rect.top : viewportSize.height / 2);
+      const card = createPdfReferenceCard(pdfFile.name, pdfFile.size, pt.x, pt.y, isDark);
+      registerExternalPdfBlob(card.id, pdfFile);
+      commitSnapshot(elementsRef.current, [...elementsRef.current, card]);
+      setSelectedIds([card.id]); setEditingGroupId(null); setActiveTool('select');
+      onNotifyRef.current?.('PDF card added', `Linked "${card.cardTitle}" on canvas`, 'info');
+      return;
+    }
+
     const imgFile = files.find((f) => f.type.startsWith('image/'));
     if (!imgFile) return;
     e.preventDefault();
@@ -440,6 +454,21 @@ export function useDrawFileIO({
       rect ? e.clientY - rect.top : viewportSize.height / 2
     );
   };
+
+  // Accept notes & PDFs dragged from the sidebar/FileExplorer (`lumina:canvas-drop-item`)
+  useEffect(() => {
+    if (!isActive) return;
+    const onCanvasDrop = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ snippets?: any[]; clientX?: number; clientY?: number }>).detail;
+      if (!detail?.snippets?.length) return;
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const pt = screenToScene(rect ? (detail.clientX ?? rect.left + rect.width / 2) - rect.left : viewportSize.width / 2, rect ? (detail.clientY ?? rect.top + rect.height / 2) - rect.top : viewportSize.height / 2);
+      const cards = createDroppedSnippetCards(detail.snippets, pt.x, pt.y, isDark);
+      clearLayoutResetBaseline(); commitSnapshot(elementsRef.current, [...elementsRef.current, ...cards]); setSelectedIds(cards.map((c) => c.id)); setEditingGroupId(null); setActiveTool('select');
+    };
+    window.addEventListener('lumina:canvas-drop-item', onCanvasDrop);
+    return () => window.removeEventListener('lumina:canvas-drop-item', onCanvasDrop);
+  }, [canvasRef, clearLayoutResetBaseline, commitSnapshot, elementsRef, isActive, isDark, screenToScene, setActiveTool, setEditingGroupId, setSelectedIds, viewportSize.height, viewportSize.width]);
 
   const handleOpenFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

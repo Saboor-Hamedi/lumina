@@ -9,6 +9,7 @@ import { LuminaSession } from './LuminaSession'
 import { ChatFooterStatus } from './LuminaChatFooterStatus'
 import { ChatEmptyState, ChatEmptyHero, ChatWelcomeShortcuts } from './LuminaChatEmptyState'
 import { LuminaAnalyticsDropdown } from './LuminaAnalyticsDropdown'
+import { LuminaSelectionToolbar } from '../dictionary/LuminaSelectionToolbar'
 import { LuminaApprovalCard } from '../safety'
 import { useChatScroll } from '../hooks/useChatScroll'
 import { useScopedSelectAll } from '../hooks/useScopedSelectAll'
@@ -662,6 +663,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             )}
           </div>
         )}
+        <LuminaSelectionToolbar />
       </div>
     )
   }

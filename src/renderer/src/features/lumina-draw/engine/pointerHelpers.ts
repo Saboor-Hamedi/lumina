@@ -84,8 +84,8 @@ export function hitTestQuickPort(
   if (selectedEls.length !== 1) return null;
   const single = selectedEls[0];
   if (!isBindableForQuickLink(single)) return null;
-  const ports = getShapeQuickPorts(single, 14 / zoom, 6);
-  const hitRadius = (11 * touchScale) / zoom;
+  const ports = getShapeQuickPorts(single, 16 / zoom, 6);
+  const hitRadius = (13 * touchScale) / zoom;
   for (const port of ports) {
     if (Math.hypot(scenePt.x - port.x, scenePt.y - port.y) <= hitRadius) {
       return { element: single, port };

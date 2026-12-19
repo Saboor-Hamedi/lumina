@@ -514,7 +514,7 @@ export function useExplorerDnd({
       }
 
       let targetCanvas: Element | null = null
-      const canvasContainers = document.querySelectorAll('.lumina-canvas-container')
+      const canvasContainers = document.querySelectorAll('.lumina-draw-root, .lumina-canvas-container')
       for (const canvas of canvasContainers) {
         const r = canvas.getBoundingClientRect()
         if (dropX >= r.left && dropX <= r.right && dropY >= r.top && dropY <= r.bottom) {
@@ -525,7 +525,7 @@ export function useExplorerDnd({
 
       if (!targetCanvas && dropX > 0 && dropY > 0) {
         const el = document.elementFromPoint(dropX, dropY)
-        targetCanvas = el?.closest('.lumina-canvas-container') ?? null
+        targetCanvas = el?.closest('.lumina-draw-root, .lumina-canvas-container') ?? null
       }
 
       if (!targetCanvas && !over) {

@@ -50,6 +50,8 @@ fn resolve_build_google_client_secret() -> Option<String> {
 fn main() {
     println!("cargo:rerun-if-env-changed=GOOGLE_CLIENT_SECRET");
     println!("cargo:rerun-if-env-changed=VITE_GOOGLE_CLIENT_SECRET");
+    println!("cargo:rerun-if-changed=icons/icon.ico");
+    println!("cargo:rerun-if-changed=icons/32x32.png");
 
     if let Some(secret) = resolve_build_google_client_secret() {
         println!("cargo:rustc-env=LUMINA_GOOGLE_CLIENT_SECRET={}", secret);

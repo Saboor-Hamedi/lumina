@@ -118,6 +118,16 @@ function buildInteractiveSrcDoc(rawHtml: string, initialZoom: number): string {
     }
   }
 
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'lumina-preview-escape' }, '*');
+      }
+    }
+  }, true);
+
   window.addEventListener('wheel', function (e) {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
@@ -277,6 +287,10 @@ export const PreviewFrame: React.FC<PreviewProps> = ({
         applyWheelDelta(data.deltaY)
       } else if (data.type === 'lumina-preview-ready') {
         postZoomToIframe(zoomRef.current)
+      } else if (data.type === 'lumina-preview-escape') {
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+        )
       }
     }
 

@@ -23,6 +23,8 @@ import { elementIntersectsRect, pickElementAtPoint } from '../geometry/hitTest';
 import { getElementBounds, hitTestElement, resizeBoundsByHandle } from '../geometry/math';
 import { measureTextBlock, resolveCommittedTextElements } from '../geometry/textMetrics';
 import { autoLayoutElements } from '../geometry/autoLayout';
+import { createPdfReferenceCard } from '../engine/pdfCanvasCard';
+import { buildCanvasSceneFromText } from '../engine/textToCanvas';
 import { applyCreateDragTransform, applyResizeTransform } from '../engine/dragTransforms';
 import {
   buildDiagramChatSummary,
@@ -832,6 +834,29 @@ test('per-canvas paper tint round-trips in JSON/SVG and slide frames sort in rea
   assert.ok(html.includes('Slide 2'));
   assert.ok(html.includes('Slide 3'));
   assert.ok(html.includes('page-break-after'));
+});
+
+test('createPdfReferenceCard and buildCanvasSceneFromText produce editable native canvas scenes', () => {
+  const card = createPdfReferenceCard('Research Paper.pdf', 2_621_440, 200, 150, false);
+  assert.equal(card.type, 'card');
+  assert.equal(card.cardKind, 'paper');
+  assert.equal(card.cardSource, 'PDF');
+  assert.equal(card.cardTitle, 'Research Paper');
+  assert.ok((card.text || '').includes('2.5 MB PDF'));
+
+  // Arrow flow text -> layered diagram
+  const flowScene = buildCanvasSceneFromText('Auth Flow', 'User -> API -> Database');
+  assert.equal(flowScene.type, 'lumina-draw');
+  assert.ok(flowScene.elements.some((el) => el.text === 'User'));
+  assert.ok(flowScene.elements.some((el) => el.text === 'API'));
+  assert.ok(flowScene.elements.some((el) => el.text === 'Database'));
+  assert.ok(flowScene.elements.some((el) => el.type === 'arrow'));
+
+  // Bullet list -> concept map
+  const outlineScene = buildCanvasSceneFromText('Study Plan', '- Read chapter\n- Take notes\n- Review');
+  assert.ok(outlineScene.elements.some((el) => el.text === 'Study Plan'));
+  assert.ok(outlineScene.elements.some((el) => el.text === 'Read chapter'));
+  assert.ok(outlineScene.elements.some((el) => el.type === 'arrow'));
 });
 
 

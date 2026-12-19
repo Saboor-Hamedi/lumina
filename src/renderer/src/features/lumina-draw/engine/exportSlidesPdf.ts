@@ -1,6 +1,6 @@
 import { getElementBounds } from '../geometry/math';
 import type { DrawElement } from '../types/draw';
-import { exportToSvgString } from './exportSvg';
+import { exportToSvgString, type SvgThemeSurface } from './exportSvg';
 
 /**
  * Multi-Frame Slide Deck helpers & native PDF exporter for Lumina Canvas.
@@ -45,21 +45,33 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function sanitizeCssColor(value: string | undefined, fallback: string): string {
+  const trimmed = (value || '').trim();
+  if (!trimmed) return fallback;
+  // Block characters that could break out of a CSS declaration inside <style>
+  if (/[;{}<>]/.test(trimmed)) return fallback;
+  return trimmed;
+}
+
 export function buildSlidesPdfHtml(
   elements: DrawElement[],
   frames: DrawElement[],
   title: string,
   isDark: boolean,
-  canvasBg?: string
+  canvasBg?: string,
+  themeSurface?: SvgThemeSurface
 ): string {
-  const pageBg = canvasBg || (isDark ? '#0f1219' : '#ffffff');
-  const textCol = isDark ? '#cbd5e1' : '#475569';
+  const pageBg = sanitizeCssColor(canvasBg, isDark ? '#0f1219' : '#ffffff');
+  const textCol = sanitizeCssColor(themeSurface?.textMain, isDark ? '#cbd5e1' : '#475569');
 
   const slides = frames.length > 0 ? frames : [null];
   const pagesHtml = slides
     .map((frame, idx) => {
       const slideEls = frame ? getElementsInsideFrame(elements, frame) : elements.filter((e) => !e.isHidden);
-      const svg = exportToSvgString(slideEls, isDark, true, canvasBg);
+      const svg =
+        slideEls.length > 0
+          ? exportToSvgString(slideEls, isDark, true, pageBg, themeSurface)
+          : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450"><rect width="800" height="450" fill="${escapeHtml(pageBg)}"/></svg>`;
       const slideTitle = frame?.text?.trim() || frame?.name?.trim() || `${title} — Slide ${idx + 1}`;
       return `
       <section class="slide-page">
@@ -80,7 +92,7 @@ export function buildSlidesPdfHtml(
   <style>
     @page { size: landscape; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100%; background: ${pageBg}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    html, body { width: 100%; height: 100%; background: ${pageBg}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .slide-page {
       width: 100vw;
       height: 100vh;
@@ -90,6 +102,7 @@ export function buildSlidesPdfHtml(
       page-break-after: always;
       break-after: page;
       padding: 20px 28px 14px;
+      overflow: hidden;
     }
     .slide-page:last-child { page-break-after: auto; break-after: auto; }
     .slide-stage {
@@ -98,12 +111,14 @@ export function buildSlidesPdfHtml(
       display: flex;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
     }
     .slide-stage svg {
       max-width: 100%;
       max-height: 100%;
       width: auto;
       height: auto;
+      object-fit: contain;
     }
     .slide-footer {
       display: flex;
@@ -112,6 +127,7 @@ export function buildSlidesPdfHtml(
       color: ${textCol};
       opacity: 0.72;
       padding-top: 8px;
+      flex-shrink: 0;
     }
   </style>
 </head>
@@ -124,9 +140,10 @@ export async function exportSlidesToPdf(
   frames: DrawElement[],
   title: string,
   isDark: boolean,
-  canvasBg?: string
+  canvasBg?: string,
+  themeSurface?: SvgThemeSurface
 ): Promise<{ saved: boolean; slideCount: number }> {
-  const html = buildSlidesPdfHtml(elements, frames, title, isDark, canvasBg);
+  const html = buildSlidesPdfHtml(elements, frames, title, isDark, canvasBg, themeSurface);
   const slideCount = Math.max(1, frames.length);
   const safeName = `${title.toLowerCase().replace(/[^a-z0-9-_]+/gi, '-') || 'canvas'}-slides.pdf`;
 
