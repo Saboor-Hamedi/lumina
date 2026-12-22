@@ -15,6 +15,11 @@ import {
   drawWebcamOverlay,
   type WebcamOverlayConfig
 } from './webcamOverlay'
+import {
+  computeMusicGainAtTime,
+  computeMusicPlaybackTime,
+  type MusicTrackConfig
+} from './audioMixer'
 
 export {
   DEFAULT_CINEMATIC_SETTINGS,
@@ -649,6 +654,7 @@ export interface ShortExportParams {
   telemetry?: RecordingTelemetry
   config: ShortStudioConfig
   audioEnhancement?: AudioEnhancementSettings
+  musicTrack?: MusicTrackConfig | null
   useFfmpegFastPath: boolean
   onProgress?: (percent: number, stage: string) => void
   signal?: AbortSignal
@@ -679,10 +685,12 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     telemetry,
     config,
     audioEnhancement = DEFAULT_AUDIO_ENHANCEMENT,
+    musicTrack = null,
     useFfmpegFastPath,
     onProgress,
     signal
   } = params
+  const hasMusicTrack = Boolean(musicTrack && musicTrack.url && !musicTrack.isMuted && musicTrack.volumePct > 0)
   const aspect: CinematicAspectRatio = config.aspectRatio ?? '9:16'
   const { exportW, exportH } = getAspectDimensions(aspect)
   const hasWebcamOverlay = Boolean(webcamUrl && config.webcam?.enabled)
@@ -697,13 +705,14 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     ? 0
     : Math.max(0, Math.min(2.5, audioEnhancement.volumePct / 100))
 
-  // Fast Path: Rust FFmpeg MP4 export for static 9:16 disk-backed recordings without Canvas motion/text
+  // Fast Path: Rust FFmpeg MP4 export for static 9:16 disk-backed recordings without Canvas motion/text/music
   if (
     useFfmpegFastPath &&
     isTauriRuntime() &&
     draftSessionId &&
     aspect === '9:16' &&
     !hasCinematicMotion &&
+    !hasMusicTrack &&
     config.hookTitle.trim().length === 0
   ) {
     const { invoke } = await import('@tauri-apps/api/core')
@@ -815,10 +824,12 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     }
   }
 
-  // Capture canvas stream + optional video audio
+  // Capture canvas stream + optional video audio + optional background music track
   const canvasStream = canvas.captureStream(30)
   const tracks: MediaStreamTrack[] = [...canvasStream.getVideoTracks()]
   let audioCtx: AudioContext | null = null
+  let musicAudioEl: HTMLAudioElement | null = null
+  let musicGainNode: GainNode | null = null
 
   try {
     const AudioCtx =
@@ -826,6 +837,8 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (AudioCtx) {
       audioCtx = new AudioCtx()
+      const dest = audioCtx.createMediaStreamDestination()
+
       const srcNode = audioCtx.createMediaElementSource(video)
       const highpass = audioCtx.createBiquadFilter()
       highpass.type = 'highpass'
@@ -858,7 +871,6 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
       const gain = audioCtx.createGain()
       gain.gain.value = effectiveVolumeGain
 
-      const dest = audioCtx.createMediaStreamDestination()
       srcNode
         .connect(highpass)
         .connect(lowpass)
@@ -866,6 +878,48 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
         .connect(compressor)
         .connect(gain)
         .connect(dest)
+
+      if (hasMusicTrack && musicTrack) {
+        try {
+          const mEl = document.createElement('audio')
+          mEl.src = musicTrack.url
+          mEl.preload = 'auto'
+          await new Promise<void>((resolve, reject) => {
+            const onReady = () => {
+              mEl.removeEventListener('canplaythrough', onReady)
+              mEl.removeEventListener('loadeddata', onReady)
+              mEl.removeEventListener('error', onErr)
+              resolve()
+            }
+            const onErr = () => {
+              mEl.removeEventListener('canplaythrough', onReady)
+              mEl.removeEventListener('loadeddata', onReady)
+              mEl.removeEventListener('error', onErr)
+              reject(new Error('Music track failed to load'))
+            }
+            mEl.addEventListener('canplaythrough', onReady)
+            mEl.addEventListener('loadeddata', onReady)
+            mEl.addEventListener('error', onErr)
+            mEl.load()
+          })
+          const mSrc = audioCtx.createMediaElementSource(mEl)
+          const mGain = audioCtx.createGain()
+          mGain.gain.value = computeMusicGainAtTime(
+            musicTrack,
+            startSec,
+            startSec,
+            endSec,
+            audioEnhancement.voiceClarity && !audioEnhancement.isMuted
+          )
+          mSrc.connect(mGain).connect(dest)
+          musicAudioEl = mEl
+          musicGainNode = mGain
+        } catch {
+          musicAudioEl = null
+          musicGainNode = null
+        }
+      }
+
       const audioTrack = dest.stream.getAudioTracks()[0]
       if (audioTrack) tracks.push(audioTrack)
     }
@@ -909,6 +963,13 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
       webcamVideo.removeAttribute('src')
       webcamVideo.load()
       webcamVideo = null
+    }
+    if (musicAudioEl) {
+      musicAudioEl.pause()
+      musicAudioEl.removeAttribute('src')
+      musicAudioEl.load()
+      musicAudioEl = null
+      musicGainNode = null
     }
     combined.getTracks().forEach((t) => t.stop())
     if (audioCtx) {
@@ -957,6 +1018,32 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
       const progressed = clamp((video.currentTime - startSec) / totalSec, 0, 1)
       onProgress?.(Math.min(94, Math.round(5 + progressed * 89)), `Rendering ${exportW}×${exportH} Studio…`)
 
+      if (musicAudioEl && musicGainNode && musicTrack) {
+        const targetMusicTime = computeMusicPlaybackTime(musicTrack, video.currentTime, startSec)
+        if (targetMusicTime === null) {
+          if (!musicAudioEl.paused) musicAudioEl.pause()
+        } else {
+          if (Math.abs(musicAudioEl.currentTime - targetMusicTime) > 0.25) {
+            musicAudioEl.currentTime = targetMusicTime
+          }
+          if (musicAudioEl.paused) {
+            void musicAudioEl.play().catch(() => {})
+          }
+        }
+        const mGain = computeMusicGainAtTime(
+          musicTrack,
+          video.currentTime,
+          startSec,
+          endSec,
+          audioEnhancement.voiceClarity && !audioEnhancement.isMuted
+        )
+        if (audioCtx) {
+          musicGainNode.gain.setTargetAtTime(mGain, audioCtx.currentTime, 0.04)
+        } else {
+          musicGainNode.gain.value = mGain
+        }
+      }
+
       if (video.currentTime >= endSec || video.ended) {
         if (recorder.state !== 'inactive') recorder.stop()
         return
@@ -967,6 +1054,13 @@ export async function exportShortVideo(params: ShortExportParams): Promise<Short
     recorder.start(500)
     if (webcamVideo) {
       void webcamVideo.play().catch(() => {})
+    }
+    if (musicAudioEl && musicTrack) {
+      const startMusicTime = computeMusicPlaybackTime(musicTrack, startSec, startSec)
+      if (startMusicTime !== null) {
+        musicAudioEl.currentTime = startMusicTime
+        void musicAudioEl.play().catch(() => {})
+      }
     }
     void video
       .play()

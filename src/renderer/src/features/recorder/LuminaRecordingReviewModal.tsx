@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AudioLines,
   Download,
@@ -26,18 +27,33 @@ import {
 import { formatBytes, formatDuration, type RecordedClip } from './utils/recorderTypes'
 import {
   DEFAULT_AUDIO_ENHANCEMENT,
+  DEFAULT_SHORT_CONFIG,
   applyAudioDspSettings,
   checkFfmpegAvailable,
   createAudioDspChain,
+  exportShortVideo,
   type AudioDspChainNodes,
   type AudioEnhancementSettings
 } from './utils/shortsStudio'
+import { LuminaMusicControls } from './LuminaMusicControls'
+import {
+  computeMusicGainAtTime,
+  computeMusicPlaybackTime,
+  type MusicTrackConfig
+} from './utils/audioMixer'
 
 export interface LuminaRecordingReviewModalProps {
   clip: RecordedClip
   clipSaved: boolean
   audioEnhancement?: AudioEnhancementSettings
   onChangeAudioEnhancement?: (next: AudioEnhancementSettings) => void
+  musicTrack?: MusicTrackConfig | null
+  onChangeMusicTrack?: (next: MusicTrackConfig | null) => void
+  initialTimeSec?: number
+  onTimeChange?: (sec: number) => void
+  suppressEntrance?: boolean
+  /** When true, renders the modal card directly inside a shared persistent backdrop (no second portal/scrim). */
+  embedded?: boolean
   onSaved: (path: string) => void
   onOpenShorts: () => void
   onNewRecording: () => void
@@ -58,16 +74,23 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
   clipSaved,
   audioEnhancement,
   onChangeAudioEnhancement,
+  musicTrack: musicTrackProp,
+  onChangeMusicTrack,
+  initialTimeSec = 0,
+  onTimeChange,
+  suppressEntrance = false,
+  embedded = false,
   onSaved,
   onOpenShorts,
   onNewRecording,
   onClose
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const musicAudioRef = useRef<HTMLAudioElement | null>(null)
   const audioNodesRef = useRef<AudioDspChainNodes | null>(null)
 
   const [isPlaying, setIsPlaying] = useState(false)
-  const [currentSec, setCurrentSec] = useState(0)
+  const [currentSec, setCurrentSec] = useState(() => Math.max(0, initialTimeSec))
   const [durationSec, setDurationSec] = useState(() =>
     clip.durationMs > 0 ? clip.durationMs / 1000 : 0
   )
@@ -77,8 +100,50 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
 
   // Real-time Studio Audio Enhancement controls (lifted to LuminaRecorder so switching to Short preserves them)
   const [localAudio, setLocalAudio] = useState<AudioEnhancementSettings>(DEFAULT_AUDIO_ENHANCEMENT)
+  const [localMusic, setLocalMusic] = useState<MusicTrackConfig | null>(null)
   const audio = audioEnhancement ?? localAudio
+  const musicTrack = musicTrackProp !== undefined ? musicTrackProp : localMusic
+  const setMusicTrack = useCallback(
+    (next: MusicTrackConfig | null) => {
+      if (onChangeMusicTrack) {
+        onChangeMusicTrack(next)
+      } else {
+        setLocalMusic(next)
+      }
+    },
+    [onChangeMusicTrack]
+  )
+  const musicTrackRef = useRef<MusicTrackConfig | null>(musicTrack)
+  musicTrackRef.current = musicTrack
   const { removeNoise, voiceClarity, volumePct, isMuted } = audio
+  const hasActiveMusic = Boolean(musicTrack && !musicTrack.isMuted && musicTrack.volumePct > 0)
+
+  const syncMusicPlayback = useCallback(
+    (videoTimeSec: number, shouldPlay: boolean) => {
+      const mEl = musicAudioRef.current
+      const mTrack = musicTrackRef.current
+      if (!mEl || !mTrack) return
+      const clipEnd = durationSec || (clip.durationMs > 0 ? clip.durationMs / 1000 : 10)
+      const targetTime = computeMusicPlaybackTime(mTrack, videoTimeSec, 0)
+      const gain = computeMusicGainAtTime(mTrack, videoTimeSec, 0, clipEnd, voiceClarity && !isMuted)
+      mEl.volume = Math.max(0, Math.min(1, gain))
+      mEl.muted = gain <= 0.001
+      if (targetTime === null || !shouldPlay) {
+        if (!mEl.paused) mEl.pause()
+        if (targetTime !== null && Math.abs(mEl.currentTime - targetTime) > 0.25) {
+          mEl.currentTime = targetTime
+        }
+        return
+      }
+      if (Math.abs(mEl.currentTime - targetTime) > 0.28) {
+        mEl.currentTime = targetTime
+      }
+      if (mEl.paused) {
+        void mEl.play().catch(() => {})
+      }
+    },
+    [clip.durationMs, durationSec, isMuted, voiceClarity]
+  )
 
   const patchAudio = useCallback(
     (patch: Partial<AudioEnhancementSettings>) => {
@@ -157,12 +222,14 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
       void nodes.ctx.resume()
     }
     if (video.paused || video.ended) {
+      syncMusicPlayback(video.currentTime, true)
       void video
         .play()
         .then(() => setIsPlaying(true))
         .catch(() => setIsPlaying(false))
     } else {
       video.pause()
+      musicAudioRef.current?.pause()
       setIsPlaying(false)
     }
   }
@@ -179,8 +246,20 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
       }
       v.addEventListener('timeupdate', restore)
       v.currentTime = 1e101
+      if (Number.isFinite(v.duration) && v.duration > 0) {
+        const clamped = Math.max(0, Math.min(v.duration, initialTimeSec))
+        if (clamped > 0.05) {
+          v.currentTime = clamped
+          setCurrentSec(clamped)
+        }
+      }
     } else if (v.duration > 0) {
       setDurationSec(v.duration)
+      const clamped = Math.max(0, Math.min(v.duration, initialTimeSec))
+      if (clamped > 0.05) {
+        v.currentTime = clamped
+        setCurrentSec(clamped)
+      }
     }
   }
 
@@ -188,11 +267,13 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
     (sec: number) => {
       const clamped = Math.max(0, Math.min(durationSec || 0, sec))
       setCurrentSec(clamped)
+      onTimeChange?.(clamped)
       if (videoRef.current) {
         videoRef.current.currentTime = clamped
       }
+      syncMusicPlayback(clamped, isPlaying)
     },
-    [durationSec]
+    [durationSec, isPlaying, onTimeChange, syncMusicPlayback]
   )
 
   const skipBy = useCallback(
@@ -225,7 +306,49 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
     setError(null)
     if (videoRef.current && !videoRef.current.paused) {
       videoRef.current.pause()
+      musicAudioRef.current?.pause()
       setIsPlaying(false)
+    }
+
+    // If user added background music / sound effects, mix it directly into the exported video
+    if (hasActiveMusic && musicTrack && clip.url) {
+      setSaveProgress({ percent: 4, writtenBytes: 0, totalBytes: clip.sizeBytes })
+      try {
+        const result = await exportShortVideo({
+          sourceUrl: clip.url,
+          draftSessionId: clip.draftSessionId,
+          telemetry: clip.telemetry,
+          config: {
+            ...DEFAULT_SHORT_CONFIG,
+            aspectRatio: '16:9',
+            mode: 'focus-crop',
+            zoom: 1,
+            focusX: 0.5,
+            focusY: 0.5,
+            showSafeZones: false,
+            startSec: 0,
+            endSec: durationSec || Math.max(1, clip.durationMs / 1000)
+          },
+          audioEnhancement: audio,
+          musicTrack,
+          useFfmpegFastPath: false,
+          onProgress: (percent) => {
+            setSaveProgress({
+              percent,
+              writtenBytes: Math.round((percent / 100) * clip.sizeBytes),
+              totalBytes: clip.sizeBytes
+            })
+          }
+        })
+        if (result.status === 'saved') {
+          onSaved(result.path)
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to export video with music.')
+      } finally {
+        setSaveProgress(null)
+      }
+      return
     }
 
     // Fast lossless-video audio enhancement path via Rust FFmpeg when DSP is enabled
@@ -281,8 +404,7 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
 
   const progressPct = durationSec > 0 ? Math.min(100, (currentSec / durationSec) * 100) : 0
 
-  if (isMinimized) {
-    return (
+  const minimizedPill = (
       <div
         className="lumina-recorder-dock"
         style={{ transform: 'translate3d(-50%, 0, 0)' }}
@@ -293,7 +415,7 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
             type="button"
             className="lumina-recorder-mini-expand"
             onClick={() => setIsMinimized(false)}
-            title="Restore recording review"
+            data-lumina-tooltip="Restore recording review"
             aria-label="Restore recording review"
           >
             <Video size={13} />
@@ -308,7 +430,7 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
               setIsMinimized(false)
               void handleSave()
             }}
-            title="Save video"
+            data-lumina-tooltip="Save video"
             aria-label="Save video"
             style={{ width: 22, height: 22 }}
           >
@@ -320,7 +442,7 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
             onClick={() => {
               if (!saveProgress) onClose()
             }}
-            title="Close review"
+            data-lumina-tooltip="Close review"
             aria-label="Close review"
             style={{ width: 22, height: 22 }}
           >
@@ -328,23 +450,15 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
           </button>
         </div>
       </div>
-    )
-  }
-
-  return (
-    <div
-      className="lumina-shorts-backdrop"
-      onClick={() => {
-        if (!saveProgress) onClose()
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Recording Review"
-      data-testid="lumina-recorder-review-modal"
-    >
+  )
+  const modalCard = (
       <div
-        className={`lumina-review-modal${isMaximized ? ' is-maximized' : ''}`}
+        className={`lumina-review-modal${isMaximized ? ' is-maximized' : ''}${suppressEntrance || embedded ? ' is-switching' : ''}`}
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Recording Review"
+        data-testid="lumina-recorder-review-modal"
       >
         <div className="lumina-shorts-header">
           <div className="lumina-recorder-title">
@@ -354,6 +468,35 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
               {formatDuration(clip.durationMs)} · {formatBytes(clip.sizeBytes)}
             </span>
           </div>
+          {clip.url && (
+            <div className="lumina-mode-switch" role="tablist" aria-label="Editor mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected="true"
+                className="lumina-mode-switch-btn is-active"
+              >
+                Full Video
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                className="lumina-mode-switch-btn"
+                onClick={() => {
+                  if (saveProgress) return
+                  videoRef.current?.pause()
+                  musicAudioRef.current?.pause()
+                  setIsPlaying(false)
+                  onOpenShorts()
+                }}
+                disabled={Boolean(saveProgress)}
+                data-lumina-tooltip="Switch to Short Studio (9:16, 1:1, 16:9, trim & 3D tilt)"
+              >
+                Short Studio
+              </button>
+            </div>
+          )}
           <div className="lumina-shorts-header-actions">
             <button
               type="button"
@@ -405,10 +548,23 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
                   disablePictureInPicture
                   preload="metadata"
                   onLoadedMetadata={handleMetadata}
-                  onTimeUpdate={(e) => setCurrentSec(e.currentTarget.currentTime)}
+                  onTimeUpdate={(e) => {
+                    const t = e.currentTarget.currentTime
+                    setCurrentSec(t)
+                    onTimeChange?.(t)
+                    if (!e.currentTarget.paused) {
+                      syncMusicPlayback(t, true)
+                    }
+                  }}
                   onPlay={() => setIsPlaying(true)}
-                  onPause={() => setIsPlaying(false)}
-                  onEnded={() => setIsPlaying(false)}
+                  onPause={() => {
+                    musicAudioRef.current?.pause()
+                    setIsPlaying(false)
+                  }}
+                  onEnded={() => {
+                    musicAudioRef.current?.pause()
+                    setIsPlaying(false)
+                  }}
                 />
                 {!isPlaying && (
                   <button
@@ -560,6 +716,32 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
             </div>
           </div>
 
+          {musicTrack && (
+            <audio
+              ref={musicAudioRef}
+              src={musicTrack.url}
+              preload="auto"
+              style={{ display: 'none' }}
+              aria-hidden="true"
+            />
+          )}
+
+          {clip.url && (
+            <LuminaMusicControls
+              track={musicTrack}
+              videoClipSec={Math.max(1, durationSec || clip.durationMs / 1000)}
+              onChange={(next) => {
+                setMusicTrack(next)
+                musicTrackRef.current = next
+                if (next && videoRef.current) {
+                  syncMusicPlayback(videoRef.current.currentTime, isPlaying)
+                } else {
+                  musicAudioRef.current?.pause()
+                }
+              }}
+            />
+          )}
+
           {error && <div className="lumina-recorder-error">{error}</div>}
 
           {saveProgress && (
@@ -625,8 +807,28 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
           </div>
         </div>
       </div>
+  )
+
+  if (isMinimized) {
+    return typeof document !== 'undefined' ? createPortal(minimizedPill, document.body) : minimizedPill
+  }
+
+  if (embedded) {
+    return modalCard
+  }
+
+  const wrapped = (
+    <div
+      className="lumina-shorts-backdrop"
+      onClick={() => {
+        if (!saveProgress) onClose()
+      }}
+    >
+      {modalCard}
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(wrapped, document.body) : wrapped
 }
 
 export default LuminaRecordingReviewModal

@@ -116,7 +116,7 @@ export class LuminaRecorderEngine {
 
     const displayOptions: ExtendedDisplayMediaOptions = {
       video: {
-        ...getVideoConstraintsForQuality(options.quality),
+        ...getVideoConstraintsForQuality(options.quality, options.fps),
         displaySurface: 'window'
       } as MediaTrackConstraints,
       audio: options.includeSystemAudio,

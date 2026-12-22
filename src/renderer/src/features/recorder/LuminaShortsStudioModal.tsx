@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   AudioLines,
   Download,
@@ -29,6 +30,12 @@ import {
   type WebcamOverlayConfig
 } from './utils/webcamOverlay'
 import { LuminaStudioWebcamControls } from './LuminaStudioWebcamControls'
+import { LuminaMusicControls } from './LuminaMusicControls'
+import {
+  computeMusicGainAtTime,
+  computeMusicPlaybackTime,
+  type MusicTrackConfig
+} from './utils/audioMixer'
 import {
   DEFAULT_AUDIO_ENHANCEMENT,
   DEFAULT_CINEMATIC_SETTINGS,
@@ -61,6 +68,14 @@ export interface LuminaShortsStudioModalProps {
   source: LuminaShortsStudioSource
   audioEnhancement?: AudioEnhancementSettings
   onChangeAudioEnhancement?: (next: AudioEnhancementSettings) => void
+  musicTrack?: MusicTrackConfig | null
+  onChangeMusicTrack?: (next: MusicTrackConfig | null) => void
+  initialTimeSec?: number
+  onTimeChange?: (sec: number) => void
+  suppressEntrance?: boolean
+  /** When true, renders the modal card directly inside a shared persistent backdrop (no second portal/scrim). */
+  embedded?: boolean
+  onBackToReview?: () => void
   onClose: () => void
   onExported?: (path: string, engine: 'ffmpeg' | 'canvas') => void
 }
@@ -95,6 +110,13 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
   source,
   audioEnhancement,
   onChangeAudioEnhancement,
+  musicTrack: musicTrackProp,
+  onChangeMusicTrack,
+  initialTimeSec = 0,
+  onTimeChange,
+  suppressEntrance = false,
+  embedded = false,
+  onBackToReview,
   onClose,
   onExported
 }) => {
@@ -102,7 +124,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
     source.durationMs && source.durationMs > 0 ? source.durationMs / 1000 : 60
 
   const [durationSec, setDurationSec] = useState<number>(initialDurSec)
-  const [currentSec, setCurrentSec] = useState<number>(0)
+  const [currentSec, setCurrentSec] = useState<number>(() => Math.max(0, initialTimeSec))
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [ffmpegReady, setFfmpegReady] = useState<boolean>(false)
   const [config, setConfig] = useState<ShortStudioConfig>(() => {
@@ -141,9 +163,23 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
   const [showTitleInput, setShowTitleInput] = useState<boolean>(false)
   const [isMaximized, setIsMaximized] = useState<boolean>(false)
   const [isMinimized, setIsMinimized] = useState<boolean>(false)
+  const [localMusicTrack, setLocalMusicTrack] = useState<MusicTrackConfig | null>(null)
+  const musicTrack = musicTrackProp !== undefined ? musicTrackProp : localMusicTrack
+  const setMusicTrack = useCallback(
+    (next: MusicTrackConfig | null) => {
+      if (onChangeMusicTrack) {
+        onChangeMusicTrack(next)
+      } else {
+        setLocalMusicTrack(next)
+      }
+    },
+    [onChangeMusicTrack]
+  )
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const webcamVideoRef = useRef<HTMLVideoElement | null>(null)
+  const musicAudioRef = useRef<HTMLAudioElement | null>(null)
+  const musicTrackRef = useRef<MusicTrackConfig | null>(musicTrack)
   const audioNodesRef = useRef<AudioDspChainNodes | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const trackRef = useRef<HTMLDivElement | null>(null)
@@ -153,6 +189,39 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
   const abortRef = useRef<AbortController | null>(null)
 
   configRef.current = config
+  musicTrackRef.current = musicTrack
+
+  const syncMusicPlayback = useCallback(
+    (videoTimeSec: number, shouldPlay: boolean) => {
+      const mEl = musicAudioRef.current
+      const mTrack = musicTrackRef.current
+      if (!mEl || !mTrack) return
+      const targetTime = computeMusicPlaybackTime(mTrack, videoTimeSec, configRef.current.startSec)
+      const gain = computeMusicGainAtTime(
+        mTrack,
+        videoTimeSec,
+        configRef.current.startSec,
+        configRef.current.endSec,
+        audio.voiceClarity && !audio.isMuted
+      )
+      mEl.volume = Math.max(0, Math.min(1, gain))
+      mEl.muted = gain <= 0.001
+      if (targetTime === null || !shouldPlay) {
+        if (!mEl.paused) mEl.pause()
+        if (targetTime !== null && Math.abs(mEl.currentTime - targetTime) > 0.25) {
+          mEl.currentTime = targetTime
+        }
+        return
+      }
+      if (Math.abs(mEl.currentTime - targetTime) > 0.28) {
+        mEl.currentTime = targetTime
+      }
+      if (mEl.paused) {
+        void mEl.play().catch(() => {})
+      }
+    },
+    [audio.voiceClarity, audio.isMuted]
+  )
 
   const ensureAudioChain = useCallback(() => {
     if (audioNodesRef.current || !videoRef.current) return audioNodesRef.current
@@ -233,11 +302,13 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
         if (now - lastDrawMs >= 32) {
           lastDrawMs = now
           drawPreview()
+          syncMusicPlayback(video.currentTime, true)
         }
         // Throttle React playhead state updates to ~10Hz so controls never lag
         if (now - lastUiSyncMs >= 100) {
           lastUiSyncMs = now
           setCurrentSec(video.currentTime)
+          onTimeChange?.(video.currentTime)
         }
       }
       rafId = requestAnimationFrame(tick)
@@ -249,6 +320,17 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
   useEffect(() => {
     return () => {
       abortRef.current?.abort()
+      musicAudioRef.current?.pause()
+      if (!onChangeMusicTrack) {
+        const mUrl = musicTrackRef.current?.url
+        if (mUrl && mUrl.startsWith('blob:')) {
+          try {
+            URL.revokeObjectURL(mUrl)
+          } catch {
+            // Ignore revoke errors
+          }
+        }
+      }
       if (audioNodesRef.current) {
         audioNodesRef.current.ctx.close().catch(() => {})
         audioNodesRef.current = null
@@ -276,6 +358,14 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
         startSec: Math.min(prev.startSec, Math.max(0, dur - 0.5)),
         endSec: Math.min(dur, Math.max(1, Math.min(60, dur)))
       }))
+      const clampedStart = Math.max(0, Math.min(dur, initialTimeSec))
+      if (clampedStart > 0.05) {
+        video.currentTime = clampedStart
+        if (webcamVideoRef.current) {
+          webcamVideoRef.current.currentTime = clampedStart
+        }
+        setCurrentSec(clampedStart)
+      }
     }
     drawPreview()
   }
@@ -290,6 +380,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
     if (isPlaying) {
       video.pause()
       webcamVideoRef.current?.pause()
+      musicAudioRef.current?.pause()
       setIsPlaying(false)
     } else {
       if (video.currentTime < config.startSec || video.currentTime >= config.endSec) {
@@ -299,6 +390,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
         webcamVideoRef.current.currentTime = video.currentTime
         void webcamVideoRef.current.play().catch(() => {})
       }
+      syncMusicPlayback(video.currentTime, true)
       void video
         .play()
         .then(() => setIsPlaying(true))
@@ -310,14 +402,16 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
     (sec: number) => {
       const clamped = Math.max(0, Math.min(durationSec, sec))
       setCurrentSec(clamped)
+      onTimeChange?.(clamped)
       if (videoRef.current) {
         videoRef.current.currentTime = clamped
       }
       if (webcamVideoRef.current) {
         webcamVideoRef.current.currentTime = clamped
       }
+      syncMusicPlayback(clamped, isPlaying)
     },
-    [durationSec]
+    [durationSec, isPlaying, onTimeChange, syncMusicPlayback]
   )
 
   const skipBy = useCallback(
@@ -468,6 +562,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
         telemetry: source.telemetry,
         config,
         audioEnhancement: audio,
+        musicTrack,
         useFfmpegFastPath: ffmpegReady,
         signal: controller.signal,
         onProgress: (percent, stage) => {
@@ -495,8 +590,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
   const usingFfmpegFast =
     ffmpegReady && Boolean(source.draftSessionId) && config.hookTitle.trim().length === 0
 
-  if (isMinimized) {
-    return (
+  const minimizedPill = (
       <div
         className="lumina-recorder-dock"
         style={{ transform: 'translate3d(-50%, 0, 0)' }}
@@ -507,7 +601,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
             type="button"
             className="lumina-recorder-mini-expand"
             onClick={() => setIsMinimized(false)}
-            title="Restore Cinematic Studio"
+            data-lumina-tooltip="Restore Cinematic Studio"
             aria-label="Restore Cinematic Studio"
           >
             <Smartphone size={13} />
@@ -523,7 +617,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
                 onClose()
               }
             }}
-            title="Close Studio"
+            data-lumina-tooltip="Close Studio"
             aria-label="Close Studio"
             style={{ width: 22, height: 22 }}
           >
@@ -531,23 +625,16 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
           </button>
         </div>
       </div>
-    )
-  }
+  )
 
-  return (
-    <div
-      className="lumina-shorts-backdrop"
-      onClick={() => {
-        if (!exporting) onClose()
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Lumina Shorts Studio"
-      data-testid="lumina-shorts-studio"
-    >
+  const studioCard = (
       <div
-        className={`lumina-shorts-modal${isMaximized ? ' is-maximized' : ''}`}
+        className={`lumina-shorts-modal${isMaximized ? ' is-maximized' : ''}${suppressEntrance || embedded ? ' is-switching' : ''}`}
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Lumina Shorts Studio"
+        data-testid="lumina-shorts-studio"
       >
         <div className="lumina-shorts-header">
           <div className="lumina-recorder-title">
@@ -555,6 +642,36 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
             <span>Cinematic Studio</span>
             <span className="lumina-recorder-badge">{aspectRatio}</span>
           </div>
+          {onBackToReview && (
+            <div className="lumina-mode-switch" role="tablist" aria-label="Editor mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected="false"
+                className="lumina-mode-switch-btn"
+                onClick={() => {
+                  if (exporting) return
+                  videoRef.current?.pause()
+                  webcamVideoRef.current?.pause()
+                  musicAudioRef.current?.pause()
+                  setIsPlaying(false)
+                  onBackToReview()
+                }}
+                disabled={Boolean(exporting)}
+                data-lumina-tooltip="Switch back to Full Video review (keeps music & audio settings)"
+              >
+                Full Video
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected="true"
+                className="lumina-mode-switch-btn is-active"
+              >
+                Short Studio
+              </button>
+            </div>
+          )}
           <div className="lumina-shorts-header-actions">
             <button
               type="button"
@@ -1058,6 +1175,30 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
               </div>
             </div>
 
+            {musicTrack && (
+              <audio
+                ref={musicAudioRef}
+                src={musicTrack.url}
+                preload="auto"
+                style={{ display: 'none' }}
+                aria-hidden="true"
+              />
+            )}
+
+            <LuminaMusicControls
+              track={musicTrack}
+              videoClipSec={Math.max(1, clipDurationSec)}
+              onChange={(next) => {
+                setMusicTrack(next)
+                musicTrackRef.current = next
+                if (next && videoRef.current) {
+                  syncMusicPlayback(videoRef.current.currentTime, isPlaying)
+                } else {
+                  musicAudioRef.current?.pause()
+                }
+              }}
+            />
+
             {error && <div className="lumina-recorder-error">{error}</div>}
 
             {exporting && (
@@ -1105,8 +1246,28 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
           </div>
         </div>
       </div>
+  )
+
+  if (isMinimized) {
+    return typeof document !== 'undefined' ? createPortal(minimizedPill, document.body) : minimizedPill
+  }
+
+  if (embedded) {
+    return studioCard
+  }
+
+  const wrapped = (
+    <div
+      className="lumina-shorts-backdrop"
+      onClick={() => {
+        if (!exporting) onClose()
+      }}
+    >
+      {studioCard}
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(wrapped, document.body) : wrapped
 }
 
 export default LuminaShortsStudioModal

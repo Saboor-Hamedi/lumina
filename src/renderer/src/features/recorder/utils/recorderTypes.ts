@@ -16,6 +16,7 @@ export interface RecorderOptions {
   includeSystemAudio: boolean
   showKeystrokes: boolean
   quality: RecorderQuality
+  fps: 30 | 60
   countdownSeconds: number
 }
 
@@ -55,6 +56,7 @@ export const DEFAULT_RECORDER_OPTIONS: RecorderOptions = {
   includeSystemAudio: true,
   showKeystrokes: true,
   quality: '1080p',
+  fps: 30,
   countdownSeconds: 3
 }
 
@@ -104,10 +106,13 @@ export function formatBytes(bytes: number): string {
   return `${(kb / 1024).toFixed(1)} MB`
 }
 
-export function getVideoConstraintsForQuality(quality: RecorderQuality): MediaTrackConstraints {
-  // 30fps keeps CPU/GPU encoding lightweight so typing, voice dictation, and live voice stay 100% responsive
+export function getVideoConstraintsForQuality(
+  quality: RecorderQuality,
+  fps: 30 | 60 = 30
+): MediaTrackConstraints {
+  // Default 30fps keeps CPU/GPU encoding lightweight; 60fps available for ultra-smooth demos
   const base: MediaTrackConstraints = {
-    frameRate: { ideal: 30, max: 30 }
+    frameRate: { ideal: fps, max: fps }
   }
   if (quality === '1080p') {
     return { ...base, width: { ideal: 1920 }, height: { ideal: 1080 } }
