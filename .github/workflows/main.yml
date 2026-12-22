@@ -1,0 +1,28 @@
+name: Update Deployment URLs
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  deployments: write
+  contents: read
+
+jobs:
+  set-preview:
+    runs-on: ubuntu-latest
+    environment:
+      name: Preview
+      url: https://www.luminatabula.com/lumina
+    steps:
+      - name: Point Preview to Lumina Tabula
+        run: echo "Preview points to https://www.luminatabula.com/lumina"
+
+  set-production:
+    runs-on: ubuntu-latest
+    environment:
+      name: Production
+      url: https://www.luminatabula.com/lumina
+    steps:
+      - name: Point Production to Lumina Tabula
+        run: echo "Production points to https://www.luminatabula.com/lumina"
