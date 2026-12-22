@@ -449,6 +449,24 @@ export async function renderMermaidBlocksInHtml(
   }
 }
 
+function groupExportImageGalleries(html: string): string {
+  // Group 2+ consecutive image-only paragraphs (<p><img ...></p>) into a responsive gallery grid
+  const imageOnlyPara = /(?:\s*<p>\s*(?:<img\b[^>]*\/?>\s*)+<\/p>){2,}/gi
+  return html.replace(imageOnlyPara, (match) => {
+    const imgs = match.match(/<img\b[^>]*\/?>/gi)
+    if (!imgs || imgs.length < 2) return match
+    const items = imgs
+      .map((imgTag) => {
+        const altMatch = imgTag.match(/\balt="([^"]*)"/i)
+        const rawAlt = altMatch ? altMatch[1].split('|')[0].trim() : ''
+        const caption = rawAlt ? `<figcaption>${rawAlt}</figcaption>` : ''
+        return `<figure class="export-gallery-item">${imgTag}${caption}</figure>`
+      })
+      .join('')
+    return `\n<div class="export-image-gallery">${items}</div>\n`
+  })
+}
+
 export async function renderMarkdownForExport(
   content: string,
   opts: {
@@ -472,6 +490,7 @@ export async function renderMarkdownForExport(
   const marked = createExportMarked(mermaidMode !== 'none')
   let html = sanitizeRenderedHtml((await marked.parse(processed)) as string)
   html = polishExportHtml(html)
+  html = groupExportImageGalleries(html)
 
   if (mermaidMode !== 'none') {
     html = await renderMermaidBlocksInHtml(html, mermaidMode)

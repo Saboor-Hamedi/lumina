@@ -23,11 +23,38 @@ import { assetResponseToUrl, decodeAssetPath } from '../utils/assetUrl'
 import { ImageCarouselWidget, type CarouselSlide } from './imageCarouselWidget'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 
+const MAX_RESOLVED_URL_CACHE = 250
 const urlCache = new Map<string, Promise<string | null>>()
 const resolvedUrlCache = new Map<string, string>()
 
 export function getCachedAssetUrl(rawUrl: string): string | null {
-  return resolvedUrlCache.get(rawUrl) ?? null
+  const hit = resolvedUrlCache.get(rawUrl)
+  if (!hit) return null
+  // Refresh LRU recency
+  resolvedUrlCache.delete(rawUrl)
+  resolvedUrlCache.set(rawUrl, hit)
+  return hit
+}
+
+function setCachedAssetUrl(rawUrl: string, url: string): void {
+  if (resolvedUrlCache.has(rawUrl)) {
+    resolvedUrlCache.delete(rawUrl)
+  }
+  resolvedUrlCache.set(rawUrl, url)
+  while (resolvedUrlCache.size > MAX_RESOLVED_URL_CACHE) {
+    const oldestKey = resolvedUrlCache.keys().next().value
+    if (oldestKey === undefined) break
+    const oldestUrl = resolvedUrlCache.get(oldestKey)
+    resolvedUrlCache.delete(oldestKey)
+    urlCache.delete(oldestKey)
+    if (oldestUrl && oldestUrl.startsWith('blob:') && typeof URL?.revokeObjectURL === 'function') {
+      try {
+        URL.revokeObjectURL(oldestUrl)
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+  }
 }
 
 const IMAGE_MIME_BY_EXT: Record<string, string> = {
@@ -99,7 +126,7 @@ export function resolveLocalAssetUrl(rawUrl: string): Promise<string | null> {
     if (!url) {
       urlCache.delete(rawUrl)
     } else {
-      resolvedUrlCache.set(rawUrl, url)
+      setCachedAssetUrl(rawUrl, url)
     }
     return url
   })
@@ -391,7 +418,24 @@ export class ImageWidget extends WidgetType {
     if (this.carouselGroupKey) {
       const groupKey = this.carouselGroupKey
       const btnStack = this.createBtn(icons.layers, 'Group as carousel', () => {
-        view.dispatch({ effects: toggleCarouselGroupEffect.of(groupKey) })
+        const doc = view.state.doc
+        const sel = view.state.selection.main
+        const currentLine = doc.lineAt(Math.min(Math.max(0, this.pos), doc.length))
+        // Move cursor safely outside the current image line so clicking Group on slide #1
+        // immediately collapses the entire album instead of waiting for another click.
+        const needsMove = sel.from >= currentLine.from && sel.from <= currentLine.to
+        const outsidePos =
+          currentLine.to < doc.length
+            ? currentLine.to + 1
+            : currentLine.from > 0
+              ? currentLine.from - 1
+              : 0
+        view.dispatch({
+          effects: toggleCarouselGroupEffect.of(groupKey),
+          ...(needsMove && doc.lineAt(outsidePos).number !== currentLine.number
+            ? { selection: { anchor: outsidePos } }
+            : {})
+        })
       })
       toolbar.appendChild(btnStack)
     }
@@ -545,7 +589,65 @@ export class ImageWidget extends WidgetType {
     img.alt = this.actualAlt
     img.decoding = 'async'
     img.loading = 'eager'
-    img.draggable = false
+    img.draggable = true
+    img.addEventListener('dragstart', (e: DragEvent) => {
+      if (!e.dataTransfer) return
+      const found = locateImageMatch()
+      if (!found) return
+      e.dataTransfer.setData('application/x-lumina-image-from', String(found.from))
+      e.dataTransfer.setData('application/x-lumina-image-to', String(found.from + found.len))
+      e.dataTransfer.effectAllowed = 'move'
+    })
+    // Allow dropping another separated image onto this image to merge them into an album
+    card.addEventListener('dragover', (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('application/x-lumina-image-from')) {
+        e.preventDefault()
+        e.stopPropagation()
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+        card.classList.add('is-drop-target')
+      }
+    })
+    card.addEventListener('dragleave', () => {
+      card.classList.remove('is-drop-target')
+    })
+    card.addEventListener('drop', (e: DragEvent) => {
+      card.classList.remove('is-drop-target')
+      const srcFromStr = e.dataTransfer?.getData('application/x-lumina-image-from')
+      const srcToStr = e.dataTransfer?.getData('application/x-lumina-image-to')
+      if (!srcFromStr || !srcToStr) return
+      const srcFrom = Number(srcFromStr)
+      const srcTo = Number(srcToStr)
+      const target = locateImageMatch()
+      if (!target || !Number.isFinite(srcFrom) || !Number.isFinite(srcTo) || srcFrom === target.from) return
+      e.preventDefault()
+      e.stopPropagation()
+      const doc = view.state.doc
+      const srcLine = doc.lineAt(srcFrom)
+      const srcText = doc.sliceString(srcFrom, srcTo)
+      const targetLine = doc.lineAt(target.from)
+      const delFrom = srcLine.from
+      const delTo = srcLine.to < doc.length ? srcLine.to + 1 : srcLine.to
+      if (delFrom > targetLine.to) {
+        const insertText = `\n${srcText}\n`
+        view.dispatch({
+          changes: [
+            { from: delFrom, to: delTo, insert: '' },
+            { from: targetLine.to, to: targetLine.to, insert: insertText }
+          ],
+          selection: { anchor: targetLine.to + insertText.length }
+        })
+      } else {
+        const insertText = `\n${srcText}\n`
+        const removedLen = delTo - delFrom
+        view.dispatch({
+          changes: [
+            { from: targetLine.to, to: targetLine.to, insert: insertText },
+            { from: delFrom, to: delTo, insert: '' }
+          ],
+          selection: { anchor: Math.max(0, targetLine.to - removedLen + insertText.length) }
+        })
+      }
+    })
     attachLightbox(img, {
       getTitle: () => wrap.__imageWidget?.actualAlt ?? this.actualAlt,
       rename: (newAlt: string) => {
@@ -699,7 +801,7 @@ export class ImageWidget extends WidgetType {
     btn.type = 'button'
     btn.className = 'image-widget-btn'
     if (title) {
-      btn.setAttribute('data-tooltip', title)
+      btn.setAttribute('data-lumina-tooltip', title)
       btn.setAttribute('aria-label', title)
     }
 
@@ -825,10 +927,34 @@ function buildGroupKey(slides: CarouselSlide[]): string {
     .join('|')
 }
 
+function loadCarouselAlignment(groupKey: string): 'left' | 'center' | 'right' {
+  try {
+    const map = useSettingsStore.getState().settings.carouselAlignments
+    const val = map?.[groupKey]
+    return val === 'left' || val === 'right' || val === 'center' ? val : 'center'
+  } catch {
+    return 'center'
+  }
+}
+
+function saveCarouselAlignment(groupKey: string, align: 'left' | 'center' | 'right'): void {
+  try {
+    const prev = useSettingsStore.getState().settings.carouselAlignments || {}
+    void useSettingsStore.getState().updateSetting('carouselAlignments', {
+      ...prev,
+      [groupKey]: align
+    })
+  } catch {
+    // Ignore persistence errors in headless tests
+  }
+}
+
 const CAROUSEL_HELPERS = {
   isDirectImageUrl,
   resolveLocalAssetUrl,
-  getCachedAssetUrl
+  getCachedAssetUrl,
+  getAlignment: loadCarouselAlignment,
+  setAlignment: saveCarouselAlignment
 }
 
 function buildDecorations(state: EditorState): DecorationSet {

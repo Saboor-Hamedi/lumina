@@ -118,7 +118,8 @@ export function openMermaidLightbox(
   const closeBtn = document.createElement('button')
   closeBtn.type = 'button'
   closeBtn.className = 'lumina-img-lightbox-close'
-  closeBtn.title = 'Close (Esc)'
+  closeBtn.setAttribute('data-lumina-tooltip', 'Close viewer (Esc)')
+  closeBtn.setAttribute('aria-label', 'Close viewer (Esc)')
   closeBtn.innerHTML = ICONS.close
 
   const counterBadge = document.createElement('span')
@@ -139,14 +140,16 @@ export function openMermaidLightbox(
   prevBtn.type = 'button'
   prevBtn.className = 'lumina-img-lightbox-nav prev'
   prevBtn.style.left = '18px'
-  prevBtn.title = 'Previous diagram (←)'
+  prevBtn.setAttribute('data-lumina-tooltip', 'Previous diagram (←)')
+  prevBtn.setAttribute('aria-label', 'Previous diagram (←)')
   prevBtn.innerHTML = ICONS.prev
 
   const nextBtn = document.createElement('button')
   nextBtn.type = 'button'
   nextBtn.className = 'lumina-img-lightbox-nav next'
   nextBtn.style.right = '18px'
-  nextBtn.title = 'Next diagram (→)'
+  nextBtn.setAttribute('data-lumina-tooltip', 'Next diagram (→)')
+  nextBtn.setAttribute('aria-label', 'Next diagram (→)')
   nextBtn.innerHTML = ICONS.next
 
   // --- Top Floating Pill Bar ---
@@ -158,11 +161,12 @@ export function openMermaidLightbox(
   const bar = document.createElement('div')
   bar.className = 'lumina-img-lightbox-bar'
 
-  const makeBtn = (iconHtml: string, title: string, onClick: (btn: HTMLButtonElement) => void) => {
+  const makeBtn = (iconHtml: string, tipText: string, onClick: (btn: HTMLButtonElement) => void) => {
     const btn = document.createElement('button')
     btn.type = 'button'
     btn.className = 'lumina-img-lightbox-dock-btn'
-    btn.title = title
+    btn.setAttribute('data-lumina-tooltip', tipText)
+    btn.setAttribute('aria-label', tipText)
     btn.innerHTML = iconHtml
     btn.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -174,7 +178,8 @@ export function openMermaidLightbox(
   const zoomLabelBtn = document.createElement('button')
   zoomLabelBtn.type = 'button'
   zoomLabelBtn.className = 'lumina-img-lightbox-zoom-btn'
-  zoomLabelBtn.title = 'Reset zoom (0)'
+  zoomLabelBtn.setAttribute('data-lumina-tooltip', 'Reset zoom to 100% (0)')
+  zoomLabelBtn.setAttribute('aria-label', 'Reset zoom to 100% (0)')
 
   // --- Bottom Dots (multi-diagram only) ---
   let dotButtons: HTMLButtonElement[] = []
@@ -188,7 +193,7 @@ export function openMermaidLightbox(
       const dot = document.createElement('button')
       dot.type = 'button'
       dot.className = 'lumina-img-lightbox-dot'
-      dot.title = `Diagram ${idx + 1} / ${slides.length}`
+      dot.setAttribute('data-lumina-tooltip', `Diagram ${idx + 1} of ${slides.length}`)
       dot.setAttribute('aria-label', `Show diagram ${idx + 1}`)
       dot.addEventListener('click', (e) => {
         e.stopPropagation()

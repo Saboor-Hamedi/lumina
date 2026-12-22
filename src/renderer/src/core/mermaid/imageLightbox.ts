@@ -24,6 +24,7 @@ export interface LightboxImageItem {
 export interface OpenImageLightboxOptions {
   title?: string
   onRename?: (newTitle: string) => void
+  onReorder?: (fromIndex: number, toIndex: number) => void
   items?: LightboxImageItem[]
   initialIndex?: number
 }
@@ -37,6 +38,12 @@ export type LightboxImageElement = HTMLImageElement & {
   __luminaLightboxMeta?: LuminaLightboxMeta
 }
 
+function setTip(el: HTMLElement, text: string): void {
+  el.setAttribute('data-lumina-tooltip', text)
+  el.setAttribute('aria-label', text)
+  el.removeAttribute('title')
+}
+
 const ICONS = {
   pencil: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
   close: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
@@ -47,6 +54,7 @@ const ICONS = {
   reset: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
   rotate: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>`,
   copy: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+  download: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
   grid: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
   check: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
 }
@@ -148,7 +156,7 @@ export function openImageLightbox(
   const closeBtn = document.createElement('button')
   closeBtn.type = 'button'
   closeBtn.className = 'lumina-img-lightbox-close'
-  closeBtn.title = 'Close (Esc)'
+  setTip(closeBtn, 'Close viewer (Esc)')
   closeBtn.innerHTML = ICONS.close
 
   // --- Subtle Top-Left Counter (multi-image only) ---
@@ -176,13 +184,13 @@ export function openImageLightbox(
   const prevBtn = document.createElement('button')
   prevBtn.type = 'button'
   prevBtn.className = 'lumina-img-lightbox-nav prev'
-  prevBtn.title = 'Previous (←)'
+  setTip(prevBtn, 'Previous image (←)')
   prevBtn.innerHTML = ICONS.prev
 
   const nextBtn = document.createElement('button')
   nextBtn.type = 'button'
   nextBtn.className = 'lumina-img-lightbox-nav next'
-  nextBtn.title = 'Next (→)'
+  setTip(nextBtn, 'Next image (→)')
   nextBtn.innerHTML = ICONS.next
 
   // --- Bottom Floating Cluster (Instagram Dots + Subtle Rename & Actions Pill) ---
@@ -199,6 +207,7 @@ export function openImageLightbox(
   const toggleGrid = (force?: boolean) => {
     if (!isMulti || !gridOverlay) return
     isGridOpen = force !== undefined ? force : !isGridOpen
+    overlay.classList.toggle('is-grid-open', isGridOpen)
     gridOverlay.classList.toggle('is-open', isGridOpen)
     if (isGridOpen) {
       gridOverlay.querySelectorAll('.lumina-img-lightbox-grid-item').forEach((el, idx) => {
@@ -216,8 +225,7 @@ export function openImageLightbox(
       const dot = document.createElement('button')
       dot.type = 'button'
       dot.className = 'lumina-img-lightbox-dot'
-      dot.title = item.title?.trim() || `${idx + 1} / ${items.length}`
-      dot.setAttribute('aria-label', `Show image ${idx + 1}`)
+      setTip(dot, item.title?.trim() || `Jump to image ${idx + 1} of ${items.length}`)
       dot.addEventListener('click', (e) => {
         e.stopPropagation()
         showImage(idx)
@@ -226,39 +234,92 @@ export function openImageLightbox(
       return dot
     })
 
-    // Visual Grid Overview for jumping straight to any slide in large albums (e.g. 50 images)
+    // Visual Grid Overview with reliable HTML5 drag-to-reorder (div instead of button avoids WebView2 blocked cursor)
     gridOverlay = document.createElement('div')
     gridOverlay.className = 'lumina-img-lightbox-grid'
     gridOverlay.addEventListener('click', (e) => {
       e.stopPropagation()
       if (e.target === gridOverlay) toggleGrid(false)
     })
-    items.forEach((item, idx) => {
-      const tile = document.createElement('button')
-      tile.type = 'button'
-      tile.className = 'lumina-img-lightbox-grid-item'
-      tile.title = item.title?.trim() || `Image ${idx + 1}`
-      const thumb = document.createElement('img')
-      thumb.src = item.src
-      thumb.alt = item.title ?? ''
-      thumb.loading = 'lazy'
-      thumb.draggable = false
-      if (item.resolveSrc && !/^(https?:|data:|blob:|asset:)/i.test(item.src)) {
-        item.resolveSrc().then((resolved) => {
-          if (resolved) {
-            item.src = resolved
-            thumb.src = resolved
+    const rebuildGrid = () => {
+      if (!gridOverlay) return
+      gridOverlay.innerHTML = ''
+      items.forEach((item, idx) => {
+        const tile = document.createElement('div')
+        tile.setAttribute('role', 'button')
+        tile.tabIndex = 0
+        tile.className = 'lumina-img-lightbox-grid-item'
+        if (idx === activeIndex) tile.classList.add('is-active')
+        const tileLabel = item.title?.trim() || `Image ${idx + 1}`
+        setTip(
+          tile,
+          options?.onReorder ? `${tileLabel} — drag to reorder` : tileLabel
+        )
+        tile.draggable = Boolean(options?.onReorder)
+        tile.addEventListener('dragstart', (e) => {
+          if (!e.dataTransfer || !options?.onReorder) return
+          e.dataTransfer.setData('text/plain', String(idx))
+          e.dataTransfer.effectAllowed = 'move'
+          tile.classList.add('is-dragging')
+        })
+        tile.addEventListener('dragend', () => {
+          tile.classList.remove('is-dragging')
+          gridOverlay?.querySelectorAll('.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'))
+        })
+        tile.addEventListener('dragover', (e) => {
+          if (!options?.onReorder) return
+          e.preventDefault()
+          e.stopPropagation()
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+          tile.classList.add('is-drag-over')
+        })
+        tile.addEventListener('dragleave', () => {
+          tile.classList.remove('is-drag-over')
+        })
+        tile.addEventListener('drop', (e) => {
+          tile.classList.remove('is-drag-over')
+          if (!options?.onReorder) return
+          e.preventDefault()
+          e.stopPropagation()
+          const fromIdx = Number(e.dataTransfer?.getData('text/plain'))
+          if (!Number.isFinite(fromIdx) || fromIdx === idx) return
+          const [moved] = items.splice(fromIdx, 1)
+          items.splice(idx, 0, moved)
+          options.onReorder(fromIdx, idx)
+          activeIndex = idx
+          rebuildGrid()
+          showImage(activeIndex)
+        })
+        const thumb = document.createElement('img')
+        thumb.src = item.src
+        thumb.alt = item.title ?? ''
+        thumb.loading = 'lazy'
+        thumb.draggable = false
+        if (item.resolveSrc && !/^(https?:|data:|blob:|asset:)/i.test(item.src)) {
+          item.resolveSrc().then((resolved) => {
+            if (resolved) {
+              item.src = resolved
+              thumb.src = resolved
+            }
+          })
+        }
+        tile.appendChild(thumb)
+        tile.addEventListener('click', (e) => {
+          e.stopPropagation()
+          toggleGrid(false)
+          showImage(idx)
+        })
+        tile.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            toggleGrid(false)
+            showImage(idx)
           }
         })
-      }
-      tile.appendChild(thumb)
-      tile.addEventListener('click', (e) => {
-        e.stopPropagation()
-        toggleGrid(false)
-        showImage(idx)
+        gridOverlay!.appendChild(tile)
       })
-      gridOverlay!.appendChild(tile)
-    })
+    }
+    rebuildGrid()
   }
 
   const bar = document.createElement('div')
@@ -270,7 +331,7 @@ export function openImageLightbox(
   const titleBtn = document.createElement('button')
   titleBtn.type = 'button'
   titleBtn.className = 'lumina-img-lightbox-title-btn'
-  titleBtn.title = 'Click to rename image'
+  setTip(titleBtn, 'Rename image caption')
 
   const titleText = document.createElement('span')
   titleText.className = 'lumina-img-lightbox-title-text'
@@ -283,11 +344,11 @@ export function openImageLightbox(
   titleBtn.appendChild(editIcon)
   renameWrap.appendChild(titleBtn)
 
-  const makeDockBtn = (iconHtml: string, title: string, onClick: (btn: HTMLButtonElement) => void) => {
+  const makeDockBtn = (iconHtml: string, tipText: string, onClick: (btn: HTMLButtonElement) => void) => {
     const btn = document.createElement('button')
     btn.type = 'button'
     btn.className = 'lumina-img-lightbox-dock-btn'
-    btn.title = title
+    setTip(btn, tipText)
     btn.innerHTML = iconHtml
     btn.addEventListener('click', (e) => {
       e.stopPropagation()
@@ -299,7 +360,7 @@ export function openImageLightbox(
   const zoomLabelBtn = document.createElement('button')
   zoomLabelBtn.type = 'button'
   zoomLabelBtn.className = 'lumina-img-lightbox-zoom-btn'
-  zoomLabelBtn.title = 'Reset zoom (0)'
+  setTip(zoomLabelBtn, 'Reset zoom to 100% (0)')
 
   // --- State ---
   let scale = 1
@@ -480,6 +541,18 @@ export function openImageLightbox(
     }
   })
 
+  const downloadBtn = makeDockBtn(ICONS.download, 'Download image', () => {
+    const current = items[activeIndex]
+    const rawName = (current.title?.trim() || deriveFallbackTitle(current.src)).replace(/[\\/:*?"<>|]+/g, '-')
+    const a = document.createElement('a')
+    a.href = current.src
+    a.download = rawName || 'image'
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+  })
+
   bar.appendChild(renameWrap)
   bar.appendChild(divider)
   bar.appendChild(zoomOutBtn)
@@ -488,8 +561,11 @@ export function openImageLightbox(
   bar.appendChild(resetBtn)
   bar.appendChild(rotateBtn)
   bar.appendChild(copyBtn)
-  if (isMulti) {
-    const gridBtn = makeDockBtn(ICONS.grid, 'All images grid', () => toggleGrid())
+  bar.appendChild(downloadBtn)
+  const gridBtn = isMulti
+    ? makeDockBtn(ICONS.grid, 'All images & reorder grid', () => toggleGrid())
+    : null
+  if (gridBtn) {
     bar.appendChild(gridBtn)
     const counterDivider = document.createElement('div')
     counterDivider.className = 'lumina-img-lightbox-divider'
@@ -574,6 +650,42 @@ export function openImageLightbox(
       applyTransform(false)
     },
     { passive: false }
+  )
+
+  // --- Touch pinch-to-zoom (2 fingers) ---
+  let pinchStartDist = 0
+  let pinchStartScale = 1
+  const getTouchDist = (t1: Touch, t2: Touch) =>
+    Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+
+  stage.addEventListener(
+    'touchstart',
+    (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        pinchStartDist = getTouchDist(e.touches[0], e.touches[1])
+        pinchStartScale = scale
+      }
+    },
+    { passive: true }
+  )
+  stage.addEventListener(
+    'touchmove',
+    (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault()
+        const ratio = getTouchDist(e.touches[0], e.touches[1]) / pinchStartDist
+        scale = Math.min(Math.max(0.2, pinchStartScale * ratio), 6)
+        applyTransform(false)
+      }
+    },
+    { passive: false }
+  )
+  stage.addEventListener(
+    'touchend',
+    () => {
+      pinchStartDist = 0
+    },
+    { passive: true }
   )
 
   canvas.addEventListener('dblclick', (e: MouseEvent) => {
@@ -673,7 +785,7 @@ export function attachLightbox(
     ;(imgElement as LightboxImageElement).__luminaLightboxMeta = meta
   }
   imgElement.style.cursor = 'zoom-in'
-  imgElement.title = 'Click to view'
+  setTip(imgElement, 'Open full view & carousel')
 
   imgElement.addEventListener('click', (e: MouseEvent) => {
     e.preventDefault()

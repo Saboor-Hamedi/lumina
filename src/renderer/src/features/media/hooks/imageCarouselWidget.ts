@@ -32,6 +32,8 @@ export interface CarouselHelpers {
   resolveLocalAssetUrl: (rawUrl: string) => Promise<string | null>
   getCachedAssetUrl?: (rawUrl: string) => string | null
   onToggleSeparate?: (view: EditorView, groupKey: string) => void
+  getAlignment?: (groupKey: string) => 'left' | 'center' | 'right'
+  setAlignment?: (groupKey: string, align: 'left' | 'center' | 'right') => void
 }
 
 const ICONS = {
@@ -56,6 +58,33 @@ function buildUpdatedMarkdown(slide: CarouselSlide, newAlt: string): string {
   return `![${parts.join('|')}](${slide.url})`
 }
 
+function updateAllSlidesMeta(
+  view: EditorView,
+  slides: CarouselSlide[],
+  newAlign?: 'left' | 'center' | 'right',
+  newWidth?: string
+): void {
+  if (slides.length === 0) return
+  const docLen = view.state.doc.length
+  const changes = slides
+    .filter((s) => s.from >= 0 && s.to <= docLen)
+    .map((slide) => {
+      const finalWidth = newWidth !== undefined ? newWidth : slide.width
+      const finalAlign = newAlign !== undefined ? newAlign : slide.align
+      const parts = [slide.actualAlt]
+      if (finalWidth && finalWidth !== 'auto') parts.push(finalWidth)
+      if (finalAlign && finalAlign !== 'center') parts.push(finalAlign)
+      return {
+        from: slide.from,
+        to: slide.to,
+        insert: `![${parts.join('|')}](${slide.url})`
+      }
+    })
+  if (changes.length > 0) {
+    view.dispatch({ changes })
+  }
+}
+
 function renameSlideInView(view: EditorView, slide: CarouselSlide, newAlt: string): void {
   const replacement = buildUpdatedMarkdown(slide, newAlt)
   const docLen = view.state.doc.length
@@ -63,6 +92,47 @@ function renameSlideInView(view: EditorView, slide: CarouselSlide, newAlt: strin
   view.dispatch({
     changes: { from: slide.from, to: slide.to, insert: replacement }
   })
+}
+
+function reorderSlidesInView(
+  view: EditorView,
+  slides: CarouselSlide[],
+  fromIdx: number,
+  toIdx: number
+): void {
+  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= slides.length || toIdx >= slides.length) {
+    return
+  }
+  const reordered = slides.slice()
+  const [moved] = reordered.splice(fromIdx, 1)
+  reordered.splice(toIdx, 0, moved)
+  const doc = view.state.doc
+  const firstLine = doc.lineAt(slides[0].from)
+  const lastLine = doc.lineAt(slides[slides.length - 1].to)
+  const replacement = reordered
+    .map((s) => buildUpdatedMarkdown(s, s.actualAlt))
+    .join('\n')
+  view.dispatch({
+    changes: { from: firstLine.from, to: lastLine.to, insert: replacement }
+  })
+}
+
+function deleteUnusedLocalAsset(view: EditorView, rawUrl: string, isDirect: (u: string) => boolean): void {
+  if (!rawUrl || isDirect(rawUrl)) return
+  const docText = view.state.doc.toString()
+  // Only delete the asset file if no other slide/link in this note references it
+  const escaped = rawUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const count = (docText.match(new RegExp(escaped, 'g')) || []).length
+  if (count > 1) return
+  const cleanUrl = rawUrl.startsWith('/') ? rawUrl.slice(1) : rawUrl
+  const deleteAsset = (window as any).api?.deleteAsset
+  if (typeof deleteAsset === 'function') {
+    deleteAsset(cleanUrl).catch((err: any) => {
+      if (!err?.message?.includes('ENOENT')) {
+        console.error('Failed to delete unused asset:', err)
+      }
+    })
+  }
 }
 
 function saveFilesAndInsert(
@@ -103,7 +173,14 @@ function saveFilesAndInsert(
     if (snippets.length === 0) return
     const insertText = `\n${snippets.join('\n')}`
     const safePos = Math.max(0, Math.min(insertPos, view.state.doc.length))
-    view.dispatch({ changes: { from: safePos, to: safePos, insert: insertText } })
+    // Keep selection safely outside the album so adding/dropping never ungroups existing images
+    const endPos = safePos + insertText.length
+    const needsNewlineAfter = endPos < view.state.doc.length ? false : true
+    const finalInsert = needsNewlineAfter ? `${insertText}\n` : insertText
+    view.dispatch({
+      changes: { from: safePos, to: safePos, insert: finalInsert },
+      selection: { anchor: safePos + finalInsert.length }
+    })
   }
 
   void processAll()
@@ -130,7 +207,14 @@ export class ImageCarouselWidget extends WidgetType {
     for (let i = 0; i < this.slides.length; i++) {
       const a = this.slides[i]
       const b = other.slides[i]
-      if (a.url !== b.url || a.altText !== b.altText || a.from !== b.from || a.to !== b.to) {
+      if (
+        a.url !== b.url ||
+        a.altText !== b.altText ||
+        a.align !== b.align ||
+        a.width !== b.width ||
+        a.from !== b.from ||
+        a.to !== b.to
+      ) {
         return false
       }
     }
@@ -174,7 +258,7 @@ export class ImageCarouselWidget extends WidgetType {
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className = 'image-widget-btn'
-      btn.setAttribute('data-tooltip', label)
+      btn.setAttribute('data-lumina-tooltip', label)
       btn.setAttribute('aria-label', label)
       btn.innerHTML = icon
       btn.onmousedown = (e) => {
@@ -211,6 +295,7 @@ export class ImageCarouselWidget extends WidgetType {
 
     const delBtn = makeToolBtn(ICONS.trash, 'Remove slide', () => {
       const slide = this.slides[activeIdx]
+      deleteUnusedLocalAsset(view, slide.url, this.helpers.isDirectImageUrl)
       const doc = view.state.doc
       const line = doc.lineAt(slide.from)
       const from = line.from
@@ -219,18 +304,29 @@ export class ImageCarouselWidget extends WidgetType {
     })
     delBtn.classList.add('delete')
 
-    const setAlbumAlign = (align: 'left' | 'center' | 'right') => {
+    let currentAlign: 'left' | 'center' | 'right' =
+      this.helpers.getAlignment?.(this.groupKey) ??
+      (this.slides[0]?.align === 'left' || this.slides[0]?.align === 'right'
+        ? this.slides[0].align
+        : 'center')
+
+    const setAlbumAlign = (align: 'left' | 'center' | 'right', persist = true) => {
+      currentAlign = align
       wrap.classList.remove('align-left', 'align-center', 'align-right')
       wrap.classList.add(`align-${align}`)
       btnLeft.classList.toggle('active', align === 'left')
       btnCenter.classList.toggle('active', align === 'center')
       btnRight.classList.toggle('active', align === 'right')
+      if (persist) {
+        this.helpers.setAlignment?.(this.groupKey, align)
+        updateAllSlidesMeta(view, this.slides, align, undefined)
+      }
     }
 
     const btnLeft = makeToolBtn(ICONS.alignLeft, 'Align left', () => setAlbumAlign('left'))
     const btnCenter = makeToolBtn(ICONS.alignCenter, 'Center', () => setAlbumAlign('center'))
     const btnRight = makeToolBtn(ICONS.alignRight, 'Align right', () => setAlbumAlign('right'))
-    btnCenter.classList.add('active')
+    setAlbumAlign(currentAlign, false)
 
     const divider = document.createElement('span')
     divider.className = 'image-widget-toolbar-divider'
@@ -303,7 +399,79 @@ export class ImageCarouselWidget extends WidgetType {
 
     const caption = document.createElement('span')
     caption.className = 'cm-image-carousel-caption'
-    caption.title = 'Click image to rename'
+    caption.setAttribute('data-lumina-tooltip', 'Click to rename caption')
+    caption.style.pointerEvents = 'auto'
+    caption.style.cursor = 'text'
+    caption.addEventListener('mousedown', (e) => e.stopPropagation())
+    caption.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const slide = this.slides[activeIdx]
+      if (!slide) return
+      const input = document.createElement('input')
+      input.type = 'text'
+      input.className = 'cm-image-carousel-caption-input'
+      input.value = slide.actualAlt
+      input.placeholder = 'Image name…'
+      caption.style.display = 'none'
+      overlayBottom.appendChild(input)
+      input.focus()
+      input.select()
+      let finished = false
+      const finish = (commit: boolean) => {
+        if (finished) return
+        finished = true
+        const val = input.value.trim()
+        input.remove()
+        caption.style.display = val ? 'inline-block' : 'none'
+        if (commit && val !== slide.actualAlt) {
+          renameSlideInView(view, slide, val)
+        }
+      }
+      input.addEventListener('mousedown', (e) => e.stopPropagation())
+      input.addEventListener('click', (e) => e.stopPropagation())
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          finish(true)
+        } else if (e.key === 'Escape') {
+          e.preventDefault()
+          finish(false)
+        }
+      })
+      input.addEventListener('blur', () => finish(true))
+    })
+
+    const errorBanner = document.createElement('div')
+    errorBanner.className = 'cm-image-carousel-error'
+    errorBanner.style.display = 'none'
+    const errorMsg = document.createElement('span')
+    const retryBtn = document.createElement('button')
+    retryBtn.type = 'button'
+    retryBtn.className = 'cm-image-carousel-retry'
+    retryBtn.textContent = 'Retry'
+    retryBtn.onclick = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      errorBanner.style.display = 'none'
+      img.style.display = 'block'
+      resolvedUrls.delete(activeIdx)
+      loadSlideSrc(activeIdx)
+    }
+    errorBanner.appendChild(errorMsg)
+    errorBanner.appendChild(retryBtn)
+
+    img.addEventListener('error', () => {
+      const slide = this.slides[activeIdx]
+      errorMsg.textContent = `Could not load ${slide?.actualAlt || 'image'}`
+      img.style.display = 'none'
+      errorBanner.style.display = 'flex'
+    })
+    img.addEventListener('load', () => {
+      errorBanner.style.display = 'none'
+      img.style.display = 'block'
+    })
 
     const loadSlideSrc = (idx: number) => {
       const slide = this.slides[idx]
@@ -320,7 +488,14 @@ export class ImageCarouselWidget extends WidgetType {
         return
       }
       this.helpers.resolveLocalAssetUrl(slide.url).then((url) => {
-        if (!url) return
+        if (!url) {
+          if (idx === activeIdx) {
+            errorMsg.textContent = `Image not found`
+            img.style.display = 'none'
+            errorBanner.style.display = 'flex'
+          }
+          return
+        }
         resolvedUrls.set(idx, url)
         if (idx === activeIdx) img.src = url
       })
@@ -397,11 +572,15 @@ export class ImageCarouselWidget extends WidgetType {
       }
     })
 
-    // Drop image files directly onto the album frame to append them (no Markdown needed)
+    // Drop image files OR another separated image card directly onto the album to append it
     frame.addEventListener('dragover', (e) => {
-      if (e.dataTransfer?.types?.includes('Files')) {
+      if (
+        e.dataTransfer?.types?.includes('Files') ||
+        e.dataTransfer?.types?.includes('application/x-lumina-image-from')
+      ) {
         e.preventDefault()
         e.stopPropagation()
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
         frame.classList.add('is-drop-target')
       }
     })
@@ -410,11 +589,50 @@ export class ImageCarouselWidget extends WidgetType {
     })
     frame.addEventListener('drop', (e) => {
       frame.classList.remove('is-drop-target')
+      const lastSlide = this.slides[this.slides.length - 1]
+      const srcFromStr = e.dataTransfer?.getData('application/x-lumina-image-from')
+      const srcToStr = e.dataTransfer?.getData('application/x-lumina-image-to')
+      if (srcFromStr && srcToStr && lastSlide) {
+        e.preventDefault()
+        e.stopPropagation()
+        const srcFrom = Number(srcFromStr)
+        const srcTo = Number(srcToStr)
+        const doc = view.state.doc
+        if (Number.isFinite(srcFrom) && Number.isFinite(srcTo) && srcTo <= doc.length) {
+          const srcLine = doc.lineAt(srcFrom)
+          const srcText = doc.sliceString(srcFrom, srcTo)
+          const targetLine = doc.lineAt(lastSlide.to)
+          const delFrom = srcLine.from
+          const delTo = srcLine.to < doc.length ? srcLine.to + 1 : srcLine.to
+          if (delFrom > targetLine.to) {
+            const insertText = `\n${srcText}`
+            const afterPos = targetLine.to + insertText.length
+            view.dispatch({
+              changes: [
+                { from: delFrom, to: delTo, insert: '' },
+                { from: targetLine.to, to: targetLine.to, insert: `${insertText}\n` }
+              ],
+              selection: { anchor: afterPos + 1 }
+            })
+          } else if (delTo < targetLine.from) {
+            const insertText = `\n${srcText}`
+            const removedLen = delTo - delFrom
+            const afterPos = targetLine.to - removedLen + insertText.length
+            view.dispatch({
+              changes: [
+                { from: targetLine.to, to: targetLine.to, insert: `${insertText}\n` },
+                { from: delFrom, to: delTo, insert: '' }
+              ],
+              selection: { anchor: Math.max(0, afterPos + 1) }
+            })
+          }
+        }
+        return
+      }
       const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'))
       if (files.length === 0) return
       e.preventDefault()
       e.stopPropagation()
-      const lastSlide = this.slides[this.slides.length - 1]
       if (lastSlide) saveFilesAndInsert(view, files, lastSlide.to)
     })
 
@@ -434,12 +652,72 @@ export class ImageCarouselWidget extends WidgetType {
               return url
             }
       }))
-      openImageLightbox(img, { items, initialIndex: activeIdx })
+      openImageLightbox(img, {
+        items,
+        initialIndex: activeIdx,
+        onReorder: (fromIdx, toIdx) => reorderSlidesInView(view, this.slides, fromIdx, toIdx)
+      })
     })
+
+    // --- Apply shared width if set on slides ---
+    const sharedWidth = this.slides[0]?.width
+    if (sharedWidth && sharedWidth !== 'auto') {
+      frame.style.width = sharedWidth
+      img.style.width = '100%'
+      img.style.maxWidth = '100%'
+    }
+
+    // --- Slim Edge Resize Handle + Live Width Badge (syncs width across all slides) ---
+    const sizeBadge = document.createElement('span')
+    sizeBadge.className = 'image-widget-size-badge'
+
+    const resizeHandle = document.createElement('span')
+    resizeHandle.className = 'image-widget-resize-handle'
+    resizeHandle.setAttribute('data-lumina-tooltip', 'Drag to resize album')
+    resizeHandle.setAttribute('aria-label', 'Resize album')
+    resizeHandle.onmousedown = (e: MouseEvent) => {
+      if (view.state.readOnly) return
+      e.preventDefault()
+      e.stopPropagation()
+      const startX = e.clientX
+      const startWidth = frame.offsetWidth || img.naturalWidth || 320
+      wrap.classList.add('resizing')
+      sizeBadge.textContent = `${Math.round(startWidth)}px`
+      let rafId: number | null = null
+
+      const onMouseMove = (moveEvent: MouseEvent) => {
+        if (rafId) cancelAnimationFrame(rafId)
+        rafId = requestAnimationFrame(() => {
+          let deltaX = moveEvent.clientX - startX
+          if (currentAlign === 'center') deltaX *= 2
+          else if (currentAlign === 'right') deltaX = -deltaX
+          const newWidth = Math.max(120, Math.round(startWidth + deltaX))
+          frame.style.width = `${newWidth}px`
+          img.style.width = '100%'
+          img.style.maxWidth = '100%'
+          sizeBadge.textContent = `${newWidth}px`
+          view.requestMeasure?.()
+        })
+      }
+
+      const onMouseUp = () => {
+        window.removeEventListener('mousemove', onMouseMove)
+        window.removeEventListener('mouseup', onMouseUp)
+        wrap.classList.remove('resizing')
+        const finalWidth = Math.max(120, Math.round(frame.offsetWidth || startWidth))
+        updateAllSlidesMeta(view, this.slides, currentAlign, `${finalWidth}px`)
+      }
+
+      window.addEventListener('mousemove', onMouseMove)
+      window.addEventListener('mouseup', onMouseUp)
+    }
 
     overlayBottom.appendChild(dotsWrap)
     overlayBottom.appendChild(caption)
     frame.appendChild(img)
+    frame.appendChild(errorBanner)
+    frame.appendChild(resizeHandle)
+    frame.appendChild(sizeBadge)
     frame.appendChild(counter)
     frame.appendChild(toolbar)
     frame.appendChild(prevBtn)

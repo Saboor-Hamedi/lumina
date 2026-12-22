@@ -122,7 +122,7 @@ describe('imageLightbox', () => {
       initialIndex: 0
     })
 
-    const gridBtn = document.querySelector('[title="All images grid"]') as HTMLButtonElement
+    const gridBtn = document.querySelector('[data-lumina-tooltip="All images & reorder grid"]') as HTMLButtonElement
     expect(gridBtn).not.toBeNull()
     gridBtn.click()
 

@@ -140,6 +140,10 @@
   transform: translateY(-50%) scale(1.06);
 }
 
+.lumina-img-lightbox-overlay.is-grid-open .lumina-img-lightbox-nav {
+  display: none;
+}
+
 .lumina-img-lightbox-nav.prev {
   left: max(18px, calc(50% - min(36vw, 410px) - 56px));
 }
@@ -155,7 +159,7 @@
   bottom: auto;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 30;
+  z-index: 32;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -334,7 +338,11 @@
     max-width: calc(100vw - 24px);
     max-height: calc(100vh - 140px);
   }
-  .lumina-img-lightbox-nav.prev {
+  .lumina-img-lightbox-overlay.is-grid-open .lumina-img-lightbox-nav {
+  display: none;
+}
+
+.lumina-img-lightbox-nav.prev {
     left: 10px;
   }
   .lumina-img-lightbox-nav.next {
@@ -345,8 +353,8 @@
 /* ─── Visual Grid Overview (jump to any slide in large albums) ─── */
 .lumina-img-lightbox-grid {
   position: fixed;
-  inset: 72px 28px 68px;
-  z-index: 29;
+  inset: 72px 28px 28px;
+  z-index: 31;
   display: none;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   grid-auto-rows: 92px;
@@ -354,7 +362,7 @@
   padding: 16px;
   overflow-y: auto;
   border-radius: 12px;
-  background: rgba(12, 14, 18, 0.88);
+  background: rgba(12, 14, 18, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(14px);
   box-sizing: border-box;
@@ -370,9 +378,13 @@
   border-radius: 7px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.05);
-  cursor: pointer;
+  cursor: grab;
   transition: transform 120ms ease, border-color 120ms ease, opacity 120ms ease;
-  opacity: 0.8;
+  opacity: 0.82;
+}
+
+.lumina-img-lightbox-grid-item:active {
+  cursor: grabbing;
 }
 
 .lumina-img-lightbox-grid-item:hover {
@@ -383,6 +395,15 @@
 .lumina-img-lightbox-grid-item.is-active {
   opacity: 1;
   border-color: var(--text-accent, #60a5fa);
+}
+
+.lumina-img-lightbox-grid-item.is-dragging {
+  opacity: 0.4;
+}
+
+.lumina-img-lightbox-grid-item.is-drag-over {
+  border-color: var(--text-accent, #60a5fa);
+  transform: scale(1.05);
 }
 
 .lumina-img-lightbox-grid-item img {

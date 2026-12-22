@@ -663,6 +663,29 @@ html[data-theme="light"] .theme-icon-sun { display: none; }
   margin-bottom: 4px;
 }
 .export-callout p:last-child { margin-bottom: 0; }
+.export-image-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.export-gallery-item {
+  margin: 0;
+  text-align: center;
+}
+.export-gallery-item img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  display: block;
+  margin: 0 auto;
+}
+.export-gallery-item figcaption {
+  font-size: 0.8em;
+  color: var(--site-muted);
+  margin-top: 4px;
+  font-style: italic;
+}
 .mermaid-error {
   padding: 10px 14px;
   border-radius: 8px;

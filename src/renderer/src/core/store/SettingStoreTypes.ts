@@ -267,8 +267,9 @@ export interface Settings {
     pdfs: number
   }
 
-  // Persisted separated image carousel groups (app_config.json)
+  // Persisted separated image carousel groups & alignments (app_config.json)
   separatedCarouselGroups?: string[]
+  carouselAlignments?: Record<string, 'left' | 'center' | 'right'>
 
   // Extensible for dynamic properties (e.g. googleUser, sound settings, shortcuts)
   [key: string]: any

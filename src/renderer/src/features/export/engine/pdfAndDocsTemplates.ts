@@ -105,6 +105,31 @@ mark {
   color: #334155;
 }
 .task-checkbox.is-checked { color: #0f172a; }
+.export-image-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160pt, 1fr));
+  gap: 8pt;
+  margin: 10pt 0;
+  break-inside: avoid;
+}
+.export-gallery-item {
+  margin: 0;
+  text-align: center;
+  break-inside: avoid;
+}
+.export-gallery-item img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 3pt;
+  display: block;
+  margin: 0 auto;
+}
+.export-gallery-item figcaption {
+  font-size: 8.5pt;
+  color: #64748b;
+  margin-top: 3pt;
+  font-style: italic;
+}
 .export-callout {
   border: none;
   background: transparent;

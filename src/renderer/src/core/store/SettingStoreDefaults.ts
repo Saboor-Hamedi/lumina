@@ -314,7 +314,8 @@ export function createInitialSettings(): Settings {
       pdfs: 1
     },
 
-    // Separated image carousel groups (persisted in app_config.json)
-    separatedCarouselGroups: []
+    // Separated image carousel groups & alignments (persisted in app_config.json)
+    separatedCarouselGroups: [],
+    carouselAlignments: {}
   }
 }
