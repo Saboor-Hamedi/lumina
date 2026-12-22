@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "4.0.1"
+version = "4.0.2"
 description = "Lumina - A premium, AI-powered thinking environment."
 authors = ["Saboor Hamedi"]
 license = "MIT"
