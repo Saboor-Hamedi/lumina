@@ -6,8 +6,8 @@
 
 .tooltip-portal {
   position: fixed;
-  z-index: 300000;
-  pointer-events: none;
+  z-index: 1000001;
+  pointer-events: none !important;
   background: var(--bg-editor, var(--bg-panel, #18181f));
   color: var(--text-main, #f1f5f9);
   border: 1px solid var(--border-color, var(--border-subtle, rgba(255, 255, 255, 0.12)));

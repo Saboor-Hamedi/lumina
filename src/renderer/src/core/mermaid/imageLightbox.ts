@@ -32,6 +32,10 @@ export interface OpenImageLightboxOptions {
 export interface LuminaLightboxMeta {
   getTitle: () => string
   rename: (newTitle: string) => void
+  /** Returns the raw markdown snippet & document range for in-place swapping across separated images */
+  getDocRange?: () => { from: number; to: number; text: string } | null
+  /** Applies an atomic CodeMirror change batch directly (no global events) */
+  applyChanges?: (changes: Array<{ from: number; to: number; insert: string }>) => void
 }
 
 export type LightboxImageElement = HTMLImageElement & {
@@ -73,6 +77,7 @@ function deriveFallbackTitle(src: string): string {
 function collectSiblingImages(imgEl: HTMLImageElement): {
   items: LightboxImageItem[]
   initialIndex: number
+  elements: LightboxImageElement[]
 } {
   const scope =
     imgEl.closest('.cm-content') ||
@@ -90,7 +95,8 @@ function collectSiblingImages(imgEl: HTMLImageElement): {
           onRename: meta?.rename
         }
       ],
-      initialIndex: 0
+      initialIndex: 0,
+      elements: [imgEl as LightboxImageElement]
     }
   }
 
@@ -100,7 +106,8 @@ function collectSiblingImages(imgEl: HTMLImageElement): {
     const meta = (imgEl as LightboxImageElement).__luminaLightboxMeta
     return {
       items: [{ src: imgEl.currentSrc || imgEl.src, title: meta?.getTitle?.() ?? imgEl.alt ?? '', onRename: meta?.rename }],
-      initialIndex: 0
+      initialIndex: 0,
+      elements: [imgEl as LightboxImageElement]
     }
   }
 
@@ -113,7 +120,7 @@ function collectSiblingImages(imgEl: HTMLImageElement): {
     }
   })
   const foundIdx = valid.indexOf(imgEl as LightboxImageElement)
-  return { items, initialIndex: foundIdx >= 0 ? foundIdx : 0 }
+  return { items, initialIndex: foundIdx >= 0 ? foundIdx : 0, elements: valid }
 }
 
 /**
@@ -125,6 +132,7 @@ export function openImageLightbox(
 ): void {
   let items: LightboxImageItem[] = []
   let activeIndex = 0
+  let onReorder = options?.onReorder
 
   if (options?.items && options.items.length > 0) {
     items = options.items.filter((it) => Boolean(it.src)).map((it) => ({ ...it }))
@@ -138,6 +146,30 @@ export function openImageLightbox(
     activeIndex = collected.initialIndex
     if (options?.title !== undefined) items[activeIndex].title = options.title
     if (options?.onRename) items[activeIndex].onRename = options.onRename
+
+    // Enable drag-to-reorder even for separated images across paragraphs by swapping their markdown in-place
+    if (!onReorder && collected.elements.length > 1) {
+      const siblingElements = collected.elements.slice()
+      onReorder = (fromIdx: number, toIdx: number) => {
+        const ranges = siblingElements.map((el) => el.__luminaLightboxMeta?.getDocRange?.() ?? null)
+        if (ranges.some((r) => !r)) return
+        const validRanges = ranges as Array<{ from: number; to: number; text: string }>
+        const reorderedTexts = validRanges.map((r) => r.text)
+        const [movedText] = reorderedTexts.splice(fromIdx, 1)
+        reorderedTexts.splice(toIdx, 0, movedText)
+        const [movedEl] = siblingElements.splice(fromIdx, 1)
+        siblingElements.splice(toIdx, 0, movedEl)
+        const applyChanges = siblingElements[0]?.__luminaLightboxMeta?.applyChanges
+        if (!applyChanges) return
+        applyChanges(
+          validRanges.map((r, i) => ({
+            from: r.from,
+            to: r.to,
+            insert: reorderedTexts[i]
+          }))
+        )
+      }
+    }
   }
 
   if (items.length === 0) return
@@ -234,62 +266,81 @@ export function openImageLightbox(
       return dot
     })
 
-    // Visual Grid Overview with reliable HTML5 drag-to-reorder (div instead of button avoids WebView2 blocked cursor)
+    // Visual Grid Overview with smooth pointer-based drag-to-reorder
+    // (stays open while you reorder & play around; closes on Done, Grid button, or Esc)
     gridOverlay = document.createElement('div')
     gridOverlay.className = 'lumina-img-lightbox-grid'
     gridOverlay.addEventListener('click', (e) => {
       e.stopPropagation()
-      if (e.target === gridOverlay) toggleGrid(false)
+      if (e.target === gridOverlay && !suppressNextClick) toggleGrid(false)
     })
+
+    const gridHeader = document.createElement('div')
+    gridHeader.className = 'lumina-img-lightbox-grid-header'
+    const gridHint = document.createElement('span')
+    gridHint.className = 'lumina-img-lightbox-grid-hint'
+    gridHint.textContent = onReorder
+      ? `${items.length} images · Drag any photo to reorder`
+      : `${items.length} images`
+    const gridDoneBtn = document.createElement('button')
+    gridDoneBtn.type = 'button'
+    gridDoneBtn.className = 'lumina-img-lightbox-grid-done'
+    gridDoneBtn.textContent = 'Done'
+    gridDoneBtn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      toggleGrid(false)
+    })
+    gridHeader.appendChild(gridHint)
+    gridHeader.appendChild(gridDoneBtn)
+
+    const gridBody = document.createElement('div')
+    gridBody.className = 'lumina-img-lightbox-grid-body'
+    gridOverlay.appendChild(gridHeader)
+    gridOverlay.appendChild(gridBody)
+
+    let dragFromIdx: number | null = null
+    let dragOverIdx: number | null = null
+    let dragInsertAfter = false
+    let dragStartX = 0
+    let dragStartY = 0
+    let dragMoved = false
+    let suppressNextClick = false
+    let activeDragTile: HTMLElement | null = null
+    let ghostEl: HTMLElement | null = null
+
+    const clearDropIndicators = () => {
+      gridBody.querySelectorAll('.is-drop-before, .is-drop-after').forEach((el) => {
+        el.classList.remove('is-drop-before', 'is-drop-after')
+      })
+    }
+
+    const clearDragState = () => {
+      clearDropIndicators()
+      gridBody.querySelectorAll('.is-dragging').forEach((el) => {
+        el.classList.remove('is-dragging')
+      })
+      ghostEl?.remove()
+      ghostEl = null
+      dragFromIdx = null
+      dragOverIdx = null
+      dragInsertAfter = false
+      dragMoved = false
+      activeDragTile = null
+      document.documentElement.classList.remove('is-dragging-active')
+    }
+
     const rebuildGrid = () => {
-      if (!gridOverlay) return
-      gridOverlay.innerHTML = ''
+      gridBody.innerHTML = ''
       items.forEach((item, idx) => {
         const tile = document.createElement('div')
         tile.setAttribute('role', 'button')
         tile.tabIndex = 0
+        tile.dataset.idx = String(idx)
         tile.className = 'lumina-img-lightbox-grid-item'
         if (idx === activeIndex) tile.classList.add('is-active')
         const tileLabel = item.title?.trim() || `Image ${idx + 1}`
-        setTip(
-          tile,
-          options?.onReorder ? `${tileLabel} — drag to reorder` : tileLabel
-        )
-        tile.draggable = Boolean(options?.onReorder)
-        tile.addEventListener('dragstart', (e) => {
-          if (!e.dataTransfer || !options?.onReorder) return
-          e.dataTransfer.setData('text/plain', String(idx))
-          e.dataTransfer.effectAllowed = 'move'
-          tile.classList.add('is-dragging')
-        })
-        tile.addEventListener('dragend', () => {
-          tile.classList.remove('is-dragging')
-          gridOverlay?.querySelectorAll('.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'))
-        })
-        tile.addEventListener('dragover', (e) => {
-          if (!options?.onReorder) return
-          e.preventDefault()
-          e.stopPropagation()
-          if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
-          tile.classList.add('is-drag-over')
-        })
-        tile.addEventListener('dragleave', () => {
-          tile.classList.remove('is-drag-over')
-        })
-        tile.addEventListener('drop', (e) => {
-          tile.classList.remove('is-drag-over')
-          if (!options?.onReorder) return
-          e.preventDefault()
-          e.stopPropagation()
-          const fromIdx = Number(e.dataTransfer?.getData('text/plain'))
-          if (!Number.isFinite(fromIdx) || fromIdx === idx) return
-          const [moved] = items.splice(fromIdx, 1)
-          items.splice(idx, 0, moved)
-          options.onReorder(fromIdx, idx)
-          activeIndex = idx
-          rebuildGrid()
-          showImage(activeIndex)
-        })
+        setTip(tile, onReorder ? `${tileLabel} — drag to reorder` : tileLabel)
+
         const thumb = document.createElement('img')
         thumb.src = item.src
         thumb.alt = item.title ?? ''
@@ -303,12 +354,133 @@ export function openImageLightbox(
             }
           })
         }
+
+        const numBadge = document.createElement('span')
+        numBadge.className = 'lumina-img-lightbox-grid-num'
+        numBadge.textContent = String(idx + 1)
+
+        const capBadge = document.createElement('span')
+        capBadge.className = 'lumina-img-lightbox-grid-cap'
+        capBadge.textContent = tileLabel
+
         tile.appendChild(thumb)
-        tile.addEventListener('click', (e) => {
-          e.stopPropagation()
-          toggleGrid(false)
-          showImage(idx)
-        })
+        tile.appendChild(numBadge)
+        tile.appendChild(capBadge)
+
+        if (onReorder) {
+          tile.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return
+            e.stopPropagation()
+            dragFromIdx = idx
+            dragOverIdx = idx
+            dragInsertAfter = false
+            dragStartX = e.clientX
+            dragStartY = e.clientY
+            dragMoved = false
+            activeDragTile = tile
+
+            const rect = tile.getBoundingClientRect()
+            const offsetX = e.clientX - rect.left
+            const offsetY = e.clientY - rect.top
+
+            const onMove = (me: PointerEvent) => {
+              if (dragFromIdx === null) return
+              const dist = Math.hypot(me.clientX - dragStartX, me.clientY - dragStartY)
+              if (!dragMoved && dist >= 4) {
+                dragMoved = true
+                activeDragTile?.classList.add('is-dragging')
+                document.documentElement.classList.add('is-dragging-active')
+
+                const ghost = document.createElement('div')
+                ghost.className = 'lumina-img-lightbox-drag-ghost'
+                ghost.style.width = `${rect.width}px`
+                ghost.style.height = `${rect.height}px`
+                const ghostImg = document.createElement('img')
+                ghostImg.src = thumb.currentSrc || thumb.src
+                ghost.appendChild(ghostImg)
+                document.body.appendChild(ghost)
+                ghostEl = ghost
+              }
+              if (!dragMoved) return
+              if (ghostEl) {
+                ghostEl.style.transform = `translate3d(${me.clientX - offsetX}px, ${me.clientY - offsetY}px, 0) scale(1.05)`
+              }
+
+              // Smooth auto-scroll when dragging near top or bottom of a large grid
+              const bodyRect = gridBody.getBoundingClientRect()
+              if (me.clientY < bodyRect.top + 48) {
+                gridBody.scrollTop -= 12
+              } else if (me.clientY > bodyRect.bottom - 48) {
+                gridBody.scrollTop += 12
+              }
+
+              const hit = document
+                .elementFromPoint(me.clientX, me.clientY)
+                ?.closest?.('.lumina-img-lightbox-grid-item') as HTMLElement | null
+              clearDropIndicators()
+              if (hit && gridBody.contains(hit)) {
+                const targetIdx = Number(hit.dataset.idx)
+                if (Number.isFinite(targetIdx) && targetIdx !== dragFromIdx) {
+                  const hitRect = hit.getBoundingClientRect()
+                  const after = me.clientX > hitRect.left + hitRect.width / 2
+                  dragOverIdx = targetIdx
+                  dragInsertAfter = after
+                  hit.classList.add(after ? 'is-drop-after' : 'is-drop-before')
+                } else {
+                  dragOverIdx = dragFromIdx
+                }
+              }
+            }
+
+            const onUp = (ue: PointerEvent) => {
+              ue.stopPropagation()
+              window.removeEventListener('pointermove', onMove)
+              window.removeEventListener('pointerup', onUp)
+              window.removeEventListener('pointercancel', onUp)
+              const from = dragFromIdx
+              const to = dragOverIdx
+              const after = dragInsertAfter
+              const wasMoved = dragMoved
+              clearDragState()
+              if (wasMoved) {
+                // Prevent the trailing synthetic click event from closing the grid or lightbox
+                suppressNextClick = true
+                window.setTimeout(() => {
+                  suppressNextClick = false
+                }, 120)
+                if (from !== null && to !== null && from !== to && onReorder) {
+                  let insertIdx = after ? to + 1 : to
+                  if (from < insertIdx) insertIdx -= 1
+                  insertIdx = Math.max(0, Math.min(insertIdx, items.length - 1))
+                  if (insertIdx !== from) {
+                    const [moved] = items.splice(from, 1)
+                    items.splice(insertIdx, 0, moved)
+                    onReorder(from, insertIdx)
+                    activeIndex = insertIdx
+                    rebuildGrid()
+                    showImage(activeIndex)
+                  }
+                }
+                return
+              }
+              if (from !== null) {
+                toggleGrid(false)
+                showImage(from)
+              }
+            }
+
+            window.addEventListener('pointermove', onMove)
+            window.addEventListener('pointerup', onUp)
+            window.addEventListener('pointercancel', onUp)
+          })
+        } else {
+          tile.addEventListener('click', (e) => {
+            e.stopPropagation()
+            toggleGrid(false)
+            showImage(idx)
+          })
+        }
+
         tile.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
@@ -316,7 +488,7 @@ export function openImageLightbox(
             showImage(idx)
           }
         })
-        gridOverlay!.appendChild(tile)
+        gridBody.appendChild(tile)
       })
     }
     rebuildGrid()

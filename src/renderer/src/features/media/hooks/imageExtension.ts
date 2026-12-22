@@ -652,6 +652,18 @@ export class ImageWidget extends WidgetType {
       getTitle: () => wrap.__imageWidget?.actualAlt ?? this.actualAlt,
       rename: (newAlt: string) => {
         updateImage(undefined, undefined, newAlt)
+      },
+      getDocRange: () => {
+        const found = locateImageMatch()
+        if (!found) return null
+        return {
+          from: found.from,
+          to: found.from + found.len,
+          text: view.state.doc.sliceString(found.from, found.from + found.len)
+        }
+      },
+      applyChanges: (changes) => {
+        view.dispatch({ changes })
       }
     })
 
@@ -787,6 +799,34 @@ export class ImageWidget extends WidgetType {
 
     if (caption) {
       wrap.appendChild(caption)
+    }
+
+    // Subtle click-to-write-below hit zone for standalone images (lets users easily type under each separated image)
+    if (this.isStandaloneLine && this.align === 'center') {
+      const belowZone = document.createElement('div')
+      belowZone.className = 'image-widget-below-zone'
+      belowZone.setAttribute('data-lumina-tooltip', 'Click to write below this image')
+      belowZone.addEventListener('mousedown', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (view.state.readOnly) return
+        const found = locateImageMatch()
+        if (!found) return
+        const doc = view.state.doc
+        const imgLine = doc.lineAt(found.from)
+        const nextLineNum = imgLine.number + 1
+        if (nextLineNum <= doc.lines && doc.line(nextLineNum).text.trim() === '') {
+          const nextLine = doc.line(nextLineNum)
+          view.dispatch({ selection: { anchor: nextLine.from } })
+        } else {
+          view.dispatch({
+            changes: { from: imgLine.to, to: imgLine.to, insert: '\n' },
+            selection: { anchor: imgLine.to + 1 }
+          })
+        }
+        view.focus()
+      })
+      wrap.appendChild(belowZone)
     }
 
     return wrap
@@ -1040,12 +1080,13 @@ function buildDecorations(state: EditorState): DecorationSet {
             isStandaloneLine,
             groupKey
           )
-          if (isStandaloneLine) {
+          if (widget.align === 'center' && isStandaloneLine) {
             widgets.push(
               Decoration.widget({ widget, block: true, side: -1 }).range(slide.from)
             )
             widgets.push(Decoration.replace({ inclusive: false }).range(slide.from, slide.to))
           } else {
+            // Preserve inline/floated alignment for left/right images when separated
             widgets.push(
               Decoration.replace({ widget, inclusive: false }).range(slide.from, slide.to)
             )

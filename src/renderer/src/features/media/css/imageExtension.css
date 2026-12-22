@@ -18,8 +18,8 @@
   flex-direction: column;
   width: 100%;
   max-width: 100%;
-  padding: 0;
-  margin: 10px 0;
+  padding: 8px 0;
+  margin: 0;
   line-height: normal;
   user-select: none;
   box-sizing: border-box;
@@ -48,7 +48,8 @@
   display: inline-flex;
   width: auto;
   max-width: 100%;
-  margin: 4px 8px 4px 0;
+  padding: 4px 0;
+  margin: 0 8px 0 0;
   vertical-align: top;
 }
 
@@ -626,6 +627,32 @@
 .cm-image-card.is-drop-target {
   outline: 2px dashed var(--text-accent, #60a5fa);
   outline-offset: 4px;
+}
+
+/* Subtle click-to-write-below zone beneath standalone / separated images */
+.image-widget-below-zone {
+  width: 100%;
+  height: 12px;
+  cursor: text;
+  position: relative;
+  margin: 0;
+}
+
+.image-widget-below-zone::before {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 50%;
+  height: 1px;
+  background: var(--text-accent, #60a5fa);
+  opacity: 0;
+  transition: opacity 140ms ease;
+  pointer-events: none;
+}
+
+.image-widget-below-zone:hover::before {
+  opacity: 0.45;
 }
 
 .cm-image-carousel-img {
