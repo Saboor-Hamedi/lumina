@@ -165,6 +165,10 @@
   z-index: 10 !important;
   pointer-events: none !important;
 }
+.markdown-editor .cm-editor .cm-scroller .cm-cursorLayer {
+  z-index: 11 !important;
+  pointer-events: none !important;
+}
 .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer:not(.cm-lumina-selectionLayer) {
   display: none !important;
 }

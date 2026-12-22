@@ -14,7 +14,7 @@
   box-sizing: border-box;
   width: 100%;
   padding: 5px 8px 5px 12px;
-  margin: 6px 0 0 0;
+  margin: 0 !important;
   background: var(--bg-panel, rgba(0, 0, 0, 0.18));
   background: color-mix(in srgb, var(--bg-panel) 55%, var(--bg-surface));
   border: none;
@@ -33,7 +33,7 @@
 }
 
 .lumina-quote-header.is-collapsed {
-  margin-bottom: 6px;
+  margin-bottom: 0 !important;
   border-radius: 2px;
 }
 
@@ -170,13 +170,16 @@
   box-shadow: none !important;
   outline: none !important;
   transition: none !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  cursor: text;
 }
 
 .markdown-editor .cm-line.lumina-quote-line.lumina-quote-line-last,
 .cm-line.lumina-quote-line.lumina-quote-line-last {
   border-radius: 0 0 2px 2px !important;
   padding-bottom: 8px !important;
-  margin-bottom: 6px !important;
+  margin-bottom: 0 !important;
 }
 
 .markdown-editor .cm-line.lumina-quote-line.cm-activeLine,

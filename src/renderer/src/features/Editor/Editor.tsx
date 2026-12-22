@@ -19,6 +19,7 @@ import EditorMenu from './menu/EditorMenu'
 import ToastNotification from '../../core/notification'
 import OverwriteModal from '../modals/OverwriteModal'
 import InlineLumina from '../AI/InlineLumina'
+import { LuminaSelectionToolbar } from '../AI/dictionary/LuminaSelectionToolbar'
 import RulerScrollbar from './RulerScrollbar'
 import Find from './components/Find'
 import { EditorCanvas } from './EditorCanvas'
@@ -470,6 +471,8 @@ export const Editor: React.FC<EditorProps> = memo(
               title={title}
             />
           )}
+
+          <LuminaSelectionToolbar scope="editor" active={isActive && !isInlineAIOpen} />
 
           <OverwriteModal
             isOpen={!!conflictPrompt}

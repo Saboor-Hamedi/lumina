@@ -1,299 +1,660 @@
 /**
  * =========================================================================================
- * Image Lightbox Module (`imageLightbox.ts`)
+ * Image Lightbox & Carousel Module (`imageLightbox.ts`)
  * =========================================================================================
- * 
- * Provides an interactive, full-screen pan & zoom lightbox modal for images,
- * perfectly matching the interactive Mermaid diagram lightbox.
- * 
- * Key Features:
- * 1. Pan & Zoom Engine:
- *    - Click & drag on the canvas to pan across high-resolution images.
- *    - Mouse wheel / trackpad pinch to zoom smoothly between 20% and 600%.
- *    - Double-click anywhere on the canvas to reset zoom (100%) and re-center.
- * 2. Bottom-Right Floating Control Panel (Theme-Aware):
- *    - Zoom Out (-), Live Zoom % indicator, Zoom In (+), Reset View (↺), and 1-Click Copy Image.
- * 3. Modal Geometry & Design:
- *    - Uses a crisp 2px border radius on the modal card, control panel pill, and action buttons.
- *    - Outer rounded card with overflow: hidden prevents scrollbars from bleeding over edges.
- *    - Instant Escape key capture teardown and backdrop click to close.
+ *
+ * Pure, image-first floating lightbox with zero heavy modal card:
+ * - Only the image floats over a soft blurred backdrop (click backdrop or Esc to close).
+ * - Small, subtle inline rename pill directly below (no F2 hijack — keeps F2 for file rename).
+ * - Clean < / > carousel arrows + Instagram-style dots when multiple images exist.
+ * - Smooth pan, wheel/pinch zoom (20%–600%), double-click zoom toggle, 90° rotate, and copy.
  * =========================================================================================
  */
 
 import { copyImageToClipboard } from '../../features/media/hooks/imageClipboard'
-import '../../features/media/css/imageExtension.css'
-import '../../assets/mermaid.css'
+import './imageLightbox.css'
 
-interface CreateImageToolbarParams {
-  onZoomIn: () => void
-  onZoomOut: () => void
-  onReset: () => void
-  onCopy: (btn: HTMLElement) => Promise<void>
-  getScaleText: () => string
+export interface LightboxImageItem {
+  src: string
+  title?: string
+  onRename?: (newTitle: string) => void
+  resolveSrc?: () => Promise<string | null>
 }
 
-/**
- * Creates the bottom-right floating control panel for zooming, resetting, and copying.
- */
-function createImageToolbar({ onZoomIn, onZoomOut, onReset, onCopy, getScaleText }: CreateImageToolbarParams) {
-  const toolbar = document.createElement('div')
-  toolbar.className = 'mermaid-lightbox-toolbar image-lightbox-toolbar-right'
+export interface OpenImageLightboxOptions {
+  title?: string
+  onRename?: (newTitle: string) => void
+  items?: LightboxImageItem[]
+  initialIndex?: number
+}
 
-  // Zoom Out Button
-  const zoomOutBtn = document.createElement('button')
-  zoomOutBtn.className = 'mermaid-toolbar-btn'
-  zoomOutBtn.title = 'Zoom Out'
-  zoomOutBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>`
-  zoomOutBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    onZoomOut()
-  })
+export interface LuminaLightboxMeta {
+  getTitle: () => string
+  rename: (newTitle: string) => void
+}
 
-  // Live Zoom Percentage Text Display
-  const zoomLabel = document.createElement('span')
-  zoomLabel.className = 'mermaid-toolbar-zoom-text'
-  zoomLabel.textContent = getScaleText()
+export type LightboxImageElement = HTMLImageElement & {
+  __luminaLightboxMeta?: LuminaLightboxMeta
+}
 
-  // Zoom In Button
-  const zoomInBtn = document.createElement('button')
-  zoomInBtn.className = 'mermaid-toolbar-btn'
-  zoomInBtn.title = 'Zoom In'
-  zoomInBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`
-  zoomInBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    onZoomIn()
-  })
+const ICONS = {
+  pencil: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+  close: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  prev: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
+  next: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+  zoomOut: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  zoomIn: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  reset: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
+  rotate: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>`,
+  copy: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+  grid: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
+  check: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`
+}
 
-  // Reset View Button (Centers image and resets zoom to 100%)
-  const resetBtn = document.createElement('button')
-  resetBtn.className = 'mermaid-toolbar-btn'
-  resetBtn.title = 'Reset View (100%)'
-  resetBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>`
-  resetBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    onReset()
-  })
-
-  // Copy Image Button
-  const copyBtn = document.createElement('button')
-  copyBtn.className = 'mermaid-toolbar-btn'
-  copyBtn.title = 'Copy Image'
-  copyBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`
-  copyBtn.addEventListener('click', async (e) => {
-    e.stopPropagation()
-    await onCopy(copyBtn)
-  })
-
-  toolbar.appendChild(zoomOutBtn)
-  toolbar.appendChild(zoomLabel)
-  toolbar.appendChild(zoomInBtn)
-  toolbar.appendChild(resetBtn)
-  toolbar.appendChild(copyBtn)
-
-  return {
-    element: toolbar,
-    updateZoomText: (text: string) => {
-      zoomLabel.textContent = text
-    }
+function deriveFallbackTitle(src: string): string {
+  try {
+    if (src.startsWith('data:') || src.startsWith('blob:')) return 'Untitled image'
+    const clean = src.split('?')[0].split('#')[0]
+    const decoded = decodeURIComponent(clean.split('/').pop() || '').trim()
+    return decoded || 'Untitled image'
+  } catch {
+    return 'Untitled image'
   }
 }
 
-/**
- * Opens an interactive, maximized lightbox modal for any image.
- */
-export function openImageLightbox(imgSource: HTMLImageElement | string): void {
-  const imgSrc = typeof imgSource === 'string' ? imgSource : imgSource?.src
-  if (!imgSrc) return
+function collectSiblingImages(imgEl: HTMLImageElement): {
+  items: LightboxImageItem[]
+  initialIndex: number
+} {
+  const scope =
+    imgEl.closest('.cm-content') ||
+    imgEl.closest('.markdown-editor') ||
+    imgEl.closest('.docs-container') ||
+    null
 
-  // Fullscreen Backdrop Overlay with blur
+  if (!scope) {
+    const meta = (imgEl as LightboxImageElement).__luminaLightboxMeta
+    return {
+      items: [
+        {
+          src: imgEl.currentSrc || imgEl.src,
+          title: meta?.getTitle?.() ?? imgEl.alt ?? '',
+          onRename: meta?.rename
+        }
+      ],
+      initialIndex: 0
+    }
+  }
+
+  const nodes = Array.from(scope.querySelectorAll('.image-widget-body img')) as LightboxImageElement[]
+  const valid = nodes.filter((el) => Boolean(el.currentSrc || el.src))
+  if (valid.length === 0) {
+    const meta = (imgEl as LightboxImageElement).__luminaLightboxMeta
+    return {
+      items: [{ src: imgEl.currentSrc || imgEl.src, title: meta?.getTitle?.() ?? imgEl.alt ?? '', onRename: meta?.rename }],
+      initialIndex: 0
+    }
+  }
+
+  const items: LightboxImageItem[] = valid.map((el) => {
+    const meta = el.__luminaLightboxMeta
+    return {
+      src: el.currentSrc || el.src,
+      title: meta?.getTitle?.() ?? el.alt ?? '',
+      onRename: meta?.rename
+    }
+  })
+  const foundIdx = valid.indexOf(imgEl as LightboxImageElement)
+  return { items, initialIndex: foundIdx >= 0 ? foundIdx : 0 }
+}
+
+/**
+ * Opens the borderless floating image lightbox (with optional multi-image carousel & inline rename).
+ */
+export function openImageLightbox(
+  imgSource: HTMLImageElement | string,
+  options?: OpenImageLightboxOptions
+): void {
+  let items: LightboxImageItem[] = []
+  let activeIndex = 0
+
+  if (options?.items && options.items.length > 0) {
+    items = options.items.filter((it) => Boolean(it.src)).map((it) => ({ ...it }))
+    activeIndex = Math.max(0, Math.min(options.initialIndex ?? 0, items.length - 1))
+  } else if (typeof imgSource === 'string') {
+    if (!imgSource) return
+    items = [{ src: imgSource, title: options?.title ?? '', onRename: options?.onRename }]
+  } else if (imgSource?.src || imgSource?.currentSrc) {
+    const collected = collectSiblingImages(imgSource)
+    items = collected.items
+    activeIndex = collected.initialIndex
+    if (options?.title !== undefined) items[activeIndex].title = options.title
+    if (options?.onRename) items[activeIndex].onRename = options.onRename
+  }
+
+  if (items.length === 0) return
+
+  const isMulti = items.length > 1
+
+  // --- Root Overlay ---
   const overlay = document.createElement('div')
-  overlay.className = 'image-lightbox-overlay mermaid-lightbox-overlay'
+  overlay.className = 'lumina-img-lightbox-overlay'
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.setAttribute('aria-label', 'Image viewer')
   overlay.tabIndex = 0
 
-  // Centered Modal Wrapper
-  const wrapper = document.createElement('div')
-  wrapper.className = 'image-lightbox-wrapper mermaid-lightbox-wrapper'
+  // --- Subtle Top-Right Close Button ---
+  const closeBtn = document.createElement('button')
+  closeBtn.type = 'button'
+  closeBtn.className = 'lumina-img-lightbox-close'
+  closeBtn.title = 'Close (Esc)'
+  closeBtn.innerHTML = ICONS.close
 
-  // Modal Container Card (2px border-radius)
-  const card = document.createElement('div')
-  card.className = 'mermaid-lightbox-card'
+  // --- Subtle Top-Left Counter (multi-image only) ---
+  const counterBadge = document.createElement('span')
+  counterBadge.className = 'lumina-img-lightbox-counter'
 
-  // Viewport Container (Handles pointer panning events)
-  const viewport = document.createElement('div')
-  viewport.className = 'mermaid-lightbox-viewport'
+  // --- Frameless Image Stage ---
+  const stage = document.createElement('div')
+  stage.className = 'lumina-img-lightbox-stage'
 
-  // Canvas Container (Receives CSS transform scale + translate)
   const canvas = document.createElement('div')
-  canvas.className = 'mermaid-lightbox-canvas'
+  canvas.className = 'lumina-img-lightbox-canvas'
 
-  // Image clone
-  const clone = document.createElement('img')
-  clone.src = imgSrc
-  clone.draggable = false
-  clone.style.maxWidth = '100%'
-  clone.style.maxHeight = '100%'
-  clone.style.borderRadius = '5px'
-  clone.style.objectFit = 'contain'
-  clone.style.display = 'block'
-  clone.style.margin = 'auto'
-  clone.style.userSelect = 'none'
+  const imgFrame = document.createElement('div')
+  imgFrame.className = 'lumina-img-lightbox-frame'
 
-  canvas.appendChild(clone)
-  viewport.appendChild(canvas)
-  card.appendChild(viewport)
+  const mainImg = document.createElement('img')
+  mainImg.className = 'lumina-img-lightbox-img'
+  mainImg.draggable = false
+  imgFrame.appendChild(mainImg)
+  canvas.appendChild(imgFrame)
+  stage.appendChild(canvas)
 
-  // Pan & Zoom Coordinate State
+  // --- Left / Right Carousel Arrows ---
+  const prevBtn = document.createElement('button')
+  prevBtn.type = 'button'
+  prevBtn.className = 'lumina-img-lightbox-nav prev'
+  prevBtn.title = 'Previous (←)'
+  prevBtn.innerHTML = ICONS.prev
+
+  const nextBtn = document.createElement('button')
+  nextBtn.type = 'button'
+  nextBtn.className = 'lumina-img-lightbox-nav next'
+  nextBtn.title = 'Next (→)'
+  nextBtn.innerHTML = ICONS.next
+
+  // --- Bottom Floating Cluster (Instagram Dots + Subtle Rename & Actions Pill) ---
+  const bottom = document.createElement('div')
+  bottom.className = 'lumina-img-lightbox-bottom'
+  bottom.addEventListener('click', (e) => e.stopPropagation())
+  bottom.addEventListener('mousedown', (e) => e.stopPropagation())
+
+  let dotButtons: HTMLButtonElement[] = []
+  let dotsWrap: HTMLDivElement | null = null
+  let gridOverlay: HTMLDivElement | null = null
+  let isGridOpen = false
+
+  const toggleGrid = (force?: boolean) => {
+    if (!isMulti || !gridOverlay) return
+    isGridOpen = force !== undefined ? force : !isGridOpen
+    gridOverlay.classList.toggle('is-open', isGridOpen)
+    if (isGridOpen) {
+      gridOverlay.querySelectorAll('.lumina-img-lightbox-grid-item').forEach((el, idx) => {
+        el.classList.toggle('is-active', idx === activeIndex)
+      })
+    }
+  }
+
+  if (isMulti) {
+    dotsWrap = document.createElement('div')
+    dotsWrap.className = 'lumina-img-lightbox-dots'
+    dotsWrap.addEventListener('click', (e) => e.stopPropagation())
+    dotsWrap.addEventListener('mousedown', (e) => e.stopPropagation())
+    dotButtons = items.map((item, idx) => {
+      const dot = document.createElement('button')
+      dot.type = 'button'
+      dot.className = 'lumina-img-lightbox-dot'
+      dot.title = item.title?.trim() || `${idx + 1} / ${items.length}`
+      dot.setAttribute('aria-label', `Show image ${idx + 1}`)
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation()
+        showImage(idx)
+      })
+      dotsWrap!.appendChild(dot)
+      return dot
+    })
+
+    // Visual Grid Overview for jumping straight to any slide in large albums (e.g. 50 images)
+    gridOverlay = document.createElement('div')
+    gridOverlay.className = 'lumina-img-lightbox-grid'
+    gridOverlay.addEventListener('click', (e) => {
+      e.stopPropagation()
+      if (e.target === gridOverlay) toggleGrid(false)
+    })
+    items.forEach((item, idx) => {
+      const tile = document.createElement('button')
+      tile.type = 'button'
+      tile.className = 'lumina-img-lightbox-grid-item'
+      tile.title = item.title?.trim() || `Image ${idx + 1}`
+      const thumb = document.createElement('img')
+      thumb.src = item.src
+      thumb.alt = item.title ?? ''
+      thumb.loading = 'lazy'
+      thumb.draggable = false
+      if (item.resolveSrc && !/^(https?:|data:|blob:|asset:)/i.test(item.src)) {
+        item.resolveSrc().then((resolved) => {
+          if (resolved) {
+            item.src = resolved
+            thumb.src = resolved
+          }
+        })
+      }
+      tile.appendChild(thumb)
+      tile.addEventListener('click', (e) => {
+        e.stopPropagation()
+        toggleGrid(false)
+        showImage(idx)
+      })
+      gridOverlay!.appendChild(tile)
+    })
+  }
+
+  const bar = document.createElement('div')
+  bar.className = 'lumina-img-lightbox-bar'
+
+  const renameWrap = document.createElement('div')
+  renameWrap.className = 'lumina-img-lightbox-rename-wrap'
+
+  const titleBtn = document.createElement('button')
+  titleBtn.type = 'button'
+  titleBtn.className = 'lumina-img-lightbox-title-btn'
+  titleBtn.title = 'Click to rename image'
+
+  const titleText = document.createElement('span')
+  titleText.className = 'lumina-img-lightbox-title-text'
+
+  const editIcon = document.createElement('span')
+  editIcon.className = 'lumina-img-lightbox-edit-icon'
+  editIcon.innerHTML = ICONS.pencil
+
+  titleBtn.appendChild(titleText)
+  titleBtn.appendChild(editIcon)
+  renameWrap.appendChild(titleBtn)
+
+  const makeDockBtn = (iconHtml: string, title: string, onClick: (btn: HTMLButtonElement) => void) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'lumina-img-lightbox-dock-btn'
+    btn.title = title
+    btn.innerHTML = iconHtml
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      onClick(btn)
+    })
+    return btn
+  }
+
+  const zoomLabelBtn = document.createElement('button')
+  zoomLabelBtn.type = 'button'
+  zoomLabelBtn.className = 'lumina-img-lightbox-zoom-btn'
+  zoomLabelBtn.title = 'Reset zoom (0)'
+
+  // --- State ---
   let scale = 1
   let panX = 0
   let panY = 0
+  let rotation = 0
   let isDragging = false
   let startX = 0
   let startY = 0
+  let isRenaming = false
+  let renameInput: HTMLInputElement | null = null
 
-  let toolbarObj: ReturnType<typeof createImageToolbar> | null = null
+  const applyTransform = (animate = false) => {
+    canvas.classList.toggle('is-animating', animate)
+    canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${scale}) rotate(${rotation}deg)`
+    zoomLabelBtn.textContent = `${Math.round(scale * 100)}%`
+  }
 
-  // Applies current pan and zoom coordinates to the canvas
-  const updateTransform = () => {
-    canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`
-    if (toolbarObj) {
-      toolbarObj.updateZoomText(`${Math.round(scale * 100)}%`)
+  const resetView = (animate = true) => {
+    scale = 1
+    panX = 0
+    panY = 0
+    rotation = 0
+    applyTransform(animate)
+  }
+
+  const updateTitleDisplay = () => {
+    const current = items[activeIndex]
+    const raw = (current.title ?? '').trim()
+    if (raw) {
+      titleText.textContent = raw
+      titleText.classList.remove('is-placeholder')
+    } else {
+      titleText.textContent = deriveFallbackTitle(current.src)
+      titleText.classList.add('is-placeholder')
     }
   }
 
-  // --- Mouse Drag-to-Pan Handlers ---
-  viewport.addEventListener('mousedown', (e: MouseEvent) => {
-    const target = e.target as HTMLElement | null
-    if (target?.closest('.mermaid-lightbox-toolbar') || target?.closest('.image-lightbox-close'))
-      return
+  const stopRename = (commit: boolean) => {
+    if (!isRenaming || !renameInput) return
+    const value = renameInput.value.trim()
+    const inputToRemove = renameInput
+    renameInput = null
+    isRenaming = false
+    inputToRemove.remove()
+    titleBtn.style.display = 'inline-flex'
+
+    if (commit) {
+      const current = items[activeIndex]
+      if (value !== (current.title ?? '').trim()) {
+        current.title = value
+        current.onRename?.(value)
+        if (dotButtons[activeIndex]) {
+          dotButtons[activeIndex].title = value || `${activeIndex + 1} / ${items.length}`
+        }
+        window.dispatchEvent(
+          new CustomEvent('show-toast', {
+            detail: { message: value ? `Renamed to "${value}"` : 'Image name cleared', type: 'success' }
+          })
+        )
+      }
+      updateTitleDisplay()
+    }
+    overlay.focus()
+  }
+
+  const startRename = () => {
+    if (isRenaming) return
+    isRenaming = true
+    const current = items[activeIndex]
+    titleBtn.style.display = 'none'
+
+    const input = document.createElement('input')
+    input.type = 'text'
+    input.className = 'lumina-img-lightbox-rename-input'
+    input.value = (current.title ?? '').trim()
+    input.placeholder = 'Image name…'
+    input.setAttribute('aria-label', 'Rename image')
+    renameInput = input
+
+    input.addEventListener('click', (e) => e.stopPropagation())
+    input.addEventListener('mousedown', (e) => e.stopPropagation())
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        stopRename(true)
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
+        stopRename(false)
+      }
+    })
+    input.addEventListener('blur', () => {
+      if (isRenaming) stopRename(true)
+    })
+
+    renameWrap.appendChild(input)
+    input.focus()
+    input.select()
+  }
+
+  titleBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    startRename()
+  })
+
+  function showImage(index: number) {
+    if (isRenaming) stopRename(true)
+    activeIndex = (index + items.length) % items.length
+    const reqIndex = activeIndex
+    const current = items[activeIndex]
+    mainImg.src = current.src
+    mainImg.alt = current.title ?? ''
+    updateTitleDisplay()
+
+    // On-demand async resolution when jumping directly to an uncached slide in large albums
+    if (current.resolveSrc && !/^(https?:|data:|blob:|asset:)/i.test(current.src)) {
+      current.resolveSrc().then((resolved) => {
+        if (!resolved) return
+        current.src = resolved
+        if (activeIndex === reqIndex) {
+          mainImg.src = resolved
+        }
+      })
+    }
+
+    if (isMulti) {
+      counterBadge.textContent = `${activeIndex + 1} / ${items.length}`
+      dotButtons.forEach((btn, idx) => btn.classList.toggle('is-active', idx === activeIndex))
+    }
+
+    resetView(false)
+  }
+
+  // --- Controls ---
+  const divider = document.createElement('div')
+  divider.className = 'lumina-img-lightbox-divider'
+
+  const zoomOutBtn = makeDockBtn(ICONS.zoomOut, 'Zoom out (-)', () => {
+    scale = Math.max(0.2, scale * 0.85)
+    applyTransform(true)
+  })
+  zoomLabelBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    resetView(true)
+  })
+  const zoomInBtn = makeDockBtn(ICONS.zoomIn, 'Zoom in (+)', () => {
+    scale = Math.min(6, scale * 1.15)
+    applyTransform(true)
+  })
+  const resetBtn = makeDockBtn(ICONS.reset, 'Reset view (0)', () => resetView(true))
+  const rotateBtn = makeDockBtn(ICONS.rotate, 'Rotate 90° (R)', () => {
+    rotation = (rotation + 90) % 360
+    applyTransform(true)
+  })
+  const copyBtn = makeDockBtn(ICONS.copy, 'Copy image', async (btn) => {
+    try {
+      await copyImageToClipboard(items[activeIndex].src, () => {
+        btn.innerHTML = ICONS.check
+        btn.classList.add('is-success')
+        window.setTimeout(() => {
+          btn.innerHTML = ICONS.copy
+          btn.classList.remove('is-success')
+        }, 1400)
+      })
+      window.dispatchEvent(
+        new CustomEvent('show-toast', {
+          detail: { message: 'Image copied to clipboard', type: 'success' }
+        })
+      )
+    } catch (err) {
+      console.error('Failed to copy image', err)
+      window.dispatchEvent(
+        new CustomEvent('show-toast', {
+          detail: { message: 'Failed to copy image', type: 'error' }
+        })
+      )
+    }
+  })
+
+  bar.appendChild(renameWrap)
+  bar.appendChild(divider)
+  bar.appendChild(zoomOutBtn)
+  bar.appendChild(zoomLabelBtn)
+  bar.appendChild(zoomInBtn)
+  bar.appendChild(resetBtn)
+  bar.appendChild(rotateBtn)
+  bar.appendChild(copyBtn)
+  if (isMulti) {
+    const gridBtn = makeDockBtn(ICONS.grid, 'All images grid', () => toggleGrid())
+    bar.appendChild(gridBtn)
+    const counterDivider = document.createElement('div')
+    counterDivider.className = 'lumina-img-lightbox-divider'
+    bar.insertBefore(counterDivider, renameWrap)
+    bar.insertBefore(counterBadge, counterDivider)
+  }
+  const closeDivider = document.createElement('div')
+  closeDivider.className = 'lumina-img-lightbox-divider'
+  bar.appendChild(closeDivider)
+  bar.appendChild(closeBtn)
+  bottom.appendChild(bar)
+
+  prevBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    showImage(activeIndex - 1)
+  })
+  nextBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    showImage(activeIndex + 1)
+  })
+
+  // --- Image click shouldn't close backdrop; drag to pan ---
+  canvas.addEventListener('click', (e) => e.stopPropagation())
+  canvas.addEventListener('mousedown', (e: MouseEvent) => {
+    e.stopPropagation()
+    if (isRenaming) stopRename(true)
     isDragging = true
     startX = e.clientX - panX
     startY = e.clientY - panY
-    viewport.classList.add('is-panning')
+    canvas.classList.add('is-panning')
   })
 
   const onMouseMove = (e: MouseEvent) => {
     if (!isDragging) return
     panX = e.clientX - startX
     panY = e.clientY - startY
-    updateTransform()
+    applyTransform(false)
   }
 
   const onMouseUp = () => {
-    if (isDragging) {
-      isDragging = false
-      viewport.classList.remove('is-panning')
-    }
+    if (!isDragging) return
+    isDragging = false
+    canvas.classList.remove('is-panning')
   }
 
-  window.addEventListener('mousemove', onMouseMove)
-  window.addEventListener('mouseup', onMouseUp)
+  let lastSwipeAt = 0
+  let swipeAccumX = 0
 
-  // --- Mouse Wheel Zoom Handler ---
-  viewport.addEventListener(
+  stage.addEventListener(
     'wheel',
     (e: WheelEvent) => {
       e.preventDefault()
+
+      // 2-finger horizontal trackpad swipe switches slides when multi-image and not zoomed in
+      const isHorizontalSwipe =
+        isMulti &&
+        !e.ctrlKey &&
+        Math.abs(scale - 1) <= 0.05 &&
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 &&
+        Math.abs(e.deltaX) > 4
+
+      if (isHorizontalSwipe) {
+        const now = Date.now()
+        if (now - lastSwipeAt < 340) return
+        swipeAccumX += e.deltaX
+        if (Math.abs(swipeAccumX) >= 32) {
+          showImage(swipeAccumX > 0 ? activeIndex + 1 : activeIndex - 1)
+          swipeAccumX = 0
+          lastSwipeAt = now
+        }
+        return
+      }
+
+      swipeAccumX = 0
       const factor =
         e.ctrlKey && e.deltaMode === 0 && Math.abs(e.deltaY) < 40
           ? Math.exp(-e.deltaY * 0.012)
           : e.deltaY < 0
             ? 1.15
             : 0.85
-      scale = Math.min(Math.max(0.2, scale * factor), 6) // Clamp zoom between 20% and 600%
-      updateTransform()
+      scale = Math.min(Math.max(0.2, scale * factor), 6)
+      applyTransform(false)
     },
     { passive: false }
   )
 
-  // --- Double-Click Reset Handler ---
-  viewport.addEventListener('dblclick', (e: MouseEvent) => {
-    const target = e.target as HTMLElement | null
-    if (target?.closest('.mermaid-lightbox-toolbar')) return
-    scale = 1
-    panX = 0
-    panY = 0
-    updateTransform()
-  })
-
-  // --- Mount Floating Control Toolbar ---
-  toolbarObj = createImageToolbar({
-    getScaleText: () => `${Math.round(scale * 100)}%`,
-    onZoomIn: () => {
-      scale = Math.min(6, scale * 1.15)
-      updateTransform()
-    },
-    onZoomOut: () => {
-      scale = Math.max(0.2, scale * 0.85)
-      updateTransform()
-    },
-    onReset: () => {
-      scale = 1
-      panX = 0
-      panY = 0
-      updateTransform()
-    },
-    onCopy: async (btn: HTMLElement) => {
-      try {
-        await copyImageToClipboard(imgSrc, () => {
-          btn.style.color = '#4ade80'
-          setTimeout(() => (btn.style.color = ''), 1500)
-        })
-        window.dispatchEvent(
-          new CustomEvent('show-toast', {
-            detail: { message: 'Image copied to clipboard', type: 'success' }
-          })
-        )
-      } catch (err) {
-        console.error('Failed to copy image', err)
-        window.dispatchEvent(
-          new CustomEvent('show-toast', {
-            detail: { message: 'Failed to copy image', type: 'error' }
-          })
-        )
-      }
+  canvas.addEventListener('dblclick', (e: MouseEvent) => {
+    e.stopPropagation()
+    if (Math.abs(scale - 1) > 0.05 || panX !== 0 || panY !== 0) {
+      resetView(true)
+    } else {
+      scale = 2
+      applyTransform(true)
     }
   })
-  card.appendChild(toolbarObj.element)
 
-  // --- Top-Right Close Button (2px border radius) ---
-  const closeBtn = document.createElement('div')
-  closeBtn.className = 'image-lightbox-close'
-  closeBtn.title = 'Close (Esc)'
-  closeBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`
-
-  // Teardown and unmount cleanly
+  // --- Teardown ---
   const close = () => {
+    if (isRenaming) stopRename(false)
     overlay.classList.remove('show')
     window.removeEventListener('mousemove', onMouseMove)
     window.removeEventListener('mouseup', onMouseUp)
     window.removeEventListener('keydown', onKeyDown, { capture: true })
     window.removeEventListener('close-lightbox', close)
-    setTimeout(() => overlay.remove(), 250)
+    window.setTimeout(() => overlay.remove(), 200)
+  }
+
+  const onKeyDown = (k: KeyboardEvent) => {
+    if (isRenaming) return
+    if (k.key === 'Escape' || k.key === 'Esc' || k.keyCode === 27) {
+      k.preventDefault()
+      k.stopPropagation()
+      if (isGridOpen) {
+        toggleGrid(false)
+        return
+      }
+      close()
+    } else if (k.key === 'ArrowLeft' && isMulti) {
+      k.preventDefault()
+      k.stopPropagation()
+      showImage(activeIndex - 1)
+    } else if (k.key === 'ArrowRight' && isMulti) {
+      k.preventDefault()
+      k.stopPropagation()
+      showImage(activeIndex + 1)
+    } else if (k.key === '+' || k.key === '=') {
+      k.preventDefault()
+      scale = Math.min(6, scale * 1.15)
+      applyTransform(true)
+    } else if (k.key === '-') {
+      k.preventDefault()
+      scale = Math.max(0.2, scale * 0.85)
+      applyTransform(true)
+    } else if (k.key === '0') {
+      k.preventDefault()
+      resetView(true)
+    } else if (k.key === 'r' || k.key === 'R') {
+      k.preventDefault()
+      rotation = (rotation + 90) % 360
+      applyTransform(true)
+    }
   }
 
   overlay.addEventListener('click', close)
-  card.addEventListener('click', (e) => e.stopPropagation())
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation()
     close()
   })
 
-  // Intercept Escape key globally while modal is active
-  const onKeyDown = (k: KeyboardEvent) => {
-    if (k.key === 'Escape' || k.key === 'Esc' || k.keyCode === 27) {
-      k.preventDefault()
-      k.stopPropagation()
-      close()
-    }
-  }
+  window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('mouseup', onMouseUp)
   window.addEventListener('keydown', onKeyDown, { capture: true })
   window.addEventListener('close-lightbox', close)
 
-  wrapper.appendChild(card)
-  wrapper.appendChild(closeBtn)
-  overlay.appendChild(wrapper)
+  overlay.appendChild(stage)
+  if (isMulti) {
+    overlay.appendChild(prevBtn)
+    overlay.appendChild(nextBtn)
+  }
+  if (dotsWrap) imgFrame.appendChild(dotsWrap)
+  overlay.appendChild(bottom)
+  if (gridOverlay) overlay.appendChild(gridOverlay)
   document.body.appendChild(overlay)
 
+  showImage(activeIndex)
   overlay.focus()
   requestAnimationFrame(() => {
     overlay.classList.add('show')
@@ -301,12 +662,18 @@ export function openImageLightbox(imgSource: HTMLImageElement | string): void {
 }
 
 /**
- * Attaches the interactive lightbox opener to an image DOM element.
+ * Attaches the borderless floating lightbox opener to an image element.
  */
-export function attachLightbox(imgElement: HTMLImageElement | null): void {
+export function attachLightbox(
+  imgElement: HTMLImageElement | null,
+  meta?: LuminaLightboxMeta
+): void {
   if (!imgElement) return
+  if (meta) {
+    ;(imgElement as LightboxImageElement).__luminaLightboxMeta = meta
+  }
   imgElement.style.cursor = 'zoom-in'
-  imgElement.title = 'Click to open image in full view'
+  imgElement.title = 'Click to view'
 
   imgElement.addEventListener('click', (e: MouseEvent) => {
     e.preventDefault()

@@ -663,7 +663,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             )}
           </div>
         )}
-        <LuminaSelectionToolbar />
+        <LuminaSelectionToolbar scope="chat" />
       </div>
     )
   }

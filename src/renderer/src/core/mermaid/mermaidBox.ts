@@ -1,116 +1,39 @@
+/**
+ * =========================================================================================
+ * Mermaid Full-Screen Carousel Lightbox (`mermaidBox.ts`)
+ * =========================================================================================
+ *
+ * Uses the exact same borderless, full-screen floating aesthetic as `imageLightbox.ts`:
+ * - Collects ALL Mermaid diagrams in the active document (without grouping them in the editor).
+ * - Switch across every diagram with < / > arrows, ArrowLeft / ArrowRight keys, or bottom dots.
+ * - Smooth pan, wheel/pinch zoom (20%–600%), double-click zoom toggle, Reset, Copy as Image,
+ *   and Open in Lumina Canvas.
+ * =========================================================================================
+ */
+
 import { copyMermaidAsImage } from './mermaidAsImage'
 import { computeMermaidFit, getMermaidNaturalSize } from './mermaidFit'
 import { openMermaidInCanvas } from './openMermaidInCanvas'
+import './imageLightbox.css'
 
-interface CreateMermaidToolbarParams {
-  onZoomIn: () => void
-  onZoomOut: () => void
-  onReset: () => void
-  onCopy: (btn: HTMLElement) => Promise<void>
-  onOpenInCanvas?: () => void
-  getScaleText: () => string
+const ICONS = {
+  close: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  prev: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
+  next: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+  zoomOut: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  zoomIn: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  reset: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`,
+  copy: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+  check: `<svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  canvas: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"/><rect x="3" y="14" width="7" height="7" rx="1"/><circle cx="17.5" cy="17.5" r="3.5"/></svg>`
 }
 
-function createMermaidToolbar({
-  onZoomIn,
-  onZoomOut,
-  onReset,
-  onCopy,
-  onOpenInCanvas,
-  getScaleText
-}: CreateMermaidToolbarParams) {
-  const toolbar = document.createElement('div')
-  toolbar.className = 'mermaid-lightbox-toolbar image-lightbox-toolbar-right'
-
-  const zoomOutBtn = document.createElement('button')
-  zoomOutBtn.className = 'mermaid-toolbar-btn'
-  zoomOutBtn.title = 'Zoom Out'
-  zoomOutBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>`
-  zoomOutBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    onZoomOut()
-  })
-
-  const zoomLabel = document.createElement('span')
-  zoomLabel.className = 'mermaid-toolbar-zoom-text'
-  zoomLabel.textContent = getScaleText()
-
-  const zoomInBtn = document.createElement('button')
-  zoomInBtn.className = 'mermaid-toolbar-btn'
-  zoomInBtn.title = 'Zoom In'
-  zoomInBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`
-  zoomInBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    onZoomIn()
-  })
-
-  const resetBtn = document.createElement('button')
-  resetBtn.className = 'mermaid-toolbar-btn'
-  resetBtn.title = 'Reset View (100%)'
-  resetBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>`
-  resetBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    onReset()
-  })
-
-  const copyBtn = document.createElement('button')
-  copyBtn.className = 'mermaid-toolbar-btn'
-  copyBtn.title = 'Copy as Image'
-  copyBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>`
-  copyBtn.addEventListener('click', async (e) => {
-    e.stopPropagation()
-    await onCopy(copyBtn)
-  })
-
-  toolbar.appendChild(zoomOutBtn)
-  toolbar.appendChild(zoomLabel)
-  toolbar.appendChild(zoomInBtn)
-  toolbar.appendChild(resetBtn)
-  toolbar.appendChild(copyBtn)
-
-  if (onOpenInCanvas) {
-    const openCanvasBtn = document.createElement('button')
-    openCanvasBtn.className = 'mermaid-toolbar-btn'
-    openCanvasBtn.setAttribute('data-lumina-tooltip', 'Open in Lumina Canvas')
-    openCanvasBtn.setAttribute('aria-label', 'Open in Lumina Canvas')
-    openCanvasBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z"></path><rect x="3" y="14" width="7" height="7" rx="1"></rect><circle cx="17.5" cy="17.5" r="3.5"></circle></svg>`
-    openCanvasBtn.addEventListener('click', (e) => {
-      e.stopPropagation()
-      onOpenInCanvas()
-    })
-    toolbar.appendChild(openCanvasBtn)
-  }
-
-  return {
-    element: toolbar,
-    updateZoomText: (text: string) => {
-      zoomLabel.textContent = text
-    }
-  }
+interface MermaidSlide {
+  svgEl: SVGSVGElement | HTMLElement
+  code?: string
 }
 
-export function openMermaidLightbox(
-  svgEl: SVGSVGElement | HTMLElement | null,
-  mermaidCode?: string
-): void {
-  if (!svgEl) return
-
-  const overlay = document.createElement('div')
-  overlay.className = 'image-lightbox-overlay mermaid-lightbox-overlay'
-  overlay.tabIndex = 0
-
-  const wrapper = document.createElement('div')
-  wrapper.className = 'image-lightbox-wrapper mermaid-lightbox-wrapper'
-
-  const card = document.createElement('div')
-  card.className = 'mermaid-lightbox-card'
-
-  const viewport = document.createElement('div')
-  viewport.className = 'mermaid-lightbox-viewport'
-
-  const canvas = document.createElement('div')
-  canvas.className = 'mermaid-lightbox-canvas'
-
+function cloneMermaidSvg(svgEl: SVGSVGElement | HTMLElement): SVGSVGElement | HTMLElement {
   const clone = svgEl.cloneNode(true) as SVGSVGElement | HTMLElement
   clone.removeAttribute('width')
   clone.removeAttribute('height')
@@ -121,6 +44,10 @@ export function openMermaidLightbox(
   clone.style.height = 'auto'
   clone.style.display = 'block'
   clone.style.margin = 'auto'
+  clone.style.pointerEvents = 'none'
+  clone.style.userSelect = 'none'
+  clone.style.shapeRendering = 'geometricPrecision'
+  clone.style.textRendering = 'geometricPrecision'
 
   const svgId = svgEl.id || svgEl.getAttribute('id')
   if (svgId) {
@@ -129,49 +56,274 @@ export function openMermaidLightbox(
       document.getElementById(`style-${svgId}`) ||
       document.querySelector(`style[id*="${svgId}"]`)
     if (headStyle && !clone.querySelector('style')) {
-      const clonedStyle = headStyle.cloneNode(true)
-      clone.prepend(clonedStyle)
+      clone.prepend(headStyle.cloneNode(true))
     }
   }
+  return clone
+}
 
-  clone.style.pointerEvents = 'none'
-  clone.style.userSelect = 'none'
-  clone.style.shapeRendering = 'geometricPrecision'
-  clone.style.textRendering = 'geometricPrecision'
+function collectSiblingMermaids(
+  svgEl: SVGSVGElement | HTMLElement,
+  initialCode?: string
+): { slides: MermaidSlide[]; initialIndex: number } {
+  const scope =
+    svgEl.closest('.cm-content') ||
+    svgEl.closest('.markdown-editor') ||
+    svgEl.closest('.docs-container') ||
+    null
 
-  canvas.appendChild(clone)
-  viewport.appendChild(canvas)
-  card.appendChild(viewport)
+  if (!scope) {
+    return { slides: [{ svgEl, code: initialCode }], initialIndex: 0 }
+  }
 
+  const svgs = Array.from(
+    scope.querySelectorAll('.cm-mermaid-widget .mermaid-content svg, .mermaid-content svg')
+  ) as Array<SVGSVGElement | HTMLElement>
+
+  const unique: Array<SVGSVGElement | HTMLElement> = []
+  for (const el of svgs) {
+    if (!unique.includes(el)) unique.push(el)
+  }
+
+  if (unique.length === 0) {
+    return { slides: [{ svgEl, code: initialCode }], initialIndex: 0 }
+  }
+
+  const foundIdx = unique.indexOf(svgEl)
+  const slides: MermaidSlide[] = unique.map((el, idx) => ({
+    svgEl: el,
+    code: idx === foundIdx ? initialCode : undefined
+  }))
+  return { slides, initialIndex: foundIdx >= 0 ? foundIdx : 0 }
+}
+
+export function openMermaidLightbox(
+  svgEl: SVGSVGElement | HTMLElement | null,
+  mermaidCode?: string
+): void {
+  if (!svgEl) return
+
+  const { slides, initialIndex } = collectSiblingMermaids(svgEl, mermaidCode)
+  let activeIndex = initialIndex
+  const isMulti = slides.length > 1
+
+  // --- Root Full-Screen Borderless Overlay ---
+  const overlay = document.createElement('div')
+  overlay.className = 'lumina-img-lightbox-overlay lumina-mermaid-fullscreen-overlay'
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+  overlay.setAttribute('aria-label', 'Mermaid diagram viewer')
+  overlay.tabIndex = 0
+
+  const closeBtn = document.createElement('button')
+  closeBtn.type = 'button'
+  closeBtn.className = 'lumina-img-lightbox-close'
+  closeBtn.title = 'Close (Esc)'
+  closeBtn.innerHTML = ICONS.close
+
+  const counterBadge = document.createElement('span')
+  counterBadge.className = 'lumina-img-lightbox-counter'
+
+  // --- Full-Screen Stage ---
+  const stage = document.createElement('div')
+  stage.className = 'lumina-img-lightbox-stage'
+
+  const canvas = document.createElement('div')
+  canvas.className = 'lumina-img-lightbox-canvas lumina-mermaid-fullscreen-canvas'
+  canvas.style.maxWidth = 'calc(100vw - 96px)'
+  canvas.style.maxHeight = 'calc(100vh - 110px)'
+  stage.appendChild(canvas)
+
+  // --- Left / Right Arrows (when multiple diagrams exist) ---
+  const prevBtn = document.createElement('button')
+  prevBtn.type = 'button'
+  prevBtn.className = 'lumina-img-lightbox-nav prev'
+  prevBtn.style.left = '18px'
+  prevBtn.title = 'Previous diagram (←)'
+  prevBtn.innerHTML = ICONS.prev
+
+  const nextBtn = document.createElement('button')
+  nextBtn.type = 'button'
+  nextBtn.className = 'lumina-img-lightbox-nav next'
+  nextBtn.style.right = '18px'
+  nextBtn.title = 'Next diagram (→)'
+  nextBtn.innerHTML = ICONS.next
+
+  // --- Top Floating Pill Bar ---
+  const topCluster = document.createElement('div')
+  topCluster.className = 'lumina-img-lightbox-bottom'
+  topCluster.addEventListener('click', (e) => e.stopPropagation())
+  topCluster.addEventListener('mousedown', (e) => e.stopPropagation())
+
+  const bar = document.createElement('div')
+  bar.className = 'lumina-img-lightbox-bar'
+
+  const makeBtn = (iconHtml: string, title: string, onClick: (btn: HTMLButtonElement) => void) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'lumina-img-lightbox-dock-btn'
+    btn.title = title
+    btn.innerHTML = iconHtml
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation()
+      onClick(btn)
+    })
+    return btn
+  }
+
+  const zoomLabelBtn = document.createElement('button')
+  zoomLabelBtn.type = 'button'
+  zoomLabelBtn.className = 'lumina-img-lightbox-zoom-btn'
+  zoomLabelBtn.title = 'Reset zoom (0)'
+
+  // --- Bottom Dots (multi-diagram only) ---
+  let dotButtons: HTMLButtonElement[] = []
+  let dotsWrap: HTMLDivElement | null = null
+  if (isMulti) {
+    dotsWrap = document.createElement('div')
+    dotsWrap.className = 'lumina-img-lightbox-dots'
+    dotsWrap.addEventListener('click', (e) => e.stopPropagation())
+    dotsWrap.addEventListener('mousedown', (e) => e.stopPropagation())
+    dotButtons = slides.map((_, idx) => {
+      const dot = document.createElement('button')
+      dot.type = 'button'
+      dot.className = 'lumina-img-lightbox-dot'
+      dot.title = `Diagram ${idx + 1} / ${slides.length}`
+      dot.setAttribute('aria-label', `Show diagram ${idx + 1}`)
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation()
+        showDiagram(idx)
+      })
+      dotsWrap!.appendChild(dot)
+      return dot
+    })
+  }
+
+  // --- State ---
   let scale = 1
   let panX = 0
   let panY = 0
   let isDragging = false
   let startX = 0
   let startY = 0
+  let currentClone: SVGSVGElement | HTMLElement | null = null
   let rafId: number | null = null
 
-  let toolbarObj: ReturnType<typeof createMermaidToolbar> | null = null
-
-  const updateTransform = () => {
+  const applyTransform = (animate = false) => {
     if (rafId) cancelAnimationFrame(rafId)
     rafId = requestAnimationFrame(() => {
+      canvas.classList.toggle('is-animating', animate)
       canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`
-      if (toolbarObj) {
-        toolbarObj.updateZoomText(`${Math.round(scale * 100)}%`)
-      }
+      zoomLabelBtn.textContent = `${Math.round(scale * 100)}%`
     })
   }
 
-  viewport.addEventListener('mousedown', (e: MouseEvent) => {
-    const target = e.target as HTMLElement | null
-    if (target?.closest('.mermaid-lightbox-toolbar') || target?.closest('.image-lightbox-close'))
-      return
+  const resetView = (animate = true) => {
+    scale = 1
+    panX = 0
+    panY = 0
+    applyTransform(animate)
+  }
+
+  const fitCloneToViewport = () => {
+    if (!currentClone) return
+    const natural = getMermaidNaturalSize(currentClone as SVGSVGElement)
+    if (!natural) return
+    const availWidth = Math.max(200, window.innerWidth - 140)
+    const availHeight = Math.max(200, window.innerHeight - 160)
+    const fit = computeMermaidFit(natural.width, natural.height, availWidth, availHeight, 1.8)
+    if (!fit) return
+    currentClone.style.width = `${fit.width}px`
+    currentClone.style.height = `${fit.height}px`
+  }
+
+  function showDiagram(index: number) {
+    activeIndex = (index + slides.length) % slides.length
+    const slide = slides[activeIndex]
+    canvas.innerHTML = ''
+    currentClone = cloneMermaidSvg(slide.svgEl)
+    canvas.appendChild(currentClone)
+
+    if (isMulti) {
+      counterBadge.textContent = `${activeIndex + 1} / ${slides.length}`
+      dotButtons.forEach((btn, idx) => btn.classList.toggle('is-active', idx === activeIndex))
+    }
+
+    canvasBtn.style.display = slide.code ? 'inline-flex' : 'none'
+    resetView(false)
+    requestAnimationFrame(() => fitCloneToViewport())
+  }
+
+  const zoomOutBtn = makeBtn(ICONS.zoomOut, 'Zoom out (-)', () => {
+    scale = Math.max(0.2, scale * 0.85)
+    applyTransform(true)
+  })
+  zoomLabelBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    resetView(true)
+  })
+  const zoomInBtn = makeBtn(ICONS.zoomIn, 'Zoom in (+)', () => {
+    scale = Math.min(6, scale * 1.15)
+    applyTransform(true)
+  })
+  const resetBtn = makeBtn(ICONS.reset, 'Reset view (0)', () => resetView(true))
+  const copyBtn = makeBtn(ICONS.copy, 'Copy as image', async (btn) => {
+    if (!currentClone) return
+    try {
+      await copyMermaidAsImage(currentClone)
+      btn.innerHTML = ICONS.check
+      btn.classList.add('is-success')
+      window.setTimeout(() => {
+        btn.innerHTML = ICONS.copy
+        btn.classList.remove('is-success')
+      }, 1400)
+    } catch (err) {
+      console.error('Failed to copy mermaid diagram', err)
+    }
+  })
+  const canvasBtn = makeBtn(ICONS.canvas, 'Open in Lumina Canvas', () => {
+    const code = slides[activeIndex].code
+    if (!code) return
+    close()
+    void openMermaidInCanvas(code)
+  })
+
+  bar.appendChild(zoomOutBtn)
+  bar.appendChild(zoomLabelBtn)
+  bar.appendChild(zoomInBtn)
+  bar.appendChild(resetBtn)
+  bar.appendChild(copyBtn)
+  bar.appendChild(canvasBtn)
+  if (isMulti) {
+    const counterDivider = document.createElement('div')
+    counterDivider.className = 'lumina-img-lightbox-divider'
+    bar.insertBefore(counterDivider, zoomOutBtn)
+    bar.insertBefore(counterBadge, counterDivider)
+  }
+  const closeDivider = document.createElement('div')
+  closeDivider.className = 'lumina-img-lightbox-divider'
+  bar.appendChild(closeDivider)
+  bar.appendChild(closeBtn)
+  topCluster.appendChild(bar)
+
+  prevBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    showDiagram(activeIndex - 1)
+  })
+  nextBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    showDiagram(activeIndex + 1)
+  })
+
+  // --- Pan & Wheel Zoom ---
+  canvas.addEventListener('click', (e) => e.stopPropagation())
+  canvas.addEventListener('mousedown', (e: MouseEvent) => {
+    e.stopPropagation()
     e.preventDefault()
     isDragging = true
     startX = e.clientX - panX
     startY = e.clientY - panY
-    viewport.classList.add('is-panning')
+    canvas.classList.add('is-panning')
   })
 
   const onMouseMove = (e: MouseEvent) => {
@@ -179,23 +331,44 @@ export function openMermaidLightbox(
     e.preventDefault()
     panX = e.clientX - startX
     panY = e.clientY - startY
-    updateTransform()
+    applyTransform(false)
   }
 
   const onMouseUp = () => {
-    if (isDragging) {
-      isDragging = false
-      viewport.classList.remove('is-panning')
-    }
+    if (!isDragging) return
+    isDragging = false
+    canvas.classList.remove('is-panning')
   }
 
-  window.addEventListener('mousemove', onMouseMove)
-  window.addEventListener('mouseup', onMouseUp)
+  let lastSwipeAt = 0
+  let swipeAccumX = 0
 
-  viewport.addEventListener(
+  stage.addEventListener(
     'wheel',
     (e: WheelEvent) => {
       e.preventDefault()
+
+      // 2-finger horizontal trackpad swipe switches diagrams when multi-diagram and not zoomed in
+      const isHorizontalSwipe =
+        isMulti &&
+        !e.ctrlKey &&
+        Math.abs(scale - 1) <= 0.05 &&
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2 &&
+        Math.abs(e.deltaX) > 4
+
+      if (isHorizontalSwipe) {
+        const now = Date.now()
+        if (now - lastSwipeAt < 340) return
+        swipeAccumX += e.deltaX
+        if (Math.abs(swipeAccumX) >= 32) {
+          showDiagram(swipeAccumX > 0 ? activeIndex + 1 : activeIndex - 1)
+          swipeAccumX = 0
+          lastSwipeAt = now
+        }
+        return
+      }
+
+      swipeAccumX = 0
       const factor =
         e.ctrlKey && e.deltaMode === 0 && Math.abs(e.deltaY) < 40
           ? Math.exp(-e.deltaY * 0.012)
@@ -203,58 +376,20 @@ export function openMermaidLightbox(
             ? 1.15
             : 0.85
       scale = Math.min(Math.max(0.2, scale * factor), 6)
-      updateTransform()
+      applyTransform(false)
     },
     { passive: false }
   )
 
-  viewport.addEventListener('dblclick', (e: MouseEvent) => {
-    const target = e.target as HTMLElement | null
-    if (target?.closest('.mermaid-lightbox-toolbar')) return
-    scale = 1
-    panX = 0
-    panY = 0
-    updateTransform()
+  canvas.addEventListener('dblclick', (e: MouseEvent) => {
+    e.stopPropagation()
+    if (Math.abs(scale - 1) > 0.05 || panX !== 0 || panY !== 0) {
+      resetView(true)
+    } else {
+      scale = 2
+      applyTransform(true)
+    }
   })
-
-  toolbarObj = createMermaidToolbar({
-    getScaleText: () => `${Math.round(scale * 100)}%`,
-    onZoomIn: () => {
-      scale = Math.min(6, scale * 1.15)
-      updateTransform()
-    },
-    onZoomOut: () => {
-      scale = Math.max(0.2, scale * 0.85)
-      updateTransform()
-    },
-    onReset: () => {
-      scale = 1
-      panX = 0
-      panY = 0
-      updateTransform()
-    },
-    onCopy: async (btn) => {
-      try {
-        await copyMermaidAsImage(clone)
-        btn.style.color = '#4ade80'
-        setTimeout(() => (btn.style.color = ''), 1500)
-      } catch (err) {
-        console.error('Failed to copy mermaid diagram', err)
-      }
-    },
-    onOpenInCanvas: mermaidCode
-      ? () => {
-          close()
-          void openMermaidInCanvas(mermaidCode)
-        }
-      : undefined
-  })
-  card.appendChild(toolbarObj.element)
-
-  const closeBtn = document.createElement('div')
-  closeBtn.className = 'image-lightbox-close'
-  closeBtn.title = 'Close (Esc)'
-  closeBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`
 
   const close = () => {
     overlay.classList.remove('show')
@@ -262,53 +397,59 @@ export function openMermaidLightbox(
     window.removeEventListener('mouseup', onMouseUp)
     window.removeEventListener('keydown', onKeyDown, true)
     window.removeEventListener('close-lightbox', close)
-    setTimeout(() => overlay.remove(), 250)
+    window.setTimeout(() => overlay.remove(), 200)
   }
-
-  overlay.addEventListener('click', close)
-  card.addEventListener('click', (e) => e.stopPropagation())
-  closeBtn.addEventListener('click', (e) => {
-    e.stopPropagation()
-    close()
-  })
 
   const onKeyDown = (k: KeyboardEvent) => {
     if (k.key === 'Escape' || k.key === 'Esc' || k.keyCode === 27) {
       k.preventDefault()
       k.stopPropagation()
       close()
+    } else if (k.key === 'ArrowLeft' && isMulti) {
+      k.preventDefault()
+      k.stopPropagation()
+      showDiagram(activeIndex - 1)
+    } else if (k.key === 'ArrowRight' && isMulti) {
+      k.preventDefault()
+      k.stopPropagation()
+      showDiagram(activeIndex + 1)
+    } else if (k.key === '+' || k.key === '=') {
+      k.preventDefault()
+      scale = Math.min(6, scale * 1.15)
+      applyTransform(true)
+    } else if (k.key === '-') {
+      k.preventDefault()
+      scale = Math.max(0.2, scale * 0.85)
+      applyTransform(true)
+    } else if (k.key === '0') {
+      k.preventDefault()
+      resetView(true)
     }
   }
+
+  overlay.addEventListener('click', close)
+  closeBtn.addEventListener('click', (e) => {
+    e.stopPropagation()
+    close()
+  })
+
+  window.addEventListener('mousemove', onMouseMove)
+  window.addEventListener('mouseup', onMouseUp)
   window.addEventListener('keydown', onKeyDown, true)
   window.addEventListener('close-lightbox', close)
 
-  wrapper.appendChild(card)
-  wrapper.appendChild(closeBtn)
-  overlay.appendChild(wrapper)
+  overlay.appendChild(stage)
+  if (isMulti) {
+    overlay.appendChild(prevBtn)
+    overlay.appendChild(nextBtn)
+  }
+  overlay.appendChild(topCluster)
+  if (dotsWrap) canvas.appendChild(dotsWrap)
   document.body.appendChild(overlay)
 
+  showDiagram(activeIndex)
   overlay.focus()
-
-  // Fit the diagram comfortably inside the popup lightbox without over-magnifying small charts.
-  const fitCloneToViewport = () => {
-    const natural = getMermaidNaturalSize(clone as SVGSVGElement)
-    if (!natural) return
-    const style = getComputedStyle(canvas)
-    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0)
-    const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0)
-    const availWidth = Math.max(120, canvas.clientWidth - padX - 48)
-    const availHeight = Math.max(120, canvas.clientHeight - padY - 48)
-    const fit = computeMermaidFit(natural.width, natural.height, availWidth, availHeight, 1.35, 0.1)
-    if (!fit) return
-    clone.style.width = `${Math.round(fit.width)}px`
-    clone.style.height = `${Math.round(fit.height)}px`
-  }
-
   requestAnimationFrame(() => {
     overlay.classList.add('show')
-    fitCloneToViewport()
-    requestAnimationFrame(fitCloneToViewport)
   })
 }
-
-export default openMermaidLightbox

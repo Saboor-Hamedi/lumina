@@ -1,0 +1,457 @@
+/**
+ * =========================================================================================
+ * Instagram-Style Inline Image Carousel Widget (`imageCarouselWidget.ts`)
+ * =========================================================================================
+ *
+ * Groups 2+ consecutive standalone centered Markdown images into a sleek, DRY carousel
+ * directly inside the CodeMirror 6 editor:
+ * - One crisp slide visible at a time with subtle < / > arrows, 1/N pill, and dots.
+ * - Click image to open the borderless floating lightbox carousel at the active slide.
+ * - Inline caption click-to-rename updates that slide's Markdown `![alt|...](url)`.
+ * - Hover toolbar: Edit Source (jumps caret to active slide line), Copy, Delete.
+ * - Touch swipe support (>= 40px).
+ * =========================================================================================
+ */
+
+import { WidgetType, type EditorView } from '@codemirror/view'
+import { openImageLightbox } from '../../../core/mermaid'
+import { copyImageToClipboard } from './imageClipboard'
+
+export interface CarouselSlide {
+  altText: string
+  actualAlt: string
+  url: string
+  from: number
+  to: number
+  align: string
+  width: string
+}
+
+export interface CarouselHelpers {
+  isDirectImageUrl: (url: string) => boolean
+  resolveLocalAssetUrl: (rawUrl: string) => Promise<string | null>
+  getCachedAssetUrl?: (rawUrl: string) => string | null
+  onToggleSeparate?: (view: EditorView, groupKey: string) => void
+}
+
+const ICONS = {
+  layers: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="13" height="13" rx="2"/><path d="M8 21h10a3 3 0 0 0 3-3V8"/></svg>`,
+  add: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  separate: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
+  prev: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
+  next: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+  alignLeft: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="12" x2="3" y2="12"/><polyline points="8 7 3 12 8 17"/><line x1="21" y1="19" x2="21" y2="5"/></svg>`,
+  alignCenter: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="12" x2="3" y2="12"/><polyline points="8 7 3 12 8 17"/><polyline points="16 17 21 12 16 7"/></svg>`,
+  alignRight: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="12" x2="21" y2="12"/><polyline points="16 7 21 12 16 17"/><line x1="3" y1="19" x2="3" y2="5"/></svg>`,
+  code: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+  copy: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+  check: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  trash: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`
+}
+
+function buildUpdatedMarkdown(slide: CarouselSlide, newAlt: string): string {
+  const parts = [newAlt.trim()]
+  if (slide.width && slide.width !== 'auto') parts.push(slide.width)
+  if (slide.align && slide.align !== 'center') parts.push(slide.align)
+  return `![${parts.join('|')}](${slide.url})`
+}
+
+function renameSlideInView(view: EditorView, slide: CarouselSlide, newAlt: string): void {
+  const replacement = buildUpdatedMarkdown(slide, newAlt)
+  const docLen = view.state.doc.length
+  if (slide.from < 0 || slide.to > docLen) return
+  view.dispatch({
+    changes: { from: slide.from, to: slide.to, insert: replacement }
+  })
+}
+
+function saveFilesAndInsert(
+  view: EditorView,
+  files: File[],
+  insertPos: number
+): void {
+  const imageFiles = files.filter((f) => f.type.startsWith('image/'))
+  if (imageFiles.length === 0) return
+
+  const processAll = async () => {
+    const snippets: string[] = []
+    for (const file of imageFiles) {
+      const name = file.name.replace(/\.[^.]+$/, '') || 'Image'
+      try {
+        const saveAsset = (window as any).api?.saveAsset
+        if (typeof saveAsset === 'function') {
+          const buf = await file.arrayBuffer()
+          const res = await saveAsset(file.name, new Uint8Array(buf))
+          const savedPath = typeof res === 'string' ? res : res?.path || res?.relativePath
+          if (savedPath) {
+            const encoded = savedPath.split('/').map(encodeURIComponent).join('/')
+            snippets.push(`![${name}](${encoded})`)
+            continue
+          }
+        }
+      } catch {
+        // Fallback to data URL below
+      }
+      const dataUrl = await new Promise<string | null>((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null)
+        reader.onerror = () => resolve(null)
+        reader.readAsDataURL(file)
+      })
+      if (dataUrl) snippets.push(`![${name}](${dataUrl})`)
+    }
+    if (snippets.length === 0) return
+    const insertText = `\n${snippets.join('\n')}`
+    const safePos = Math.max(0, Math.min(insertPos, view.state.doc.length))
+    view.dispatch({ changes: { from: safePos, to: safePos, insert: insertText } })
+  }
+
+  void processAll()
+}
+
+export class ImageCarouselWidget extends WidgetType {
+  readonly slides: CarouselSlide[]
+  readonly groupKey: string
+  private readonly helpers: CarouselHelpers
+
+  constructor(slides: CarouselSlide[], helpers: CarouselHelpers, groupKey = '') {
+    super()
+    this.slides = slides
+    this.helpers = helpers
+    this.groupKey = groupKey
+  }
+
+  get estimatedHeight(): number {
+    return 320
+  }
+
+  eq(other: ImageCarouselWidget): boolean {
+    if (other.slides.length !== this.slides.length) return false
+    for (let i = 0; i < this.slides.length; i++) {
+      const a = this.slides[i]
+      const b = other.slides[i]
+      if (a.url !== b.url || a.altText !== b.altText || a.from !== b.from || a.to !== b.to) {
+        return false
+      }
+    }
+    return true
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    let activeIdx = 0
+    const resolvedUrls = new Map<number, string>()
+
+    const wrap = document.createElement('div')
+    wrap.className = 'cm-image-carousel-wrapper'
+    wrap.setAttribute('contenteditable', 'false')
+    wrap.addEventListener('mousedown', (e) => e.stopPropagation())
+
+    const frame = document.createElement('div')
+    frame.className = 'cm-image-carousel-frame'
+
+    const img = document.createElement('img')
+    img.className = 'cm-image-carousel-img'
+    img.draggable = false
+    img.decoding = 'async'
+    img.loading = 'eager'
+
+    const counter = document.createElement('span')
+    counter.className = 'cm-image-carousel-counter'
+
+    const counterIcon = document.createElement('span')
+    counterIcon.className = 'cm-image-carousel-counter-icon'
+    counterIcon.innerHTML = ICONS.layers
+
+    const counterText = document.createElement('span')
+    counter.appendChild(counterIcon)
+    counter.appendChild(counterText)
+
+    // --- Hover Toolbar ---
+    const toolbar = document.createElement('div')
+    toolbar.className = 'image-widget-toolbar'
+
+    const makeToolBtn = (icon: string, label: string, onClick: (btn: HTMLButtonElement) => void) => {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'image-widget-btn'
+      btn.setAttribute('data-tooltip', label)
+      btn.setAttribute('aria-label', label)
+      btn.innerHTML = icon
+      btn.onmousedown = (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      btn.onclick = (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onClick(btn)
+      }
+      return btn
+    }
+
+    const srcBtn = makeToolBtn(ICONS.code, 'Edit markdown source', () => {
+      const slide = this.slides[activeIdx]
+      view.dispatch({ selection: { anchor: slide.from } })
+      view.focus()
+    })
+
+    const copyBtn = makeToolBtn(ICONS.copy, 'Copy image', async (btn) => {
+      const src = resolvedUrls.get(activeIdx) || this.slides[activeIdx].url
+      try {
+        await copyImageToClipboard(src, () => {
+          btn.innerHTML = ICONS.check
+          window.setTimeout(() => {
+            btn.innerHTML = ICONS.copy
+          }, 1200)
+        })
+      } catch {
+        // Ignore clipboard errors gracefully
+      }
+    })
+
+    const delBtn = makeToolBtn(ICONS.trash, 'Remove slide', () => {
+      const slide = this.slides[activeIdx]
+      const doc = view.state.doc
+      const line = doc.lineAt(slide.from)
+      const from = line.from
+      const to = line.to < doc.length ? line.to + 1 : line.to
+      view.dispatch({ changes: { from, to, insert: '' } })
+    })
+    delBtn.classList.add('delete')
+
+    const setAlbumAlign = (align: 'left' | 'center' | 'right') => {
+      wrap.classList.remove('align-left', 'align-center', 'align-right')
+      wrap.classList.add(`align-${align}`)
+      btnLeft.classList.toggle('active', align === 'left')
+      btnCenter.classList.toggle('active', align === 'center')
+      btnRight.classList.toggle('active', align === 'right')
+    }
+
+    const btnLeft = makeToolBtn(ICONS.alignLeft, 'Align left', () => setAlbumAlign('left'))
+    const btnCenter = makeToolBtn(ICONS.alignCenter, 'Center', () => setAlbumAlign('center'))
+    const btnRight = makeToolBtn(ICONS.alignRight, 'Align right', () => setAlbumAlign('right'))
+    btnCenter.classList.add('active')
+
+    const divider = document.createElement('span')
+    divider.className = 'image-widget-toolbar-divider'
+
+    const addBtn = makeToolBtn(ICONS.add, 'Add images to album', () => {
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = 'image/*'
+      input.multiple = true
+      input.onchange = () => {
+        const files = Array.from(input.files || [])
+        const lastSlide = this.slides[this.slides.length - 1]
+        if (files.length > 0 && lastSlide) {
+          saveFilesAndInsert(view, files, lastSlide.to)
+        }
+      }
+      input.click()
+    })
+
+    const separateBtn = makeToolBtn(ICONS.separate, 'Separate images', () => {
+      this.helpers.onToggleSeparate?.(view, this.groupKey)
+    })
+
+    toolbar.appendChild(btnLeft)
+    toolbar.appendChild(btnCenter)
+    toolbar.appendChild(btnRight)
+    toolbar.appendChild(divider)
+    toolbar.appendChild(addBtn)
+    toolbar.appendChild(separateBtn)
+    toolbar.appendChild(srcBtn)
+    toolbar.appendChild(copyBtn)
+    toolbar.appendChild(delBtn)
+
+    // --- Arrows ---
+    const prevBtn = document.createElement('button')
+    prevBtn.type = 'button'
+    prevBtn.className = 'cm-image-carousel-nav prev'
+    prevBtn.setAttribute('aria-label', 'Previous image')
+    prevBtn.innerHTML = ICONS.prev
+
+    const nextBtn = document.createElement('button')
+    nextBtn.type = 'button'
+    nextBtn.className = 'cm-image-carousel-nav next'
+    nextBtn.setAttribute('aria-label', 'Next image')
+    nextBtn.innerHTML = ICONS.next
+
+    // --- Overlay inside bottom edge of image (dots + subtle name) ---
+    const overlayBottom = document.createElement('div')
+    overlayBottom.className = 'cm-image-carousel-overlay'
+
+    const dotsWrap = document.createElement('div')
+    dotsWrap.className = 'cm-image-carousel-dots'
+    const dotButtons = this.slides.map((_, idx) => {
+      const dot = document.createElement('button')
+      dot.type = 'button'
+      dot.className = 'cm-image-carousel-dot'
+      dot.setAttribute('aria-label', `Slide ${idx + 1}`)
+      dot.onmousedown = (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+      dot.onclick = (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        setSlide(idx)
+      }
+      dotsWrap.appendChild(dot)
+      return dot
+    })
+
+    const caption = document.createElement('span')
+    caption.className = 'cm-image-carousel-caption'
+    caption.title = 'Click image to rename'
+
+    const loadSlideSrc = (idx: number) => {
+      const slide = this.slides[idx]
+      if (!slide) return
+      if (this.helpers.isDirectImageUrl(slide.url)) {
+        resolvedUrls.set(idx, slide.url)
+        if (idx === activeIdx) img.src = slide.url
+        return
+      }
+      const cached = resolvedUrls.get(idx) || this.helpers.getCachedAssetUrl?.(slide.url)
+      if (cached) {
+        resolvedUrls.set(idx, cached)
+        if (idx === activeIdx) img.src = cached
+        return
+      }
+      this.helpers.resolveLocalAssetUrl(slide.url).then((url) => {
+        if (!url) return
+        resolvedUrls.set(idx, url)
+        if (idx === activeIdx) img.src = url
+      })
+    }
+
+    const setSlide = (idx: number) => {
+      activeIdx = (idx + this.slides.length) % this.slides.length
+      const slide = this.slides[activeIdx]
+      counterText.textContent = `${activeIdx + 1} / ${this.slides.length}`
+      img.alt = slide.actualAlt
+      caption.textContent = slide.actualAlt || ''
+      caption.style.display = slide.actualAlt ? 'inline-block' : 'none'
+      dotButtons.forEach((d, i) => d.classList.toggle('is-active', i === activeIdx))
+      loadSlideSrc(activeIdx)
+      // Preload adjacent slides for snappy Instagram-like flipping
+      loadSlideSrc((activeIdx + 1) % this.slides.length)
+      loadSlideSrc((activeIdx - 1 + this.slides.length) % this.slides.length)
+    }
+
+    prevBtn.onmousedown = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    prevBtn.onclick = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      setSlide(activeIdx - 1)
+    }
+    nextBtn.onmousedown = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    nextBtn.onclick = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      setSlide(activeIdx + 1)
+    }
+
+    // 2-finger horizontal trackpad swipe support
+    let lastSwipeAt = 0
+    let swipeAccumX = 0
+    frame.addEventListener(
+      'wheel',
+      (e: WheelEvent) => {
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2 || Math.abs(e.deltaX) <= 4) {
+          swipeAccumX = 0
+          return
+        }
+        e.preventDefault()
+        const now = Date.now()
+        if (now - lastSwipeAt < 340) return
+        swipeAccumX += e.deltaX
+        if (Math.abs(swipeAccumX) >= 32) {
+          setSlide(swipeAccumX > 0 ? activeIdx + 1 : activeIdx - 1)
+          swipeAccumX = 0
+          lastSwipeAt = now
+        }
+      },
+      { passive: false }
+    )
+
+    // Touch swipe support
+    let touchStartX: number | null = null
+    frame.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement)?.closest('button')) return
+      touchStartX = e.clientX
+    })
+    frame.addEventListener('pointerup', (e) => {
+      if (touchStartX === null) return
+      const dx = e.clientX - touchStartX
+      touchStartX = null
+      if (Math.abs(dx) >= 40) {
+        setSlide(dx < 0 ? activeIdx + 1 : activeIdx - 1)
+      }
+    })
+
+    // Drop image files directly onto the album frame to append them (no Markdown needed)
+    frame.addEventListener('dragover', (e) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault()
+        e.stopPropagation()
+        frame.classList.add('is-drop-target')
+      }
+    })
+    frame.addEventListener('dragleave', () => {
+      frame.classList.remove('is-drop-target')
+    })
+    frame.addEventListener('drop', (e) => {
+      frame.classList.remove('is-drop-target')
+      const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'))
+      if (files.length === 0) return
+      e.preventDefault()
+      e.stopPropagation()
+      const lastSlide = this.slides[this.slides.length - 1]
+      if (lastSlide) saveFilesAndInsert(view, files, lastSlide.to)
+    })
+
+    // Click image → borderless lightbox carousel starting at activeIdx
+    img.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const items = this.slides.map((slide, idx) => ({
+        src: resolvedUrls.get(idx) || this.helpers.getCachedAssetUrl?.(slide.url) || slide.url,
+        title: slide.actualAlt,
+        onRename: (newTitle: string) => renameSlideInView(view, slide, newTitle),
+        resolveSrc: this.helpers.isDirectImageUrl(slide.url)
+          ? undefined
+          : async () => {
+              const url = await this.helpers.resolveLocalAssetUrl(slide.url)
+              if (url) resolvedUrls.set(idx, url)
+              return url
+            }
+      }))
+      openImageLightbox(img, { items, initialIndex: activeIdx })
+    })
+
+    overlayBottom.appendChild(dotsWrap)
+    overlayBottom.appendChild(caption)
+    frame.appendChild(img)
+    frame.appendChild(counter)
+    frame.appendChild(toolbar)
+    frame.appendChild(prevBtn)
+    frame.appendChild(nextBtn)
+    frame.appendChild(overlayBottom)
+    wrap.appendChild(frame)
+
+    setSlide(0)
+    return wrap
+  }
+
+  ignoreEvent(): boolean {
+    return true
+  }
+}

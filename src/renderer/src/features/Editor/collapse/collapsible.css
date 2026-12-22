@@ -4,6 +4,23 @@
   position: relative;
 }
 
+/* Keep heading lines in their own block formatting context so fold chevrons stay next
+   to `# Heading` text instead of jumping to the far left of a floated image */
+.markdown-editor .cm-line.cm-atomic-h1,
+.markdown-editor .cm-line.cm-atomic-h2,
+.markdown-editor .cm-line.cm-atomic-h3,
+.markdown-editor .cm-line.cm-atomic-h4,
+.markdown-editor .cm-line.cm-atomic-h5,
+.markdown-editor .cm-line.cm-atomic-h6,
+.markdown-editor .cm-line:has(.cm-heading1),
+.markdown-editor .cm-line:has(.cm-heading2),
+.markdown-editor .cm-line:has(.cm-heading3),
+.markdown-editor .cm-line:has(.cm-heading4),
+.markdown-editor .cm-line:has(.cm-heading5),
+.markdown-editor .cm-line:has(.cm-heading6) {
+  display: flow-root;
+}
+
 .lumina-fold-chevron {
   position: absolute;
   left: -22px;

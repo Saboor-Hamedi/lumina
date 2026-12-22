@@ -257,7 +257,7 @@ function buildMarkersForRange(view: EditorView, range: SelectionRange): Rectangl
  * headings, lists, and quotes are covered completely edge-to-edge on every line.
  */
 export const preciseSelectionExtension: Extension = layer({
-  above: false,
+  above: true,
   class: 'cm-lumina-selectionLayer',
   mount(dom) {
     dom.classList.add('cm-selectionLayer')

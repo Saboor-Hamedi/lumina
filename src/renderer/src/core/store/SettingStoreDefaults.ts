@@ -312,6 +312,9 @@ export function createInitialSettings(): Settings {
       notes: 1,
       canvases: 1,
       pdfs: 1
-    }
+    },
+
+    // Separated image carousel groups (persisted in app_config.json)
+    separatedCarouselGroups: []
   }
 }

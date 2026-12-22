@@ -5,19 +5,35 @@ import { LuminaTranslatePanel } from './LuminaTranslatePanel';
 import './translatePanel.css';
 
 /**
- * Floating selection toolbar for Lumina AI assistant responses (like Claude / Antigravity).
- * Selecting any word, line, or paragraph inside a response shows two crisp buttons:
- * - **Translate**: Opens a clean, borderless floating translate & dictionary modal.
- * - **Reply**: Quotes the exact selection into the Lumina composer and focuses it.
+ * Reusable floating selection toolbar for both Lumina AI responses and the Markdown Editor.
+ * - `scope="chat"` (default): Watches `.chat-row.assistant .chat-bubble`; **Reply** quotes into Composer.
+ * - `scope="editor"`: Watches `.cm-editor .cm-content`; **Reply** opens `InlineLumina` anchored to the selection.
+ * - **Translate** is identical everywhere: opens `LuminaTranslatePanel` (Cambridge Dictionary for single words, 14-language Translate for phrases).
  */
+
+export interface LuminaSelectionToolbarProps {
+  scope?: 'chat' | 'editor';
+  active?: boolean;
+}
 
 interface ToolbarState {
   text: string;
   x: number;
   y: number;
+  rect: {
+    top: number;
+    bottom: number;
+    left: number;
+    right: number;
+    width: number;
+    height: number;
+  };
 }
 
-export const LuminaSelectionToolbar: React.FC = () => {
+export const LuminaSelectionToolbar: React.FC<LuminaSelectionToolbarProps> = ({
+  scope = 'chat',
+  active = true,
+}) => {
   const [toolbar, setToolbar] = useState<ToolbarState | null>(null);
   const [translateModal, setTranslateModal] = useState<{
     text: string;
@@ -29,6 +45,17 @@ export const LuminaSelectionToolbar: React.FC = () => {
   const modalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!active) {
+      setToolbar(null);
+      setTranslateModal(null);
+      return;
+    }
+
+    const selector =
+      scope === 'editor'
+        ? '.cm-editor .cm-content'
+        : '.chat-row.assistant .chat-bubble';
+
     const readSelection = () => {
       if (typeof window === 'undefined') return;
       const sel = window.getSelection();
@@ -50,27 +77,48 @@ export const LuminaSelectionToolbar: React.FC = () => {
           ? (sel.focusNode as Element)
           : sel.focusNode?.parentElement;
 
-      const inAssistant =
-        Boolean(anchorEl?.closest('.chat-row.assistant .chat-bubble')) ||
-        Boolean(focusEl?.closest('.chat-row.assistant .chat-bubble'));
-      if (!inAssistant) {
+      // Never pop over InlineLumina or the translate modal itself
+      if (
+        anchorEl?.closest('.inline-lumina-modal, .lumina-tr-panel') ||
+        focusEl?.closest('.inline-lumina-modal, .lumina-tr-panel')
+      ) {
         setToolbar(null);
         return;
       }
 
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) {
+      const inScope =
+        Boolean(anchorEl?.closest(selector)) ||
+        Boolean(focusEl?.closest(selector));
+      if (!inScope) {
+        setToolbar(null);
+        return;
+      }
+
+      const domRect = sel.getRangeAt(0).getBoundingClientRect();
+      if (domRect.width === 0 && domRect.height === 0) {
         setToolbar(null);
         return;
       }
       const vw = document.documentElement.clientWidth || window.innerWidth;
       const vh = document.documentElement.clientHeight || window.innerHeight;
-      const centerX = Math.max(92, Math.min(vw - 92, rect.left + rect.width / 2));
-      const preferBelow = rect.top < 52;
+      const centerX = Math.max(92, Math.min(vw - 92, domRect.left + domRect.width / 2));
+      const preferBelow = domRect.top < 52;
       const topY = preferBelow
-        ? Math.min(vh - 40, rect.bottom + 8)
-        : Math.max(12, rect.top - 40);
-      setToolbar({ text, x: centerX, y: topY });
+        ? Math.min(vh - 40, domRect.bottom + 8)
+        : Math.max(12, domRect.top - 40);
+      setToolbar({
+        text,
+        x: centerX,
+        y: topY,
+        rect: {
+          top: domRect.top,
+          bottom: domRect.bottom,
+          left: domRect.left,
+          right: domRect.right,
+          width: domRect.width,
+          height: domRect.height,
+        },
+      });
     };
 
     const onMouseUp = (e: MouseEvent) => {
@@ -93,18 +141,27 @@ export const LuminaSelectionToolbar: React.FC = () => {
       document.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, []);
+  }, [scope, active]);
 
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || !active) return null;
 
   const handleReply = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (!toolbar) return;
-    window.dispatchEvent(
-      new CustomEvent('lumina:composer-quote-reply', { detail: { text: toolbar.text } })
-    );
-    window.getSelection()?.removeAllRanges();
+
+    if (scope === 'editor') {
+      window.dispatchEvent(
+        new CustomEvent('open-inline-lumina', {
+          detail: { anchorRect: toolbar.rect },
+        })
+      );
+    } else {
+      window.dispatchEvent(
+        new CustomEvent('lumina:composer-quote-reply', { detail: { text: toolbar.text } })
+      );
+      window.getSelection()?.removeAllRanges();
+    }
     setToolbar(null);
   };
 

@@ -549,11 +549,11 @@ function buildCalloutDecorations(state: EditorState): DecorationSet {
 
     const hasRoomOutside = startFrom > 0 || endTo < doc.length
     const selectionInHeader = state.selection.ranges.some(
-      (r) => r.from >= startFrom && r.from <= startTo
+      (r) => r.empty && r.from >= startFrom && r.from <= startTo
     )
     const selectionInBody =
       bodyLineCount > 0 &&
-      state.selection.ranges.some((r) => r.from > startTo && r.from <= endTo)
+      state.selection.ranges.some((r) => r.to > startTo && r.from <= endTo)
 
     const isCollapsed =
       requestedCollapsed &&
@@ -631,6 +631,22 @@ function buildCalloutDecorations(state: EditorState): DecorationSet {
   return Decoration.set(builder, true)
 }
 
+function getCalloutSelectionKey(state: EditorState): string {
+  const blocks = findCalloutBlocks(state.doc)
+  if (blocks.length === 0) return ''
+  const parts: string[] = []
+  for (const block of blocks) {
+    const inHeader = state.selection.ranges.some(
+      (r) => r.empty && r.from >= block.startFrom && r.from <= block.startTo
+    )
+    const inBody =
+      block.bodyLineCount > 0 &&
+      state.selection.ranges.some((r) => r.to > block.startTo && r.from <= block.endTo)
+    parts.push(`${block.startFrom}:${inHeader ? 1 : 0}${inBody ? 1 : 0}`)
+  }
+  return parts.join('|')
+}
+
 export const calloutDecorationsField = StateField.define<DecorationSet>({
   create(state) {
     return buildCalloutDecorations(state)
@@ -643,7 +659,9 @@ export const calloutDecorationsField = StateField.define<DecorationSet>({
       return buildCalloutDecorations(tr.state)
     }
     if (tr.selection && decorations.size > 0) {
-      return buildCalloutDecorations(tr.state)
+      if (getCalloutSelectionKey(tr.startState) !== getCalloutSelectionKey(tr.state)) {
+        return buildCalloutDecorations(tr.state)
+      }
     }
     return decorations
   },

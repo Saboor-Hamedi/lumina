@@ -267,6 +267,9 @@ export interface Settings {
     pdfs: number
   }
 
+  // Persisted separated image carousel groups (app_config.json)
+  separatedCarouselGroups?: string[]
+
   // Extensible for dynamic properties (e.g. googleUser, sound settings, shortcuts)
   [key: string]: any
 }

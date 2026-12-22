@@ -13,15 +13,22 @@
  */
 
 import { WidgetType, EditorView, Decoration, type DecorationSet } from '@codemirror/view'
-import { StateField, type EditorState } from '@codemirror/state'
+import { StateEffect, StateField, type EditorState } from '@codemirror/state'
 import '../css/imageExtension.css'
 import { attachLightbox } from '../../../core/mermaid'
 import { renderPulseLoaderHtml } from '../../../components/PulseLoader'
 import { copyImageToClipboard } from './imageClipboard'
 import { createCaptionElement } from './imageCaption'
 import { assetResponseToUrl, decodeAssetPath } from '../utils/assetUrl'
+import { ImageCarouselWidget, type CarouselSlide } from './imageCarouselWidget'
+import { useSettingsStore } from '../../../core/store/SettingStore'
 
 const urlCache = new Map<string, Promise<string | null>>()
+const resolvedUrlCache = new Map<string, string>()
+
+export function getCachedAssetUrl(rawUrl: string): string | null {
+  return resolvedUrlCache.get(rawUrl) ?? null
+}
 
 const IMAGE_MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
@@ -40,7 +47,7 @@ function inferImageMime(url: string): string {
   return IMAGE_MIME_BY_EXT[ext] || 'image/png'
 }
 
-function isDirectImageUrl(url: string): boolean {
+export function isDirectImageUrl(url: string): boolean {
   return /^(https?:|data:|blob:|asset:)/i.test(url)
 }
 
@@ -57,10 +64,11 @@ const icons = {
   code: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`,
   copy: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`,
   check: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+  layers: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="13" height="13" rx="2"/><path d="M8 21h10a3 3 0 0 0 3-3V8"/></svg>`,
   trash: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`
 }
 
-function resolveLocalAssetUrl(rawUrl: string): Promise<string | null> {
+export function resolveLocalAssetUrl(rawUrl: string): Promise<string | null> {
   if (urlCache.has(rawUrl)) {
     return urlCache.get(rawUrl)!
   }
@@ -90,6 +98,8 @@ function resolveLocalAssetUrl(rawUrl: string): Promise<string | null> {
     // Never cache failures so newly saved or synced images recover cleanly
     if (!url) {
       urlCache.delete(rawUrl)
+    } else {
+      resolvedUrlCache.set(rawUrl, url)
     }
     return url
   })
@@ -108,6 +118,7 @@ export class ImageWidget extends WidgetType {
   width: string
   align: string
   isStandaloneLine: boolean
+  carouselGroupKey: string | null
 
   constructor(
     altText: string,
@@ -115,7 +126,8 @@ export class ImageWidget extends WidgetType {
     pos: number,
     originalLength: number,
     onUpdate: ((newText: string) => void) | null = null,
-    isStandaloneLine: boolean = true
+    isStandaloneLine: boolean = true,
+    carouselGroupKey: string | null = null
   ) {
     super()
     this.altText = altText
@@ -124,6 +136,7 @@ export class ImageWidget extends WidgetType {
     this.originalLength = originalLength
     this.onUpdate = onUpdate
     this.isStandaloneLine = isStandaloneLine
+    this.carouselGroupKey = carouselGroupKey
 
     const unescapedAltText = (altText || '').replace(/\\\|/g, '|')
     this.parts = unescapedAltText.split('|')
@@ -163,7 +176,8 @@ export class ImageWidget extends WidgetType {
       other.align === this.align &&
       other.width === this.width &&
       other.actualAlt === this.actualAlt &&
-      other.isStandaloneLine === this.isStandaloneLine
+      other.isStandaloneLine === this.isStandaloneLine &&
+      other.carouselGroupKey === this.carouselGroupKey
     )
   }
 
@@ -307,17 +321,17 @@ export class ImageWidget extends WidgetType {
     const toolbar = document.createElement('span')
     toolbar.className = 'image-widget-toolbar'
 
-    const btnLeft = this.createBtn(icons.left, 'Float Left & Wrap Text', () =>
+    const btnLeft = this.createBtn(icons.left, 'Align left', () =>
       updateImage(undefined, 'left')
     )
     if (this.align === 'left') btnLeft.classList.add('active')
 
-    const btnCenter = this.createBtn(icons.center, 'Align Center', () =>
+    const btnCenter = this.createBtn(icons.center, 'Center', () =>
       updateImage(undefined, 'center')
     )
     if (this.align === 'center') btnCenter.classList.add('active')
 
-    const btnRight = this.createBtn(icons.right, 'Float Right & Wrap Text', () =>
+    const btnRight = this.createBtn(icons.right, 'Align right', () =>
       updateImage(undefined, 'right')
     )
     if (this.align === 'right') btnRight.classList.add('active')
@@ -326,9 +340,9 @@ export class ImageWidget extends WidgetType {
     divider.className = 'image-widget-toolbar-divider'
 
     let isSourceMode = false
-    const btnSource = this.createBtn(icons.code, 'Edit Markdown Source')
+    const btnSource = this.createBtn(icons.code, 'Edit name / link')
 
-    const btnCopy = this.createBtn(icons.copy, 'Copy Image', () => {
+    const btnCopy = this.createBtn(icons.copy, 'Copy image', () => {
       const origHtml = btnCopy.innerHTML
       copyImageToClipboard(this.url, () => {
         btnCopy.innerHTML = icons.check
@@ -374,6 +388,13 @@ export class ImageWidget extends WidgetType {
     toolbar.appendChild(btnCenter)
     toolbar.appendChild(btnRight)
     toolbar.appendChild(divider)
+    if (this.carouselGroupKey) {
+      const groupKey = this.carouselGroupKey
+      const btnStack = this.createBtn(icons.layers, 'Group as carousel', () => {
+        view.dispatch({ effects: toggleCarouselGroupEffect.of(groupKey) })
+      })
+      toolbar.appendChild(btnStack)
+    }
     toolbar.appendChild(btnSource)
     toolbar.appendChild(btnCopy)
     toolbar.appendChild(btnDelete)
@@ -411,7 +432,16 @@ export class ImageWidget extends WidgetType {
     sourceTextarea.addEventListener('pointerup', stopPropagation)
     sourceTextarea.addEventListener('click', stopPropagation)
     sourceTextarea.addEventListener('focus', stopPropagation)
-    sourceTextarea.addEventListener('blur', stopPropagation)
+    sourceTextarea.addEventListener('blur', (e) => {
+      e.stopPropagation()
+      if (!isSourceMode) return
+      // Defer slightly so clicking the toolbar `<>` button itself doesn't double-toggle
+      window.setTimeout(() => {
+        if (isSourceMode && document.activeElement !== sourceTextarea) {
+          toggleSourceMode(true)
+        }
+      }, 120)
+    })
 
     sourceContainer.addEventListener('mousedown', stopPropagation)
     sourceContainer.addEventListener('pointerdown', stopPropagation)
@@ -447,8 +477,27 @@ export class ImageWidget extends WidgetType {
         wrap.classList.remove('is-source-mode')
         if (commit) {
           const rawText = sourceTextarea.value.trim()
-          const m = rawText.match(/!\[([^\]]*)\]\(([^)]+)\)/)
-          if (m) {
+          const allMatches = Array.from(rawText.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g))
+          if (allMatches.length >= 2) {
+            sourceContainer.style.display = 'none'
+            body.style.display = 'flex'
+            if (caption) caption.style.display = 'block'
+            // Preserve all pasted images so they automatically group into a single carousel album
+            if (this.onUpdate) {
+              this.onUpdate(rawText)
+            } else {
+              const found = locateImageMatch()
+              if (found) {
+                view.dispatch({
+                  changes: { from: found.from, to: found.from + found.len, insert: rawText },
+                  selection: { anchor: found.from + rawText.length < view.state.doc.length ? found.from + rawText.length + 1 : found.from + rawText.length }
+                })
+              }
+            }
+            if (view?.requestMeasure) view.requestMeasure()
+            return
+          } else if (allMatches.length === 1) {
+            const m = allMatches[0]
             const parts = m[1].split('|')
             const newAltText = parts[0] ? parts[0].trim() : ''
             let newWidth: string | undefined = undefined
@@ -495,8 +544,14 @@ export class ImageWidget extends WidgetType {
     const img = document.createElement('img')
     img.alt = this.actualAlt
     img.decoding = 'async'
+    img.loading = 'eager'
     img.draggable = false
-    attachLightbox(img)
+    attachLightbox(img, {
+      getTitle: () => wrap.__imageWidget?.actualAlt ?? this.actualAlt,
+      rename: (newAlt: string) => {
+        updateImage(undefined, undefined, newAlt)
+      }
+    })
 
     const showImageError = () => {
       const widget = wrap.__imageWidget
@@ -532,24 +587,32 @@ export class ImageWidget extends WidgetType {
     }
 
     if (this.url && !isDirectImageUrl(this.url)) {
-      loadingEl = document.createElement('span')
-      loadingEl.className = 'image-widget-loading'
-      loadingEl.innerHTML = renderPulseLoaderHtml('', 'xs', true)
-      img.style.display = 'none'
-      body.appendChild(loadingEl)
-      body.appendChild(img)
+      const cachedUrl = getCachedAssetUrl(this.url)
+      if (cachedUrl) {
+        // Synchronous cache hit — zero flash, zero @pulse spinner!
+        img.src = cachedUrl
+        img.style.display = 'block'
+        body.appendChild(img)
+      } else {
+        loadingEl = document.createElement('span')
+        loadingEl.className = 'image-widget-loading'
+        loadingEl.innerHTML = renderPulseLoaderHtml('', 'xs', true)
+        img.style.display = 'none'
+        body.appendChild(loadingEl)
+        body.appendChild(img)
 
-      resolveLocalAssetUrl(this.url)
-        .then((objectUrl) => {
-          if (objectUrl) {
-            img.src = objectUrl
-          } else {
+        resolveLocalAssetUrl(this.url)
+          .then((objectUrl) => {
+            if (objectUrl) {
+              img.src = objectUrl
+            } else {
+              showImageError()
+            }
+          })
+          .catch(() => {
             showImageError()
-          }
-        })
-        .catch(() => {
-          showImageError()
-        })
+          })
+      }
     } else {
       img.src = this.url
       body.appendChild(img)
@@ -666,14 +729,206 @@ export class ImageWidget extends WidgetType {
   }
 }
 
+function parseSingleImageMatch(
+  altRaw: string,
+  url: string,
+  from: number,
+  to: number
+): CarouselSlide {
+  const parts = (altRaw || '').replace(/\\\|/g, '|').split('|')
+  const actualAlt = parts[0] ? parts[0].trim() : ''
+  let width = 'auto'
+  let align = 'center'
+  for (let i = 1; i < parts.length; i++) {
+    const p = parts[i].toLowerCase().trim()
+    if (['left', 'center', 'right'].includes(p)) {
+      align = p
+    } else if (/^\d+x\d+$/.test(p)) {
+      width = `${p.split('x')[0]}px`
+    } else if (/^\d+%$/.test(p) || /^\d+px$/.test(p)) {
+      width = p
+    } else if (/^\d+$/.test(p)) {
+      width = `${p}px`
+    }
+  }
+  return { altText: altRaw, actualAlt, url, from, to, align, width }
+}
+
+/**
+ * Parses a line that contains ONLY markdown image token(s) (and optional whitespace).
+ * Supports both single-image lines AND multiple images placed on the same line (`![a](u1) ![b](u2)`).
+ */
+function parseImageOnlyLine(lineFrom: number, text: string): CarouselSlide[] | null {
+  if (!lineHasImageSyntax(text)) return null
+  const slides: CarouselSlide[] = []
+  const regex = /!\[([^\]]*)\]\(([^)]+)\)/g
+  let lastEnd = 0
+  let m: RegExpExecArray | null = null
+  while ((m = regex.exec(text)) !== null) {
+    if (text.slice(lastEnd, m.index).trim() !== '') return null
+    const from = lineFrom + m.index
+    const to = from + m[0].length
+    slides.push(parseSingleImageMatch(m[1], m[2], from, to))
+    lastEnd = m.index + m[0].length
+  }
+  if (slides.length === 0 || text.slice(lastEnd).trim() !== '') return null
+  return slides
+}
+
+function loadSeparatedGroups(): Set<string> {
+  try {
+    const raw = useSettingsStore.getState().settings.separatedCarouselGroups
+    return Array.isArray(raw) ? new Set(raw.filter((k) => typeof k === 'string')) : new Set()
+  } catch {
+    return new Set()
+  }
+}
+
+function saveSeparatedGroups(groups: Set<string>): void {
+  try {
+    const list = Array.from(groups)
+    void useSettingsStore.getState().updateSetting('separatedCarouselGroups', list)
+  } catch {
+    // Ignore persistence errors in headless tests
+  }
+}
+
+const toggleCarouselGroupEffect = StateEffect.define<string>()
+
+const separatedCarouselGroupsField = StateField.define<Set<string>>({
+  create: () => loadSeparatedGroups(),
+  update(prev, tr) {
+    let next = prev
+    let changed = false
+    for (const effect of tr.effects) {
+      if (effect.is(toggleCarouselGroupEffect)) {
+        next = new Set(next)
+        if (next.has(effect.value)) {
+          next.delete(effect.value)
+        } else {
+          next.add(effect.value)
+        }
+        changed = true
+      }
+    }
+    if (changed) saveSeparatedGroups(next)
+    return next
+  }
+})
+
+function buildGroupKey(slides: CarouselSlide[]): string {
+  // Sort URLs so reordering slides keeps the same group identity
+  return slides
+    .map((s) => s.url)
+    .slice()
+    .sort()
+    .join('|')
+}
+
+const CAROUSEL_HELPERS = {
+  isDirectImageUrl,
+  resolveLocalAssetUrl,
+  getCachedAssetUrl
+}
+
 function buildDecorations(state: EditorState): DecorationSet {
   const widgets: any[] = []
   const selection = state.selection.main
+  const totalLines = state.doc.lines
+  const separated = state.field(separatedCarouselGroupsField, false)
 
-  for (let i = 1; i <= state.doc.lines; i++) {
+  let i = 1
+  while (i <= totalLines) {
     const line = state.doc.line(i)
     const text = line.text
-    if (!lineHasImageSyntax(text)) continue
+    if (!lineHasImageSyntax(text)) {
+      i++
+      continue
+    }
+
+    // Group 2+ images on the same line OR across consecutive image-only lines
+    // (skipping blank lines between them, regardless of |left/|right/|center) into one album.
+    const firstLineSlides = parseImageOnlyLine(line.from, text)
+    if (firstLineSlides) {
+      const group: CarouselSlide[] = [...firstLineSlides]
+      let cursorLine = i + 1
+      let lastSlideLine = i
+      while (cursorLine <= totalLines) {
+        const nextLine = state.doc.line(cursorLine)
+        if (nextLine.text.trim() === '') {
+          cursorLine++
+          continue
+        }
+        const nextSlides = parseImageOnlyLine(nextLine.from, nextLine.text)
+        if (nextSlides) {
+          group.push(...nextSlides)
+          lastSlideLine = cursorLine
+          cursorLine++
+        } else {
+          break
+        }
+      }
+
+      if (group.length >= 2) {
+        const groupKey = buildGroupKey(group)
+        const isSeparated = separated?.has(groupKey) === true
+        const startLine = state.doc.line(i)
+        const endLine = state.doc.line(lastSlideLine)
+        const groupFrom = startLine.from
+        const groupTo = endLine.to
+        const cursorInside = selection.from <= groupTo && selection.to >= groupFrom
+        if (!isSeparated && !cursorInside) {
+          widgets.push(
+            Decoration.replace({
+              widget: new ImageCarouselWidget(
+                group,
+                {
+                  ...CAROUSEL_HELPERS,
+                  onToggleSeparate: (view, key) => {
+                    view.dispatch({ effects: toggleCarouselGroupEffect.of(key) })
+                  }
+                },
+                groupKey
+              ),
+              block: true,
+              inclusive: false
+            }).range(groupFrom, groupTo)
+          )
+          i = lastSlideLine + 1
+          continue
+        }
+
+        // Always advance past the entire group so images 2..N never split into a second carousel
+        // when the user is editing slide #1 or viewing them separated.
+        for (const slide of group) {
+          const intersects = selection.from < slide.to && selection.to > slide.from
+          if (intersects) continue
+          const slideLine = state.doc.lineAt(slide.from)
+          const isStandaloneLine = slideLine.text.trim() === state.doc.sliceString(slide.from, slide.to)
+          const widget = new ImageWidget(
+            slide.altText,
+            slide.url,
+            slide.from,
+            slide.to - slide.from,
+            null,
+            isStandaloneLine,
+            groupKey
+          )
+          if (isStandaloneLine) {
+            widgets.push(
+              Decoration.widget({ widget, block: true, side: -1 }).range(slide.from)
+            )
+            widgets.push(Decoration.replace({ inclusive: false }).range(slide.from, slide.to))
+          } else {
+            widgets.push(
+              Decoration.replace({ widget, inclusive: false }).range(slide.from, slide.to)
+            )
+          }
+        }
+        i = lastSlideLine + 1
+        continue
+      }
+    }
 
     const regex = /!\[([^\]]*)\]\(([^)]+)\)/g
     let match: RegExpExecArray | null = null
@@ -710,6 +965,7 @@ function buildDecorations(state: EditorState): DecorationSet {
         )
       }
     }
+    i++
   }
 
   return Decoration.set(widgets, true)
@@ -719,18 +975,30 @@ function lineHasImageSyntax(text: string): boolean {
   return text.includes('![') && text.includes('](')
 }
 
-export const imageWidgetExtension = StateField.define<DecorationSet>({
+function lineOrNeighborHasImage(doc: EditorState['doc'], lineNum: number): boolean {
+  const from = Math.max(1, lineNum - 1)
+  const to = Math.min(doc.lines, lineNum + 1)
+  for (let ln = from; ln <= to; ln++) {
+    if (lineHasImageSyntax(doc.line(ln).text)) return true
+  }
+  return false
+}
+
+const imageDecorationsField = StateField.define<DecorationSet>({
   create(state: EditorState) {
     return buildDecorations(state)
   },
   update(value, tr) {
-    if (tr.docChanged) return buildDecorations(tr.state)
+    if (tr.docChanged || tr.effects.some((e) => e.is(toggleCarouselGroupEffect))) {
+      return buildDecorations(tr.state)
+    }
     if (tr.selection) {
-      const prevPos = tr.startState.selection.main.head
-      const nextPos = tr.state.selection.main.head
-      const prevLine = tr.startState.doc.lineAt(prevPos)
-      const nextLine = tr.state.doc.lineAt(nextPos)
-      if (lineHasImageSyntax(prevLine.text) || lineHasImageSyntax(nextLine.text)) {
+      const prevLineNum = tr.startState.doc.lineAt(tr.startState.selection.main.head).number
+      const nextLineNum = tr.state.doc.lineAt(tr.state.selection.main.head).number
+      if (
+        lineOrNeighborHasImage(tr.startState.doc, prevLineNum) ||
+        lineOrNeighborHasImage(tr.state.doc, nextLineNum)
+      ) {
         return buildDecorations(tr.state)
       }
     }
@@ -738,5 +1006,7 @@ export const imageWidgetExtension = StateField.define<DecorationSet>({
   },
   provide: (f) => EditorView.decorations.from(f)
 })
+
+export const imageWidgetExtension = [separatedCarouselGroupsField, imageDecorationsField]
 
 export default imageWidgetExtension
