@@ -10,6 +10,7 @@ export type SettingsTabId =
   | 'workspace'
   | 'assistant'
   | 'memory'
+  | 'bot'
   | 'mcp'
   | 'advanced'
   | 'notifications'

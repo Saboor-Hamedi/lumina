@@ -10,6 +10,7 @@ import SettingUpdate from './SettingUpdate'
 import SettingMeta from './SettingMeta'
 import SettingNotifications from './SettingNotifications'
 import SettingMedia from './SettingMedia'
+import SettingBot from './SettingBot'
 import { McpSettingsPanel } from '../MCP'
 
 /**
@@ -27,6 +28,7 @@ export const SettingPanel: React.FC<SettingPanelProps> = ({ activeTab, onOpenThe
         {activeTab === 'workspace' && <SettingWorkspace />}
         {activeTab === 'assistant' && <SettingAssistant />}
         {activeTab === 'memory' && <SettingMemory />}
+        {activeTab === 'bot' && <SettingBot />}
         {activeTab === 'mcp' && <McpSettingsPanel />}
         {activeTab === 'advanced' && <SettingAdvanced />}
         {activeTab === 'notifications' && <SettingNotifications />}

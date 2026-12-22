@@ -19,6 +19,7 @@ const TAB_LABELS: Record<SettingsTabId, string> = {
   shortcuts: 'Shortcuts',
   assistant: 'AI Assistant',
   memory: 'AI Memory',
+  bot: 'Bot',
   mcp: 'Apps',
   advanced: 'Advanced',
   notifications: 'Notifications',

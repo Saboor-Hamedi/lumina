@@ -336,6 +336,7 @@ pub fn run() {
             local_list_dir,
             local_search_files,
             local_read_file,
+            local_read_file_base64,
             local_open_file,
             local_reveal_in_folder,
             web_search,

@@ -15,6 +15,7 @@ import type {
   LinkCardThumbnailPosition,
   LinkCardWidth
 } from '../../features/links/linkCardConfig'
+import type { TelegramBotSettings } from '../../features/bot/botTypes'
 
 export interface SidebarSectionCollapsedState {
   pinned: boolean
@@ -270,6 +271,9 @@ export interface Settings {
   // Persisted separated image carousel groups & alignments (app_config.json)
   separatedCarouselGroups?: string[]
   carouselAlignments?: Record<string, 'left' | 'center' | 'right'>
+
+  // Built-in Telegram Bot configuration (persisted in app_config.json)
+  telegramBot?: TelegramBotSettings
 
   // Extensible for dynamic properties (e.g. googleUser, sound settings, shortcuts)
   [key: string]: any

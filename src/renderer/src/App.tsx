@@ -10,6 +10,7 @@ import { markWindowResizing } from './core/tauriBridge'
 import { LuminaLiveVoiceBar } from './features/voice'
 import { AppBackdrop } from './features/backdrop'
 import { LuminaRecordingDock } from './features/recorder'
+import { BotRunner } from './features/bot'
 import { LuminaTooltipDelegate } from './components/atoms/LuminaTooltipDelegate'
 import './assets/globalErrorHandler.css'
 
@@ -115,6 +116,7 @@ function App() {
           </GlobalErrorHandler>
           <LuminaLiveVoiceBar />
           <LuminaRecordingDock />
+          <BotRunner />
         </div>
       </AppBackdrop>
       <LuminaTooltipDelegate />

@@ -513,6 +513,76 @@ fn clean_os_path(path: &Path) -> PathBuf {
     }
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalBinaryFileResult {
+    pub path: String,
+    pub file_name: String,
+    pub size: u64,
+    pub base64: String,
+}
+
+const MAX_BINARY_SEND_BYTES: u64 = 25 * 1024 * 1024; // 25 MB safety cap for Telegram uploads
+
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3F) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3F) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[((triple >> 6) & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(triple & 0x3F) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// Reads a local file (e.g. PDF, image, doc) as base64 for safe bot upload.
+/// Enforces the same secret-path denylist as `local_read_file` and a 25 MB size cap.
+#[tauri::command]
+pub async fn local_read_file_base64(path: String) -> Result<LocalBinaryFileResult, String> {
+    run_blocking(move || {
+        let target = normalize_input_path(&path)?;
+        if !target.is_file() {
+            return Err(format!("Path is not a file: {}", target.display()));
+        }
+        let meta = fs::metadata(&target)
+            .map_err(|e| format!("Failed to read file metadata '{}': {}", target.display(), e))?;
+        let size = meta.len();
+        if size > MAX_BINARY_SEND_BYTES {
+            return Err(format!(
+                "File is too large to send ({:.1} MB). Limit is 25 MB.",
+                size as f64 / (1024.0 * 1024.0)
+            ));
+        }
+        let bytes = fs::read(&target)
+            .map_err(|e| format!("Failed to read file '{}': {}", target.display(), e))?;
+        let file_name = target
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("file")
+            .to_string();
+        Ok(LocalBinaryFileResult {
+            path: clean_os_path(&target).to_string_lossy().to_string(),
+            file_name,
+            size,
+            base64: encode_base64(&bytes),
+        })
+    })
+    .await
+}
+
 /// Opens a local document/file with the OS default application (strictly rejects secrets & executables).
 #[tauri::command]
 pub async fn local_open_file(path: String) -> Result<(), String> {

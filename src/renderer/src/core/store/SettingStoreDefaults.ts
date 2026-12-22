@@ -10,6 +10,7 @@
 
 import { DEFAULT_APP_BACKDROP_SETTINGS } from '../../features/backdrop/utils/backdropConfig'
 import { DEFAULT_LINK_CARD_SETTINGS } from '../../features/links/linkCardConfig'
+import { DEFAULT_TELEGRAM_BOT_SETTINGS } from '../../features/bot/botTypes'
 import type { Settings } from './SettingStoreTypes'
 
 /** Setting keys that update silently (layout geometry, modal size, tree state) without showing a toast. */
@@ -200,6 +201,7 @@ export function createInitialSettings(): Settings {
     huggingFaceKey: null,
 
     // Multi-Provider Support
+    telegramBot: { ...DEFAULT_TELEGRAM_BOT_SETTINGS },
     activeProvider: 'deepseek',
     activeModel: null,
     activeModelProvider: null,
