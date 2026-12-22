@@ -9,6 +9,7 @@ Write in plain Markdown with live formatting as you type:
 - **Inline Formatting**: Bold, italic, strikethrough, `==highlights==`, inline code, math, and comments. Select any word or paragraph and type `*`, `=`, `~`, `` ` ``, quotes, or brackets to wrap it instead of replacing it.
 - **Interactive Tables**: Edit cells directly with a floating formatting toolbar, column sorting, drag-and-drop reordering, and scroll-locked undo/redo.
 - **Task Lists, Quotes & Callouts**: Checkable `- [ ]` tasks, collapsible blockquotes, callout boxes, Mermaid diagrams, and LaTeX math.
+- **Image Albums, Lightbox & Mermaid Carousel**: Group consecutive images into one Instagram-style carousel with swipe, inline rename, album-wide align/resize, and `+ Add images`. Click any image for a borderless lightbox with pointer drag-to-reorder (even for separated images across paragraphs), or click any Mermaid diagram to browse every diagram in the note full-screen.
 - **Note Properties & Covers**: Add structured fields (dates, tags, checkboxes, links, numbers) and optional cover banners at the top of any note.
 
 ### Connected Notes & Graph

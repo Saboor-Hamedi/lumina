@@ -2,6 +2,8 @@
 
 Lumina embeds a native Mermaid engine that renders text-defined diagrams directly into high-fidelity SVG graphics with transparent HD PNG export.
 
+- **Full-Screen Mermaid Carousel**: Click any Mermaid diagram to open it in a borderless full-screen carousel that auto-collects every diagram in the note (without grouping them in the editor), complete with `<`/`>` arrows, keyboard navigation, 2-finger trackpad swipe, bottom dots, zoom/reset, **Copy as Image**, and **Open in Lumina Canvas**.
+
 ## Lumina Mermaid Design Standards (Internal & External Agents)
 
 When authoring `mermaid` blocks for Lumina notes, follow these standards for clean, publication-grade visuals:
