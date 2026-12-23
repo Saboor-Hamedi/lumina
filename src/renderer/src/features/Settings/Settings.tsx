@@ -18,6 +18,7 @@ const TAB_LABELS: Record<SettingsTabId, string> = {
   media: 'Media',
   shortcuts: 'Shortcuts',
   assistant: 'AI Assistant',
+  voice: 'Voice',
   memory: 'AI Memory',
   bot: 'Bot',
   mcp: 'Apps',
@@ -37,6 +38,7 @@ const mapInitialTab = (tab?: string): SettingsTabId => {
   if (['media', 'links', 'youtube', 'browser'].includes(tab)) return 'media'
   if (tab === 'shortcuts') return 'shortcuts'
   if (['ai', 'assistant'].includes(tab)) return 'assistant'
+  if (['voice', 'hex', 'dictation'].includes(tab)) return 'voice'
   if (['memory', 'ai-memory'].includes(tab)) return 'memory'
   if (['graph', 'advanced'].includes(tab)) return 'advanced'
   if (['notification', 'notifications'].includes(tab)) return 'notifications'

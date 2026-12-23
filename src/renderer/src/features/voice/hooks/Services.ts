@@ -7,7 +7,14 @@
  */
 
 import { AudioRecorder } from './Record'
-import { transcribeWithDeepSeek, refineVoiceTranscript } from './deepseekVoice'
+import {
+  transcribeWithDeepSeek,
+  refineVoiceTranscript,
+  sanitizeProfanity,
+  VOICE_REFINER_SYSTEM_PROMPT
+} from './deepseekVoice'
+import { getHexVoiceStatus, tryTranscribeWithHexIfEnabled } from './hexVoice'
+import { AIProviderFactory, resolveProviderConfig } from '../../AI/providers'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { hasLuminaProAuth } from '../../../core/luminaProClient'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
@@ -183,17 +190,23 @@ export class VoiceService {
   async startRecording(): Promise<void> {
     if (this.state.isRecording || this.state.isTranscribing || this.isStarting) return
 
-    const deepSeekKey = this.getStoredDeepSeekKey()
-    if (!deepSeekKey || !deepSeekKey.trim()) {
+    const settings = useSettingsStore.getState().settings || {}
+    const deepSeekKey = this.getStoredDeepSeekKey()?.trim() || ''
+    const openaiKey = (settings.openaiKey || '').trim()
+    const geminiKey = (settings.geminiKey || '').trim()
+    const hexEnabled = Boolean(settings.useHexVoice)
+    const hexReady = hexEnabled ? (await getHexVoiceStatus().catch(() => null))?.installed ?? false : false
+
+    if (!hexReady && !hasLuminaProAuth() && !deepSeekKey && !openaiKey && !geminiKey) {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('show-toast', {
-            detail: { message: 'Add your DeepSeek API key in Settings > AI Assistant', type: 'error' }
+            detail: { message: 'Enable local voice or sign in to Lumina AI', type: 'error' }
           })
         )
       }
       this.updateState({
-        error: 'DeepSeek API key not found'
+        error: 'Voice dictation is not configured'
       })
       return
     }
@@ -292,6 +305,9 @@ export class VoiceService {
         return null
       }
 
+      // Prefer optional local Hex STT when enabled and installed (free, offline, zero subscription)
+      const hexResult = await tryTranscribeWithHexIfEnabled(audioData)
+
       const settings = useSettingsStore.getState().settings || {}
       const activeProvider = settings.activeProvider || 'deepseek'
       const deepSeekKey = this.getStoredDeepSeekKey()?.trim() || ''
@@ -299,10 +315,10 @@ export class VoiceService {
       const openaiKey = (settings.openaiKey || '').trim()
       const geminiKey = (settings.geminiKey || '').trim()
 
-      if (!deepSeekKey && !canUseDeepSeekPro && !openaiKey && !geminiKey) {
+      if (!hexResult.handled && !deepSeekKey && !canUseDeepSeekPro && !openaiKey && !geminiKey) {
         this.updateState({
           isTranscribing: false,
-          error: 'Add a Google AI Studio, OpenAI, or DeepSeek API key in Settings > AI Assistant.'
+          error: 'Enable local voice in Settings > Voice, or sign in to Lumina AI.'
         })
         return null
       }
@@ -317,7 +333,7 @@ export class VoiceService {
           body: form,
           signal
         })
-        if (!res.ok) throw new Error(`OpenAI Whisper failed (${res.status})`)
+        if (!res.ok) throw new Error(`Lumina AI voice error (HTTP ${res.status})`)
         const data = (await res.json()) as { text?: string }
         return (data.text || '').trim()
       }
@@ -339,7 +355,7 @@ export class VoiceService {
             ].filter(Boolean)
           )
         )
-        let gemErr = 'Google AI Studio transcription failed'
+        let gemErr = 'Lumina AI voice transcription failed'
         for (const model of modelCandidates) {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
           const res = await fetch(endpoint, {
@@ -367,7 +383,7 @@ export class VoiceService {
             if (text) return text
           } else {
             const errBody = await res.text().catch(() => '')
-            gemErr = `Google AI Studio (${model}) HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`
+            gemErr = `Lumina AI voice error (HTTP ${res.status})${errBody ? `: ${errBody.slice(0, 140)}` : ''}`
             if (res.status === 401 || res.status === 403) break
           }
         }
@@ -375,48 +391,104 @@ export class VoiceService {
       }
 
       let rawText = ''
-      let usedProvider: 'gemini' | 'openai' | 'deepseek' = 'deepseek'
+      let usedProvider: 'hex' | 'gemini' | 'openai' | 'deepseek' = 'deepseek'
 
-      const tryOrder: Array<'gemini' | 'openai' | 'deepseek'> = []
-      if (activeProvider === 'gemini' && geminiKey) tryOrder.push('gemini')
-      if (activeProvider === 'openai' && openaiKey) tryOrder.push('openai')
-      if (activeProvider === 'deepseek' && (deepSeekKey || canUseDeepSeekPro)) tryOrder.push('deepseek')
-      if (openaiKey && !tryOrder.includes('openai')) tryOrder.push('openai')
-      if (geminiKey && !tryOrder.includes('gemini')) tryOrder.push('gemini')
-      // Only try DeepSeek as fallback if user actually has DeepSeek selected or no AI Studio/OpenAI key
-      if (deepSeekKey && !tryOrder.includes('deepseek') && tryOrder.length === 0) {
-        tryOrder.push('deepseek')
-      }
-
-      let firstErr: unknown = null
-      for (const p of tryOrder) {
-        try {
-          if (p === 'openai') rawText = await transcribeOpenAI()
-          else if (p === 'gemini') rawText = await transcribeGemini()
-          else rawText = await transcribeWithDeepSeek(audioData, deepSeekKey, signal)
-          usedProvider = p
-          firstErr = null
-          break
-        } catch (err) {
-          if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) throw err
-          console.warn(`[VoiceService] ${p} transcription failed:`, err)
-          if (!firstErr) firstErr = err
+      if (hexResult.handled) {
+        rawText = hexResult.text
+        usedProvider = 'hex'
+      } else {
+        const tryOrder: Array<'gemini' | 'openai' | 'deepseek'> = []
+        // Prefer OpenAI Whisper whenever an OpenAI key is available (even for non-Pro users)
+        if (openaiKey) tryOrder.push('openai')
+        if (activeProvider === 'gemini' && geminiKey) tryOrder.push('gemini')
+        if (activeProvider === 'deepseek' && (deepSeekKey || canUseDeepSeekPro)) tryOrder.push('deepseek')
+        if (geminiKey && !tryOrder.includes('gemini')) tryOrder.push('gemini')
+        if ((deepSeekKey || canUseDeepSeekPro) && !tryOrder.includes('deepseek')) {
+          tryOrder.push('deepseek')
         }
+
+        let firstErr: unknown = null
+        for (const p of tryOrder) {
+          try {
+            if (p === 'openai') rawText = await transcribeOpenAI()
+            else if (p === 'gemini') rawText = await transcribeGemini()
+            else rawText = await transcribeWithDeepSeek(audioData, deepSeekKey, signal)
+            usedProvider = p
+            firstErr = null
+            break
+          } catch (err) {
+            if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) throw err
+            console.warn(`[VoiceService] ${p} transcription failed:`, err)
+            if (!firstErr) firstErr = err
+          }
+        }
+        if (firstErr) throw firstErr
       }
-      if (firstErr) throw firstErr
 
       if (signal.aborted) {
         this.updateState({ isTranscribing: false })
         return null
       }
 
-      const cleanedText =
-        rawText && usedProvider === 'deepseek' && deepSeekKey
-          ? await refineVoiceTranscript(rawText, deepSeekKey, {
-              contextHints: this.getVoiceContextHints(),
-              signal
-            })
-          : rawText
+      let cleanedText = sanitizeProfanity(rawText)
+      if (cleanedText) {
+        const contextHints = this.getVoiceContextHints()
+        if (deepSeekKey) {
+          cleanedText = await refineVoiceTranscript(cleanedText, deepSeekKey, {
+            contextHints,
+            signal
+          })
+        } else {
+          // Run grammar, punctuation, and profanity cleanup via the active AI provider
+          // (OpenAI, Google AI Studio, Lumina Pro, Anthropic, Ollama) for every STT engine including Hex.
+          const resolved = resolveProviderConfig(settings)
+          const canRefine =
+            resolved.providerType === 'ollama' ||
+            Boolean(resolved.apiKey?.trim()) ||
+            (resolved.providerType === 'deepseek' && canUseDeepSeekPro)
+          if (canRefine) {
+            try {
+              const provider = AIProviderFactory.createProvider(resolved.providerType, {
+                apiKey: resolved.apiKey || undefined,
+                baseUrl: resolved.baseUrl
+              })
+              const hintsBlock =
+                contextHints.length > 0 ? `Context hints: ${contextHints.slice(0, 12).join(', ')}\n\n` : ''
+              let out = ''
+              const refineAbort = new AbortController()
+              const onAbort = () => refineAbort.abort()
+              signal.addEventListener('abort', onAbort, { once: true })
+              const timer = setTimeout(() => refineAbort.abort(), 8000)
+              try {
+                for await (const delta of provider.chatStream(
+                  [
+                    { role: 'system', content: VOICE_REFINER_SYSTEM_PROMPT },
+                    { role: 'user', content: `${hintsBlock}Transcript:\n${cleanedText}` }
+                  ],
+                  {
+                    model: resolved.activeModel || undefined,
+                    temperature: 0.1,
+                    max_tokens: 512,
+                    signal: refineAbort.signal
+                  }
+                )) {
+                  if (delta) out += delta
+                }
+              } finally {
+                clearTimeout(timer)
+                signal.removeEventListener('abort', onAbort)
+              }
+              const stripped = sanitizeProfanity(out.replace(/^["']|["']$/g, '').trim())
+              if (stripped && stripped.length <= cleanedText.length * 2.5 + 80) {
+                cleanedText = stripped
+              }
+            } catch (refineErr) {
+              // Keep deterministic profanity-cleaned transcript on timeout/error
+              console.warn('[VoiceService] Transcript refinement skipped:', refineErr)
+            }
+          }
+        }
+      }
 
       if (signal.aborted) {
         this.updateState({ isTranscribing: false })

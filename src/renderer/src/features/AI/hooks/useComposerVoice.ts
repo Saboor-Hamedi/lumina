@@ -58,8 +58,9 @@ export const useComposerVoice = ({
       }
 
       setInput((prev) => {
-        const needsSpace = Boolean(prev && !prev.endsWith(' ') && !prev.endsWith('\n'))
-        return prev ? `${prev}${needsSpace ? ' ' : ''}${nextWord}` : nextWord
+        if (!prev || !prev.trim()) return nextWord
+        const needsSpace = !prev.endsWith(' ') && !prev.endsWith('\n')
+        return `${prev}${needsSpace ? ' ' : ''}${nextWord}`
       })
 
       const el = textareaRef.current
@@ -90,8 +91,12 @@ export const useComposerVoice = ({
         baselineInputRef.current = latestInputRef.current
       }
       const base = baselineInputRef.current
-      const needsSpace = base && !base.endsWith(' ') && !base.endsWith('\n')
-      setInput(base ? `${base}${needsSpace ? ' ' : ''}${live}` : live)
+      if (!base || !base.trim()) {
+        setInput(live)
+        return
+      }
+      const needsSpace = !base.endsWith(' ') && !base.endsWith('\n')
+      setInput(`${base}${needsSpace ? ' ' : ''}${live}`)
     }
 
     const handleLiveCancel = (e: Event) => {

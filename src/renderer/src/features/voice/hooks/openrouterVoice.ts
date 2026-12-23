@@ -33,7 +33,7 @@ async function streamOpenAICompatibleSpeechPcm(
   if (!cleanText) return
   const key = apiKey.trim()
   if (!key) {
-    throw new Error(`Add your ${label} API key in Settings > AI Assistant.`)
+    throw new Error('Sign in to Lumina AI or add an API key in Settings > AI Assistant.')
   }
 
   const controller = new AbortController()
@@ -70,10 +70,10 @@ async function streamOpenAICompatibleSpeechPcm(
   }
 
   if (!response.ok) {
-    throw new Error(`${label} TTS failed (HTTP ${response.status})`)
+    throw new Error(`Lumina AI voice failed (HTTP ${response.status})`)
   }
   if (!response.body) {
-    throw new Error(`${label} TTS returned empty stream`)
+    throw new Error('Lumina AI voice returned empty stream')
   }
 
   const reader = response.body.getReader()

@@ -3,7 +3,9 @@ import {
   buildLuminaProAuthHeaders,
   getLuminaProAsrUrl,
   getLuminaProTtsUrl,
-  hasLuminaProAuth
+  getStoredRefreshToken,
+  hasLuminaProAuth,
+  refreshLuminaAuthSession
 } from '../../../core/luminaProClient'
 
 const DEEPSEEK_ASR_URL = 'https://api.deepseek.com/v1/tools/asr'
@@ -22,7 +24,7 @@ function resolveDeepSeekVoiceTarget(
   if (hasLuminaProAuth()) {
     return { url: proxyUrl, headers: buildLuminaProAuthHeaders(), isProxy: true }
   }
-  throw new Error('Add your DeepSeek API key or sign in to Lumina Pro in Settings > AI Assistant.')
+  throw new Error('Sign in to Lumina Pro or add an API key in Settings > AI Assistant.')
 }
 
 export type DeepSeekVoiceId = 'stella' | 'tide'
@@ -91,12 +93,12 @@ async function fetchWithTimeout(
       throw createAbortError()
     }
     if (controller.signal.aborted) {
-      const timeoutErr: VoiceApiError = new Error('DeepSeek Voice timed out. Please try again.')
+      const timeoutErr: VoiceApiError = new Error('Voice request timed out. Please try again.')
       timeoutErr.isNetworkError = true
       throw timeoutErr
     }
     const netErr: VoiceApiError = new Error(
-      'Network error connecting to DeepSeek Voice. Please check your internet connection.'
+      'Network error connecting to voice service. Please check your internet connection.'
     )
     netErr.isNetworkError = true
     throw netErr
@@ -206,7 +208,7 @@ function downsampleMono(
  * Ensures the audio Blob is in a format accepted by DeepSeek ASR
  * (16-bit PCM WAV or Ogg Opus). Converts browser WebM/MP4 blobs to 16kHz mono WAV.
  */
-async function ensureDeepSeekAudioBlob(
+export async function ensureDeepSeekAudioBlob(
   audioBlob: Blob
 ): Promise<{ blob: Blob; filename: string }> {
   const mime = (audioBlob.type || '').toLowerCase()
@@ -320,14 +322,18 @@ export async function transcribeWithDeepSeek(
     signal
   )
 
-  // If a stale/invalid personal deepSeekKey returned 401/403 while signed in to Polar.sh,
-  // automatically retry through the managed Lumina Pro voice proxy.
-  if ((response.status === 401 || response.status === 403) && !target.isProxy && hasLuminaProAuth()) {
+  // If a stale personal key returned 401/403, or the signed-in JWT expired (401/402),
+  // refresh the Supabase session and retry once through the managed Lumina Pro proxy.
+  if (
+    (response.status === 401 || response.status === 402 || response.status === 403) &&
+    hasLuminaProAuth()
+  ) {
+    const refreshed = getStoredRefreshToken() ? await refreshLuminaAuthSession() : null
     response = await fetchWithTimeout(
       getLuminaProAsrUrl(),
       {
         method: 'POST',
-        headers: buildLuminaProAuthHeaders(),
+        headers: buildLuminaProAuthHeaders(refreshed || undefined),
         body: formData
       },
       15000,
@@ -336,13 +342,17 @@ export async function transcribeWithDeepSeek(
   }
 
   if (!response.ok) {
-    let errMsg = 'DeepSeek voice transcription failed'
+    let errMsg = `Voice transcription failed (HTTP ${response.status})`
     let isQuotaError = false
     let isAuthError = false
 
     try {
       const errJson = await response.json()
-      errMsg = errJson?.error?.message || errJson?.message || errMsg
+      const parsedMsg =
+        typeof errJson?.error === 'string'
+          ? errJson.error
+          : errJson?.error?.message || errJson?.message
+      if (parsedMsg) errMsg = `${parsedMsg} (HTTP ${response.status})`
       const errLower = errMsg.toLowerCase()
       if (
         response.status === 429 ||
@@ -352,10 +362,10 @@ export async function transcribeWithDeepSeek(
         errLower.includes('insufficient')
       ) {
         isQuotaError = true
-        errMsg = 'DeepSeek API rate limit or balance exceeded.'
+        errMsg = 'Voice rate limit or balance exceeded.'
       } else if (response.status === 401 || response.status === 403 || errLower.includes('api key')) {
         isAuthError = true
-        errMsg = 'Invalid DeepSeek API key. Check Settings > AI Assistant.'
+        errMsg = 'Voice authentication failed. Check Settings > AI Assistant.'
       }
     } catch {
       errMsg = `HTTP ${response.status}: ${response.statusText}`
@@ -382,9 +392,10 @@ export async function transcribeWithDeepSeek(
   return rawText
 }
 
-const VOICE_REFINER_SYSTEM_PROMPT = [
+export const VOICE_REFINER_SYSTEM_PROMPT = [
   'You are a silent voice-transcript editor for Lumina.',
-  'Fix ONLY speech-to-text typos, grammar, punctuation, and misheard technical or workspace terms.',
+  'Fix speech-to-text typos, broken grammar, missing verbs or articles, and punctuation so every sentence reads naturally.',
+  'Remove accidental repeated phrases, duplicate clauses, or stutters when clearly said twice.',
   'Use the optional context hints ONLY to recognize misheard names or technical terms — NEVER inject unrelated terms.',
   'Preserve the user\'s exact meaning, language, and intent.',
   'NEVER answer the user, NEVER add your own ideas, explanations, or filler words, and NEVER wrap the result in quotes.',
@@ -526,15 +537,19 @@ export async function streamDeepSeekSpeechPcm(
     signal
   )
 
-  // If a stale/invalid personal deepSeekKey returned 401/403 while signed in to Polar.sh,
-  // automatically retry through the managed Lumina Pro voice proxy.
-  if ((response.status === 401 || response.status === 403) && !target.isProxy && hasLuminaProAuth()) {
+  // If a stale personal key returned 401/403, or the signed-in JWT expired (401/402),
+  // refresh the Supabase session and retry once through the managed Lumina Pro proxy.
+  if (
+    (response.status === 401 || response.status === 402 || response.status === 403) &&
+    hasLuminaProAuth()
+  ) {
+    const refreshed = getStoredRefreshToken() ? await refreshLuminaAuthSession() : null
     response = await fetchWithTimeout(
       getLuminaProTtsUrl(),
       {
         method: 'POST',
         headers: {
-          ...buildLuminaProAuthHeaders(),
+          ...buildLuminaProAuthHeaders(refreshed || undefined),
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -550,11 +565,11 @@ export async function streamDeepSeekSpeechPcm(
   }
 
   if (!response.ok) {
-    throw new Error(`DeepSeek TTS failed (HTTP ${response.status})`)
+    throw new Error(`Voice TTS failed (HTTP ${response.status})`)
   }
 
   if (!response.body) {
-    throw new Error('DeepSeek TTS returned empty stream')
+    throw new Error('Voice TTS returned empty stream')
   }
 
   const reader = response.body.getReader()
@@ -613,7 +628,7 @@ export async function synthesizeDeepSeekSpeech(
     throw new Error('Nothing to read aloud.')
   }
   if (!apiKey || !apiKey.trim()) {
-    throw new Error('Add your DeepSeek API key in Settings > AI Assistant.')
+    throw new Error('Sign in to Lumina Pro or add an API key in Settings > AI Assistant.')
   }
 
   const response = await fetchWithTimeout(
@@ -635,7 +650,7 @@ export async function synthesizeDeepSeekSpeech(
   )
 
   if (!response.ok) {
-    throw new Error(`DeepSeek TTS failed (HTTP ${response.status})`)
+    throw new Error(`Voice TTS failed (HTTP ${response.status})`)
   }
 
   return response.blob()

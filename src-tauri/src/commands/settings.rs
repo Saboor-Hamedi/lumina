@@ -33,6 +33,7 @@ const APP_CONFIG_ONLY_KEYS: &[&str] = &[
     "shortcuts",
     "noteAppearance",
     "recorderWebcam",
+    "useHexVoice",
 ];
 
 const WORKSPACE_STATE_KEYS: &[&str] = &[

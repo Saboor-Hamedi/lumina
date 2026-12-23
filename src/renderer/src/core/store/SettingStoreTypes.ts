@@ -194,6 +194,7 @@ export interface Settings {
 
   // Voice
   voiceAutoSend?: boolean
+  useHexVoice?: boolean
   liveVoiceEngine?: 'deepseek' | 'gemini'
   // Local Computer Access Permissions ('review' | 'default' | 'auto' | 'turbo')
   localPermissions?: 'review' | 'default' | 'auto' | 'turbo'

@@ -9,6 +9,7 @@ export type SettingsTabId =
   | 'shortcuts'
   | 'workspace'
   | 'assistant'
+  | 'voice'
   | 'memory'
   | 'bot'
   | 'mcp'

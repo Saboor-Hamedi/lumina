@@ -2,6 +2,7 @@ import React from 'react'
 import type { SettingPanelProps } from './types'
 import SettingLookAndFeel from './SettingLookAndFeel'
 import SettingAssistant from './SettingAssistant'
+import SettingVoice from './SettingVoice'
 import SettingMemory from './SettingMemory'
 import SettingShortcuts from './SettingShortcuts'
 import SettingWorkspace from './SettingWorkspace'
@@ -27,6 +28,7 @@ export const SettingPanel: React.FC<SettingPanelProps> = ({ activeTab, onOpenThe
         {activeTab === 'shortcuts' && <SettingShortcuts />}
         {activeTab === 'workspace' && <SettingWorkspace />}
         {activeTab === 'assistant' && <SettingAssistant />}
+        {activeTab === 'voice' && <SettingVoice />}
         {activeTab === 'memory' && <SettingMemory />}
         {activeTab === 'bot' && <SettingBot />}
         {activeTab === 'mcp' && <McpSettingsPanel />}
