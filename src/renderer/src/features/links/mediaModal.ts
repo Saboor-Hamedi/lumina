@@ -346,18 +346,14 @@ export function openWebModal(url: string, title?: string): boolean {
 /**
  * Shared external link click router:
  * - Direct YouTube video URLs -> opens the borderless 16:9 YouTube iframe modal (when enabled).
- * - All other websites -> opens Lumina's borderless centered native WebView modal (when
- *   `openLinksInApp` is enabled), falling back to the iframe modal or system browser.
+ * - All other websites -> opens cleanly in the user's system browser (avoiding embedded child
+ *   WebView2 HWND lockups that can freeze the main app window).
  */
 export function handleExternalLinkClick(url: string, title?: string): void {
   const normalized = normalizeClickableUrl(url)
   if (!normalized) return
   const cfg = resolveLinkCardSettings(useSettingStore.getState().settings)
   if (cfg.youtubeOpenInModal && extractYouTubeId(normalized) && openYouTubeModal(normalized, title)) {
-    return
-  }
-  if (cfg.openLinksInApp) {
-    openInLuminaBrowser(normalized, title)
     return
   }
   openExternalUrl(normalized)

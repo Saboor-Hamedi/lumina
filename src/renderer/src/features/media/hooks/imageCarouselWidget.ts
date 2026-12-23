@@ -33,13 +33,16 @@ export interface CarouselHelpers {
   resolveLocalAssetUrl: (rawUrl: string) => Promise<string | null>
   getCachedAssetUrl?: (rawUrl: string) => string | null
   onToggleSeparate?: (view: EditorView, groupKey: string) => void
-  getAlignment?: (groupKey: string) => 'left' | 'center' | 'right'
+  onSwitchToColumns?: (view: EditorView, slides: CarouselSlide[]) => void
+  onEditSource?: (view: EditorView, from: number, to: number) => void
+  getAlignment?: (groupKey: string) => 'left' | 'center' | 'right' | undefined
   setAlignment?: (groupKey: string, align: 'left' | 'center' | 'right') => void
 }
 
 const ICONS = {
   layers: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="13" height="13" rx="2"/><path d="M8 21h10a3 3 0 0 0 3-3V8"/></svg>`,
   add: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+  columns: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/></svg>`,
   separate: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`,
   prev: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>`,
   next: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
@@ -220,9 +223,7 @@ export class ImageCarouselWidget extends WidgetType {
         a.url !== b.url ||
         a.altText !== b.altText ||
         a.align !== b.align ||
-        a.width !== b.width ||
-        a.from !== b.from ||
-        a.to !== b.to
+        a.width !== b.width
       ) {
         return false
       }
@@ -230,11 +231,33 @@ export class ImageCarouselWidget extends WidgetType {
     return true
   }
 
+  updateDOM(dom: HTMLElement): boolean {
+    const host = dom as HTMLElement & { __carouselSlides?: CarouselSlide[] }
+    const prev = host.__carouselSlides
+    if (!prev || prev.length !== this.slides.length) return false
+    for (let i = 0; i < this.slides.length; i++) {
+      if (
+        prev[i].url !== this.slides[i].url ||
+        prev[i].altText !== this.slides[i].altText ||
+        prev[i].align !== this.slides[i].align ||
+        prev[i].width !== this.slides[i].width
+      ) {
+        return false
+      }
+    }
+    host.__carouselSlides = this.slides
+    return true
+  }
+
   toDOM(view: EditorView): HTMLElement {
     let activeIdx = 0
     const resolvedUrls = new Map<number, string>()
 
-    const wrap = document.createElement('div')
+    const wrap = document.createElement('div') as HTMLDivElement & {
+      __carouselSlides?: CarouselSlide[]
+    }
+    wrap.__carouselSlides = this.slides
+    const getSlides = () => wrap.__carouselSlides || this.slides
     wrap.className = 'cm-image-carousel-wrapper'
     wrap.setAttribute('contenteditable', 'false')
     wrap.addEventListener('mousedown', (e) => e.stopPropagation())
@@ -285,13 +308,24 @@ export class ImageCarouselWidget extends WidgetType {
     }
 
     const srcBtn = makeToolBtn(ICONS.code, 'Edit markdown source', () => {
-      const slide = this.slides[activeIdx]
-      view.dispatch({ selection: { anchor: slide.from } })
+      const slides = getSlides()
+      const first = slides[0]
+      const last = slides[slides.length - 1]
+      if (!first || !last) return
+      if (this.helpers.onEditSource) {
+        this.helpers.onEditSource(view, first.from, last.to)
+        return
+      }
+      const slide = slides[activeIdx] || first
+      const insidePos = slide.from < slide.to ? slide.from + 1 : slide.from
+      view.dispatch({ selection: { anchor: insidePos } })
       view.focus()
     })
 
     const copyBtn = makeToolBtn(ICONS.copy, 'Copy image', async (btn) => {
-      const src = resolvedUrls.get(activeIdx) || this.slides[activeIdx].url
+      const slide = getSlides()[activeIdx]
+      if (!slide) return
+      const src = resolvedUrls.get(activeIdx) || slide.url
       try {
         await copyImageToClipboard(src, () => {
           btn.innerHTML = ICONS.check
@@ -307,7 +341,18 @@ export class ImageCarouselWidget extends WidgetType {
     const delBtn = makeToolBtn(ICONS.trash, 'Remove slide', () => {
       const scroller = (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
       const savedScrollTop = scroller.scrollTop
-      const slide = this.slides[activeIdx]
+      const slides = getSlides()
+      const slide = slides[activeIdx]
+      if (!slide) return
+      // Carry over current alignment to the remaining groupKey so deleting 1 slide
+      // from a left/right-aligned carousel never snaps the remaining slides to center.
+      const remaining = slides.filter((_, idx) => idx !== activeIdx)
+      if (remaining.length >= 2) {
+        const nextKey = remaining.map((s) => s.url).slice().sort().join('|')
+        if (nextKey !== this.groupKey) {
+          this.helpers.setAlignment?.(nextKey, currentAlign)
+        }
+      }
       deleteUnusedLocalAsset(view, slide.url, this.helpers.isDirectImageUrl)
       const doc = view.state.doc
       const sel = view.state.selection.main
@@ -344,7 +389,7 @@ export class ImageCarouselWidget extends WidgetType {
       btnRight.classList.toggle('active', align === 'right')
       if (persist) {
         this.helpers.setAlignment?.(this.groupKey, align)
-        updateAllSlidesMeta(view, this.slides, align, undefined)
+        updateAllSlidesMeta(view, getSlides(), align, undefined)
       }
     }
 
@@ -371,6 +416,10 @@ export class ImageCarouselWidget extends WidgetType {
       input.click()
     })
 
+    const columnsBtn = makeToolBtn(ICONS.columns, 'Side-by-side columns', () => {
+      this.helpers.onSwitchToColumns?.(view, getSlides())
+    })
+
     const separateBtn = makeToolBtn(ICONS.separate, 'Separate images', () => {
       this.helpers.onToggleSeparate?.(view, this.groupKey)
     })
@@ -380,6 +429,7 @@ export class ImageCarouselWidget extends WidgetType {
     toolbar.appendChild(btnRight)
     toolbar.appendChild(divider)
     toolbar.appendChild(addBtn)
+    toolbar.appendChild(columnsBtn)
     toolbar.appendChild(separateBtn)
     toolbar.appendChild(srcBtn)
     toolbar.appendChild(copyBtn)
@@ -694,6 +744,7 @@ export class ImageCarouselWidget extends WidgetType {
     // --- Apply shared width if set on slides ---
     const sharedWidth = this.slides[0]?.width
     if (sharedWidth && sharedWidth !== 'auto') {
+      wrap.classList.add('has-custom-width')
       frame.style.width = sharedWidth
       img.style.width = '100%'
       img.style.maxWidth = '100%'
@@ -705,15 +756,23 @@ export class ImageCarouselWidget extends WidgetType {
 
     const resizeHandle = document.createElement('span')
     resizeHandle.className = 'image-widget-resize-handle'
-    resizeHandle.setAttribute('data-lumina-tooltip', 'Drag to resize album')
+    resizeHandle.setAttribute('data-lumina-tooltip', 'Drag to resize · Double-click to reset')
     resizeHandle.setAttribute('aria-label', 'Resize album')
+    resizeHandle.ondblclick = (e: MouseEvent) => {
+      if (view.state.readOnly) return
+      e.preventDefault()
+      e.stopPropagation()
+      updateAllSlidesMeta(view, getSlides(), currentAlign, 'auto')
+    }
     resizeHandle.onmousedown = (e: MouseEvent) => {
       if (view.state.readOnly) return
       e.preventDefault()
       e.stopPropagation()
       const startX = e.clientX
       const startWidth = frame.offsetWidth || img.naturalWidth || 320
+      const maxWidth = Math.max(220, (view.contentDOM?.clientWidth || 720) - 28)
       wrap.classList.add('resizing')
+      document.body.style.cursor = 'ew-resize'
       sizeBadge.textContent = `${Math.round(startWidth)}px`
       let rafId: number | null = null
 
@@ -723,7 +782,8 @@ export class ImageCarouselWidget extends WidgetType {
           let deltaX = moveEvent.clientX - startX
           if (currentAlign === 'center') deltaX *= 2
           else if (currentAlign === 'right') deltaX = -deltaX
-          const newWidth = Math.max(120, Math.round(startWidth + deltaX))
+          const newWidth = Math.max(160, Math.min(maxWidth, Math.round(startWidth + deltaX)))
+          wrap.classList.add('has-custom-width')
           frame.style.width = `${newWidth}px`
           img.style.width = '100%'
           img.style.maxWidth = '100%'
@@ -733,15 +793,19 @@ export class ImageCarouselWidget extends WidgetType {
       }
 
       const onMouseUp = () => {
+        if (rafId) cancelAnimationFrame(rafId)
         window.removeEventListener('mousemove', onMouseMove)
         window.removeEventListener('mouseup', onMouseUp)
+        window.removeEventListener('blur', onMouseUp)
         wrap.classList.remove('resizing')
-        const finalWidth = Math.max(120, Math.round(frame.offsetWidth || startWidth))
-        updateAllSlidesMeta(view, this.slides, currentAlign, `${finalWidth}px`)
+        document.body.style.cursor = ''
+        const finalWidth = Math.max(160, Math.min(maxWidth, Math.round(frame.offsetWidth || startWidth)))
+        updateAllSlidesMeta(view, getSlides(), currentAlign, `${finalWidth}px`)
       }
 
       window.addEventListener('mousemove', onMouseMove)
       window.addEventListener('mouseup', onMouseUp)
+      window.addEventListener('blur', onMouseUp)
     }
 
     overlayBottom.appendChild(dotsWrap)
@@ -756,6 +820,31 @@ export class ImageCarouselWidget extends WidgetType {
     frame.appendChild(nextBtn)
     frame.appendChild(overlayBottom)
     wrap.appendChild(frame)
+
+    const belowZone = document.createElement('div')
+    belowZone.className = 'image-widget-below-zone'
+    belowZone.setAttribute('data-lumina-tooltip', 'Click to write below')
+    belowZone.addEventListener('mousedown', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (view.state.readOnly) return
+      const liveSlides = getSlides()
+      const last = liveSlides[liveSlides.length - 1]
+      if (!last) return
+      const doc = view.state.doc
+      const endLine = doc.lineAt(Math.min(Math.max(0, last.to), doc.length))
+      const nextLineNum = endLine.number + 1
+      if (nextLineNum <= doc.lines && doc.line(nextLineNum).text.trim() === '') {
+        view.dispatch({ selection: { anchor: doc.line(nextLineNum).from } })
+      } else {
+        view.dispatch({
+          changes: { from: endLine.to, to: endLine.to, insert: '\n' },
+          selection: { anchor: endLine.to + 1 }
+        })
+      }
+      view.focus()
+    })
+    wrap.appendChild(belowZone)
 
     ;(wrap as HTMLElement & { __onAssetDeleted?: (path: string) => void }).__onAssetDeleted = (
       deletedPath: string

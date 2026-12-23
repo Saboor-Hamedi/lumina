@@ -15,6 +15,12 @@
 - **Lumina Canvas Studio Polish & 13 Modular Templates**:
   - Extracted 11 modular template files into `features/lumina-draw/templates/templateWrite/` (including the full 5-layer Lumina Architecture), compact right-side flyout sub-menus for Templates & Coloring Pages, SVG/emoji thumbnails, and camera-preserving insertion (`placeElementsAtScenePoint`).
   - Added independent **Text** `DrawColorPicker`, **Canvas Focus Lock** (`window.__luminaCanvasFocusLocked`), true transparent `"No fill"` paint bucket anywhere inside frames, sleek pill connector labels, cascade-delete for attached arrows, and camera restore after exiting Presentation Mode.
+- **Unified Image System, Side-by-Side Columns (` ```images `) & Sidebar Sync**:
+  - Added the 4th **Images** section in the File Explorer sidebar (`ImagesSection.tsx`) synced in real time with `.lumina/assets/` via Tauri bridge events (`lumina-assets-updated`) and Rust's workspace watcher (`assets:updated` + `collect_assets_snapshot`). Uploading, pasting, dragging, downloading, or deleting images from either the editor, sidebar, or disk stays seamlessly unified.
+  - Added **Side-by-Side Image Columns (`ImageGridWidget`)** supporting both ` ```images [2|3|4] ` / ` ```gallery ` fenced blocks and same-line Markdown (`![a](u1) ![b](u2)`), uncropped `object-fit: contain` tiles, drag-and-drop tile swapping & editor/sidebar/file drops, and 1-click **Carousel ↔ Columns ↔ Stack** toolbar switching.
+  - Added a **Unified Multi-Line Image Source Box** (`.cm-image-source-bar` + numbered `.cm-image-source-line` sequence gutter + live preview right underneath) for carousels, rows, and ` ```images ` blocks, matching ` ```links ` live source/preview mode.
+  - Added **Click-to-Write Beside Floated Images** (`align-left` / `align-right`), **Backspace protection** beneath images/carousels/grids/fences so backspacing never destroys a block or flips it into source, composite `BlockInfo.type` support in `ArrowNavigation.ts`, and synchronous height reservation to eliminate CM6 measure-loop blanking and scroll jumping.
+  - Upgraded Link Card offline image downloads with a centered, wobble-free progress spinner (`1/N`), editor focus preservation, and cursor-position insertion.
 - **Inline Audio Player & Image Carousel Polish**:
   - Added subtle inline voice player pill (`audioExtension.ts`) with `Voice / Source` toggle and clean labels.
   - Fixed individual photo resizing (`.has-custom-width`), instant first-click **Group as carousel**, and smooth settle animations.

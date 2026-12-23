@@ -272,7 +272,7 @@ function buildDecorations(state: EditorState) {
         const match = firstLine.match(/^(`{3,}|~{3,})\s*(\S+)?/)
         const lang = (match && match[2]) || ''
 
-        // Exclude mermaid diagrams and link grids — handled by their dedicated extensions
+        // Exclude mermaid diagrams, link grids, and image grids — handled by their dedicated extensions
         const lowerLang = lang.toLowerCase()
         if (
           lowerLang === 'mermaid' ||
@@ -280,9 +280,12 @@ function buildDecorations(state: EditorState) {
           lowerLang === 'links' ||
           lowerLang === 'link-grid' ||
           lowerLang === 'links-grid' ||
+          lowerLang === 'image' ||
+          lowerLang === 'images' ||
+          lowerLang === 'gallery' ||
           text.startsWith('```mermaid') ||
           text.startsWith('~~~mermaid') ||
-          /^`{3,}\s*(?:links?|links?-grid)(?:\s+\d+)?\s*$/i.test(firstLine.trim())
+          /^`{3,}\s*(?:links?|links?-grid|images?|gallery)(?:\s+\d+)?\s*$/i.test(firstLine.trim())
         ) {
           return
         }

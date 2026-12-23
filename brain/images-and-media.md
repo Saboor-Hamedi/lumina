@@ -1,44 +1,56 @@
-# Image Albums, Lightbox & Mermaid Carousel
+# Images, Side-by-Side Columns, Albums & Media
 
-Lumina treats images and diagrams as first-class visual media with a lightweight, Instagram-style workflow built directly on plain Markdown.
+Lumina treats images and diagrams as first-class visual media built directly on clean, portable Markdown—with zero lock-in, unified Editor ↔ Sidebar sync, and smooth drag-and-drop layouts.
 
-## 1. Image Albums (Editor Carousel)
+## 1. Unified Editor ↔ Sidebar `Images` Panel
 
-- **Automatic Grouping**: Place 2 or more consecutive image-only lines (on the same line or separate lines, blank lines allowed, **any alignment**) and Lumina automatically collapses them into one clean stacked image card.
-- **Album Controls (Inside the Frame)**:
-  - Layers icon + `1 / N` counter badge.
-  - `<` / `>` arrows, touch swipe, and **2-finger horizontal trackpad swipe**.
-  - Pagination dots and **inline click-to-rename caption** sitting in a subtle gradient scrim along the bottom edge.
-- **Album Toolbar (Flush Top Bar, `0px` Gap)**:
-  - **Align Left / Center / Right** — updates every slide in the album atomically in Markdown.
-  - **Live Edge Resize** — drag the handle to resize the whole album with a live `px` badge synced across every slide.
-  - **`+ Add images`** — append new images straight into the album via file picker or by **dropping image files / separated image cards** directly onto the album.
-  - **Separate images / Group as carousel** — toggle between one stacked album and individual images. Your preference is saved per group in `app_config.json` (`separatedCarouselGroups` and `carouselAlignments`).
-  - **Edit Source (`<>`)** — blurs automatically to commit changes (no `Ctrl+Enter` required) and preserves all images when pasting multiple links.
-  - **Copy & Remove Slide** — safely deletes an asset from disk only when no other reference to it remains in the note.
-- **Writing Around Separated Images**: Click the subtle hit zone directly beneath any separated image to place your cursor and write immediately below it without vertical layout drift.
-- **Broken Image Recovery**: Missing or failed slides render a clean error card with a **Retry** button.
+All workspace images live in `.lumina/assets/` and stay automatically synchronized between the editor and the **Images** section in the File Explorer sidebar:
 
-## 2. Borderless Image Lightbox & Reorder Grid
+- **Upload, Paste, Drag-and-Drop, or Download**: Any image pasted from clipboard, dropped from your computer, imported via the sidebar `+` button, or saved offline from a Link Card (X.com / web links) is saved to `.lumina/assets/` and appears immediately in the sidebar `Images` panel.
+- **Unified Delete**: Deleting an image from the editor, from the sidebar `Images` panel, or directly from `.lumina/assets/` on disk keeps everything in sync cleanly without leaving stale broken images, shaking, or exposing adjacent Mermaid/Link source.
+- **Drag from Sidebar to Editor**: Drag any thumbnail from the sidebar `Images` panel straight into a note, carousel, or side-by-side column grid.
 
-Click any image or album to open the borderless floating lightbox:
+## 2. Three Visual Layouts (100% Portable Markdown)
 
-- **Single Unified Top Pill**: `1 / N` counter, **click-to-rename** caption (does **not** hijack `F2`), zoom (`−` / `%` / `+`), reset (`0`), rotate 90° (`R`), copy, download, grid overview toggle, and close `×`.
-- **Navigation**: `<` / `>` arrows, `ArrowLeft` / `ArrowRight`, **2-finger trackpad swipe** (at 100% zoom), **2-finger touch pinch-to-zoom**, and pagination dots inside the bottom edge of the image frame.
-- **All-Images Grid & Drag-to-Reorder**:
-  - Open the grid toggle to see numbered thumbnails (`1..N`) with caption overlays.
-  - Drag any thumbnail smoothly using pointer gestures (floating ghost preview, File-Explorer-style vertical drop bars, and edge auto-scroll).
-  - **Works even for separated images across paragraphs** — reordering swaps only the exact Markdown image snippets in place while keeping every paragraph between them untouched.
-  - The grid stays open while you reorder; click **Done** or press `Esc` when finished.
+Every multi-image group supports three instant layouts via its hover toolbar:
 
-## 3. Full-Screen Mermaid Carousel
+### A. Side-by-Side Columns (`2`, `3`, or `4` Columns)
+Two ways to create a side-by-side column grid:
 
-Click any rendered Mermaid diagram to open a borderless full-screen carousel that **automatically collects all Mermaid diagrams in the current note** (without grouping them in the editor):
+1. **Same-line Markdown (fastest):** Place 2–4 images on the same line:
+   ```markdown
+   ![Photo 1](.lumina/assets/a.png) ![Photo 2](.lumina/assets/b.png) ![Photo 3](.lumina/assets/c.png)
+   ```
+2. **Fenced ` ```images ` block (explicit column count, matching ` ```links `):**
+   ````markdown
+   ```images 3
+   ![Photo 1](.lumina/assets/a.png)
+   ![Photo 2](.lumina/assets/b.png)
+   ![Photo 3](.lumina/assets/c.png)
+   ```
+   ````
+   *(Supports ` ```images 2 `, ` ```images 3 `, ` ```images 4 `, ` ```images `, or ` ```gallery 3 `.)*
 
-- Navigate across diagrams with `<` / `>` arrows, `ArrowLeft` / `ArrowRight`, 2-finger trackpad swipe, or bottom dots.
-- Auto-fits each diagram to the viewport with zoom/reset controls, **Copy as Image** (transparent HD PNG), and **Open in Lumina Canvas**.
+- **Grid Features**: Equal-aspect tiles, drag any tile onto another tile to reorder columns smoothly, drop images from the editor, sidebar, or desktop directly into the grid, click any tile for the Lightbox, hover to delete a single tile, or switch the entire row to **Carousel** or **Stacked** in one click.
 
-## 4. Performance & Export Parity
+### B. Image Albums (Instagram-Style Carousel)
+Place 2 or more consecutive image-only lines (`![a](u1)\n![b](u2)`) and Lumina automatically groups them into a swipeable album:
 
-- **Fast with Large Albums**: Backed by a shared 250-entry LRU URL cache (`resolvedUrlCache`) with synchronous lookup (zero blank flash on refresh/ungroup), on-demand async `resolveSrc` for uncached slides, eager loading so hidden ungrouped images never get stuck pulsing, and an O(1) selection fast path when typing in large notes.
-- **Clean Export Galleries**: Exporting to PDF, Word `.doc`, or HTML automatically wraps 2+ consecutive images into clean `.export-image-gallery` grids with zero watermarks or headers/footers.
+- **Controls**: `1 / N` counter, `<` / `>` arrows, touch swipe, 2-finger trackpad horizontal swipe, pagination dots, and click-to-rename caption.
+- **Toolbar**: **Align Left / Center / Right** (preserved even when removing a slide), **Live Edge Resize** (spaced cleanly outside the frame away from the `<`/`>` icons), **`+` Add images**, **Side-by-Side Columns**, **Separate (Stack)**, **Edit Source (`<>`)**, **Copy**, and **Remove Slide**.
+
+### C. Stacked & Writing Beside Images (Left / Right Wrap)
+- Click **Align Left** or **Align Right** on any standalone image (`![alt|280px|left](url)`) to float it beside your text. Lumina automatically places your cursor right beside the image so you can start typing immediately, and clicking the empty space beside a floated image places the caret cleanly in the text column.
+- Click the subtle hit zone directly beneath any centered image (or press `Enter`) to write on a new line below it without flipping the image into raw source.
+
+## 3. Borderless Image Lightbox & Reorder Grid
+
+Click any image, column tile, or album slide to open the borderless floating lightbox:
+
+- **Unified Top Pill**: `1 / N` counter, click-to-rename caption, zoom (`−` / `%` / `+`), reset (`0`), rotate 90° (`R`), copy, download, grid overview toggle, and close `×`.
+- **Navigation**: `<` / `>` arrows, `ArrowLeft` / `ArrowRight`, 2-finger trackpad swipe, and 2-finger pinch-to-zoom.
+- **All-Images Grid & Drag-to-Reorder**: Reorder images across an album, column grid, or even separated images across paragraphs without disturbing any text between them.
+
+## 4. Full-Screen Mermaid Carousel
+
+Click any rendered Mermaid diagram to open a borderless full-screen carousel collecting all Mermaid diagrams in the current note—with zoom/reset, **Copy as Image** (transparent HD PNG), and **Open in Lumina Canvas**.

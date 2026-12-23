@@ -25,6 +25,7 @@ import {
 } from '@codemirror/view'
 import { treeGrowthEffect, treeProgressPlugin } from './treeProgress'
 import { findMathRanges } from '../extensions/katexExtension'
+import { getImageSourceRange, isPosInImageSource } from '../../media/hooks/imageExtension'
 
 export interface InlinePreviewConfig {
   onLinkClick?: (url: string) => void
@@ -311,7 +312,12 @@ function buildInlineDecorations(view: EditorView): DecorationSet {
         return false
       }
       if (node.name === 'FencedCode') {
-        const firstLine = doc.lineAt(node.from).number
+        const firstLineObj = doc.lineAt(node.from)
+        // Skip ```images / ```gallery / ```links blocks — handled exclusively by their dedicated extensions
+        if (/^`{3,}\s*(?:images?|gallery|links?|links?-grid)(?:\s+\d+)?\s*$/i.test(firstLineObj.text.trim())) {
+          return false
+        }
+        const firstLine = firstLineObj.number
         const lastLine = doc.lineAt(node.to).number
         let anyActive = false
         for (let n = firstLine; n <= lastLine; n++) {
@@ -354,6 +360,9 @@ function buildInlineDecorations(view: EditorView): DecorationSet {
       }
 
       if (HIDEABLE_SYNTAX.has(node.name) && node.from < node.to) {
+        if (isPosInImageSource(state, node.from)) {
+          return
+        }
         const lineNum = doc.lineAt(node.from).number
         let shouldHide = false
 
@@ -445,7 +454,7 @@ function buildInlineDecorations(view: EditorView): DecorationSet {
       if (node.name === 'Image' && node.from < node.to) {
         const imageLine = doc.lineAt(node.from)
         const lineNum = imageLine.number
-        if (!activeLines.has(lineNum)) {
+        if (!activeLines.has(lineNum) && !isPosInImageSource(state, node.from)) {
           pushReplace(ranges, doc, node.from, node.to)
         }
       }
@@ -564,7 +573,17 @@ class InlinePreviewPluginValue {
       if (treeGrew) break
     }
 
-    if (justUnfroze || update.docChanged || update.selectionSet || update.focusChanged || treeGrew) {
+    const imageSourceChanged =
+      getImageSourceRange(update.startState) !== getImageSourceRange(update.state)
+
+    if (
+      justUnfroze ||
+      update.docChanged ||
+      update.selectionSet ||
+      update.focusChanged ||
+      treeGrew ||
+      imageSourceChanged
+    ) {
       this.decorations = buildInlineDecorations(update.view)
     }
   }

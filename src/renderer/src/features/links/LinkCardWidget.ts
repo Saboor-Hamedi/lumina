@@ -173,23 +173,34 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
   const defaultSaveTooltip = xStatusId
     ? 'Save post images offline (keeps link)'
     : 'Save image offline (keeps link)'
-  const spinnerSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="animation:spin 0.8s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`
+  const spinnerSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="display:block;flex-shrink:0;transform-origin:50% 50%;animation:spin 0.75s linear infinite"><circle cx="12" cy="12" r="9" stroke-opacity="0.22"/><circle cx="12" cy="12" r="9" stroke-dasharray="38 57" stroke-dashoffset="0"/></svg>`
   const saveOfflineBtn = createIconButton(
     'lumina-link-card-action',
     LINK_ICONS.download,
     defaultSaveTooltip,
     async () => {
       saveOfflineBtn.disabled = true
-      saveOfflineBtn.style.opacity = '0.9'
+      saveOfflineBtn.style.opacity = '0.92'
+      saveOfflineBtn.style.display = 'inline-flex'
+      saveOfflineBtn.style.alignItems = 'center'
+      saveOfflineBtn.style.justifyContent = 'center'
       saveOfflineBtn.style.width = 'auto'
+      saveOfflineBtn.style.minWidth = '38px'
       saveOfflineBtn.style.padding = '0 6px'
       saveOfflineBtn.style.gap = '4px'
       saveOfflineBtn.style.fontSize = '10px'
+      saveOfflineBtn.style.fontVariantNumeric = 'tabular-nums'
+      // Mount the spinner SVG and label span ONCE so updating progress text never
+      // recreates the SVG or resets its rotation animation (zero wobble).
+      saveOfflineBtn.innerHTML = spinnerSvg
+      const progressText = document.createElement('span')
+      progressText.style.lineHeight = '1'
+      progressText.textContent = '…'
+      saveOfflineBtn.appendChild(progressText)
       const setProgress = (label: string) => {
-        saveOfflineBtn.innerHTML = `${spinnerSvg}<span>${label}</span>`
+        progressText.textContent = label
         saveOfflineBtn.setAttribute('data-lumina-tooltip', `Downloading ${label}…`)
       }
-      setProgress('…')
       try {
         if (xStatusId) {
           const count = await saveXPostImagesOffline(
@@ -256,15 +267,26 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
       } finally {
         saveOfflineBtn.disabled = false
         saveOfflineBtn.style.opacity = ''
+        saveOfflineBtn.style.display = ''
+        saveOfflineBtn.style.alignItems = ''
+        saveOfflineBtn.style.justifyContent = ''
         saveOfflineBtn.style.width = ''
+        saveOfflineBtn.style.minWidth = ''
         saveOfflineBtn.style.padding = ''
         saveOfflineBtn.style.gap = ''
         saveOfflineBtn.style.fontSize = ''
+        saveOfflineBtn.style.fontVariantNumeric = ''
         saveOfflineBtn.innerHTML = LINK_ICONS.download
         saveOfflineBtn.setAttribute('data-lumina-tooltip', defaultSaveTooltip)
       }
     }
   )
+  // Keep focus & cursor inside the editor when clicking Download
+  saveOfflineBtn.tabIndex = -1
+  saveOfflineBtn.addEventListener('mousedown', (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+  })
   saveOfflineBtn.style.display = xStatusId || (currentImageUrl && currentImageUrl.startsWith('https://')) ? '' : 'none'
   actions.appendChild(saveOfflineBtn)
 

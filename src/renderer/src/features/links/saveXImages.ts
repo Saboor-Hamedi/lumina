@@ -56,10 +56,6 @@ export async function saveXPostImagesOffline(
     })
     if (relPath) {
       savedPaths.push(relPath)
-      // Notify sidebar immediately as each image lands in .lumina/assets/
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
-      }
     }
   }
 

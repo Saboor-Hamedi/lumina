@@ -125,6 +125,13 @@ export function getLuminaProApiBase(): string {
   if (typeof configured === 'string' && configured.trim()) {
     return configured.trim().replace(/\/+$/, '')
   }
+  if (
+    (import.meta as any)?.env?.DEV &&
+    typeof window !== 'undefined' &&
+    /^https?:\/\/(?:localhost|127\.0\.0\.1):5173$/i.test(window.location?.origin || '')
+  ) {
+    return ''
+  }
   return 'https://share.luminatabula.com'
 }
 
@@ -383,9 +390,14 @@ export async function fetchLuminaProStatus(
   const guestId = getOrCreateGuestId()
   const url = `${getLuminaProApiBase()}/api/pro/status?deviceId=${encodeURIComponent(deviceId)}&guestId=${encodeURIComponent(guestId)}`
 
+  // deviceId & guestId are already in the query string; only attach Authorization
+  // when a bearer token exists so guest status checks remain a CORS simple GET.
+  const bearer = supabaseJwt?.trim() || getStoredAuthToken() || getStoredDeviceToken()
+  const statusHeaders: Record<string, string> = bearer ? { Authorization: `Bearer ${bearer}` } : {}
+
   const res = await fetchWithTimeout(url, {
     method: 'GET',
-    headers: buildLuminaProAuthHeaders(supabaseJwt)
+    headers: statusHeaders
   })
 
   if (!res.ok) {

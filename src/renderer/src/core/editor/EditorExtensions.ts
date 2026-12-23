@@ -54,7 +54,7 @@ import { useSettingsStore } from '../store/SettingStore'
 import { toggleMark, clearFormatting } from '../../features/Editor/menu/formatActions'
 import { togglePrefix } from '../../features/Editor/menu/paragraphActions'
 import { insertSnippet } from '../../features/Editor/menu/insertActions'
-import { handleArrowUp, handleArrowDown } from './ArrowNavigation'
+import { getReplacedBlock, handleArrowUp, handleArrowDown } from './ArrowNavigation'
 import { useWikilinkCompletion } from '../../features/Editor/wikilink/useWikilinkCompletion'
 import { createEditorSlashPlugin } from '../../features/slash'
 import { bidiExtension, isComposing } from '../i18n'
@@ -246,6 +246,35 @@ export function useEditorExtensions({
             run: (view: EditorView) => {
               if (isComposing(view)) return false
               if (!isActiveRef.current) return false
+              // Protect block widgets (images, carousels, ```images, ```links, ```mermaid)
+              // from accidental destruction or source-explosion when pressing Backspace
+              // at the start of the line immediately beneath them.
+              const sel = view.state.selection.main
+              if (sel.empty) {
+                const doc = view.state.doc
+                const curLine = doc.lineAt(sel.head)
+                if (sel.head === curLine.from && curLine.number > 1) {
+                  const prevLine = doc.line(curLine.number - 1)
+                  const prevIsProtected =
+                    /^\s*!\[[^\]]*\]\([^)]+\)\s*$/.test(prevLine.text) ||
+                    Boolean(getReplacedBlock(view, prevLine.to))
+                  if (prevIsProtected) {
+                    // If the current line is blank AND another blank line follows it,
+                    // remove only this extra blank line; otherwise keep the block safe.
+                    if (
+                      curLine.text === '' &&
+                      curLine.number < doc.lines &&
+                      doc.line(curLine.number + 1).text === ''
+                    ) {
+                      view.dispatch({
+                        changes: { from: curLine.from, to: curLine.to + 1, insert: '' },
+                        selection: { anchor: curLine.from }
+                      })
+                    }
+                    return true
+                  }
+                }
+              }
               return handleListBackspace(view)
             }
           },
@@ -349,20 +378,29 @@ export function useEditorExtensions({
                   return true
                 }
 
-                // 5b. Standalone image line: pressing Enter at either edge of the image
-                // inserts a new blank line BELOW the image so the caret moves down naturally
-                // instead of pushing the image down / jumping upward.
-                if (
-                  sel.empty &&
-                  (sel.head === line.from || sel.head === line.to) &&
-                  /^\s*!\[[^\]]*\]\([^)]+\)\s*$/.test(line.text)
-                ) {
-                  view.dispatch({
-                    changes: { from: line.to, to: line.to, insert: '\n' },
-                    selection: { anchor: line.to + 1 },
-                    scrollIntoView: true
-                  })
-                  return true
+                // 5b. Standalone or floated-prefix image line: pressing Enter at the edge of an image
+                // moves cleanly to a new line below (or splits text after the image) without ever
+                // pulling the cursor inside the markdown token and exposing raw source.
+                if (sel.empty) {
+                  const isImageOnly = /^\s*!\[[^\]]*\]\([^)]+\)\s*$/.test(line.text)
+                  if (isImageOnly && (sel.head === line.from || sel.head === line.to)) {
+                    view.dispatch({
+                      changes: { from: line.to, to: line.to, insert: '\n' },
+                      selection: { anchor: line.to + 1 },
+                      scrollIntoView: true
+                    })
+                    return true
+                  }
+                  const leadingImg = line.text.match(/^(\s*!\[[^\]]*\]\([^)]+\))(\s*)/)
+                  if (leadingImg && sel.head <= line.from + leadingImg[1].length) {
+                    const afterImgPos = line.from + leadingImg[0].length
+                    view.dispatch({
+                      changes: { from: afterImgPos, to: afterImgPos, insert: '\n' },
+                      selection: { anchor: afterImgPos + 1 },
+                      scrollIntoView: true
+                    })
+                    return true
+                  }
                 }
 
                 const didRun = insertNewlineContinueMarkup(view)

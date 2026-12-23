@@ -33,10 +33,20 @@ export function getReplacedBlock(view: EditorView | null | undefined, pos: numbe
     if (pos < 0 || pos > docLength) return null
 
     // 1. Check CM6's own live block layout first — catches ALL `block: true` replace widgets
-    //    (LinkWrapperWidget / navlinks, Callouts, Quotes, Images, Tables, Mermaid, etc.)
+    //    (LinkWrapperWidget / navlinks, Callouts, Quotes, Images, Carousels, Tables, Mermaid, etc.)
     if (typeof view.lineBlockAt === 'function') {
       const block = view.lineBlockAt(pos)
       if (block) {
+        // Composite lineBlockAt results store child blocks in `block.type` (an array)
+        // where `block.widget` on the outer composite is null even when a child is a
+        // `Decoration.replace({ widget, block: true })` (e.g. ImageCarouselWidget).
+        if (Array.isArray(block.type)) {
+          for (const child of block.type) {
+            if (child.widget && child.from < child.to && pos >= child.from && pos <= child.to) {
+              return { from: child.from, to: child.to }
+            }
+          }
+        }
         // Only treat non-empty replaced ranges (`block.from < block.to`) as replaced blocks;
         // zero-length point widgets (e.g. Mermaid live preview or code headers) are not replacements.
         if (block.widget && block.from < block.to && pos >= block.from && pos <= block.to) {

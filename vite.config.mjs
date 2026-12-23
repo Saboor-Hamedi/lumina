@@ -50,6 +50,13 @@ export default defineConfig(({ mode }) => ({
     strictPort: true,
     hmr: {
       overlay: false
+    },
+    proxy: {
+      '/api/pro': {
+        target: 'https://share.luminatabula.com',
+        changeOrigin: true,
+        secure: true
+      }
     }
   },
   build: {

@@ -14,7 +14,7 @@ import {
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state'
 import { indentOnInput, type LanguageDescription } from '@codemirror/language'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
-import { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands'
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown'
 import {
   SearchQuery,
@@ -120,7 +120,8 @@ export function AtomicCodeMirrorEditor({
           doc: markdownSource,
           extensions: [
             highlightSpecialChars(),
-            history(),
+            history({ minDepth: 200, newGroupDelay: 350 }),
+            wordBoundaryHistorySplitter,
             drawSelection(),
             preciseSelectionExtension,
             dropCursor(),
@@ -271,13 +272,68 @@ export function AtomicCodeMirrorEditor({
   }, [editorHandleRef])
 
   return (
-    <div ref={rootRef} className="atomic-cm-editor">
-      {!isViewReady && <PulseLoader message="Wait a second…" />}
+    <div className="atomic-cm-editor-shell" style={{ position: 'relative', width: '100%', minHeight: '100%' }}>
+      <div ref={rootRef} className="atomic-cm-editor" />
+      {!isViewReady && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            paddingTop: '48px',
+            pointerEvents: 'none'
+          }}
+        >
+          <PulseLoader message="Wait a second…" />
+        </div>
+      )}
     </div>
   )
 }
 
 export const LuminaCodeMirrorEditor = AtomicCodeMirrorEditor
+
+// ---------------------------------------------------------------------
+// Word-Boundary Undo Granularity
+// ---------------------------------------------------------------------
+// Splits consecutive character-by-character typing/backspacing into clean
+// word-sized undo groups (matching VS Code / Notion) so pressing Ctrl+Z
+// after deleting several words restores one word/segment at a time instead
+// of dumping everything back at once.
+const WORD_BREAK_RE = /[\s.,;:!?()[\]{}<>/\\|"'`~@#$%^&*+=—–-]/
+
+export const wordBoundaryHistorySplitter: Extension = EditorState.transactionExtender.of((tr) => {
+  if (!tr.docChanged) return null
+
+  if (tr.isUserEvent('delete')) {
+    let crossesBoundary = false
+    tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+      if (crossesBoundary || inserted.length > 0 || toA <= fromA) return
+      const deleted = tr.startState.doc.sliceString(fromA, toA)
+      if (WORD_BREAK_RE.test(deleted)) {
+        crossesBoundary = true
+      }
+    })
+    if (crossesBoundary) {
+      return { annotations: isolateHistory.of('before') }
+    }
+  } else if (tr.isUserEvent('input.type')) {
+    let crossesBoundary = false
+    tr.changes.iterChanges((_fromA, _toA, _fromB, _toB, inserted) => {
+      if (crossesBoundary || inserted.length === 0) return
+      if (/\s/.test(inserted.toString())) {
+        crossesBoundary = true
+      }
+    })
+    if (crossesBoundary) {
+      return { annotations: isolateHistory.of('after') }
+    }
+  }
+
+  return null
+})
 
 // ---------------------------------------------------------------------
 // Initial Reveal Highlight

@@ -269,8 +269,9 @@ export interface Settings {
     pdfs: number
   }
 
-  // Persisted separated image carousel groups & alignments (app_config.json)
+  // Persisted image carousel groups & alignments (app_config.json)
   separatedCarouselGroups?: string[]
+  groupedCarouselGroups?: string[]
   carouselAlignments?: Record<string, 'left' | 'center' | 'right'>
 
   // Built-in Telegram Bot configuration (persisted in app_config.json)

@@ -30,7 +30,7 @@ export const DEFAULT_LINK_CARD_SETTINGS: LinkCardSettings = {
   linkCardColumns: 1,
   linkCardShowDescription: true,
   youtubeOpenInModal: true,
-  openLinksInApp: true
+  openLinksInApp: false
 }
 
 export const LINK_CARDS_CONFIG_EVENT = 'lumina-link-cards-config-changed'

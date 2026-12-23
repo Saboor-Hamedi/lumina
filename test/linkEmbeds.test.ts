@@ -153,7 +153,7 @@ describe('Link & YouTube URL Parser', () => {
       linkCardThumbnailPosition: 'right',
       linkCardColumns: 1,
       linkCardShowDescription: true,
-      openLinksInApp: true,
+      openLinksInApp: false,
       youtubeOpenInModal: true
     })
 
@@ -446,6 +446,101 @@ describe('Link & YouTube URL Parser', () => {
       expect(host.querySelector('.lumina-link-wrapper')).not.toBeNull()
     } finally {
       view.destroy()
+    }
+  })
+
+  it('keeps empty ```links source visible with header and shows + Add link dropzone while cursor is inside', () => {
+    const doc = ['Intro', '```links', '', '```', 'Outro'].join('\n')
+    const host = document.createElement('div')
+    document.body.append(host)
+
+    const view = new EditorView({
+      state: EditorState.create({
+        doc,
+        selection: { anchor: 0 },
+        extensions: [Prec.highest(linkEmbedExtension)]
+      }),
+      parent: host
+    })
+
+    try {
+      // Cursor outside: source bar & lines stay visible, placeholder hidden
+      expect(host.querySelector('.lumina-link-source-bar')).not.toBeNull()
+      expect(host.querySelectorAll('.lumina-link-source-line').length).toBe(3)
+      expect(host.querySelector('.lumina-link-grid-empty')).toBeNull()
+
+      // Cursor inside: placeholder appears below source
+      const insidePos = 'Intro\n```links\n'.length
+      view.dispatch({ selection: { anchor: insidePos } })
+      expect(host.querySelector('.lumina-link-grid-empty')).not.toBeNull()
+      expect(host.querySelector('.lumina-link-empty-btn')).not.toBeNull()
+    } finally {
+      view.destroy()
+      host.remove()
+    }
+  })
+
+  it('switches ```links columns via 1/2/3 pill and drags link cards between two ```links grids atomically', () => {
+    const doc = [
+      '## Links 1',
+      '```links 2',
+      'https://example.com/a',
+      'https://example.com/b',
+      '```',
+      '## Links 2',
+      '```links 2',
+      'https://example.com/c',
+      'https://example.com/d',
+      '```'
+    ].join('\n')
+    const host = document.createElement('div')
+    document.body.append(host)
+
+    const view = new EditorView({
+      state: EditorState.create({
+        doc,
+        selection: { anchor: 0 },
+        extensions: [Prec.highest(linkEmbedExtension)]
+      }),
+      parent: host
+    })
+
+    try {
+      // Switch Grid 1 to 3 columns via pill
+      const col3Btn = host.querySelector('[aria-label="3 columns"]') as HTMLButtonElement | null
+      expect(col3Btn).not.toBeNull()
+      col3Btn!.click()
+      expect(view.state.doc.toString()).toContain('```links 3')
+
+      // Drag first card from Grid 1 into Grid 2
+      const wrappers = host.querySelectorAll('.lumina-link-wrapper')
+      expect(wrappers.length).toBe(2)
+      const g1Card = wrappers[0].querySelector('.lumina-link-card') as HTMLElement
+      const g2Card = wrappers[1].querySelector('.lumina-link-card') as HTMLElement
+
+      const origElementFromPoint = document.elementFromPoint
+      document.elementFromPoint = () => g2Card
+      try {
+        g1Card.dispatchEvent(
+          new MouseEvent('pointerdown', { button: 0, clientX: 10, clientY: 10, bubbles: true })
+        )
+        window.dispatchEvent(
+          new MouseEvent('pointermove', { button: 0, clientX: 40, clientY: 160, bubbles: true })
+        )
+        window.dispatchEvent(
+          new MouseEvent('pointerup', { button: 0, clientX: 40, clientY: 160, bubbles: true })
+        )
+      } finally {
+        document.elementFromPoint = origElementFromPoint
+      }
+
+      const afterMove = host.querySelectorAll('.lumina-link-wrapper')
+      expect(afterMove.length).toBe(2)
+      expect(afterMove[0].querySelectorAll('.lumina-link-card').length).toBe(1)
+      expect(afterMove[1].querySelectorAll('.lumina-link-card').length).toBe(3)
+    } finally {
+      view.destroy()
+      host.remove()
     }
   })
 })

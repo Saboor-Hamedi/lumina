@@ -5,11 +5,16 @@
  * (`https://www.youtube.com/watch?v=...`) AND fenced ` ```links ` blocks
  * so they always produce the exact same preview layout, spacing, and controls.
  *
- * Completely independent from code block wrappers (`codeBlockHeader.ts` / `codeWrapper.css`).
+ * Supports:
+ * - Compact frosted-glass pill with `1 | 2 | 3` column switcher & Edit Source
+ * - Empty ` ```links ` interactive placeholder ("Paste a URL or click + Add link")
+ * - Pointer-based drag-to-swap within the same grid AND drag-to-move between
+ *   different ` ```links ` grids in one atomic CodeMirror transaction (Tauri WebView2 native)
+ * - Live document range resolution via `posAtDOM` (never uses stale `blockFrom/blockTo` spans)
  */
 
 import { EditorView, WidgetType } from '@codemirror/view'
-import type { StandaloneLinkMatch } from './urlParser'
+import { parseStandaloneLinkLine, type StandaloneLinkMatch } from './urlParser'
 import type { LinkCardColumns } from './linkCardConfig'
 import { createIconButton, LINK_ICONS } from './linkIcons'
 import { createLinkCardElement } from './LinkCardWidget'
@@ -24,6 +29,190 @@ export interface CreateLinkWrapperOptions {
   columns: LinkCardColumns
   onEdit?: () => void
   onDeleteItem?: (index: number) => void
+  onChangeColumns?: (cols: LinkCardColumns) => void
+  onAddUrl?: (rawUrl: string) => void
+  showColumnSwitcher?: boolean
+}
+
+const LINKS_FENCE_OPEN_RE = /^`{3,}\s*(?:links?|links?-grid)(?:\s+(\d+))?\s*$/i
+const LINKS_FENCE_CLOSE_RE = /^`{3,}\s*$/
+
+interface LinkWrapperHostElement extends HTMLElement {
+  __linkItems?: LinkWrapperItem[]
+  __linkCols?: LinkCardColumns
+}
+
+function formatLinkItemLine(item: LinkWrapperItem): string {
+  if (item.label && item.label.trim() && item.label.trim() !== item.url) {
+    return `[${item.label.trim()}](${item.url})`
+  }
+  return item.url
+}
+
+function formatLinkBlockReplacement(
+  nextItems: LinkWrapperItem[],
+  openLine?: string
+): string {
+  if (openLine) {
+    return nextItems.length === 0
+      ? ''
+      : `${openLine}\n${nextItems.map(formatLinkItemLine).join('\n')}\n\`\`\``
+  }
+  return nextItems.map(formatLinkItemLine).join('\n')
+}
+
+function resolveLiveLinkBlockRange(
+  view: EditorView,
+  wrapEl: HTMLElement,
+  fallbackFrom: number,
+  fallbackTo: number
+): { from: number; to: number; openLine?: string } | null {
+  const doc = view.state.doc
+  let domPos: number | null = null
+  try {
+    domPos = view.posAtDOM(wrapEl)
+  } catch {
+    domPos = null
+  }
+
+  if (domPos !== null && domPos >= 0 && domPos <= doc.length) {
+    const anchorLine = doc.lineAt(domPos)
+
+    // 1. Check if this wrapper belongs to a ```links ... ``` fence (either replaced or side:1 preview below source)
+    for (let ln = anchorLine.number; ln >= Math.max(1, anchorLine.number - 40); ln--) {
+      const trimmed = doc.line(ln).text.trim()
+      if (LINKS_FENCE_OPEN_RE.test(trimmed)) {
+        for (let k = ln + 1; k <= doc.lines; k++) {
+          if (LINKS_FENCE_CLOSE_RE.test(doc.line(k).text.trim())) {
+            const openObj = doc.line(ln)
+            const closeObj = doc.line(k)
+            if (anchorLine.number <= k + 1) {
+              return { from: openObj.from, to: closeObj.to, openLine: openObj.text.trim() }
+            }
+            break
+          }
+        }
+        break
+      }
+      if (ln < anchorLine.number && LINKS_FENCE_CLOSE_RE.test(trimmed)) {
+        continue
+      }
+    }
+
+    // 2. Check standalone bare URL line or consecutive bare URL lines
+    if (parseStandaloneLinkLine(anchorLine.text)) {
+      let firstNum = anchorLine.number
+      while (firstNum > 1 && parseStandaloneLinkLine(doc.line(firstNum - 1).text)) {
+        firstNum--
+      }
+      let lastNum = anchorLine.number
+      while (lastNum < doc.lines && parseStandaloneLinkLine(doc.line(lastNum + 1).text)) {
+        lastNum++
+      }
+      return { from: doc.line(firstNum).from, to: doc.line(lastNum).to }
+    }
+  }
+
+  // 3. Fallback to clamped constructor offsets
+  const safeFrom = Math.min(Math.max(0, fallbackFrom), doc.length)
+  const safeTo = Math.min(Math.max(safeFrom, fallbackTo), doc.length)
+  const firstLineText = doc.lineAt(safeFrom).text.trim()
+  return {
+    from: safeFrom,
+    to: safeTo,
+    openLine: LINKS_FENCE_OPEN_RE.test(firstLineText) ? firstLineText : undefined
+  }
+}
+
+function getScroller(view: EditorView): HTMLElement {
+  return (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
+}
+
+function lockScroll(view: EditorView, scroller: HTMLElement, savedScrollTop: number): void {
+  scroller.scrollTop = savedScrollTop
+  view.requestMeasure?.({
+    read: () => null,
+    write: () => {
+      scroller.scrollTop = savedScrollTop
+    }
+  })
+}
+
+function replaceLinkGridItems(
+  view: EditorView,
+  wrapEl: LinkWrapperHostElement,
+  nextItems: LinkWrapperItem[],
+  fallbackFrom: number,
+  fallbackTo: number,
+  forceCols?: LinkCardColumns
+): void {
+  const live = resolveLiveLinkBlockRange(view, wrapEl, fallbackFrom, fallbackTo)
+  if (!live) return
+  const openLine = forceCols
+    ? `\`\`\`links ${forceCols}`
+    : live.openLine
+  const replacement = formatLinkBlockReplacement(nextItems, openLine)
+  const scroller = getScroller(view)
+  const savedScrollTop = scroller.scrollTop
+  view.dispatch({
+    changes: { from: live.from, to: live.to, insert: replacement },
+    scrollIntoView: false
+  })
+  lockScroll(view, scroller, savedScrollTop)
+}
+
+function moveLinkBetweenWrappers(
+  view: EditorView,
+  srcWrap: LinkWrapperHostElement,
+  srcIdx: number,
+  dstWrap: LinkWrapperHostElement,
+  dstIdx: number | null
+): void {
+  if (view.state.readOnly || srcWrap === dstWrap) return
+  const srcItems = srcWrap.__linkItems || []
+  const dstItems = dstWrap.__linkItems || []
+  const moved = srcItems[srcIdx]
+  if (!moved) return
+
+  const srcRange = resolveLiveLinkBlockRange(
+    view,
+    srcWrap,
+    Number(srcWrap.dataset.linkBlockFrom) || 0,
+    Number(srcWrap.dataset.linkBlockTo) || 0
+  )
+  const dstRange = resolveLiveLinkBlockRange(
+    view,
+    dstWrap,
+    Number(dstWrap.dataset.linkBlockFrom) || 0,
+    Number(dstWrap.dataset.linkBlockTo) || 0
+  )
+  if (!srcRange || !dstRange) return
+  if (srcRange.from < dstRange.to && dstRange.from < srcRange.to) return
+
+  const nextSrc = srcItems.filter((_, i) => i !== srcIdx)
+  const nextDst = dstItems.slice()
+  const insertAt =
+    dstIdx !== null && dstIdx >= 0 && dstIdx <= nextDst.length ? dstIdx : nextDst.length
+  nextDst.splice(insertAt, 0, moved)
+
+  const srcInsert = formatLinkBlockReplacement(nextSrc, srcRange.openLine)
+  const dstInsert = formatLinkBlockReplacement(nextDst, dstRange.openLine)
+
+  const changes =
+    srcRange.from < dstRange.from
+      ? [
+          { from: srcRange.from, to: srcRange.to, insert: srcInsert },
+          { from: dstRange.from, to: dstRange.to, insert: dstInsert }
+        ]
+      : [
+          { from: dstRange.from, to: dstRange.to, insert: dstInsert },
+          { from: srcRange.from, to: srcRange.to, insert: srcInsert }
+        ]
+
+  const scroller = getScroller(view)
+  const savedScrollTop = scroller.scrollTop
+  view.dispatch({ changes, scrollIntoView: false })
+  lockScroll(view, scroller, savedScrollTop)
 }
 
 /**
@@ -31,20 +220,124 @@ export interface CreateLinkWrapperOptions {
  * Used identically for single standalone URLs (1-column) and multi-link grids (1–3 columns).
  */
 export function createLinkWrapperElement(opts: CreateLinkWrapperOptions): HTMLElement {
-  const { items, columns, onEdit, onDeleteItem } = opts
+  const { items, columns, onEdit, onDeleteItem, onChangeColumns, onAddUrl, showColumnSwitcher } =
+    opts
 
   const wrap = document.createElement('div')
-  wrap.className = `lumina-link-wrapper lumina-link-grid cols-${columns}`
+  wrap.className =
+    items.length === 0
+      ? 'lumina-link-wrapper lumina-link-grid lumina-link-grid-empty cols-1'
+      : `lumina-link-wrapper lumina-link-grid cols-${columns}`
   wrap.setAttribute('contenteditable', 'false')
 
-  if (onEdit) {
-    const editBtn = createIconButton(
-      'lumina-link-wrapper-edit lumina-link-grid-edit',
-      LINK_ICONS.edit,
-      'Edit source links',
-      onEdit
-    )
-    wrap.appendChild(editBtn)
+  // Compact frosted-glass floating pill (matches ```images toolbar)
+  if (onEdit || (showColumnSwitcher && onChangeColumns)) {
+    const toolbar = document.createElement('div')
+    toolbar.className = 'lumina-link-wrapper-toolbar'
+
+    if (showColumnSwitcher && onChangeColumns && items.length >= 2) {
+      const colSwitch = document.createElement('div')
+      colSwitch.className = 'lumina-link-col-switch'
+      colSwitch.setAttribute('role', 'group')
+      colSwitch.setAttribute('aria-label', 'Link columns')
+      for (const n of [1, 2, 3] as LinkCardColumns[]) {
+        const cBtn = document.createElement('button')
+        cBtn.type = 'button'
+        cBtn.className = `lumina-link-col-btn${columns === n ? ' active' : ''}`
+        cBtn.textContent = String(n)
+        cBtn.setAttribute('data-lumina-tooltip', `${n} column${n === 1 ? '' : 's'}`)
+        cBtn.setAttribute('aria-label', `${n} column${n === 1 ? '' : 's'}`)
+        cBtn.onmousedown = (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+        cBtn.onclick = (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          if (columns !== n) onChangeColumns(n)
+        }
+        colSwitch.appendChild(cBtn)
+      }
+      toolbar.appendChild(colSwitch)
+      if (onEdit) {
+        const div = document.createElement('span')
+        div.className = 'lumina-link-toolbar-divider'
+        toolbar.appendChild(div)
+      }
+    }
+
+    if (onEdit) {
+      const editBtn = createIconButton(
+        'lumina-link-wrapper-edit lumina-link-grid-edit',
+        LINK_ICONS.edit,
+        'Edit source links',
+        onEdit
+      )
+      toolbar.appendChild(editBtn)
+    }
+    wrap.appendChild(toolbar)
+  }
+
+  // Empty ```links interactive dropzone / quick-add prompt
+  if (items.length === 0) {
+    const emptyInner = document.createElement('div')
+    emptyInner.className = 'lumina-link-empty-inner'
+
+    const label = document.createElement('span')
+    label.className = 'lumina-link-empty-text'
+    label.textContent = 'Paste a URL or drag a link card here'
+
+    const addRow = document.createElement('div')
+    addRow.className = 'lumina-link-empty-row'
+
+    const input = document.createElement('input')
+    input.type = 'url'
+    input.className = 'lumina-link-empty-input'
+    input.placeholder = 'https://example.com'
+    input.setAttribute('aria-label', 'Add link URL')
+    input.addEventListener('mousedown', (e) => e.stopPropagation())
+    input.addEventListener('click', (e) => e.stopPropagation())
+
+    const submitUrl = () => {
+      const raw = input.value.trim()
+      if (!raw) return
+      const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+      input.value = ''
+      onAddUrl?.(normalized)
+    }
+
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation()
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        submitUrl()
+      }
+    })
+
+    const addBtn = document.createElement('button')
+    addBtn.type = 'button'
+    addBtn.className = 'lumina-link-empty-btn'
+    addBtn.textContent = '+ Add link'
+    addBtn.onmousedown = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    addBtn.onclick = (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (input.value.trim()) {
+        submitUrl()
+      } else {
+        input.focus()
+      }
+    }
+
+    addRow.appendChild(input)
+    addRow.appendChild(addBtn)
+    emptyInner.appendChild(label)
+    emptyInner.appendChild(addRow)
+    wrap.appendChild(emptyInner)
+    return wrap
   }
 
   for (let i = 0; i < items.length; i++) {
@@ -56,6 +349,7 @@ export function createLinkWrapperElement(opts: CreateLinkWrapperOptions): HTMLEl
       onDelete: onDeleteItem ? () => onDeleteItem(i) : undefined,
       inGrid: true
     })
+    card.dataset.linkCardIdx = String(i)
     // If a 2-column grid has an odd number of links (e.g. 3 links), span the last card cleanly across both columns
     if (columns === 2 && items.length % 2 === 1 && i === items.length - 1) {
       card.classList.add('is-grid-span-full')
@@ -95,6 +389,7 @@ export class LinkWrapperWidget extends WidgetType {
   }
 
   get estimatedHeight(): number {
+    if (this.items.length === 0) return 96
     const rows = Math.ceil(this.items.length / this.columns)
     return rows * 86
   }
@@ -110,25 +405,17 @@ export class LinkWrapperWidget extends WidgetType {
   }
 
   private resolveLiveRange(view: EditorView, wrapEl: HTMLElement): { from: number; to: number } {
+    const live = resolveLiveLinkBlockRange(view, wrapEl, this.blockFrom, this.blockTo)
+    if (live) return { from: live.from, to: live.to }
     const docLen = view.state.doc.length
-    const span = Math.max(0, this.blockTo - this.blockFrom)
-    let from = Math.min(Math.max(0, this.blockFrom), docLen)
-    try {
-      const domPos = view.posAtDOM(wrapEl)
-      if (typeof domPos === 'number' && domPos >= 0) {
-        from = Math.min(domPos, docLen)
-      }
-    } catch {
-      // Fallback to constructor blockFrom
-    }
-    const to = Math.min(docLen, Math.max(from, from + span))
+    const from = Math.min(Math.max(0, this.blockFrom), docLen)
+    const to = Math.min(docLen, Math.max(from, this.blockTo))
     return { from, to }
   }
 
   private selectBlockInEditor(view: EditorView, wrapEl: HTMLElement): void {
     const { from, to } = this.resolveLiveRange(view, wrapEl)
     const sel = view.state.selection.main
-    // Preserve an existing larger selection that already covers this link block
     if (!sel.empty && sel.from <= from && sel.to >= to) {
       return
     }
@@ -139,10 +426,11 @@ export class LinkWrapperWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    let wrapEl: HTMLElement
+    let wrapEl: LinkWrapperHostElement
     wrapEl = createLinkWrapperElement({
       items: this.items,
       columns: this.columns,
+      showColumnSwitcher: true,
       onEdit: () => {
         const { from } = this.resolveLiveRange(view, wrapEl)
         this.onEnterSource(view, from)
@@ -152,142 +440,177 @@ export class LinkWrapperWidget extends WidgetType {
             const { from, to } = this.resolveLiveRange(view, wrapEl)
             this.onDeleteItem?.(view, itemIndex, from, to)
           }
-        : undefined
-    })
+        : undefined,
+      onChangeColumns: (targetCols: LinkCardColumns) => {
+        if (view.state.readOnly) return
+        const liveItems = wrapEl.__linkItems || this.items
+        replaceLinkGridItems(view, wrapEl, liveItems, this.blockFrom, this.blockTo, targetCols)
+      },
+      onAddUrl: (rawUrl: string) => {
+        if (view.state.readOnly) return
+        const liveItems = wrapEl.__linkItems || this.items
+        const nextItem: LinkWrapperItem = {
+          url: rawUrl,
+          label: undefined,
+          youtubeId: null
+        }
+        replaceLinkGridItems(
+          view,
+          wrapEl,
+          [...liveItems, nextItem],
+          this.blockFrom,
+          this.blockTo
+        )
+      }
+    }) as LinkWrapperHostElement
 
+    wrapEl.__linkItems = this.items
+    wrapEl.__linkCols = this.columns
     wrapEl.dataset.linkBlockFrom = String(this.blockFrom)
     wrapEl.dataset.linkBlockTo = String(this.blockTo)
 
     // Right-click (Windows/Linux) or Ctrl+Click (macOS): select the link block in CodeMirror
-    // so Cut / Copy / Ask Lumina in the context menu immediately work on the link source.
     wrapEl.addEventListener('contextmenu', () => {
       this.selectBlockInEditor(view, wrapEl)
     })
 
-    // Left-button drag across a card (or across multiple cards / text) creates a real
-    // CodeMirror selection that stays selected on mouseup without opening the URL.
-    const resolveAnyWrapperRange = (el: HTMLElement): { from: number; to: number } => {
-      const docLen = view.state.doc.length
-      const rawFrom = Number(el.dataset.linkBlockFrom)
-      const rawTo = Number(el.dataset.linkBlockTo)
-      const span =
-        Number.isFinite(rawFrom) && Number.isFinite(rawTo) ? Math.max(0, rawTo - rawFrom) : 0
-      let from = Number.isFinite(rawFrom) ? Math.min(Math.max(0, rawFrom), docLen) : 0
-      try {
-        const domPos = view.posAtDOM(el)
-        if (typeof domPos === 'number' && domPos >= 0) {
-          from = Math.min(domPos, docLen)
-        }
-      } catch {
-        // keep dataset fallback
-      }
-      return { from, to: Math.min(docLen, Math.max(from, from + span)) }
-    }
-
-    wrapEl.addEventListener('mousedown', (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null
-      if (target?.closest('button')) return
-      if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {
-        this.selectBlockInEditor(view, wrapEl)
-        return
-      }
-      if (e.button !== 0) return
-
-      // Prevent CodeMirror's competing MouseSelection from collapsing our block selection on mouseup
-      e.stopPropagation()
-
-      const dragStartX = e.clientX
-      const dragStartY = e.clientY
-      const startRange = this.resolveLiveRange(view, wrapEl)
-      let didDragSelect = false
-
-      const onWindowMove = (moveEv: MouseEvent) => {
-        if ((moveEv.buttons & 1) === 0) {
-          cleanup()
+    // Pointer-based drag-to-swap within the same grid AND drag-to-move between different ```links grids
+    // (works natively inside Tauri WebView2; normal click still opens the URL / YouTube modal cleanly)
+    let pointerDragged = false
+    const cards = wrapEl.querySelectorAll<HTMLElement>('.lumina-link-card')
+    cards.forEach((card, idx) => {
+      card.addEventListener('pointerdown', (e: PointerEvent) => {
+        const target = e.target as HTMLElement | null
+        if (target?.closest('button, input')) return
+        if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {
+          this.selectBlockInEditor(view, wrapEl)
           return
         }
-        if (!didDragSelect) {
-          if (Math.hypot(moveEv.clientX - dragStartX, moveEv.clientY - dragStartY) <= 5) return
-          didDragSelect = true
-          view.focus()
-          view.dispatch({
-            selection: { anchor: startRange.from, head: startRange.to },
-            userEvent: 'select.pointer'
-          })
+        if (e.button !== 0 || view.state.readOnly) return
+
+        const startX = e.clientX
+        const startY = e.clientY
+        let started = false
+        let ghost: HTMLElement | null = null
+        let hoveredTargetWrap: LinkWrapperHostElement | null = null
+        let hoveredTargetIdx: number | null = null
+
+        const clearHighlights = () => {
+          view.dom
+            .querySelectorAll('.lumina-link-card.is-swap-target')
+            .forEach((el) => el.classList.remove('is-swap-target'))
+          view.dom
+            .querySelectorAll('.lumina-link-wrapper.is-grid-drop-target')
+            .forEach((el) => el.classList.remove('is-grid-drop-target'))
         }
 
-        moveEv.preventDefault()
-        const hoveredEl = document.elementFromPoint(moveEv.clientX, moveEv.clientY)
-        const hoveredWrap = hoveredEl?.closest('.lumina-link-wrapper') as HTMLElement | null
-        if (hoveredWrap) {
-          const targetRange = resolveAnyWrapperRange(hoveredWrap)
-          const nextFrom = Math.min(startRange.from, targetRange.from)
-          const nextTo = Math.max(startRange.to, targetRange.to)
-          const cur = view.state.selection.main
-          if (cur.from !== nextFrom || cur.to !== nextTo) {
-            view.dispatch({
-              selection: { anchor: nextFrom, head: nextTo },
-              userEvent: 'select.pointer'
-            })
+        const onMove = (ev: PointerEvent) => {
+          if (!started && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return
+          if (!started) {
+            started = true
+            pointerDragged = true
+            card.classList.add('is-dragging')
+            document.body.style.cursor = 'grabbing'
+            const rect = card.getBoundingClientRect()
+            ghost = card.cloneNode(true) as HTMLElement
+            ghost.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${Math.min(rect.width, 280)}px;height:${Math.min(rect.height, 92)}px;pointer-events:none;z-index:999999;opacity:0.88;transform:scale(1.02);box-shadow:0 12px 32px rgba(0,0,0,0.4);border-radius:10px;transition:none;`
+            document.body.appendChild(ghost)
           }
-          return
+          if (ghost) {
+            ghost.style.left = `${ev.clientX - ghost.offsetWidth / 2}px`
+            ghost.style.top = `${ev.clientY - ghost.offsetHeight / 2}px`
+          }
+          clearHighlights()
+          const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+          const targetWrap = hit?.closest('.lumina-link-wrapper') as LinkWrapperHostElement | null
+          const targetCard = hit?.closest('.lumina-link-card') as HTMLElement | null
+
+          if (targetWrap && view.dom.contains(targetWrap)) {
+            if (targetWrap === wrapEl) {
+              if (targetCard && wrapEl.contains(targetCard)) {
+                const tIdx = Number(targetCard.dataset.linkCardIdx)
+                if (Number.isFinite(tIdx) && tIdx !== idx) {
+                  hoveredTargetWrap = wrapEl
+                  hoveredTargetIdx = tIdx
+                  targetCard.classList.add('is-swap-target')
+                } else {
+                  hoveredTargetWrap = null
+                  hoveredTargetIdx = null
+                }
+              } else {
+                hoveredTargetWrap = null
+                hoveredTargetIdx = null
+              }
+            } else {
+              hoveredTargetWrap = targetWrap
+              targetWrap.classList.add('is-grid-drop-target')
+              if (targetCard && targetWrap.contains(targetCard)) {
+                const tIdx = Number(targetCard.dataset.linkCardIdx)
+                hoveredTargetIdx = Number.isFinite(tIdx) ? tIdx : null
+                targetCard.classList.add('is-swap-target')
+              } else {
+                hoveredTargetIdx = null
+              }
+            }
+          } else {
+            hoveredTargetWrap = null
+            hoveredTargetIdx = null
+          }
         }
 
-        const pos = view.posAtCoords({ x: moveEv.clientX, y: moveEv.clientY }, false)
-        if (typeof pos === 'number') {
-          const anchor = pos < startRange.from ? startRange.to : startRange.from
-          const head = pos < startRange.from ? pos : Math.max(pos, startRange.to)
-          const cur = view.state.selection.main
-          if (cur.anchor !== anchor || cur.head !== head) {
-            view.dispatch({
-              selection: { anchor, head },
-              scrollIntoView: true,
-              userEvent: 'select.pointer'
-            })
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onUp)
+          clearHighlights()
+          card.classList.remove('is-dragging')
+          document.body.style.cursor = ''
+          if (ghost) {
+            ghost.remove()
+            ghost = null
           }
-        }
-      }
-
-      const cleanup = () => {
-        window.removeEventListener('mousemove', onWindowMove)
-        window.removeEventListener('mouseup', onWindowUp)
-        window.removeEventListener('blur', cleanup)
-      }
-
-      const onWindowUp = () => {
-        cleanup()
-        if (didDragSelect) {
-          const suppressClick = (clickEv: MouseEvent) => {
-            clickEv.preventDefault()
-            clickEv.stopPropagation()
-          }
-          wrapEl.addEventListener('click', suppressClick, { capture: true, once: true })
+          if (!started) return
           window.setTimeout(() => {
-            wrapEl.removeEventListener('click', suppressClick, { capture: true })
-          }, 120)
-        }
-      }
+            pointerDragged = false
+          }, 60)
 
-      window.addEventListener('mousemove', onWindowMove)
-      window.addEventListener('mouseup', onWindowUp)
-      window.addEventListener('blur', cleanup)
+          if (hoveredTargetWrap === wrapEl && hoveredTargetIdx !== null && hoveredTargetIdx !== idx) {
+            const cur = wrapEl.__linkItems || this.items
+            const swapped = cur.slice()
+            const tmp = swapped[idx]
+            swapped[idx] = swapped[hoveredTargetIdx]
+            swapped[hoveredTargetIdx] = tmp
+            replaceLinkGridItems(view, wrapEl, swapped, this.blockFrom, this.blockTo)
+          } else if (hoveredTargetWrap && hoveredTargetWrap !== wrapEl) {
+            moveLinkBetweenWrappers(view, wrapEl, idx, hoveredTargetWrap, hoveredTargetIdx)
+          }
+        }
+
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onUp)
+      })
     })
+
+    // Suppress click opening the URL if the user just finished a pointer drag
+    wrapEl.addEventListener(
+      'click',
+      (e) => {
+        if (pointerDragged) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+        }
+      },
+      true
+    )
 
     return wrapEl
   }
 
   ignoreEvent(event: Event): boolean {
     const target = event.target as HTMLElement | null
-    if (target?.closest('button')) return true
-    if (
-      event.type === 'mousedown' ||
-      event.type === 'mousemove' ||
-      event.type === 'mouseup' ||
-      event.type === 'selectstart' ||
-      event.type === 'contextmenu'
-    ) {
-      return false
-    }
+    if (target?.closest('button, input')) return true
+    if (event.type === 'contextmenu') return false
     return true
   }
 }

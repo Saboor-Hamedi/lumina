@@ -11,13 +11,14 @@
  */
 
 import {
+  Prec,
   RangeSetBuilder,
   StateEffect,
   StateField,
   type EditorState,
   type Extension
 } from '@codemirror/state'
-import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin, WidgetType, keymap, type DecorationSet } from '@codemirror/view'
 import { isInsideCodeFence } from '../../core/editor/useList'
 import { useSettingStore } from '../../core/store/SettingStore'
 import { extractYouTubeId, parseGridLinkLine, parseStandaloneLinkLine } from './urlParser'
@@ -82,6 +83,17 @@ class ExitSourcePillWidget extends WidgetType {
       e.preventDefault()
       e.stopPropagation()
       view.dispatch({ effects: closeLinkSourceEffect.of(null) })
+    })
+    bar.addEventListener('mousedown', (e) => {
+      if ((e.target as HTMLElement | null)?.closest('button')) return
+      e.preventDefault()
+      e.stopPropagation()
+      const range = view.state.field(linkEmbedField, false)?.sourceRange
+      if (range) {
+        const pos = Math.min(Math.max(0, range.from), view.state.doc.length)
+        view.dispatch({ selection: { anchor: pos }, scrollIntoView: false })
+        view.focus()
+      }
     })
     bar.appendChild(btn)
     return bar
@@ -166,15 +178,56 @@ interface LinkEmbedState {
   decorations: DecorationSet
 }
 
+function resolveLiveLinkRangeAtPos(
+  state: EditorState,
+  livePos: number,
+  fallbackFrom: number,
+  fallbackTo: number,
+  isFencedHint: boolean
+): { from: number; to: number; isFenced: boolean } {
+  const doc = state.doc
+  const safePos = Math.min(Math.max(0, livePos), doc.length)
+  const startLine = doc.lineAt(safePos)
+
+  // 1. Check if `livePos` is on or inside a ```links ... ``` fenced block
+  if (parseLinkGridHeader(startLine.text).isGridOpen) {
+    for (let k = startLine.number + 1; k <= doc.lines; k++) {
+      if (FENCE_CLOSE_RE.test(doc.line(k).text.trim())) {
+        return { from: startLine.from, to: doc.line(k).to, isFenced: true }
+      }
+    }
+  }
+
+  // 2. Check if `livePos` is on a standalone bare URL line (or consecutive bare URL group)
+  if (parseStandaloneLinkLine(startLine.text)) {
+    let firstNum = startLine.number
+    while (firstNum > 1 && parseStandaloneLinkLine(doc.line(firstNum - 1).text)) {
+      firstNum--
+    }
+    let lastNum = startLine.number
+    while (lastNum < doc.lines && parseStandaloneLinkLine(doc.line(lastNum + 1).text)) {
+      lastNum++
+    }
+    const isGrouped = lastNum > firstNum
+    return {
+      from: doc.line(firstNum).from,
+      to: doc.line(lastNum).to,
+      isFenced: isGrouped
+    }
+  }
+
+  const safeFrom = Math.min(Math.max(0, fallbackFrom), doc.length)
+  const safeTo = Math.min(Math.max(safeFrom, fallbackTo), doc.length)
+  return { from: safeFrom, to: safeTo, isFenced: isFencedHint }
+}
+
 function enterSourceForPositions(from: number, to: number, isFenced: boolean) {
-  return (view: EditorView, _pos: number) => {
-    const docLen = view.state.doc.length
-    const safeFrom = Math.min(Math.max(0, from), docLen)
-    const safeTo = Math.min(Math.max(safeFrom, to), docLen)
+  return (view: EditorView, livePos: number) => {
+    const resolved = resolveLiveLinkRangeAtPos(view.state, livePos, from, to, isFenced)
     view.dispatch({
-      effects: openLinkSourceEffect.of({ from: safeFrom, to: safeTo, isFenced }),
-      selection: { anchor: safeFrom },
-      scrollIntoView: true
+      effects: openLinkSourceEffect.of(resolved),
+      selection: { anchor: resolved.from },
+      scrollIntoView: false
     })
     view.focus()
   }
@@ -191,6 +244,19 @@ function deleteLinkBlockOrItem(
   const safeFrom = Math.min(Math.max(0, from), doc.length)
   const safeTo = Math.min(Math.max(safeFrom, to), doc.length)
 
+  const scroller =
+    (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
+  const savedScrollTop = scroller.scrollTop
+  const restoreScroll = () => {
+    scroller.scrollTop = savedScrollTop
+    view.requestMeasure?.({
+      read: () => null,
+      write: () => {
+        scroller.scrollTop = savedScrollTop
+      }
+    })
+  }
+
   // If this wrapper has only 1 link (standalone URL or single-link ```links block), delete the whole block cleanly
   if (totalItems <= 1) {
     let deleteFrom = safeFrom
@@ -202,9 +268,10 @@ function deleteLinkBlockOrItem(
     }
     view.dispatch({
       changes: { from: deleteFrom, to: deleteTo, insert: '' },
-      selection: { anchor: deleteFrom }
+      selection: { anchor: deleteFrom },
+      scrollIntoView: false
     })
-    view.focus()
+    restoreScroll()
     return
   }
 
@@ -228,9 +295,10 @@ function deleteLinkBlockOrItem(
         }
         view.dispatch({
           changes: { from: delFrom, to: delTo, insert: '' },
-          selection: { anchor: delFrom }
+          selection: { anchor: delFrom },
+          scrollIntoView: false
         })
-        view.focus()
+        restoreScroll()
         return
       }
       seen++
@@ -280,20 +348,66 @@ function buildLinkEmbedDecorations(
         }
       }
 
-      if (endLineNum !== -1 && items.length > 0) {
+      if (endLineNum !== -1) {
         const endLine = doc.line(endLineNum)
-        if (isRangeInSource(sourceRange, line.from, endLine.to)) {
+        const cols: LinkCardColumns =
+          header.explicitCols ??
+          (Math.min(3, Math.max(1, items.length)) as LinkCardColumns)
+        const sel = state.selection.main
+        const cursorInside = sel.from < endLine.to && sel.to > line.from
+        const inSource = isRangeInSource(sourceRange, line.from, endLine.to)
+
+        // Matching ```images: empty ```links blocks keep Source header + ```links ... ``` visible,
+        // and show the interactive "+ Add link / drag here" placeholder below while cursor is inside.
+        if (items.length === 0) {
+          builder.add(line.from, line.from, exitSourcePillDeco)
+          for (let k = l; k <= endLineNum; k++) {
+            const srcLine = doc.line(k)
+            builder.add(srcLine.from, srcLine.from, sourceLineDeco)
+          }
+          if (inSource || cursorInside) {
+            builder.add(
+              endLine.to,
+              endLine.to,
+              Decoration.widget({
+                widget: new LinkWrapperWidget(
+                  [],
+                  cols,
+                  line.from,
+                  endLine.to,
+                  (view) => view.dispatch({ effects: closeLinkSourceEffect.of(null) })
+                ),
+                block: true,
+                side: 1
+              })
+            )
+          }
+        } else if (inSource) {
           if (!sourceRange?.silent) {
             builder.add(line.from, line.from, exitSourcePillDeco)
             for (let k = l; k <= endLineNum; k++) {
               const srcLine = doc.line(k)
               builder.add(srcLine.from, srcLine.from, sourceLineDeco)
             }
+            // Keep the live LinkWrapper preview visible right below the source box
+            builder.add(
+              endLine.to,
+              endLine.to,
+              Decoration.widget({
+                widget: new LinkWrapperWidget(
+                  items,
+                  cols,
+                  line.from,
+                  endLine.to,
+                  (view) => view.dispatch({ effects: closeLinkSourceEffect.of(null) }),
+                  (view, idx, f, t) => deleteLinkBlockOrItem(view, idx, f, t, items.length)
+                ),
+                block: true,
+                side: 1
+              })
+            )
           }
         } else {
-          const cols: LinkCardColumns =
-            header.explicitCols ??
-            (Math.min(3, Math.max(1, items.length)) as LinkCardColumns)
           builder.add(
             line.from,
             endLine.to,
@@ -306,7 +420,8 @@ function buildLinkEmbedDecorations(
                 enterSourceForPositions(line.from, endLine.to, true),
                 (view, idx, f, t) => deleteLinkBlockOrItem(view, idx, f, t, items.length)
               ),
-              block: true
+              block: true,
+              inclusive: false
             })
           )
         }
@@ -364,7 +479,8 @@ function buildLinkEmbedDecorations(
               enterSourceForPositions(line.from, endLine.to, true),
               (view, idx, f, t) => deleteLinkBlockOrItem(view, idx, f, t, groupItems.length)
             ),
-            block: true
+            block: true,
+            inclusive: false
           })
         )
         l = endL + 1
@@ -375,8 +491,26 @@ function buildLinkEmbedDecorations(
     // Explicit Source mode or silent active-typing mode (never auto-closes while editing!)
     if (isRangeInSource(sourceRange, line.from, line.to)) {
       if (!sourceRange?.silent) {
+        const ytId = extractYouTubeId(parsed.url)
         builder.add(line.from, line.from, exitSourcePillDeco)
         builder.add(line.from, line.from, sourceLineDeco)
+        // Keep the live LinkWrapper preview visible right below the source box
+        builder.add(
+          line.to,
+          line.to,
+          Decoration.widget({
+            widget: new LinkWrapperWidget(
+              [{ ...parsed, youtubeId: ytId }],
+              1,
+              line.from,
+              line.to,
+              (view) => view.dispatch({ effects: closeLinkSourceEffect.of(null) }),
+              (view, idx, f, t) => deleteLinkBlockOrItem(view, idx, f, t, 1)
+            ),
+            block: true,
+            side: 1
+          })
+        )
       }
       l++
       continue
@@ -396,7 +530,8 @@ function buildLinkEmbedDecorations(
           enterSourceForPositions(line.from, line.to, false),
           (view, idx, f, t) => deleteLinkBlockOrItem(view, idx, f, t, 1)
         ),
-        block: true
+        block: true,
+        inclusive: false
       })
     )
     l++
@@ -420,16 +555,17 @@ const linkEmbedField = StateField.define<LinkEmbedState>({
 
     // Map sourceRange across edits without swallowing newly pasted lines above/below
     if (sourceRange && tr.docChanged) {
-      const mappedFrom = tr.changes.mapPos(sourceRange.from, 1)
+      const docLen = tr.state.doc.length
       if (!sourceRange.isFenced) {
-        const clampedPos = Math.min(Math.max(0, mappedFrom), tr.state.doc.length)
-        const ln = tr.state.doc.lineAt(clampedPos)
+        const mappedFrom = Math.max(0, Math.min(docLen, tr.changes.mapPos(sourceRange.from, -1)))
+        const ln = tr.state.doc.lineAt(mappedFrom)
         sourceRange = { from: ln.from, to: ln.to, isFenced: false, silent: sourceRange.silent }
       } else {
-        const mappedTo = tr.changes.mapPos(sourceRange.to, -1)
+        const mappedFrom = Math.max(0, Math.min(docLen, tr.changes.mapPos(sourceRange.from, -1)))
+        const mappedTo = Math.max(mappedFrom, Math.min(docLen, tr.changes.mapPos(sourceRange.to, 1)))
         sourceRange = {
           from: mappedFrom,
-          to: Math.max(mappedFrom, mappedTo),
+          to: mappedTo,
           isFenced: true,
           silent: sourceRange.silent
         }
@@ -469,7 +605,20 @@ const linkEmbedField = StateField.define<LinkEmbedState>({
     }
 
     const configChanged = tr.effects.some((e) => e.is(refreshLinkCardsEffect))
-    if (tr.docChanged || rangeChanged || configChanged) {
+    let touchedEmptyLinksFence = false
+    if (tr.selection && !tr.docChanged && !rangeChanged && !configChanged) {
+      const checkAround = (doc: EditorState['doc'], pos: number) => {
+        const ln = doc.lineAt(Math.min(Math.max(0, pos), doc.length)).number
+        for (let k = Math.max(1, ln - 2); k <= Math.min(doc.lines, ln + 2); k++) {
+          if (parseLinkGridHeader(doc.line(k).text).isGridOpen) return true
+        }
+        return false
+      }
+      touchedEmptyLinksFence =
+        checkAround(tr.startState.doc, tr.startState.selection.main.head) ||
+        checkAround(tr.state.doc, tr.state.selection.main.head)
+    }
+    if (tr.docChanged || rangeChanged || configChanged || touchedEmptyLinksFence) {
       return {
         sourceRange,
         decorations: buildLinkEmbedDecorations(tr.state, sourceRange)
@@ -487,6 +636,7 @@ const linkEmbedField = StateField.define<LinkEmbedState>({
 const linkEmbedConfigListener = ViewPlugin.fromClass(
   class {
     private readonly view: EditorView
+    private hasUserCursor = false
     private readonly onConfigChange: () => void
     private readonly onInsertAboveLink: (e: Event) => void
     private readonly onKeyDown: (e: KeyboardEvent) => void
@@ -503,6 +653,43 @@ const linkEmbedConfigListener = ViewPlugin.fromClass(
         const docText = doc.toString()
         const idx = docText.indexOf(detail.url)
         if (idx === -1) return
+
+        const scroller =
+          (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
+        const savedScrollTop = scroller.scrollTop
+
+        // If the user has focused/selected a spot in the editor, insert the downloaded
+        // image(s) right under their cursor spot instead of jumping back to the link.
+        if (view.hasFocus || this.hasUserCursor) {
+          const sel = view.state.selection.main
+          let cursorLine = doc.lineAt(Math.min(Math.max(0, sel.to), doc.length))
+          // If cursor happens to sit inside a ```links fence, step just below its closing fence
+          if (isInsideCodeFence(view.state, cursorLine.from)) {
+            for (let n = cursorLine.number; n <= doc.lines; n++) {
+              if (FENCE_CLOSE_RE.test(doc.line(n).text.trim())) {
+                cursorLine = doc.line(n)
+                break
+              }
+            }
+          }
+          const isBlankLine = cursorLine.text.trim() === ''
+          const insertPos = isBlankLine ? cursorLine.from : cursorLine.to
+          const insertText = isBlankLine
+            ? `${detail.markdown}\n`
+            : `\n${detail.markdown}\n`
+          view.dispatch({
+            changes: { from: insertPos, to: insertPos, insert: insertText },
+            scrollIntoView: false
+          })
+          view.requestMeasure({
+            read: () => null,
+            write: () => {
+              scroller.scrollTop = savedScrollTop
+            }
+          })
+          return
+        }
+
         let targetLine = doc.lineAt(idx)
         // If inside a ```links fence, insert right above the opening fence so the grid stays valid
         for (let n = targetLine.number - 1; n >= 1; n--) {
@@ -515,7 +702,13 @@ const linkEmbedConfigListener = ViewPlugin.fromClass(
         }
         view.dispatch({
           changes: { from: targetLine.from, to: targetLine.from, insert: `${detail.markdown}\n\n` },
-          scrollIntoView: true
+          scrollIntoView: false
+        })
+        view.requestMeasure({
+          read: () => null,
+          write: () => {
+            scroller.scrollTop = savedScrollTop
+          }
         })
       }
       this.onKeyDown = (e: KeyboardEvent) => {
@@ -559,6 +752,9 @@ const linkEmbedConfigListener = ViewPlugin.fromClass(
     }
 
     update(update: { selectionSet: boolean; docChanged: boolean }) {
+      if (update.selectionSet) {
+        this.hasUserCursor = true
+      }
       if (update.selectionSet || update.docChanged) {
         this.syncSelectedWrappers()
       }
@@ -574,8 +770,38 @@ const linkEmbedConfigListener = ViewPlugin.fromClass(
   }
 )
 
+const linksFenceAutoCloseKeymap = Prec.high(
+  keymap.of([
+    {
+      key: 'Enter',
+      run(view) {
+        const sel = view.state.selection.main
+        if (!sel.empty) return false
+        const doc = view.state.doc
+        const line = doc.lineAt(sel.head)
+        if (sel.head !== line.to) return false
+        if (!parseLinkGridHeader(line.text).isGridOpen) return false
+        for (let k = line.number + 1; k <= Math.min(doc.lines, line.number + 20); k++) {
+          const t = doc.line(k).text.trim()
+          if (FENCE_CLOSE_RE.test(t)) return false
+          if (parseLinkGridHeader(t).isGridOpen) break
+        }
+        const insert = '\n\n```'
+        const blockTo = line.to + insert.length
+        view.dispatch({
+          changes: { from: line.to, to: line.to, insert },
+          selection: { anchor: line.to + 1 },
+          effects: openLinkSourceEffect.of({ from: line.from, to: blockTo, isFenced: true })
+        })
+        return true
+      }
+    }
+  ])
+)
+
 export const linkEmbedExtension: Extension = [
   linkEmbedField,
+  linksFenceAutoCloseKeymap,
   linkEmbedConfigListener,
   inlineLinkHoverExtension
 ]
