@@ -13,6 +13,7 @@ import {
   getCachedAssetUrl,
   invalidateAssetCache,
   markAssetDeleted,
+  reconcileWorkspaceAssets,
   resolveLocalAssetUrl
 } from '../../media/hooks/imageExtension'
 import { openImageLightbox } from '../../../core/mermaid/imageLightbox'
@@ -87,6 +88,7 @@ export const ImagesSection: React.FC = React.memo(() => {
         .filter((item): item is WorkspaceImageItem => item !== null)
         .sort((a, b) => b.name.localeCompare(a.name))
       setItems(next)
+      reconcileWorkspaceAssets(next.map((it) => it.relPath))
     } catch {
       // Keep previous list on transient error
     } finally {
@@ -96,14 +98,23 @@ export const ImagesSection: React.FC = React.memo(() => {
 
   useEffect(() => {
     void refresh()
-    const onAssetsUpdated = () => {
+    const onAssetsUpdated = (e: Event) => {
+      const existingAssets = (e as CustomEvent<{ existingAssets?: string[] }>)?.detail?.existingAssets
+      if (Array.isArray(existingAssets)) {
+        reconcileWorkspaceAssets(existingAssets)
+      }
+      void refresh()
+    }
+    const onWindowFocus = () => {
       void refresh()
     }
     window.addEventListener('lumina-assets-updated', onAssetsUpdated)
     window.addEventListener('workspace-switched', onAssetsUpdated)
+    window.addEventListener('focus', onWindowFocus)
     return () => {
       window.removeEventListener('lumina-assets-updated', onAssetsUpdated)
       window.removeEventListener('workspace-switched', onAssetsUpdated)
+      window.removeEventListener('focus', onWindowFocus)
     }
   }, [refresh])
 

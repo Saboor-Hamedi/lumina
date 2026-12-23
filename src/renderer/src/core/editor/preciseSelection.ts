@@ -272,6 +272,11 @@ export const preciseSelectionExtension: Extension = layer({
     return markers
   },
   update(update) {
+    const hasSelectionNow = update.state.selection.ranges.some((r) => !r.empty)
+    const hadSelectionBefore = update.startState.selection.ranges.some((r) => !r.empty)
+    if (!hasSelectionNow && !hadSelectionBefore) {
+      return false
+    }
     return (
       update.docChanged ||
       update.selectionSet ||

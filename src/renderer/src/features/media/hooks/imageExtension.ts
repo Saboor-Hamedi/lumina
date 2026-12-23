@@ -28,6 +28,7 @@ const MAX_HEIGHT_CACHE = 400
 const FAILED_URL_TTL_MS = 30_000
 const MISSING_IMAGE_HEIGHT = 56
 const ASSET_DELETED_EVENT = 'lumina-asset-deleted'
+const ASSETS_RECONCILE_EVENT = 'lumina-assets-reconcile'
 const urlCache = new Map<string, Promise<string | null>>()
 const resolvedUrlCache = new Map<string, string>()
 const failedUrlCache = new Map<string, number>()
@@ -143,6 +144,45 @@ export function invalidateAssetCache(
 
 export function markAssetDeleted(rawUrl: string): void {
   invalidateAssetCache(rawUrl, { markMissing: true })
+}
+
+function isManagedWorkspaceAsset(rawUrl: string): boolean {
+  const norm = normalizeAssetKey(rawUrl)
+  return norm.startsWith('.lumina/assets/') || norm.startsWith('assets/')
+}
+
+/**
+ * Reconciles in-memory image caches and open editors against the live list of
+ * files currently present in `.lumina/assets/`. Any cached or referenced
+ * `.lumina/assets/*` image that no longer exists on disk (e.g. deleted from
+ * Windows Explorer / Finder) is immediately purged and removed from editors.
+ */
+export function reconcileWorkspaceAssets(existingPaths: string[]): void {
+  const existingSet = new Set(existingPaths.map((p) => normalizeAssetKey(p)))
+
+  for (const key of Array.from(resolvedUrlCache.keys())) {
+    if (!isManagedWorkspaceAsset(key)) continue
+    const norm = normalizeAssetKey(key)
+    if (!existingSet.has(norm)) {
+      invalidateAssetCache(norm, { markMissing: true })
+    }
+  }
+
+  for (const key of Array.from(failedUrlCache.keys())) {
+    if (!isManagedWorkspaceAsset(key)) continue
+    const norm = normalizeAssetKey(key)
+    if (existingSet.has(norm)) {
+      failedUrlCache.delete(key)
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(ASSETS_RECONCILE_EVENT, {
+        detail: { existingAssets: Array.from(existingSet) }
+      })
+    )
+  }
 }
 
 function setCachedAssetUrl(rawUrl: string, url: string): void {
@@ -313,7 +353,7 @@ export class ImageWidget extends WidgetType {
     if (!isNaN(parsedWidth) && this.width.includes('px')) {
       return Math.min(420, Math.round(parsedWidth * 0.75))
     }
-    return 240
+    return 360
   }
 
   eq(other: ImageWidget): boolean {
@@ -334,8 +374,11 @@ export class ImageWidget extends WidgetType {
   toDOM(view: EditorView): HTMLElement {
     const isFloated = this.align === 'left' || this.align === 'right'
     const isInline = !this.isStandaloneLine || isFloated
+    const isBlockWidget = this.isStandaloneLine && !isFloated
 
-    const wrap = document.createElement('span') as HTMLElement & { __imageWidget?: ImageWidget }
+    const wrap = document.createElement(isBlockWidget ? 'div' : 'span') as HTMLElement & {
+      __imageWidget?: ImageWidget
+    }
     wrap.className = [
       'cm-image-widget-wrapper',
       `align-${this.align}`,
@@ -535,20 +578,21 @@ export class ImageWidget extends WidgetType {
 
       const found = locateImageMatch()
       if (found) {
-        let from = found.from
-        let to = found.from + found.len
-        const line = view.state.doc.lineAt(from)
-        if (line.text.trim() === view.state.doc.sliceString(from, to).trim()) {
-          from = line.from
-          to = line.to < view.state.doc.length ? line.to + 1 : line.to
-        }
+        const line = view.state.doc.lineAt(found.from)
+        const isStandalone =
+          line.text.trim() === view.state.doc.sliceString(found.from, found.from + found.len).trim()
+        const rawRange = isStandalone
+          ? { from: line.from, to: line.to, isStandalone: true }
+          : { from: found.from, to: found.from + found.len, isStandalone: false }
         const oldKey = wrap.__imageWidget?.carouselGroupKey || this.carouselGroupKey
-        const effects = buildPreserveSeparatedEffects(view.state, from, to, oldKey)
-        view.dispatch({
-          changes: { from, to, insert: '' },
-          effects,
-          scrollIntoView: false
-        })
+        const effects = buildPreserveSeparatedEffects(
+          view.state,
+          rawRange.from,
+          rawRange.to,
+          oldKey
+        )
+        const spec = buildSafeImageDeletionSpec(view.state, [rawRange], effects)
+        view.dispatch(spec)
         scroller.scrollTop = savedScrollTop
         requestAnimationFrame(() => {
           scroller.scrollTop = savedScrollTop
@@ -882,19 +926,20 @@ export class ImageWidget extends WidgetType {
         const found = locateImageMatch()
         const oldKey = widget?.carouselGroupKey || this.carouselGroupKey
         if (found) {
-          let from = found.from
-          let to = found.from + found.len
-          const line = view.state.doc.lineAt(from)
-          if (line.text.trim() === view.state.doc.sliceString(from, to).trim()) {
-            from = line.from
-            to = line.to < view.state.doc.length ? line.to + 1 : line.to
-          }
-          const effects = buildPreserveSeparatedEffects(view.state, from, to, oldKey)
-          view.dispatch({
-            changes: { from, to, insert: '' },
-            effects,
-            scrollIntoView: false
-          })
+          const line = view.state.doc.lineAt(found.from)
+          const isStandalone =
+            line.text.trim() === view.state.doc.sliceString(found.from, found.from + found.len).trim()
+          const rawRange = isStandalone
+            ? { from: line.from, to: line.to, isStandalone: true }
+            : { from: found.from, to: found.from + found.len, isStandalone: false }
+          const effects = buildPreserveSeparatedEffects(
+            view.state,
+            rawRange.from,
+            rawRange.to,
+            oldKey
+          )
+          const spec = buildSafeImageDeletionSpec(view.state, [rawRange], effects)
+          view.dispatch(spec)
           scroller.scrollTop = savedScrollTop
           requestAnimationFrame(() => {
             scroller.scrollTop = savedScrollTop
@@ -928,13 +973,14 @@ export class ImageWidget extends WidgetType {
     let loadingEl: HTMLElement | null = null
 
     // Reserve known/estimated height synchronously inside toDOM() so CodeMirror's
-    // measure() loop never sees a 400px -> 44px collapse before img.onload fires
-    // (which causes "Measure loop restarted more than 5 times" and blank viewports).
+    // measure() loop never sees a 400px -> 44px collapse before img.onload fires.
+    const initialEstimated = this.estimatedHeight
     const reserveHeightBeforeLoad = () => {
       const cachedBodyH = measuredBodyHeightCache.get(
         getHeightCacheKey(this.url, this.width, this.align)
       )
-      const reserved = cachedBodyH || Math.max(44, this.estimatedHeight - 16)
+      const chromeH = (caption ? 20 : 0) + (this.isStandaloneLine && this.align === 'center' ? 12 : 0) + 16
+      const reserved = cachedBodyH || Math.max(44, initialEstimated - chromeH)
       body.style.minHeight = `${reserved}px`
     }
 
@@ -948,7 +994,11 @@ export class ImageWidget extends WidgetType {
       if (h > 0) {
         recordMeasuredHeight(this.url, this.width, this.align, h, bodyH)
       }
-      if (view?.requestMeasure) view.requestMeasure()
+      // Only trigger a re-measure when the actual rendered height differs materially
+      // from what CodeMirror already measured on mount.
+      if (h > 0 && Math.abs(h - initialEstimated) > 4 && view?.requestMeasure) {
+        view.requestMeasure()
+      }
     }
 
     img.onerror = () => {
@@ -1409,9 +1459,12 @@ function buildDecorations(state: EditorState): DecorationSet {
           )
           if (widget.align === 'center' && isStandaloneLine) {
             widgets.push(
-              Decoration.widget({ widget, block: true, side: -1 }).range(slide.from)
+              Decoration.replace({
+                widget,
+                block: true,
+                inclusive: false
+              }).range(slide.from, slide.to)
             )
-            widgets.push(Decoration.replace({ inclusive: false }).range(slide.from, slide.to))
           } else {
             // Preserve inline/floated alignment for left/right images when separated
             widgets.push(
@@ -1438,14 +1491,9 @@ function buildDecorations(state: EditorState): DecorationSet {
 
       if (widget.align === 'center' && isStandaloneLine) {
         widgets.push(
-          Decoration.widget({
+          Decoration.replace({
             widget,
             block: true,
-            side: -1
-          }).range(matchFrom)
-        )
-        widgets.push(
-          Decoration.replace({
             inclusive: false
           }).range(matchFrom, matchTo)
         )
@@ -1504,11 +1552,96 @@ const imageDecorationsField = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f)
 })
 
+interface ImageDeletionRange {
+  from: number
+  to: number
+  isStandalone: boolean
+}
+
+/**
+ * Builds a CodeMirror transaction spec that deletes the given image ranges
+ * WITHOUT ever landing the selection cursor onto an adjacent non-empty line
+ * (such as a Mermaid block, URL link card, or another image), so untouched
+ * blocks never explode into raw markdown source.
+ */
+function buildSafeImageDeletionSpec(
+  state: EditorState,
+  rawRanges: ImageDeletionRange[],
+  effects: StateEffect<unknown>[] = []
+): {
+  changes: Array<{ from: number; to: number; insert: string }>
+  effects: StateEffect<unknown>[]
+  selection?: { anchor: number }
+  scrollIntoView: false
+} {
+  const doc = state.doc
+  const sel = state.selection.main
+  const sorted = rawRanges.slice().sort((a, b) => a.from - b.from)
+
+  const expanded: Array<{ from: number; to: number }> = []
+  let safeAnchor: number | undefined
+
+  for (const r of sorted) {
+    let from = r.from
+    let to = r.to
+
+    if (r.isStandalone) {
+      const fullTo = to < doc.length ? to + 1 : to
+      const selTouches = sel.from <= fullTo && sel.to >= from
+
+      if (selTouches) {
+        const nextLineIsNonEmpty =
+          fullTo < doc.length && doc.lineAt(fullTo).text.trim().length > 0
+        if (nextLineIsNonEmpty) {
+          // Leave an empty line at `from` so the next line (Mermaid, URL, image)
+          // isn't pulled onto the cursor and flipped into raw source mode.
+          expanded.push({ from, to })
+          safeAnchor = from
+          continue
+        }
+      }
+
+      expanded.push({ from, to: fullTo })
+    } else {
+      expanded.push({ from, to })
+    }
+  }
+
+  // Merge overlapping/adjacent ranges
+  const merged: Array<{ from: number; to: number }> = []
+  for (const r of expanded) {
+    const prev = merged[merged.length - 1]
+    if (prev && r.from <= prev.to) {
+      prev.to = Math.max(prev.to, r.to)
+    } else {
+      merged.push({ ...r })
+    }
+  }
+
+  // Remap safeAnchor if earlier deletions shifted it
+  if (safeAnchor !== undefined) {
+    let shift = 0
+    for (const r of merged) {
+      if (r.to <= safeAnchor) {
+        shift += r.to - r.from
+      }
+    }
+    safeAnchor = Math.max(0, safeAnchor - shift)
+  }
+
+  return {
+    changes: merged.map((r) => ({ from: r.from, to: r.to, insert: '' })),
+    effects,
+    ...(safeAnchor !== undefined ? { selection: { anchor: safeAnchor } } : {}),
+    scrollIntoView: false
+  }
+}
+
 function findDeletedAssetRanges(
   doc: EditorState['doc'],
-  normDeleted: string
-): Array<{ from: number; to: number }> {
-  const rawRanges: Array<{ from: number; to: number }> = []
+  matcher: (normUrl: string) => boolean
+): ImageDeletionRange[] {
+  const rawRanges: ImageDeletionRange[] = []
   const regex = /!\[([^\]]*)\]\(([^)]+)\)/g
   for (let lineNum = 1; lineNum <= doc.lines; lineNum++) {
     const line = doc.line(lineNum)
@@ -1516,31 +1649,17 @@ function findDeletedAssetRanges(
     regex.lastIndex = 0
     let m: RegExpExecArray | null = null
     while ((m = regex.exec(line.text)) !== null) {
-      if (normalizeAssetKey(m[2]) !== normDeleted) continue
+      if (!matcher(normalizeAssetKey(m[2]))) continue
       const matchFrom = line.from + m.index
       const matchTo = matchFrom + m[0].length
       if (line.text.trim() === m[0]) {
-        const from = line.from
-        const to = line.to < doc.length ? line.to + 1 : line.to
-        rawRanges.push({ from, to })
+        rawRanges.push({ from: line.from, to: line.to, isStandalone: true })
       } else {
-        rawRanges.push({ from: matchFrom, to: matchTo })
+        rawRanges.push({ from: matchFrom, to: matchTo, isStandalone: false })
       }
     }
   }
-  if (rawRanges.length <= 1) return rawRanges
-  rawRanges.sort((a, b) => a.from - b.from)
-  const merged: Array<{ from: number; to: number }> = [rawRanges[0]]
-  for (let i = 1; i < rawRanges.length; i++) {
-    const prev = merged[merged.length - 1]
-    const cur = rawRanges[i]
-    if (cur.from <= prev.to) {
-      prev.to = Math.max(prev.to, cur.to)
-    } else {
-      merged.push(cur)
-    }
-  }
-  return merged
+  return rawRanges
 }
 
 function buildPreserveSeparatedEffectsForRanges(
@@ -1606,25 +1725,18 @@ function buildPreserveSeparatedEffectsForRanges(
 const assetDeletedSyncPlugin = ViewPlugin.fromClass(
   class {
     private readonly onAssetDeleted: (e: Event) => void
+    private readonly onAssetsReconcile: (e: Event) => void
     constructor(view: EditorView) {
-      this.onAssetDeleted = (e: Event) => {
-        const deletedPath = (e as CustomEvent<{ path?: string }>)?.detail?.path
-        if (!deletedPath) return
-        const normDeleted = normalizeAssetKey(deletedPath)
+      const applyRemoval = (matcher: (normUrl: string) => boolean, singleNormPath?: string) => {
         const scroller = getEditorScroller(view)
         const savedScrollTop = scroller.scrollTop
 
-        // Remove references to the deleted asset directly from the editor document
-        // so deleting an image from the sidebar never leaves stale/broken images behind.
         if (!view.state.readOnly) {
-          const ranges = findDeletedAssetRanges(view.state.doc, normDeleted)
+          const ranges = findDeletedAssetRanges(view.state.doc, matcher)
           if (ranges.length > 0) {
             const effects = buildPreserveSeparatedEffectsForRanges(view.state, ranges)
-            view.dispatch({
-              changes: ranges.map((r) => ({ from: r.from, to: r.to, insert: '' })),
-              effects,
-              scrollIntoView: false
-            })
+            const spec = buildSafeImageDeletionSpec(view.state, ranges, effects)
+            view.dispatch(spec)
             scroller.scrollTop = savedScrollTop
             requestAnimationFrame(() => {
               scroller.scrollTop = savedScrollTop
@@ -1633,11 +1745,12 @@ const assetDeletedSyncPlugin = ViewPlugin.fromClass(
           }
         }
 
+        if (!singleNormPath) return
         let touched = false
         const widgets = view.dom.querySelectorAll('.cm-image-widget-wrapper')
         widgets.forEach((el) => {
           const host = el as HTMLElement & { __markImageMissing?: () => void }
-          if (host.dataset.assetKey === normDeleted && typeof host.__markImageMissing === 'function') {
+          if (host.dataset.assetKey === singleNormPath && typeof host.__markImageMissing === 'function') {
             host.__markImageMissing()
             touched = true
           }
@@ -1647,7 +1760,7 @@ const assetDeletedSyncPlugin = ViewPlugin.fromClass(
         carousels.forEach((el) => {
           const host = el as HTMLElement & { __onAssetDeleted?: (path: string) => void }
           if (typeof host.__onAssetDeleted === 'function') {
-            host.__onAssetDeleted(normDeleted)
+            host.__onAssetDeleted(singleNormPath)
             touched = true
           }
         })
@@ -1659,14 +1772,31 @@ const assetDeletedSyncPlugin = ViewPlugin.fromClass(
           })
         }
       }
+
+      this.onAssetDeleted = (e: Event) => {
+        const deletedPath = (e as CustomEvent<{ path?: string }>)?.detail?.path
+        if (!deletedPath) return
+        const normDeleted = normalizeAssetKey(deletedPath)
+        applyRemoval((normUrl) => normUrl === normDeleted, normDeleted)
+      }
+
+      this.onAssetsReconcile = (e: Event) => {
+        const list = (e as CustomEvent<{ existingAssets?: string[] }>)?.detail?.existingAssets
+        if (!Array.isArray(list)) return
+        const existingSet = new Set(list.map((p) => normalizeAssetKey(p)))
+        applyRemoval((normUrl) => isManagedWorkspaceAsset(normUrl) && !existingSet.has(normUrl))
+      }
+
       if (typeof window !== 'undefined') {
         window.addEventListener(ASSET_DELETED_EVENT, this.onAssetDeleted)
+        window.addEventListener(ASSETS_RECONCILE_EVENT, this.onAssetsReconcile)
       }
     }
 
     destroy() {
       if (typeof window !== 'undefined') {
         window.removeEventListener(ASSET_DELETED_EVENT, this.onAssetDeleted)
+        window.removeEventListener(ASSETS_RECONCILE_EVENT, this.onAssetsReconcile)
       }
     }
   }

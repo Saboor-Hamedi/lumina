@@ -101,10 +101,48 @@ fn collect_workspace_fingerprint(root: &Path) -> u64 {
     hash
 }
 
+fn collect_assets_snapshot(root: &Path) -> (u64, Vec<String>) {
+    let assets_dir = root.join(".lumina").join("assets");
+    let mut hash: u64 = 0xcbf29ce484222325;
+    let mut paths: Vec<String> = Vec::new();
+    let Ok(entries) = fs::read_dir(&assets_dir) else {
+        return (hash, paths);
+    };
+    let mut children: Vec<_> = entries.filter_map(|e| e.ok()).collect();
+    children.sort_by_key(|e| e.file_name());
+    for entry in children {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        if let Ok(meta) = entry.metadata() {
+            if meta.is_file() {
+                paths.push(format!(".lumina/assets/{name}"));
+                for b in name.as_bytes() {
+                    hash ^= *b as u64;
+                    hash = hash.wrapping_mul(0x100000001b3);
+                }
+                hash ^= meta.len();
+                hash = hash.wrapping_mul(0x100000001b3);
+                if let Ok(modified) = meta.modified() {
+                    let nanos = modified
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_nanos() as u64)
+                        .unwrap_or(0);
+                    hash ^= nanos;
+                    hash = hash.wrapping_mul(0x100000001b3);
+                }
+            }
+        }
+    }
+    (hash, paths)
+}
+
 pub fn start_workspace_watcher(app: AppHandle) {
     std::thread::spawn(move || {
         let mut last_ws: Option<PathBuf> = None;
         let mut last_hash: u64 = 0;
+        let mut last_assets_hash: u64 = 0;
 
         loop {
             std::thread::sleep(Duration::from_millis(1500));
@@ -113,15 +151,21 @@ pub fn start_workspace_watcher(app: AppHandle) {
                 continue;
             }
             let current_hash = collect_workspace_fingerprint(&ws_path);
+            let (current_assets_hash, asset_paths) = collect_assets_snapshot(&ws_path);
             let same_ws = last_ws.as_ref().map(|p| p == &ws_path).unwrap_or(false);
-            if same_ws && current_hash != last_hash {
-                let since_write = now_epoch_ms().saturating_sub(LAST_INTERNAL_WRITE_MS.load(Ordering::SeqCst));
-                if since_write > 350 {
+            if same_ws {
+                let since_write =
+                    now_epoch_ms().saturating_sub(LAST_INTERNAL_WRITE_MS.load(Ordering::SeqCst));
+                if current_hash != last_hash && since_write > 350 {
                     let _ = app.emit("workspace:updated", ());
+                }
+                if current_assets_hash != last_assets_hash {
+                    let _ = app.emit("assets:updated", &asset_paths);
                 }
             }
             last_ws = Some(ws_path);
             last_hash = current_hash;
+            last_assets_hash = current_assets_hash;
         }
     });
 }

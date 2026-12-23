@@ -349,6 +349,22 @@ export function useEditorExtensions({
                   return true
                 }
 
+                // 5b. Standalone image line: pressing Enter at either edge of the image
+                // inserts a new blank line BELOW the image so the caret moves down naturally
+                // instead of pushing the image down / jumping upward.
+                if (
+                  sel.empty &&
+                  (sel.head === line.from || sel.head === line.to) &&
+                  /^\s*!\[[^\]]*\]\([^)]+\)\s*$/.test(line.text)
+                ) {
+                  view.dispatch({
+                    changes: { from: line.to, to: line.to, insert: '\n' },
+                    selection: { anchor: line.to + 1 },
+                    scrollIntoView: true
+                  })
+                  return true
+                }
+
                 const didRun = insertNewlineContinueMarkup(view)
                 if (didRun) return true
 

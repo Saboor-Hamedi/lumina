@@ -310,11 +310,16 @@ export class ImageCarouselWidget extends WidgetType {
       const slide = this.slides[activeIdx]
       deleteUnusedLocalAsset(view, slide.url, this.helpers.isDirectImageUrl)
       const doc = view.state.doc
+      const sel = view.state.selection.main
       const line = doc.lineAt(slide.from)
       const from = line.from
-      const to = line.to < doc.length ? line.to + 1 : line.to
+      const fullTo = line.to < doc.length ? line.to + 1 : line.to
+      const selTouches = sel.from <= fullTo && sel.to >= from
+      const nextNonEmpty = fullTo < doc.length && doc.lineAt(fullTo).text.trim().length > 0
+      const to = selTouches && nextNonEmpty ? line.to : fullTo
       view.dispatch({
         changes: { from, to, insert: '' },
+        ...(selTouches && nextNonEmpty ? { selection: { anchor: from } } : {}),
         scrollIntoView: false
       })
       scroller.scrollTop = savedScrollTop

@@ -170,22 +170,41 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
   retryBtn.style.display = cached?.failed ? '' : 'none'
 
   const xStatusId = extractXStatusId(url)
+  const defaultSaveTooltip = xStatusId
+    ? 'Save post images offline (keeps link)'
+    : 'Save image offline (keeps link)'
+  const spinnerSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="animation:spin 0.8s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`
   const saveOfflineBtn = createIconButton(
     'lumina-link-card-action',
     LINK_ICONS.download,
-    xStatusId ? 'Save post images offline (keeps link)' : 'Save image offline (keeps link)',
+    defaultSaveTooltip,
     async () => {
       saveOfflineBtn.disabled = true
-      saveOfflineBtn.style.opacity = '0.5'
+      saveOfflineBtn.style.opacity = '0.9'
+      saveOfflineBtn.style.width = 'auto'
+      saveOfflineBtn.style.padding = '0 6px'
+      saveOfflineBtn.style.gap = '4px'
+      saveOfflineBtn.style.fontSize = '10px'
+      const setProgress = (label: string) => {
+        saveOfflineBtn.innerHTML = `${spinnerSvg}<span>${label}</span>`
+        saveOfflineBtn.setAttribute('data-lumina-tooltip', `Downloading ${label}…`)
+      }
+      setProgress('…')
       try {
         if (xStatusId) {
-          const count = await saveXPostImagesOffline(url, (mdBlock) => {
-            window.dispatchEvent(
-              new CustomEvent('lumina-insert-above-link', {
-                detail: { url, markdown: mdBlock }
-              })
-            )
-          })
+          const count = await saveXPostImagesOffline(
+            url,
+            (mdBlock) => {
+              window.dispatchEvent(
+                new CustomEvent('lumina-insert-above-link', {
+                  detail: { url, markdown: mdBlock }
+                })
+              )
+            },
+            (current, total) => {
+              setProgress(total > 0 ? `${current}/${total}` : '…')
+            }
+          )
           window.dispatchEvent(
             new CustomEvent('show-toast', {
               detail: {
@@ -196,6 +215,7 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
             })
           )
         } else if (currentImageUrl) {
+          setProgress('1/1')
           await saveSingleLinkImageOffline(
             currentImageUrl,
             titleEl.textContent || domain,
@@ -236,6 +256,12 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
       } finally {
         saveOfflineBtn.disabled = false
         saveOfflineBtn.style.opacity = ''
+        saveOfflineBtn.style.width = ''
+        saveOfflineBtn.style.padding = ''
+        saveOfflineBtn.style.gap = ''
+        saveOfflineBtn.style.fontSize = ''
+        saveOfflineBtn.innerHTML = LINK_ICONS.download
+        saveOfflineBtn.setAttribute('data-lumina-tooltip', defaultSaveTooltip)
       }
     }
   )

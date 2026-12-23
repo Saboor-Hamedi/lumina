@@ -92,6 +92,16 @@ export function initTauriBridge(): void {
       notifyWorkspaceUpdated()
     }).catch(() => {})
 
+    listen<string[]>('assets:updated', (event) => {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('lumina-assets-updated', {
+            detail: { existingAssets: Array.isArray(event.payload) ? event.payload : undefined }
+          })
+        )
+      }
+    }).catch(() => {})
+
     listen<any>('backup:progress', (event) => {
       emitProgress(event.payload)
     }).catch(() => {})

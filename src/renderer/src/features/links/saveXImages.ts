@@ -32,11 +32,13 @@ function guessImageExt(imgUrl: string): string {
 
 export async function saveXPostImagesOffline(
   tweetUrl: string,
-  onInsertAboveUrl: (markdownImagesBlock: string) => void
+  onInsertAboveUrl: (markdownImagesBlock: string) => void,
+  onProgress?: (current: number, total: number) => void
 ): Promise<number> {
   const statusId = extractXStatusId(tweetUrl)
   if (!statusId) throw new Error('Not a valid X.com status link.')
 
+  onProgress?.(0, 0)
   const imageUrls = await invoke<string[]>('fetch_x_post_images', { url: tweetUrl })
   if (!imageUrls || imageUrls.length === 0) {
     throw new Error('No images found in this post.')
@@ -44,6 +46,7 @@ export async function saveXPostImagesOffline(
 
   const savedPaths: string[] = []
   for (let i = 0; i < imageUrls.length; i++) {
+    onProgress?.(i + 1, imageUrls.length)
     const rawUrl = imageUrls[i]
     const ext = guessImageExt(rawUrl)
     const filename = `x-${statusId}-${i + 1}.${ext}`
@@ -53,6 +56,10 @@ export async function saveXPostImagesOffline(
     })
     if (relPath) {
       savedPaths.push(relPath)
+      // Notify sidebar immediately as each image lands in .lumina/assets/
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      }
     }
   }
 

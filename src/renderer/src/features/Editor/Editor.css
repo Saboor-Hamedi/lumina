@@ -232,10 +232,10 @@
   --atomic-editor-accent-bright: var(--caret-color, var(--text-accent));
 }
 
-/* Override cursor color and width from app caret settings */
+/* Override cursor color and width from app caret settings; cap height so inline image/diagram widgets never stretch the caret */
 .markdown-editor .cm-cursor,
 .cm-cursor {
-  max-height: none !important;
+  max-height: calc(var(--font-size-editor, 16px) * 2.5) !important;
 }
 
 /* --- Table Stability: Fill container 100% without right-side gaps --- */

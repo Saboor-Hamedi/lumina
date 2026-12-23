@@ -6,7 +6,8 @@ import {
   ImageWidget,
   markAssetDeleted,
   isAssetKnownMissing,
-  invalidateAssetCache
+  invalidateAssetCache,
+  reconcileWorkspaceAssets
 } from '@renderer/features/media/hooks/imageExtension'
 import { useSettingsStore } from '@renderer/core/store/SettingStore'
 
@@ -187,6 +188,52 @@ describe('imageExtension sleek widget & side-by-side layout', () => {
     expect(parent.querySelectorAll('.cm-image-widget-wrapper').length).toBe(2)
 
     view.destroy()
+    invalidateAssetCache(img2)
+  })
+
+  it('reconciles externally deleted .lumina/assets files and removes them without touching adjacent mermaid/URL blocks', () => {
+    const img1 = '.lumina/assets/ext-deleted-1.png'
+    const img2 = '.lumina/assets/ext-kept-2.png'
+    invalidateAssetCache(img1)
+    invalidateAssetCache(img2)
+
+    const parent = document.createElement('div')
+    document.body.appendChild(parent)
+
+    const doc = [
+      `![Gone](${img1})`,
+      '```mermaid',
+      'graph TD; A-->B',
+      '```',
+      'https://example.com',
+      `![Kept](${img2})`
+    ].join('\n')
+
+    // Cursor sits at pos 0 right on the deleted image line above the mermaid fence
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc,
+        selection: { anchor: 0 },
+        extensions: [imageWidgetExtension]
+      })
+    })
+
+    // Simulate OS filesystem deletion: only img2 remains in .lumina/assets/
+    reconcileWorkspaceAssets([img2])
+
+    const nextDoc = view.state.doc.toString()
+    expect(nextDoc).not.toContain(img1)
+    expect(nextDoc).toContain(img2)
+    expect(nextDoc).toContain('```mermaid')
+    expect(nextDoc).toContain('https://example.com')
+
+    // Cursor must stay on an empty line rather than landing on ```mermaid and exposing its source
+    const cursorLine = view.state.doc.lineAt(view.state.selection.main.head)
+    expect(cursorLine.text).toBe('')
+
+    view.destroy()
+    invalidateAssetCache(img1)
     invalidateAssetCache(img2)
   })
 })
