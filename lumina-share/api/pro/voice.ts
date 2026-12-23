@@ -12,9 +12,10 @@ const DEEPSEEK_ASR_URL = 'https://api.deepseek.com/v1/tools/asr'
 const DEEPSEEK_TTS_URL = 'https://api.deepseek.com/v1/tools/tts'
 
 async function readRawBody(req: VercelRequest): Promise<Buffer> {
-  const chunks: Buffer[] = []
+  const chunks: Uint8Array[] = []
   for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk)
+    const buf = typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk)
+    chunks.push(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength))
   }
   return Buffer.concat(chunks)
 }

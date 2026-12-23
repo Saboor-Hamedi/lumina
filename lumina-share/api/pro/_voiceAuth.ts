@@ -41,35 +41,41 @@ export async function authorizeVoiceCaller(req: VercelRequest): Promise<VoiceAut
   // 1. Signed-in Supabase user (exact match with `chat.ts`)
   if (bearer && !bearer.startsWith(DEVICE_TOKEN_PREFIX)) {
     const supaUser = await verifySupabaseUserJwt(bearer)
-    if (supaUser) {
-      const ent = await supabaseRpc<EntitlementResponse>('get_desktop_ai_entitlement', {
-        p_device_id: deviceId,
-        p_user_id: supaUser.id
-      })
-      if (ent.reason === 'suspended') {
-        return { authorized: false, status: 403, error: 'Account suspended.', code: 'SUSPENDED' }
+    if (!supaUser) {
+      return {
+        authorized: false,
+        status: 401,
+        error: 'Session expired. Refreshing authentication…',
+        code: 'TOKEN_EXPIRED'
       }
-      let isUnlimited = Boolean(ent.is_admin || ent.is_unlimited)
-      if (!isUnlimited) {
-        const adminRows = await supabaseRest<
-          Array<{ role?: string | null; is_suspended?: boolean | null }>
-        >(`profiles?id=eq.${encodeURIComponent(supaUser.id)}&select=role,is_suspended&limit=1`).catch(
-          () => []
-        )
-        if (adminRows?.[0]?.role === 'admin' && !adminRows?.[0]?.is_suspended) {
-          isUnlimited = true
-        }
-      }
-      if (!isUnlimited && Number(ent.tokens_remaining || 0) <= 0) {
-        return {
-          authorized: false,
-          status: 402,
-          error: 'No Lumina AI tokens remaining. Upgrade to Lumina Pro to continue.',
-          code: 'QUOTA_EXCEEDED'
-        }
-      }
-      return { authorized: true, status: 200 }
     }
+    const ent = await supabaseRpc<EntitlementResponse>('get_desktop_ai_entitlement', {
+      p_device_id: deviceId,
+      p_user_id: supaUser.id
+    })
+    if (ent.reason === 'suspended') {
+      return { authorized: false, status: 403, error: 'Account suspended.', code: 'SUSPENDED' }
+    }
+    let isUnlimited = Boolean(ent.is_admin || ent.is_unlimited)
+    if (!isUnlimited) {
+      const adminRows = await supabaseRest<
+        Array<{ role?: string | null; is_suspended?: boolean | null }>
+      >(`profiles?id=eq.${encodeURIComponent(supaUser.id)}&select=role,is_suspended&limit=1`).catch(
+        () => []
+      )
+      if (adminRows?.[0]?.role === 'admin' && !adminRows?.[0]?.is_suspended) {
+        isUnlimited = true
+      }
+    }
+    if (!isUnlimited && Number(ent.tokens_remaining || 0) <= 0) {
+      return {
+        authorized: false,
+        status: 402,
+        error: 'No Lumina AI tokens remaining. Upgrade to Lumina Pro to continue.',
+        code: 'QUOTA_EXCEEDED'
+      }
+    }
+    return { authorized: true, status: 200 }
   }
 
   // 2. Polar Pro Desktop Device (`lum_dev_...` + `X-Lumina-Device-Id`)
