@@ -16,7 +16,9 @@ import {
   buildAttachmentEmbedMarkdown,
   extractMermaidBlocksFromMarkdown,
   pickIncomingAttachment,
-  TELEGRAM_MAX_DOWNLOAD_BYTES
+  resolveVaultAssetPath,
+  TELEGRAM_MAX_DOWNLOAD_BYTES,
+  transcribeVaultAudio
 } from './botMedia'
 import {
   buildDailyDigestText,
@@ -496,7 +498,7 @@ async function askActiveAi(
   const personality =
     'You are Lumina — a warm, friendly, capable personal assistant controlling the user\'s private Lumina desktop workspace from Telegram. ' +
     'Talk like a smart, caring friend: conversational, clear, concise, and helpful. ' +
-    'You have real tools to list, read, create, update, clear, rename, move, delete, and open notes, create real native `.canvas` diagrams (`create_diagram` — pass `embedInNote` if the user wants it embedded in a note), update existing `.canvas` or in-note Mermaid diagrams (`update_diagram`), render and send diagram image previews directly to Telegram (`send_diagram_preview`), send images embedded inside a note (`send_note_images`), search the user\'s computer for PDFs/docs/images (`search_pc_files`), send files/photos from their computer straight to this Telegram chat (`send_pc_file`), schedule/list/cancel Telegram reminders (`schedule_reminder`, `list_reminders`, `cancel_reminder`), open/close sidebars, and toggle Zen Mode. ' +
+    'You have real tools to list, read, create, update, clear, rename, move, delete, and open notes, read/set/delete structured note metadata (`get_note_metadata`, `set_note_metadata`, `delete_note_metadata` — e.g. author, status, tags, date, url, priority; `read_note` also returns `metadata`), create real native `.canvas` diagrams (`create_diagram` — pass `embedInNote` if the user wants it embedded in a note), update existing `.canvas` or in-note Mermaid diagrams (`update_diagram`), render and send diagram image previews directly to Telegram (`send_diagram_preview`), send images embedded inside a note (`send_note_images`), search the user\'s computer for PDFs/docs/images (`search_pc_files`), send files/photos from their computer straight to this Telegram chat (`send_pc_file`), schedule/list/cancel Telegram reminders (`schedule_reminder`, `list_reminders`, `cancel_reminder`), open/close sidebars, and toggle Zen Mode. ' +
     'When the user asks to UPDATE, EDIT, ADD TO, or MODIFY an existing diagram (either a `.canvas` file or a Mermaid block inside a note), ALWAYS call `update_diagram` — NEVER just say it is done without calling the tool, and do NOT call `create_diagram` when modifying an existing diagram. ' +
     'When the user asks to SEE, SHOW, PREVIEW, or SEND an image of a diagram (`.canvas` or Mermaid), call `send_diagram_preview`. When they ask for images inside a note, call `send_note_images`. ' +
     'When the user asks for a file or PDF on their computer, call `search_pc_files` first, then call `send_pc_file` with the matching file path so they receive the actual file in Telegram. ' +
@@ -710,14 +712,76 @@ async function handleIncomingAttachment(
     })
     useBotStore.getState().pushLog('info', `Saved Telegram ${label}: ${relPath}`)
 
-    if (caption && settings.aiReplies) {
-      const prompt =
-        `The user just sent a Telegram ${label} already saved in their vault at \`${relPath}\`.\n` +
-        `Ready-to-paste Markdown embed: \`${embed}\`\n` +
-        `User caption/request: ${caption}\n` +
-        `IMPORTANT: To add this to an existing note (for example "album"), FIRST call \`read_note\` to get its existing content, THEN call \`update_note\` appending \`${embed}\` on a new line without removing existing content. If the note does not exist yet, call \`create_note\`.`
-      const aiText = await askActiveAi(msg.chat.id, prompt, settings.token, signal)
-      return { text: aiText }
+    // Auto-transcribe incoming voice notes / audio when OpenAI, Gemini, or DeepSeek key is configured
+    let transcript: string | null = null
+    let transcribeError: string | null = null
+    if (att.kind === 'voice' || att.kind === 'audio') {
+      const appSettings = useSettingsStore.getState().settings
+      const wsPath = String(appSettings.workspacePath || '')
+      const absPath = resolveVaultAssetPath(relPath, wsPath)
+      transcript = await transcribeVaultAudio(
+        absPath,
+        att.fileName,
+        att.mimeType,
+        {
+          openaiKey: appSettings.openaiKey || undefined,
+          geminiKey: appSettings.geminiKey || undefined,
+          deepSeekKey: appSettings.deepSeekKey || undefined,
+          geminiModel:
+            appSettings.activeProvider === 'gemini' && appSettings.activeModel
+              ? String(appSettings.activeModel)
+              : undefined,
+          onError: (reason) => {
+            transcribeError = reason
+            useBotStore.getState().pushLog('error', `Voice transcribe failed: ${reason}`)
+          }
+        },
+        signal
+      ).catch((err) => {
+        transcribeError = err instanceof Error ? err.message : String(err)
+        useBotStore.getState().pushLog('error', `Voice transcribe error: ${transcribeError}`)
+        return null
+      })
+      if (transcript) {
+        useBotStore.getState().pushLog('info', `Transcribed ${label} (${transcript.length} chars)`)
+      }
+    }
+
+    if ((caption || transcript) && settings.aiReplies) {
+      const parts: string[] = []
+      if (transcript) {
+        parts.push(`The user sent a Telegram voice message. Transcribed instruction/content:\n"${transcript}"`)
+        parts.push(
+          `Audio backup file (already saved, do NOT insert this link unless the user explicitly asks for the audio file itself): \`${embed}\``
+        )
+      } else {
+        parts.push(`The user just sent a Telegram ${label} already saved in their vault at \`${relPath}\`.`)
+        parts.push(`Ready-to-paste Markdown embed: \`${embed}\``)
+      }
+      if (caption) parts.push(`User caption/request: ${caption}`)
+      parts.push(
+        `CRITICAL FORMATTING RULES:\n` +
+          `1. If adding to an existing note, FIRST call \`read_note\` to get its full current text, THEN call \`update_note\`.\n` +
+          `2. When appending at the bottom of a note, ALWAYS separate it with a blank line (\`\\n\\n\`) so it appears on its own new paragraph BELOW everything (never inline next to or to the right of an image!).\n` +
+          `3. For voice notes, put the clean transcribed text into the note — NEVER insert the \`.ogg\` audio link unless the user explicitly asks to embed the audio file.\n` +
+          `4. If the target note does not exist yet, call \`create_note\`.`
+      )
+      const aiText = await askActiveAi(msg.chat.id, parts.join('\n\n'), settings.token, signal)
+      return { text: transcript ? `**Transcript:**\n${transcript}\n\n${aiText}` : aiText }
+    }
+
+    if (transcript) {
+      return {
+        text: `Saved ${label} to \`${relPath}\`\n\n**Transcript:**\n${transcript}`,
+        replyMarkup: buildAttachmentActionKeyboard(relPath, att.fileName, att.kind)
+      }
+    }
+
+    if (transcribeError) {
+      return {
+        text: `Saved ${label} to \`${relPath}\`, but couldn't transcribe it:\n${transcribeError}`,
+        replyMarkup: buildAttachmentActionKeyboard(relPath, att.fileName, att.kind)
+      }
     }
 
     return {

@@ -17,7 +17,7 @@ import {
   handleCodeFenceEnter
 } from '../code'
 // Media & Link Embed extensions
-import { imageDropExtension, imageWidgetExtension } from '../../features/media'
+import { audioWidgetExtension, imageDropExtension, imageWidgetExtension } from '../../features/media'
 import { canvasEmbedExtension } from '../../features/lumina-draw/extensions/canvasEmbedExtension'
 import { handleExternalLinkClick, linkEmbedExtension, normalizeClickableUrl } from '../../features/links'
 import { htmlWidgetExtension } from '../../features/Editor/extensions/htmlExtension'
@@ -621,6 +621,7 @@ export function useEditorExtensions({
       placeholder("What's in your mind today?"),
       dropExtension,
       Prec.highest(imageWidgetExtension),
+      Prec.highest(audioWidgetExtension),
       Prec.highest(canvasEmbedExtension),
       htmlWidgetExtension,
       Prec.highest(linkEmbedExtension),

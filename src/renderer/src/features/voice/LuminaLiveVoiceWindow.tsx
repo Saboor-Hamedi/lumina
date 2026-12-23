@@ -1,9 +1,10 @@
 /**
- * LuminaLiveVoiceWindow.tsx - Minimal Floating Sound Wave Spotlight
+ * LuminaLiveVoiceWindow.tsx - Instant Borderless Sound Wave Spotlight
  *
- * Frameless, transparent, always-on-top audio waveform pill — zero text,
- * zero chrome bloat. Drag anywhere to move, click to interrupt/mute,
- * double-click or press Escape / Ctrl+Space to hide.
+ * Frameless, transparent, always-on-top audio waveform floating freely
+ * with zero text and zero box border. Starts immediately on warm re-open.
+ * Drag anywhere to move, click / Space to interrupt or mute,
+ * double-click / Escape / Ctrl+Space to hide.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -18,11 +19,12 @@ import { luminaLiveVoice, type LuminaLiveVoiceState } from './LuminaLiveVoiceEng
 import { luminaGeminiLive, type LuminaGeminiLiveState } from './LuminaGeminiLiveEngine'
 import './LuminaLiveVoice.css'
 
-/** Symmetrical weights for 13 crisp vertical waveform bars. */
-const BAR_WEIGHTS = [0.22, 0.36, 0.54, 0.72, 0.88, 0.96, 1.0, 0.96, 0.88, 0.72, 0.54, 0.36, 0.22]
+/** Symmetrical weights for 15 fluid vertical waveform bars. */
+const BAR_WEIGHTS = [0.18, 0.28, 0.44, 0.62, 0.78, 0.9, 0.98, 1.0, 0.98, 0.9, 0.78, 0.62, 0.44, 0.28, 0.18]
 
 export const LuminaLiveVoiceWindow: React.FC = () => {
   const bootedRef = useRef<boolean>(false)
+  const settingsReadyRef = useRef<boolean>(false)
   const startingRef = useRef<boolean>(false)
   const [uniState, setUniState] = useState<LuminaLiveVoiceState>(() => luminaLiveVoice.state)
   const [gemState, setGemState] = useState<LuminaGeminiLiveState>(() => luminaGeminiLive.state)
@@ -48,8 +50,12 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
     if (startingRef.current) return
     startingRef.current = true
     try {
-      await useSettingsStore.getState().init().catch(() => {})
-      void useWorkspaceStore.getState().loadWorkspace().catch(() => {})
+      // Only await settings IPC on very first cold boot; warm re-opens start instantly
+      if (!settingsReadyRef.current) {
+        await useSettingsStore.getState().init().catch(() => {})
+        settingsReadyRef.current = true
+        void useWorkspaceStore.getState().loadWorkspace().catch(() => {})
+      }
 
       const activeProvider = useSettingsStore.getState().settings?.activeProvider
       if (activeProvider === 'gemini') {
@@ -116,8 +122,8 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
     let unlistenSpace: (() => void) | null = null
 
     void listen('live-voice-window-show', () => {
-      applyTheme(localStorage.getItem('theme-id') || 'dark')
       void startPreferredEngine()
+      applyTheme(localStorage.getItem('theme-id') || 'dark')
     }).then((fn) => {
       unlistenShow = fn
     })
@@ -151,7 +157,11 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
       ? 'is-muted'
       : `phase-${phase}`
 
-  const energy = isMuted ? 0.08 : speechDetected || phase === 'speaking' ? Math.max(0.28, audioLevel) : Math.max(0.14, audioLevel * 0.7)
+  const energy = isMuted
+    ? 0.08
+    : speechDetected || phase === 'speaking'
+      ? Math.max(0.32, audioLevel)
+      : Math.max(0.16, audioLevel * 0.75)
 
   return (
     <div
@@ -161,13 +171,13 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
       onDoubleClick={hideWindow}
       role="button"
       tabIndex={0}
-      aria-label="Lumina Voice Wave"
+      aria-label="Spotlight Voice Wave"
     >
       <div className={`lumina-wave-pill ${phaseClass}`} data-tauri-drag-region>
         <div className="lumina-wave-glow" aria-hidden="true" />
         <div className="lumina-wave-bars" aria-hidden="true" data-tauri-drag-region>
           {BAR_WEIGHTS.map((weight, idx) => {
-            const dynamicScale = Math.min(1, Math.max(0.12, weight * (0.28 + energy * 1.15)))
+            const dynamicScale = Math.min(1, Math.max(0.12, weight * (0.28 + energy * 1.25)))
             return (
               <span
                 key={idx}
@@ -175,7 +185,7 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
                 style={
                   {
                     '--bar-scale': dynamicScale.toFixed(3),
-                    '--bar-delay': `${(idx * 55) % 420}ms`,
+                    '--bar-delay': `${(idx * 48) % 380}ms`,
                     '--bar-weight': weight
                   } as React.CSSProperties
                 }

@@ -291,27 +291,130 @@ export class VoiceService {
         return null
       }
 
-      const deepSeekKey = this.getStoredDeepSeekKey()
-      if (!deepSeekKey || !deepSeekKey.trim()) {
+      const settings = useSettingsStore.getState().settings || {}
+      const activeProvider = settings.activeProvider || 'deepseek'
+      const deepSeekKey = this.getStoredDeepSeekKey()?.trim() || ''
+      const openaiKey = (settings.openaiKey || '').trim()
+      const geminiKey = (settings.geminiKey || '').trim()
+
+      if (!deepSeekKey && !openaiKey && !geminiKey) {
         this.updateState({
           isTranscribing: false,
-          error: 'Add your DeepSeek API key in Settings > AI Assistant.'
+          error: 'Add a Google AI Studio, OpenAI, or DeepSeek API key in Settings > AI Assistant.'
         })
         return null
       }
 
-      const rawText = await transcribeWithDeepSeek(audioData, deepSeekKey, signal)
+      const transcribeOpenAI = async (): Promise<string> => {
+        const form = new FormData()
+        form.append('file', audioData, 'dictation.webm')
+        form.append('model', 'whisper-1')
+        const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${openaiKey}` },
+          body: form,
+          signal
+        })
+        if (!res.ok) throw new Error(`OpenAI Whisper failed (${res.status})`)
+        const data = (await res.json()) as { text?: string }
+        return (data.text || '').trim()
+      }
+
+      const transcribeGemini = async (): Promise<string> => {
+        const buf = new Uint8Array(await audioData.arrayBuffer())
+        let bin = ''
+        for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i])
+        const b64 = btoa(bin)
+        // Strip `;codecs=opus` because Gemini REST rejects parameterized MIME types with HTTP 400
+        const cleanMime = (audioData.type || 'audio/webm').split(';')[0].trim() || 'audio/webm'
+        const modelCandidates = Array.from(
+          new Set(
+            [
+              activeProvider === 'gemini' && settings.activeModel ? String(settings.activeModel) : '',
+              'gemini-2.5-flash',
+              'gemini-2.0-flash',
+              'gemini-1.5-flash'
+            ].filter(Boolean)
+          )
+        )
+        let gemErr = 'Google AI Studio transcription failed'
+        for (const model of modelCandidates) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [
+                {
+                  parts: [
+                    {
+                      text: 'Transcribe this audio verbatim with clean punctuation. Return only the spoken words, no commentary.'
+                    },
+                    { inline_data: { mime_type: cleanMime, data: b64 } }
+                  ]
+                }
+              ]
+            }),
+            signal
+          })
+          if (res.ok) {
+            const data = (await res.json()) as {
+              candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+            }
+            const text = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim()
+            if (text) return text
+          } else {
+            const errBody = await res.text().catch(() => '')
+            gemErr = `Google AI Studio (${model}) HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 140)}` : ''}`
+            if (res.status === 401 || res.status === 403) break
+          }
+        }
+        throw new Error(gemErr)
+      }
+
+      let rawText = ''
+      let usedProvider: 'gemini' | 'openai' | 'deepseek' = 'deepseek'
+
+      const tryOrder: Array<'gemini' | 'openai' | 'deepseek'> = []
+      if (activeProvider === 'gemini' && geminiKey) tryOrder.push('gemini')
+      if (activeProvider === 'openai' && openaiKey) tryOrder.push('openai')
+      if (activeProvider === 'deepseek' && deepSeekKey) tryOrder.push('deepseek')
+      if (openaiKey && !tryOrder.includes('openai')) tryOrder.push('openai')
+      if (geminiKey && !tryOrder.includes('gemini')) tryOrder.push('gemini')
+      // Only try DeepSeek as fallback if user actually has DeepSeek selected or no AI Studio/OpenAI key
+      if (deepSeekKey && !tryOrder.includes('deepseek') && tryOrder.length === 0) {
+        tryOrder.push('deepseek')
+      }
+
+      let firstErr: unknown = null
+      for (const p of tryOrder) {
+        try {
+          if (p === 'openai') rawText = await transcribeOpenAI()
+          else if (p === 'gemini') rawText = await transcribeGemini()
+          else rawText = await transcribeWithDeepSeek(audioData, deepSeekKey, signal)
+          usedProvider = p
+          firstErr = null
+          break
+        } catch (err) {
+          if (signal.aborted || (err instanceof Error && err.name === 'AbortError')) throw err
+          console.warn(`[VoiceService] ${p} transcription failed:`, err)
+          if (!firstErr) firstErr = err
+        }
+      }
+      if (firstErr) throw firstErr
+
       if (signal.aborted) {
         this.updateState({ isTranscribing: false })
         return null
       }
 
-      const cleanedText = rawText
-        ? await refineVoiceTranscript(rawText, deepSeekKey, {
-            contextHints: this.getVoiceContextHints(),
-            signal
-          })
-        : ''
+      const cleanedText =
+        rawText && usedProvider === 'deepseek' && deepSeekKey
+          ? await refineVoiceTranscript(rawText, deepSeekKey, {
+              contextHints: this.getVoiceContextHints(),
+              signal
+            })
+          : rawText
 
       if (signal.aborted) {
         this.updateState({ isTranscribing: false })

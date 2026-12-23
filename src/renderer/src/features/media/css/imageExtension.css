@@ -56,7 +56,7 @@
 .cm-image-widget-wrapper.is-floated {
   display: inline-flex;
   width: auto;
-  max-width: min(46%, 360px);
+  max-width: min(65%, 640px);
   z-index: 2;
 }
 
@@ -243,8 +243,16 @@
   max-height: 400px;
   object-fit: contain;
   width: 100%;
+  height: auto;
   border-radius: 5px;
   cursor: zoom-in;
+}
+
+.cm-image-widget-wrapper.has-custom-width .image-widget-body img,
+.cm-image-widget-wrapper.resizing .image-widget-body img {
+  max-height: none;
+  width: 100%;
+  height: auto;
 }
 
 .image-widget-loading {

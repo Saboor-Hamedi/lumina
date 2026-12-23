@@ -20,7 +20,8 @@ import {
   stopDeepSeekSpeech,
   type DeepSeekVoiceId
 } from './hooks/deepseekVoice'
-import { streamOpenRouterSpeechPcm } from './hooks/openrouterVoice'
+import { streamOpenAISpeechPcm, streamOpenRouterSpeechPcm } from './hooks/openrouterVoice'
+import { getStoredAuthToken, getStoredDeviceToken } from '../../core/luminaProClient'
 import { voiceService } from './hooks/Services'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { extractMemoryCapture, luminaMemory } from '../../core/ai/memory/luminaMemory'
@@ -236,15 +237,20 @@ export class LuminaLiveVoiceEngine {
     return normalizeApiKey(useSettingsStore.getState().settings?.openrouterKey)
   }
 
+  private getOpenAIKey(): string {
+    return normalizeApiKey(useSettingsStore.getState().settings?.openaiKey)
+  }
+
+  private getGeminiKey(): string {
+    return normalizeApiKey(useSettingsStore.getState().settings?.geminiKey)
+  }
+
   private isOpenRouterActive(): boolean {
     return useSettingsStore.getState().settings?.activeProvider === 'openrouter'
   }
 
   private hasNeuralTtsKey(): boolean {
-    if (this.isOpenRouterActive()) {
-      return Boolean(this.getOpenRouterKey() || this.getDeepSeekKey())
-    }
-    return Boolean(this.getDeepSeekKey())
+    return Boolean(this.getOpenRouterKey() || this.getOpenAIKey() || this.getDeepSeekKey())
   }
 
   setVoiceId(voiceId: LuminaLiveVoiceId): void {
@@ -272,16 +278,19 @@ export class LuminaLiveVoiceEngine {
 
     const settings = useSettingsStore.getState().settings || {}
     const resolved = resolveProviderConfig(settings)
-    if (resolved.providerType !== 'ollama' && !normalizeApiKey(resolved.apiKey)) {
+    const hasLuminaProAuth =
+      resolved.providerType === 'deepseek' &&
+      Boolean(getStoredAuthToken() || getStoredDeviceToken())
+    if (resolved.providerType !== 'ollama' && !hasLuminaProAuth && !normalizeApiKey(resolved.apiKey)) {
       const noAiMessage =
-        'No AI provider is available. Add an API key in Settings → AI Assistant to start Live Voice.'
+        'No AI provider is available. Add an API key in Settings → AI Assistant to start Spotlight.'
       this.emit({
         isActive: true,
         isMuted: true,
         phase: 'idle',
         audioLevel: 0,
         speechDetected: false,
-        error: null,
+        error: noAiMessage,
         statusDetail: 'No AI available',
         transcript: [
           {
@@ -919,22 +928,108 @@ export class LuminaLiveVoiceEngine {
         return
       }
 
+      const settings = useSettingsStore.getState().settings || {}
+      const activeProvider = settings.activeProvider || 'deepseek'
       const dsKey = this.getDeepSeekKey()
-      if (!dsKey) {
+      const openaiKey = this.getOpenAIKey()
+      const geminiKey = this.getGeminiKey()
+      if (!dsKey && !openaiKey && !geminiKey) {
         this.emit({
-          error: 'Browser speech recognition unavailable on this device.',
-          statusDetail: 'Mic unavailable'
+          error: 'No speech-to-text API key found. Add a Google AI Studio, OpenAI, or DeepSeek key in Settings → AI Assistant.',
+          statusDetail: 'STT key missing'
         })
-        this.scheduleResumeListening(epoch, 1200)
+        this.scheduleResumeListening(epoch, 1500)
         return
       }
 
       this.abortController = new AbortController()
-      const transcript = await transcribeWithDeepSeek(
-        audioBlob,
-        dsKey,
-        this.abortController.signal
-      )
+      const tryOrder: Array<'gemini' | 'openai' | 'deepseek'> = []
+      if (activeProvider === 'gemini' && geminiKey) tryOrder.push('gemini')
+      if (activeProvider === 'openai' && openaiKey) tryOrder.push('openai')
+      if (activeProvider === 'deepseek' && dsKey) tryOrder.push('deepseek')
+      if (openaiKey && !tryOrder.includes('openai')) tryOrder.push('openai')
+      if (geminiKey && !tryOrder.includes('gemini')) tryOrder.push('gemini')
+      if (dsKey && !tryOrder.includes('deepseek') && tryOrder.length === 0) tryOrder.push('deepseek')
+
+      let transcript = ''
+      let firstErr: unknown = null
+      for (const p of tryOrder) {
+        try {
+          if (p === 'deepseek') {
+            transcript = await transcribeWithDeepSeek(audioBlob, dsKey, this.abortController.signal)
+          } else if (p === 'openai') {
+            const form = new FormData()
+            form.append('file', audioBlob, 'voice.webm')
+            form.append('model', 'whisper-1')
+            const sttRes = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${openaiKey}` },
+              body: form,
+              signal: this.abortController.signal
+            })
+            if (!sttRes.ok) throw new Error(`OpenAI Whisper failed (${sttRes.status})`)
+            const sttData = (await sttRes.json()) as { text?: string }
+            transcript = sttData.text || ''
+          } else if (p === 'gemini') {
+            const buf = new Uint8Array(await audioBlob.arrayBuffer())
+            let bin = ''
+            for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i])
+            const b64 = btoa(bin)
+            const cleanMime = (audioBlob.type || 'audio/webm').split(';')[0].trim() || 'audio/webm'
+            const modelCandidates = Array.from(
+              new Set(
+                [
+                  activeProvider === 'gemini' && settings.activeModel ? String(settings.activeModel) : '',
+                  'gemini-2.5-flash',
+                  'gemini-2.0-flash',
+                  'gemini-1.5-flash'
+                ].filter(Boolean)
+              )
+            )
+            let gemErr = 'Google AI Studio transcription failed'
+            let ok = false
+            for (const model of modelCandidates) {
+              const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
+              const sttRes = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  contents: [
+                    {
+                      parts: [
+                        { text: 'Transcribe this audio verbatim. Return only the spoken words.' },
+                        { inline_data: { mime_type: cleanMime, data: b64 } }
+                      ]
+                    }
+                  ]
+                }),
+                signal: this.abortController.signal
+              })
+              if (sttRes.ok) {
+                const sttData = (await sttRes.json()) as {
+                  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+                }
+                transcript = sttData.candidates?.[0]?.content?.parts?.[0]?.text || ''
+                ok = true
+                break
+              }
+              const errBody = await sttRes.text().catch(() => '')
+              gemErr = `Google AI Studio (${model}) HTTP ${sttRes.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''}`
+              if (sttRes.status === 401 || sttRes.status === 403) break
+            }
+            if (!ok) throw new Error(gemErr)
+          }
+          firstErr = null
+          break
+        } catch (err) {
+          if (this.abortController.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+            throw err
+          }
+          console.warn(`[LuminaLiveVoice] ${p} STT failed:`, err)
+          if (!firstErr) firstErr = err
+        }
+      }
+      if (firstErr) throw firstErr
 
       if (!this.state.isActive || epoch !== this.turnEpoch) return
 
@@ -991,22 +1086,34 @@ export class LuminaLiveVoiceEngine {
           }
         }
 
-        const dsKey = this.getDeepSeekKey()
-        if (!dsKey) {
-          this.emit({ phase: 'speaking', statusDetail: 'Speaking' })
-          await this.speakWithSystemVoice(item.text, epoch)
-          continue
+        // Prefer OpenAI neural TTS (`gpt-4o-mini-tts`) when an OpenAI key is configured
+        const openaiKey = this.getOpenAIKey()
+        if (openaiKey) {
+          try {
+            await this.streamAndPlayOpenAIPcm(item.text, openaiKey, item.mode, epoch)
+            continue
+          } catch (err) {
+            if (!this.state.isActive || epoch !== this.turnEpoch) return
+            if (err instanceof Error && err.name === 'AbortError') return
+            console.warn('[LuminaLiveVoice] OpenAI PCM TTS failed, falling back:', err)
+          }
         }
 
-        try {
-          await this.streamAndPlayDeepSeekPcm(item.text, dsKey, item.mode, epoch)
-        } catch (err) {
-          if (!this.state.isActive || epoch !== this.turnEpoch) return
-          if (err instanceof Error && err.name === 'AbortError') return
-          console.warn('[LuminaLiveVoice] DeepSeek PCM TTS failed, falling back:', err)
-          this.emit({ phase: 'speaking', statusDetail: 'Speaking' })
-          await this.speakWithSystemVoice(item.text, epoch)
+        const dsKey = this.getDeepSeekKey()
+        if (dsKey) {
+          try {
+            await this.streamAndPlayDeepSeekPcm(item.text, dsKey, item.mode, epoch)
+            continue
+          } catch (err) {
+            if (!this.state.isActive || epoch !== this.turnEpoch) return
+            if (err instanceof Error && err.name === 'AbortError') return
+            console.warn('[LuminaLiveVoice] DeepSeek PCM TTS failed, falling back:', err)
+          }
         }
+
+        // Last-resort fallback: OS system voice only when no API TTS key is configured
+        this.emit({ phase: 'speaking', statusDetail: 'Speaking' })
+        await this.speakWithSystemVoice(item.text, epoch)
       }
 
       // Wait for any scheduled tail PCM buffers to finish playing before returning to listening
@@ -1034,6 +1141,64 @@ export class LuminaLiveVoiceEngine {
       await this.playbackCtx.resume().catch(() => {})
     }
     return this.playbackCtx
+  }
+
+  /** Streams raw 24kHz PCM from OpenAI TTS (`gpt-4o-mini-tts`) onto Web Audio. */
+  private async streamAndPlayOpenAIPcm(
+    text: string,
+    apiKey: string,
+    voiceId: DeepSeekVoiceId,
+    epoch: number
+  ): Promise<void> {
+    const ctx = await this.ensurePlaybackContext()
+    if (!ctx || !this.state.isActive || epoch !== this.turnEpoch) return
+
+    let smoothLevel = 0.3
+    let lastEmitAt = 0
+
+    await streamOpenAISpeechPcm(
+      text,
+      apiKey,
+      voiceId,
+      (floats) => {
+        if (!this.state.isActive || epoch !== this.turnEpoch || !this.playbackCtx) return
+        if (floats.length === 0) return
+
+        let sumSq = 0
+        const step = Math.max(1, Math.floor(floats.length / 128))
+        let count = 0
+        for (let i = 0; i < floats.length; i += step) {
+          sumSq += floats[i] * floats[i]
+          count += 1
+        }
+        const target = Math.min(1, Math.sqrt(sumSq / Math.max(1, count)) * 3.8)
+        smoothLevel = smoothLevel * 0.5 + target * 0.5
+
+        const nowMs = performance.now()
+        if (this.state.phase !== 'speaking' || nowMs - lastEmitAt >= 60) {
+          lastEmitAt = nowMs
+          this.emit({ phase: 'speaking', statusDetail: 'Speaking', audioLevel: smoothLevel })
+        }
+
+        const buffer = this.playbackCtx.createBuffer(1, floats.length, DEEPSEEK_PCM_SAMPLE_RATE)
+        buffer.copyToChannel(floats, 0)
+
+        const source = this.playbackCtx.createBufferSource()
+        source.buffer = buffer
+        source.connect(this.playbackCtx.destination)
+
+        const now = this.playbackCtx.currentTime
+        const startAt = Math.max(now + 0.015, this.nextPcmPlayTime)
+        this.nextPcmPlayTime = startAt + buffer.duration
+
+        this.activePcmSources.add(source)
+        source.onended = () => {
+          this.activePcmSources.delete(source)
+        }
+        source.start(startAt)
+      },
+      this.abortController?.signal
+    )
   }
 
   /**

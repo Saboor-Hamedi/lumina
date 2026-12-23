@@ -84,9 +84,21 @@ pub async fn download_telegram_asset(url: String, name: String) -> Result<String
         let full_path = safe_join_workspace(&ws_path, &rel_path)?;
 
         let mut cmd = std::process::Command::new("curl");
-        cmd.args(["-fsSL", "--max-time", "30", "-o"])
-            .arg(&full_path)
-            .arg(trimmed);
+        cmd.args([
+            "-fsSL",
+            "-4",
+            "--connect-timeout",
+            "15",
+            "--max-time",
+            "60",
+            "--retry",
+            "3",
+            "--retry-delay",
+            "1",
+            "-o",
+        ])
+        .arg(&full_path)
+        .arg(trimmed);
         #[cfg(target_os = "windows")]
         {
             use std::os::windows::process::CommandExt;

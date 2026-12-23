@@ -5,7 +5,7 @@ export type ShortcutItem = DisplayShortcutItem
 
 export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
   // General
-  { id: 'spotlight', label: 'Floating Live Voice (Global)', defaultKey: 'Ctrl + Space', category: 'General', isGlobal: true },
+  { id: 'spotlight', label: 'Spotlight', defaultKey: 'Ctrl + Space', category: 'General', isGlobal: true },
   { id: 'commandPalette', label: 'Command Palette', defaultKey: 'Ctrl + Shift + P', category: 'General' },
   { id: 'settings', label: 'Settings', defaultKey: 'Ctrl + ,', category: 'General' },
   { id: 'openDocs', label: 'Documentation', defaultKey: 'Ctrl + Alt + D', category: 'General' },

@@ -4,6 +4,7 @@
  * =========================================================================================
  */
 
+export { audioWidgetExtension } from './hooks/audioExtension'
 export { imageDropExtension } from './hooks/imageDropExtension'
 export { imageWidgetExtension, ImageWidget } from './hooks/imageExtension'
 export { openImageLightbox } from '../../core/mermaid'

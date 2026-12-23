@@ -2,9 +2,11 @@ import type { DeepSeekVoiceId } from './deepseekVoice'
 
 const OPENROUTER_TTS_URL = 'https://openrouter.ai/api/v1/audio/speech'
 const OPENROUTER_TTS_MODEL = 'openai/gpt-4o-mini-tts-2025-12-15'
+const OPENAI_TTS_URL = 'https://api.openai.com/v1/audio/speech'
+const OPENAI_TTS_MODEL = 'gpt-4o-mini-tts'
 
 /**
- * Maps Lumina's voice selection (`stella` / `tide`) to OpenRouter's natural neural voices.
+ * Maps Lumina's voice selection (`stella` / `tide`) to natural neural voices.
  * - `stella` -> `nova` (warm, expressive female neural voice)
  * - `tide`   -> `onyx` (warm, deep male neural voice)
  */
@@ -13,21 +15,25 @@ export function resolveOpenRouterVoiceName(voiceId: DeepSeekVoiceId): 'nova' | '
 }
 
 /**
- * Streams raw 24kHz 16-bit signed little-endian linear PCM from OpenRouter's
- * `/api/v1/audio/speech` endpoint and emits decoded Float32 chunks as bytes arrive.
+ * DRY helper that streams raw 24kHz 16-bit signed little-endian linear PCM from any
+ * OpenAI-compatible `/audio/speech` endpoint (OpenAI or OpenRouter).
  */
-export async function streamOpenRouterSpeechPcm(
+async function streamOpenAICompatibleSpeechPcm(
+  endpoint: string,
+  model: string,
+  label: string,
   text: string,
   apiKey: string,
-  voiceId: DeepSeekVoiceId = 'stella',
+  voiceId: DeepSeekVoiceId,
   onChunk: (floats: Float32Array<ArrayBuffer>) => void,
+  extraHeaders: Record<string, string> = {},
   signal?: AbortSignal
 ): Promise<void> {
   const cleanText = text.trim()
   if (!cleanText) return
   const key = apiKey.trim()
   if (!key) {
-    throw new Error('Add your OpenRouter API key in Settings > AI Assistant.')
+    throw new Error(`Add your ${label} API key in Settings > AI Assistant.`)
   }
 
   const controller = new AbortController()
@@ -43,16 +49,15 @@ export async function streamOpenRouterSpeechPcm(
 
   let response: Response
   try {
-    response = await fetch(OPENROUTER_TTS_URL, {
+    response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${key}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://lumina.app',
-        'X-Title': 'Lumina'
+        ...extraHeaders
       },
       body: JSON.stringify({
-        model: OPENROUTER_TTS_MODEL,
+        model,
         input: cleanText,
         voice: resolveOpenRouterVoiceName(voiceId),
         response_format: 'pcm'
@@ -65,10 +70,10 @@ export async function streamOpenRouterSpeechPcm(
   }
 
   if (!response.ok) {
-    throw new Error(`OpenRouter TTS failed (HTTP ${response.status})`)
+    throw new Error(`${label} TTS failed (HTTP ${response.status})`)
   }
   if (!response.body) {
-    throw new Error('OpenRouter TTS returned empty stream')
+    throw new Error(`${label} TTS returned empty stream`)
   }
 
   const reader = response.body.getReader()
@@ -108,4 +113,46 @@ export async function streamOpenRouterSpeechPcm(
   } finally {
     reader.releaseLock()
   }
+}
+
+/** Streams raw 24kHz PCM from OpenRouter's `/api/v1/audio/speech` endpoint. */
+export function streamOpenRouterSpeechPcm(
+  text: string,
+  apiKey: string,
+  voiceId: DeepSeekVoiceId = 'stella',
+  onChunk: (floats: Float32Array<ArrayBuffer>) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  return streamOpenAICompatibleSpeechPcm(
+    OPENROUTER_TTS_URL,
+    OPENROUTER_TTS_MODEL,
+    'OpenRouter',
+    text,
+    apiKey,
+    voiceId,
+    onChunk,
+    { 'HTTP-Referer': 'https://lumina.app', 'X-Title': 'Lumina' },
+    signal
+  )
+}
+
+/** Streams raw 24kHz PCM from OpenAI's `/v1/audio/speech` endpoint (`gpt-4o-mini-tts`). */
+export function streamOpenAISpeechPcm(
+  text: string,
+  apiKey: string,
+  voiceId: DeepSeekVoiceId = 'stella',
+  onChunk: (floats: Float32Array<ArrayBuffer>) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  return streamOpenAICompatibleSpeechPcm(
+    OPENAI_TTS_URL,
+    OPENAI_TTS_MODEL,
+    'OpenAI',
+    text,
+    apiKey,
+    voiceId,
+    onChunk,
+    {},
+    signal
+  )
 }

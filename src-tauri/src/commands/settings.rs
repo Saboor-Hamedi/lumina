@@ -61,9 +61,23 @@ fn ensure_object(val: &mut Value) {
     }
 }
 
-/// Moves any legacy app-config or workspace-state keys out of `settings` into `app_cfg`.
+fn normalize_ws_key(ws_path: &std::path::Path) -> String {
+    let raw = ws_path.to_string_lossy().replace('\\', "/");
+    let trimmed = raw.trim_end_matches('/');
+    #[cfg(target_os = "windows")]
+    {
+        trimmed.to_lowercase()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        trimmed.to_string()
+    }
+}
+
+/// Moves any legacy app-config or workspace-state keys out of `settings` (and legacy flat `app_cfg.workspace`)
+/// into `app_cfg` / `app_cfg.workspaces.<ws_key>`.
 /// Returns `(dirty_settings, dirty_cfg)`.
-fn migrate_legacy_keys(settings: &mut Value, app_cfg: &mut Value) -> (bool, bool) {
+fn migrate_legacy_keys(settings: &mut Value, app_cfg: &mut Value, ws_key: &str) -> (bool, bool) {
     let mut dirty_settings = false;
     let mut dirty_cfg = false;
 
@@ -80,12 +94,29 @@ fn migrate_legacy_keys(settings: &mut Value, app_cfg: &mut Value) -> (bool, bool
                 dirty_settings = true;
             }
         }
+        // Migrate legacy flat `app_cfg.workspace` into `app_cfg.workspaces.<ws_key>` once
+        if let Some(legacy_ws) = cfg_obj.remove("workspace") {
+            let entry = cfg_obj
+                .entry("workspaces".to_string())
+                .or_insert_with(|| Value::Object(Map::new()));
+            if let Some(map) = entry.as_object_mut() {
+                map.entry(ws_key.to_string()).or_insert(legacy_ws);
+            }
+            dirty_cfg = true;
+        }
         for k in WORKSPACE_STATE_KEYS {
             if let Some(val) = obj.remove(*k) {
                 let ws_entry = cfg_obj
-                    .entry("workspace".to_string())
-                    .or_insert_with(|| Value::Object(Map::new()));
-                if let Some(ws_obj) = ws_entry.as_object_mut() {
+                    .entry("workspaces".to_string())
+                    .or_insert_with(|| Value::Object(Map::new()))
+                    .as_object_mut()
+                    .and_then(|m| {
+                        Some(
+                            m.entry(ws_key.to_string())
+                                .or_insert_with(|| Value::Object(Map::new())),
+                        )
+                    });
+                if let Some(ws_obj) = ws_entry.and_then(|v| v.as_object_mut()) {
                     if !ws_obj.contains_key(*k) {
                         ws_obj.insert((*k).to_string(), val);
                         dirty_cfg = true;
@@ -118,10 +149,11 @@ pub(super) fn get_setting_sync(key: Option<String>) -> Result<Value, String> {
     ensure_object(&mut app_cfg);
 
     let master_key = settings_master_key();
+    let ws_key = normalize_ws_key(&ws_path);
 
     // One-time seamless migration: move any legacy secrets, tokens, or workspace
     // UI state out of `<workspace>/.lumina/settings.json` into `app_config.json`.
-    let (dirty_settings, mut dirty_cfg) = migrate_legacy_keys(&mut settings, &mut app_cfg);
+    let (dirty_settings, mut dirty_cfg) = migrate_legacy_keys(&mut settings, &mut app_cfg, &ws_key);
     if ensure_app_cfg_secrets_encrypted(&mut app_cfg, &master_key) {
         dirty_cfg = true;
     }
@@ -151,7 +183,12 @@ pub(super) fn get_setting_sync(key: Option<String>) -> Result<Value, String> {
                     obj.insert((*k).to_string(), val.clone());
                 }
             }
-            if let Some(ws) = cfg_obj.get("workspace").and_then(|v| v.as_object()) {
+            if let Some(ws) = cfg_obj
+                .get("workspaces")
+                .and_then(|v| v.as_object())
+                .and_then(|m| m.get(&ws_key))
+                .and_then(|v| v.as_object())
+            {
                 for k in WORKSPACE_STATE_KEYS {
                     if let Some(val) = ws.get(*k) {
                         obj.insert((*k).to_string(), val.clone());
@@ -200,9 +237,10 @@ fn save_settings_sync(new_settings: Value) -> Result<bool, String> {
     ensure_object(&mut app_cfg);
 
     let master_key = settings_master_key();
+    let ws_key = normalize_ws_key(&ws_path);
 
     // Strip any legacy keys so `settings.json` stays strictly for app settings
-    let (mut dirty_settings, mut dirty_cfg) = migrate_legacy_keys(&mut current, &mut app_cfg);
+    let (mut dirty_settings, mut dirty_cfg) = migrate_legacy_keys(&mut current, &mut app_cfg, &ws_key);
 
     if let (Some(curr_obj), Some(cfg_obj)) = (current.as_object_mut(), app_cfg.as_object_mut()) {
         for (k, v) in updates {
@@ -215,12 +253,17 @@ fn save_settings_sync(new_settings: Value) -> Result<bool, String> {
                 continue;
             }
             if WORKSPACE_STATE_KEYS.contains(&k.as_str()) {
-                let ws_entry = cfg_obj
-                    .entry("workspace".to_string())
+                let ws_map = cfg_obj
+                    .entry("workspaces".to_string())
                     .or_insert_with(|| Value::Object(Map::new()));
-                if let Some(ws_obj) = ws_entry.as_object_mut() {
-                    ws_obj.insert(k.clone(), v.clone());
-                    dirty_cfg = true;
+                if let Some(m) = ws_map.as_object_mut() {
+                    let ws_entry = m
+                        .entry(ws_key.clone())
+                        .or_insert_with(|| Value::Object(Map::new()));
+                    if let Some(ws_obj) = ws_entry.as_object_mut() {
+                        ws_obj.insert(k.clone(), v.clone());
+                        dirty_cfg = true;
+                    }
                 }
                 continue;
             }

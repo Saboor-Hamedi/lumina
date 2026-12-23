@@ -416,26 +416,47 @@ export class ImageWidget extends WidgetType {
     toolbar.appendChild(btnRight)
     toolbar.appendChild(divider)
     if (this.carouselGroupKey) {
-      const groupKey = this.carouselGroupKey
       const btnStack = this.createBtn(icons.layers, 'Group as carousel', () => {
         const doc = view.state.doc
-        const sel = view.state.selection.main
-        const currentLine = doc.lineAt(Math.min(Math.max(0, this.pos), doc.length))
-        // Move cursor safely outside the current image line so clicking Group on slide #1
-        // immediately collapses the entire album instead of waiting for another click.
-        const needsMove = sel.from >= currentLine.from && sel.from <= currentLine.to
+        const liveKey = wrap.__imageWidget?.carouselGroupKey || this.carouselGroupKey
+        if (!liveKey) return
+        const found = locateImageMatch()
+        const anchorPos = Math.min(Math.max(0, found ? found.from : this.pos), doc.length)
+        const currentLine = doc.lineAt(anchorPos)
+
+        // Expand across the entire consecutive image group (skipping blank lines)
+        // so moving the cursor outside guarantees the carousel collapses on the FIRST click
+        // regardless of which slide the user clicked or where the cursor was sitting.
+        let startLineNo = currentLine.number
+        while (startLineNo > 1) {
+          const prevLine = doc.line(startLineNo - 1)
+          if (prevLine.text.trim() === '' || parseImageOnlyLine(prevLine.from, prevLine.text)) {
+            startLineNo--
+          } else {
+            break
+          }
+        }
+        let endLineNo = currentLine.number
+        while (endLineNo < doc.lines) {
+          const nextLine = doc.line(endLineNo + 1)
+          if (nextLine.text.trim() === '' || parseImageOnlyLine(nextLine.from, nextLine.text)) {
+            endLineNo++
+          } else {
+            break
+          }
+        }
+
+        const groupFrom = doc.line(startLineNo).from
+        const groupTo = doc.line(endLineNo).to
         const outsidePos =
-          currentLine.to < doc.length
-            ? currentLine.to + 1
-            : currentLine.from > 0
-              ? currentLine.from - 1
-              : 0
+          groupTo < doc.length ? Math.min(doc.length, groupTo + 1) : Math.max(0, groupFrom - 1)
+
+        const isCurrentlySeparated = view.state.field(separatedCarouselGroupsField, false)?.has(liveKey) === true
         view.dispatch({
-          effects: toggleCarouselGroupEffect.of(groupKey),
-          ...(needsMove && doc.lineAt(outsidePos).number !== currentLine.number
-            ? { selection: { anchor: outsidePos } }
-            : {})
+          effects: isCurrentlySeparated ? toggleCarouselGroupEffect.of(liveKey) : [],
+          selection: { anchor: outsidePos }
         })
+        if (view.requestMeasure) view.requestMeasure()
       })
       toolbar.appendChild(btnStack)
     }
@@ -558,11 +579,17 @@ export class ImageWidget extends WidgetType {
         body.style.display = 'flex'
         if (caption) caption.style.display = 'block'
         if (this.width !== 'auto') {
+          wrap.classList.add('has-custom-width')
           card.style.width = this.width
           body.style.width = this.width
+          img.style.maxHeight = 'none'
+          img.style.height = 'auto'
         } else {
+          wrap.classList.remove('has-custom-width')
           card.style.width = 'fit-content'
           body.style.width = 'auto'
+          img.style.maxHeight = ''
+          img.style.height = ''
         }
         if (view?.requestMeasure) view.requestMeasure()
       }
@@ -733,8 +760,11 @@ export class ImageWidget extends WidgetType {
     }
 
     if (this.width !== 'auto') {
+      wrap.classList.add('has-custom-width')
       body.style.width = this.width
       card.style.width = this.width
+      img.style.maxHeight = 'none'
+      img.style.height = 'auto'
     }
 
     // Slim Edge Resize Handle + Live Width Badge
@@ -769,8 +799,11 @@ export class ImageWidget extends WidgetType {
           }
 
           const newWidth = Math.max(80, Math.round(startWidth + deltaX))
+          wrap.classList.add('has-custom-width')
           body.style.width = `${newWidth}px`
           card.style.width = `${newWidth}px`
+          img.style.maxHeight = 'none'
+          img.style.height = 'auto'
           sizeBadge.textContent = `${newWidth}px`
           if (view?.requestMeasure) view.requestMeasure()
         })

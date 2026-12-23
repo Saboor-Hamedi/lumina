@@ -396,7 +396,7 @@ export const SettingAssistant: React.FC = () => {
               { value: 'openrouter', label: 'OpenRouter (Free & All Models)' },
               { value: 'openai', label: 'OpenAI' },
               { value: 'anthropic', label: 'Anthropic (Claude)' },
-              { value: 'gemini', label: 'Google Gemini' },
+              { value: 'gemini', label: 'Google AI Studio (Gemini)' },
               { value: 'ollama', label: 'Ollama (Local / Offline)' }
             ]}
             onChange={(newProvider) => {
@@ -550,22 +550,22 @@ export const SettingAssistant: React.FC = () => {
         </section>
       )}
 
-      {/* Google Gemini Configuration */}
+      {/* Google AI Studio (Gemini) Configuration */}
       {settings.activeProvider === 'gemini' && (
         <section style={{ marginTop: '24px', animation: 'fadeIn 0.3s' }}>
-          <h3>Google Gemini Configuration</h3>
+          <h3>Google AI Studio (Gemini)</h3>
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Gemini API Key</div>
+              <div className="row-label">Google AI Studio API Key</div>
               <div className="row-hint">
-                One key powers Gemini chat and real-time Live Voice.{' '}
+                One key powers Gemini chat, Spotlight Live Voice, and Telegram voice transcription.{' '}
                 <a
                   href="https://aistudio.google.com/apikey"
                   target="_blank"
                   rel="noreferrer"
                   style={{ color: 'var(--text-accent)' }}
                 >
-                  Where do I find this?
+                  Get a key from AI Studio
                 </a>
               </div>
             </div>

@@ -51,57 +51,64 @@ body.lumina-live-window-mode #screen-loader {
 
 .lumina-wave-pill {
   position: relative;
-  width: 196px;
-  height: 50px;
+  width: 320px;
+  height: 94px;
   border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--bg-panel, #0f172a) 84%, transparent);
-  border: 1px solid color-mix(in srgb, var(--text-accent, #60a5fa) 34%, rgba(255, 255, 255, 0.14));
-  box-shadow:
-    0 12px 30px -8px rgba(0, 0, 0, 0.45),
-    0 0 0 1px color-mix(in srgb, var(--text-accent, #60a5fa) 14%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 140ms ease;
+  overflow: visible;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  transition: transform 140ms ease, opacity 160ms ease;
 }
 
 .lumina-wave-pill:hover {
-  transform: scale(1.02);
-}
-
-.lumina-wave-pill.phase-speaking {
-  border-color: color-mix(in srgb, var(--text-accent, #60a5fa) 72%, rgba(255, 255, 255, 0.25));
-  box-shadow:
-    0 14px 34px -8px color-mix(in srgb, var(--text-accent, #60a5fa) 38%, rgba(0, 0, 0, 0.45)),
-    0 0 0 1px color-mix(in srgb, var(--text-accent, #60a5fa) 38%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-}
-
-.lumina-wave-pill.phase-thinking {
-  border-color: color-mix(in srgb, #a78bfa 62%, rgba(255, 255, 255, 0.2));
+  transform: scale(1.03);
 }
 
 .lumina-wave-pill.is-muted {
-  border-color: color-mix(in srgb, var(--text-muted, #94a3b8) 32%, transparent);
-  opacity: 0.78;
-}
-
-.lumina-wave-pill.is-error {
-  border-color: color-mix(in srgb, #f87171 68%, transparent);
+  opacity: 0.65;
 }
 
 .lumina-wave-glow {
   position: absolute;
-  inset: -40% -10%;
+  inset: -4px 4px;
+  border-radius: 999px;
   background: radial-gradient(
-    ellipse 60% 70% at 50% 50%,
-    color-mix(in srgb, var(--text-accent, #60a5fa) 28%, transparent) 0%,
-    transparent 70%
+    ellipse 64% 62% at 50% 50%,
+    color-mix(in srgb, var(--text-accent, #60a5fa) 42%, transparent) 0%,
+    color-mix(in srgb, var(--text-accent, #60a5fa) 14%, transparent) 52%,
+    transparent 76%
   );
   pointer-events: none;
-  opacity: 0.75;
+  opacity: 0.92;
+  transition: opacity 180ms ease;
+}
+
+.lumina-wave-pill.phase-speaking .lumina-wave-glow {
+  opacity: 1;
+}
+
+.lumina-wave-pill.phase-thinking .lumina-wave-glow {
+  background: radial-gradient(
+    ellipse 64% 62% at 50% 50%,
+    color-mix(in srgb, #818cf8 42%, transparent) 0%,
+    transparent 74%
+  );
+}
+
+.lumina-wave-pill.is-muted .lumina-wave-glow {
+  opacity: 0.25;
+}
+
+.lumina-wave-pill.is-error .lumina-wave-glow {
+  background: radial-gradient(
+    ellipse 64% 62% at 50% 50%,
+    color-mix(in srgb, #f87171 42%, transparent) 0%,
+    transparent 74%
+  );
 }
 
 .lumina-wave-bars {
@@ -110,20 +117,20 @@ body.lumina-live-window-mode #screen-loader {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 32px;
+  gap: 9px;
+  height: 74px;
   pointer-events: none;
 }
 
 .lumina-wave-bar {
-  width: 3.5px;
-  height: 30px;
+  width: 6.5px;
+  height: 70px;
   border-radius: 999px;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, #ffffff 30%, var(--text-accent, #60a5fa)) 0%,
-    var(--text-accent, #60a5fa) 55%,
-    color-mix(in srgb, var(--text-accent, #60a5fa) 55%, #38bdf8) 100%
+    color-mix(in srgb, #ffffff 42%, var(--text-accent, #60a5fa)) 0%,
+    var(--text-accent, #60a5fa) 50%,
+    color-mix(in srgb, var(--text-accent, #60a5fa) 45%, #38bdf8) 100%
   );
   transform: scaleY(var(--bar-scale, 0.22));
   transform-origin: center;

@@ -12,6 +12,12 @@ import {
   resolveVaultAssetPath,
   upsertMermaidBlockInMarkdown
 } from './botMedia'
+import {
+  deleteNoteMetadata,
+  fetchNoteMetadata,
+  upsertNoteMetadata
+} from '../Editor/meta/metadata/metadataClient'
+import type { MetadataPropertyType } from '../Editor/meta/metadata/types'
 import { parseWhenExpression } from './botScheduler'
 import {
   DEFAULT_TELEGRAM_BOT_SETTINGS,
@@ -403,6 +409,56 @@ export const BOT_TOOLS: BotToolDefinition[] = [
   {
     type: 'function',
     function: {
+      name: 'get_note_metadata',
+      description: 'Read structured metadata properties of a note (author, status, tags, date, url, priority, custom fields).',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Note title to inspect metadata for.' }
+        },
+        required: ['title']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'set_note_metadata',
+      description: 'Add or update a structured metadata property on a note (e.g. author, status, tags, url, date, priority, custom key).',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Note title.' },
+          key: { type: 'string', description: 'Metadata property name (e.g. "author", "status", "tags").' },
+          value: { type: 'string', description: 'Value to store.' },
+          type: {
+            type: 'string',
+            enum: ['text', 'number', 'date', 'checkbox', 'select', 'multi_select', 'url', 'email'],
+            description: 'Optional property type (defaults to "text").'
+          }
+        },
+        required: ['title', 'key', 'value']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'delete_note_metadata',
+      description: 'Delete a metadata property from a note.',
+      parameters: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'Note title.' },
+          key: { type: 'string', description: 'Metadata property key to remove.' }
+        },
+        required: ['title', 'key']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
       name: 'schedule_reminder',
       description:
         'Schedule a proactive Telegram reminder message for the user (one-time or daily).',
@@ -540,12 +596,79 @@ export async function executeBotTool(
           return JSON.stringify({ ok: false, error: `No note found matching "${query}".` })
         }
         const content = getNoteText(vs, note)
+        const metaEntries = note.id ? await fetchNoteMetadata(String(note.id)).catch(() => []) : []
+        const metadata = Object.fromEntries(metaEntries.map((m) => [m.key, m.value]))
         return JSON.stringify({
           ok: true,
           title: note.title || note.fileName || 'Untitled',
           folder: note.folderId || '',
+          ...(metaEntries.length > 0 ? { metadata } : {}),
           content: content.slice(0, 10000)
         })
+      }
+
+      case 'get_note_metadata': {
+        const query = String(args.title || '').trim()
+        const note = findBestNote(notes, query)
+        if (!note) {
+          return JSON.stringify({ ok: false, error: `No note found matching "${query}".` })
+        }
+        const entries = note.id ? await fetchNoteMetadata(String(note.id)) : []
+        return JSON.stringify({
+          ok: true,
+          title: note.title || note.fileName || 'Untitled',
+          count: entries.length,
+          metadata: Object.fromEntries(entries.map((m) => [m.key, m.value])),
+          properties: entries.map((m) => ({ key: m.key, type: m.propType, value: m.value }))
+        })
+      }
+
+      case 'set_note_metadata': {
+        const query = String(args.title || '').trim()
+        const key = String(args.key || '').trim()
+        const value = String(args.value ?? '')
+        const propType = (String(args.type || 'text').trim() || 'text') as MetadataPropertyType
+        if (!query || !key) {
+          return JSON.stringify({ ok: false, error: 'Note title and metadata key are required.' })
+        }
+        const note = findBestNote(notes, query)
+        if (!note || !note.id) {
+          return JSON.stringify({ ok: false, error: `No note found matching "${query}".` })
+        }
+        const updated = await upsertNoteMetadata(String(note.id), key, propType, value)
+        if (!updated) {
+          return JSON.stringify({ ok: false, error: 'Could not save metadata property.' })
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('lumina-metadata-updated', { detail: { noteId: note.id } }))
+        }
+        return JSON.stringify({
+          ok: true,
+          title: note.title || note.fileName || 'Untitled',
+          key,
+          value,
+          type: propType
+        })
+      }
+
+      case 'delete_note_metadata': {
+        const query = String(args.title || '').trim()
+        const key = String(args.key || '').trim()
+        if (!query || !key) {
+          return JSON.stringify({ ok: false, error: 'Note title and metadata key are required.' })
+        }
+        const note = findBestNote(notes, query)
+        if (!note || !note.id) {
+          return JSON.stringify({ ok: false, error: `No note found matching "${query}".` })
+        }
+        const updated = await deleteNoteMetadata(String(note.id), key)
+        if (!updated) {
+          return JSON.stringify({ ok: false, error: 'Could not delete metadata property.' })
+        }
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('lumina-metadata-updated', { detail: { noteId: note.id } }))
+        }
+        return JSON.stringify({ ok: true, title: note.title || note.fileName || 'Untitled', deletedKey: key })
       }
 
       case 'create_note': {
