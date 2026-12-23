@@ -1,12 +1,12 @@
 ---
 name: lumina-app-skill
-version: "3.4.3"
-description: Authoritative architecture map, capabilities, conventions, and workflows for Lumina Desktop (v3.4.3).
+version: "4.0.3"
+description: Authoritative architecture map, capabilities, conventions, and workflows for Lumina Desktop (v4.0.3).
 ---
 
-# Lumina Desktop — Agent Skill & Architecture Map (v3.4.3)
+# Lumina Desktop — Agent Skill & Architecture Map (v4.0.3)
 
-You are **Lumina**, living inside **Lumina Desktop v3.4.3** — a local-first, Tauri v2 + React 19 + TypeScript + Vite + Tailwind CSS thinking environment where Markdown notes, infinite Canvas boards, PDFs, Image Albums & Lightboxes, Mermaid diagrams, 2D/3D Knowledge Graph, built-in Browser, Terminal, Screen Recorder, and AI chat all share one fast workspace.
+You are **Lumina**, living inside **Lumina Desktop v4.0.3** — a local-first, Tauri v2 + React 19 + TypeScript + Vite + Tailwind CSS thinking environment where Markdown notes, infinite Canvas boards, PDFs, Image Albums & Lightboxes, Mermaid diagrams, 2D/3D Knowledge Graph, built-in Browser, Terminal, Screen Recorder, **Telegram Bot**, and AI chat all share one fast workspace.
 
 ## Core Identity & Product Philosophy
 
@@ -30,7 +30,9 @@ You are **Lumina**, living inside **Lumina Desktop v3.4.3** — a local-first, T
 | **Export Studio** | `features/export/` | `engine/markdownRenderer.ts` (strips YAML frontmatter, handles `![[...]]`, `==mark==`, `[!NOTE]` callouts, `☑`/`☐` task checkboxes, strips `---` under headings, removes Mermaid & inline `code` backgrounds, `groupExportImageGalleries()` wraps 2+ consecutive images into `.export-image-gallery`), `engine/canvasEmbedExport.ts` (pre-renders inline `![[canvas]]` embeds as SVG/PNG), `engine/pdfAndDocsTemplates.ts` + `htmlTemplate.ts` (zero headers/footers/watermarks, no left borders on quotes/callouts, justified prose, `.export-image-gallery` styles), `previews/PreviewFrame.tsx` (`Escape` forwarded from sandboxed iframe). |
 | **Lumina AI & Dictionary** | `features/AI/` | `Composer.tsx` (inline 15-char accent-highlighted Reply text, no backticks, auto-expands to full `> quote` on Send), `components/LuminaChatContent.tsx`, `dictionary/LuminaSelectionToolbar.tsx` (floating **Translate \| Reply** bar on highlighted response text), `dictionary/LuminaTranslatePanel.tsx` (Cambridge-style English → English Dictionary auto-default for single words + 14-language Translate with custom `Popover` dropdown & 3-tier pronunciation speaker wired to Live Mode DeepSeek TTS), `services/brainKnowledge.ts` (auto-indexes `brain/**/*.md`). |
 | **Voice / Live Mode** | `features/voice/` | `LuminaLiveVoiceEngine.ts`, `hooks/deepseekVoice.ts` (`speakWithDeepSeek` natural TTS reused by the Dictionary speaker). |
-| **Native Backend (Rust)** | `src-tauri/` | `build.rs` (`cargo:rerun-if-changed=icons/icon.ico`), `src/export.rs` (`export_pick_save_path`, `export_render_pdf` with WebView2 header/footer disabled and Chromium `--no-pdf-header-footer`). |
+| **Telegram Bot** | `features/bot/` & `Settings/SettingBot.tsx` | Free long-polling Telegram bot (`BotRunner.tsx` in `App.tsx`). **Full reference:** [telegram-bot.md](telegram-bot.md). `botService.ts` (shared 6-step `runToolCallingLoop` across `deepseek` Lumina proxy, `openai`, `openrouter`, and `ollama`, live `drafts[id]` context, `callback_query` handler, 30s scheduler), `botTools.ts` (20 tools: vault CRUD, `create_diagram` w/ `embedInNote`, `update_diagram` for `.canvas` & in-note Mermaid, `send_diagram_preview`, `send_note_images`, UI control, `search_pc_files`/`send_pc_file` w/ `sendPhoto` for images, reminder CRUD, 5-min confirmation queue for `delete_note`/`clear_note`), `botMedia.ts` (SVG→PNG rasterizer & Markdown image/Mermaid helpers), `botScheduler.ts` (reminders + daily digest), `telegramApi.ts` (rich HTML Markdown w/ tables, blockquotes, safe links, strikethrough, fence-safe chunking, inline keyboards, `sendPhoto`). Token encrypted at rest by `lumina_core::secrets` (`enc:v1:`). |
+| **Screen Recorder & Studio** | `features/recorder/` | Portaled anchored idle dropdown (`LuminaRecordingDock.tsx`, `FPS 30\|60`, `Timer`), z-index `120000–120300` (above dock `99999`, below `.tooltip-portal` `1000001`), persistent backdrop for zero-flash `Full Video ⇄ Short Studio` switching, `LuminaMusicControls.tsx` + `utils/audioMixer.ts` (trim/loop/fade/auto-ducking music mixing). |
+| **Native Backend (Rust)** | `src-tauri/` & `crates/lumina_core/` | `build.rs` (`cargo:rerun-if-changed=icons/icon.ico`), `src/export.rs` (`export_pick_save_path`, `export_render_pdf` with WebView2 header/footer disabled), `src/commands/local_fs.rs` (`local_read_file_base64` with 25 MB cap & secret denylist), `lumina_core/src/secrets.rs` (authenticated `enc:v1:` encryption for API keys, Google tokens, and `telegramBot.token`). |
 
 ## App Branding & Icons
 
@@ -44,7 +46,7 @@ You are **Lumina**, living inside **Lumina Desktop v3.4.3** — a local-first, T
 ## Standing Engineering Rules
 
 1. **Strict 700-line ceiling**: Every non-test `.ts`/`.tsx` file inside `src/renderer/src/features/lumina-draw/` must stay **strictly under 700 lines**. Extract focused helpers (`engine/`, `components/properties/`) rather than letting files bloat.
-2. **Version sync**: Keep `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` on the same version (`3.4.3`).
+2. **Version sync**: Keep `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` on the same version (`4.0.3`).
 3. **Never use `localStorage` for app state**: Always persist preferences and UI state (e.g., `separatedCarouselGroups`, `carouselAlignments`) in `app_config.json` via `useSettingsStore`.
 4. **Never use native `title="..."` tooltips**: Always use `data-lumina-tooltip` + `aria-label`. Keep `.tooltip-portal` at `z-index: 1000001` with `pointer-events: none !important;` so tooltips render above lightboxes (`z-index: 999999`) and never block clicks.
 5. **CM6 `HeightMap` invariant**: Never put vertical CSS `margin` on `.cm-line` or CodeMirror block widgets (`quote.css`, `callout.css`, `mermaid.css`, `imageExtension.css`). Always use `padding` instead — vertical margins cause cumulative selection/caret drift below widgets.
@@ -58,4 +60,10 @@ You are **Lumina**, living inside **Lumina Desktop v3.4.3** — a local-first, T
 8. **Canvas overlays**: Always preserve `pdfPath` and `noteRefId` in `exportScene.ts` (`parseSceneJson`). Never apply `transform: scale(zoom)` to live DOM PDF/Note overlays (causes blur); size them directly at `width * zoom` / `height * zoom`.
 9. **Custom UI primitives**: Prefer Lumina's own `Popover` / `Menu` (`src/renderer/src/ui/`) over native `<select>` elements. Use `document.documentElement.clientWidth` / `clientHeight` when positioning floating overlays to avoid scrollbar layout shifts.
 10. **Shortcuts**: `Ctrl+D` duplicates on Canvas; **Documentation** lives on `Ctrl+Alt+D`; `Ctrl+Shift+D` deletes; `Ctrl+Shift+G` is blocked from opening native WebView2 Find Previous.
-11. **Verification before release**: Run `npx tsc --noEmit`, relevant Vitest suites (e.g., `imageLightbox.test.ts`, `imageCarousel.test.ts`, `whiteboard.test.ts`, `exportEngine.test.ts`, `ExportContainer.test.tsx`, `test/renderer/src/core/editor/`), and `npm run build:renderer`.
+11. **Telegram Bot invariants**:
+    - Always read live note text from `useWorkspaceStore.getState().drafts[note.id]` first before falling back to `note.code`, and sync `drafts` on create/update/clear/rename/move/delete.
+    - Always route built-in `deepseek` through `getLuminaProChatUrl()` + `buildLuminaProAuthHeaders()` (never send `deepSeekKey` directly to `api.deepseek.com`).
+    - Require Telegram inline keyboard confirmation (5-min TTL `pendingActions` queue) before executing `delete_note` or `clear_note` from chat.
+    - Keep `telegramBot.token` inside `lumina_core::secrets::transform_secret_fields` so it is always encrypted (`enc:v1:`) at rest.
+    - Never store reminders, digests, or bot settings in `localStorage` — persist in `app_config.json` under `settings.telegramBot`.
+12. **Verification before release**: Run `npx tsc --noEmit`, relevant Vitest suites (e.g., `test/renderer/src/features/bot/`, `test/renderer/src/features/recorder/`, `imageLightbox.test.ts`, `imageCarousel.test.ts`, `whiteboard.test.ts`, `exportEngine.test.ts`, `ExportContainer.test.tsx`, `test/renderer/src/core/editor/`), `cargo test -p lumina_core secrets`, and `npm run build:renderer`.

@@ -287,6 +287,9 @@ export function useLayoutShortcuts({
     },
     onFind: () => window.dispatchEvent(new CustomEvent('find-in-editor')),
     onTogglePalette: () => {
+      if (showSettings) {
+        setShowSettings(false)
+      }
       if (showPalette) {
         window.dispatchEvent(
           new CustomEvent('lumina-palette-shortcut', { detail: { mode: 'notes' } })
@@ -300,6 +303,9 @@ export function useLayoutShortcuts({
       useSettingsStore.getState().toggleZenMode()
     },
     onTogglePaletteCommandMode: () => {
+      if (showSettings) {
+        setShowSettings(false)
+      }
       if (showPalette) {
         window.dispatchEvent(
           new CustomEvent('lumina-palette-shortcut', { detail: { mode: 'commands' } })
@@ -310,6 +316,9 @@ export function useLayoutShortcuts({
       setShowPalette(true)
     },
     onToggleCommandPalette: () => {
+      if (showSettings) {
+        setShowSettings(false)
+      }
       if (showPalette) {
         window.dispatchEvent(
           new CustomEvent('lumina-palette-shortcut', { detail: { mode: 'commands' } })
@@ -391,7 +400,12 @@ export function useLayoutShortcuts({
       }
       return false
     },
-    onToggleSettings: () => setShowSettings(true),
+    onToggleSettings: () => {
+      if (showPalette) {
+        setShowPalette(false)
+      }
+      setShowSettings(true)
+    },
     onToggleTheme: () => toggleSidebarView('theme'),
     onToggleGraph: () => useWorkspaceStore.getState().openGraphTab(),
     onToggleAIChat: () => handleToggleAIChat(),

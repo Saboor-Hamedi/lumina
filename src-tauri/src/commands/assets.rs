@@ -61,6 +61,52 @@ pub async fn save_workspace_image(
     .await
 }
 
+/// Downloads a Telegram Bot API file straight to `.lumina/assets/` via native `curl`
+/// so WebView2 CORS rules on `api.telegram.org/file/bot...` never block incoming attachments.
+#[tauri::command]
+pub async fn download_telegram_asset(url: String, name: String) -> Result<String, String> {
+    run_blocking(move || {
+        let trimmed = url.trim();
+        if !trimmed.starts_with("https://api.telegram.org/file/bot") {
+            return Err("Only Telegram Bot file URLs are permitted.".to_string());
+        }
+        let ws_path = resolve_workspace_path();
+        let target_dir = safe_join_workspace(&ws_path, WORKSPACE_ASSETS_DIR)?;
+        fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
+        let safe_name = sanitize_filename(&name);
+        let dst = dedup_dest_path(&target_dir, &safe_name);
+        let final_name = dst
+            .file_name()
+            .and_then(|s| s.to_str())
+            .ok_or_else(|| "Invalid destination file name".to_string())?
+            .to_string();
+        let rel_path = format!("{WORKSPACE_ASSETS_DIR}/{final_name}");
+        let full_path = safe_join_workspace(&ws_path, &rel_path)?;
+
+        let mut cmd = std::process::Command::new("curl");
+        cmd.args(["-fsSL", "--max-time", "30", "-o"])
+            .arg(&full_path)
+            .arg(trimmed);
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        let output = cmd.output().map_err(|e| format!("Failed to run curl: {e}"))?;
+        if !output.status.success() {
+            let _ = fs::remove_file(&full_path);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!(
+                "Download failed: {}",
+                stderr.trim().chars().take(160).collect::<String>()
+            ));
+        }
+        mark_internal_workspace_write();
+        Ok(rel_path)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn read_asset_bytes(relative_path: String) -> Result<tauri::ipc::Response, String> {
     let bytes = run_blocking(move || {

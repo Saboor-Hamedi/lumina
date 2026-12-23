@@ -1,3 +1,25 @@
+# Lumina v4.0.3 — Changelog
+
+## New Features
+
+- **Built-In Telegram Bot (`Settings → Bot`)**: Connect your own `@BotFather` bot with free long-polling (no server or webhook required) to control Lumina from your phone:
+  - **17 Real Workspace & PC Tools**: Full note CRUD (`list_notes`, `read_note`, `create_note`, `update_note`, `clear_note`, `rename_note`, `move_note`, `delete_note`, `open_note`), native `.canvas` diagram creation (`create_diagram`), UI controls (`toggle_sidebar`, `toggle_zen_mode`), local PC file search & upload up to 25 MB (`search_pc_files`, `send_pc_file` backed by Rust `local_read_file_base64` with secret-path denylist), and reminder tools (`schedule_reminder`, `list_reminders`, `cancel_reminder`).
+  - **Tool Calling Across All AI Providers**: Shared 6-step `runToolCallingLoop()` works with Lumina AI (`deepseek` proxy with 401/402 session refresh), **OpenAI**, **OpenRouter**, and **Ollama**, with automatic plain-chat fallback if a model rejects `tools`.
+  - **Destructive Action Confirmations**: `delete_note` and `clear_note` pause and send Telegram inline keyboard buttons (`✅ Yes, delete` / `✅ Yes, clear` and `❌ Cancel`) with a 5-minute TTL and plain-text `yes`/`no` fallback.
+  - **Proactive Reminders & Daily Workspace Digest**: Built-in 30-second scheduler (`botScheduler.ts`) supporting `/remind` (`10m`, `2h`, `09:00`, `daily 09:00`), `/reminders`, `/digest`, and a configurable **Daily Workspace Digest** toggle + time picker persisted in `app_config.json`.
+  - **Rich Telegram Markdown & Safe Splitting**: Renders bold, italic, strikethrough, headings, bullets, inline/fenced code, **aligned monospace tables**, **blockquotes**, and **safe links** (`http`/`https`/`mailto`) while closing/reopening unclosed code fences across 4,000-character message splits.
+  - **Encrypted Bot Token at Rest**: `telegramBot.token` is now automatically encrypted/decrypted by `lumina_core::secrets` (`enc:v1:` authenticated encryption).
+  - **Privacy Lock & Activity Log**: Numeric Allowed User ID filter (`/id` helper) and live 40-entry runtime log in **Settings → Bot**.
+- **Screen Recorder Dropdown, Music Mixing & Seamless Studio Switcher**: Converted the idle recorder into a compact portaled dropdown menu (`FPS 30|60`, `Timer Off|3s|5s`), raised recorder/review/studio z-indices above the isolated dock (`120000–120300`, below tooltips `1000001`), added drag-and-drop **Music Mixing** (`LuminaMusicControls` + `audioMixer.ts` with trim, fit-to-video, loop, fade, offset, and auto-ducking), and unified `Full Video ⇄ Short Studio` switching on a single persistent backdrop with shared playback timing.
+
+## Improvements & Fixes
+
+- **Bot Live Draft Awareness**: Reads `useWorkspaceStore.getState().drafts[id]` before `note.code` and syncs drafts + dispatches `ai-saved-note`/`ai-saved-snippet` events on every mutation so freshly created or edited notes are immediately visible to both the bot and Editor.
+- **Lumina AI Proxy Auth Parity**: Removed direct `deepSeekKey` hijacking in the Telegram bot so built-in `deepseek` always uses `getLuminaProChatUrl()` + `buildLuminaProAuthHeaders()`.
+- **Full Test Coverage**: Added `telegramApi.test.ts`, `botTools.test.ts`, `botScheduler.test.ts`, `audioMixer.test.ts`, and `telegramBot.token` roundtrip coverage in `lumina_core::secrets`.
+
+---
+
 # Lumina v3.4.3 — Changelog
 
 ## New Features

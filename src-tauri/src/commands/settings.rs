@@ -1,4 +1,12 @@
 //! Encrypted application settings and persistent AI memory commands.
+//!
+//! Strict separation:
+//! - `<workspace>/.lumina/settings.json` — ONLY editor/app preference settings.
+//! - `<app_data_dir>/app_config.json` — ALL secrets/API keys (encrypted `enc:v1:`),
+//!   OAuth/bot tokens (`googleUser`, `telegramBot`), global UI config (`theme`,
+//!   `shortcuts`, `noteAppearance`, `recorderWebcam`), and workspace UI state
+//!   (`noteOrder`, `pinnedFolders`, `folderOrder`, `expandedFolders`, `openTabs`,
+//!   `pinnedTabIds`, `lastNoteId`, `lastSnippetId`, `splitLayout`).
 
 use super::common::{
     get_app_config_path, get_app_data_dir, memory_io_lock, read_json_file, resolve_workspace_path,
@@ -6,6 +14,38 @@ use super::common::{
 };
 use serde_json::{json, Map, Value};
 use std::fs;
+
+const APP_CONFIG_ONLY_KEYS: &[&str] = &[
+    // API keys / secrets (encrypted at rest via `lumina_core::secrets`)
+    "deepSeekKey",
+    "huggingFaceKey",
+    "openaiKey",
+    "anthropicKey",
+    "groqKey",
+    "geminiKey",
+    "openrouterKey",
+    "apiKey",
+    // Auth & integration tokens
+    "googleUser",
+    "telegramBot",
+    // App-global config
+    "theme",
+    "shortcuts",
+    "noteAppearance",
+    "recorderWebcam",
+];
+
+const WORKSPACE_STATE_KEYS: &[&str] = &[
+    "noteOrder",
+    "pinnedFolders",
+    "folderOrder",
+    "expandedFolders",
+    "openTabs",
+    "pinnedTabIds",
+    "lastNoteId",
+    "lastSnippetId",
+    "splitLayout",
+];
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Settings & Memory Tauri Commands
@@ -15,49 +55,107 @@ fn settings_master_key() -> [u8; 32] {
     lumina_core::secrets::load_or_create_master_key(&get_app_data_dir())
 }
 
+fn ensure_object(val: &mut Value) {
+    if !val.is_object() {
+        *val = Value::Object(Map::new());
+    }
+}
+
+/// Moves any legacy app-config or workspace-state keys out of `settings` into `app_cfg`.
+/// Returns `(dirty_settings, dirty_cfg)`.
+fn migrate_legacy_keys(settings: &mut Value, app_cfg: &mut Value) -> (bool, bool) {
+    let mut dirty_settings = false;
+    let mut dirty_cfg = false;
+
+    if let (Some(obj), Some(cfg_obj)) = (settings.as_object_mut(), app_cfg.as_object_mut()) {
+        if obj.remove("metaPosition").is_some() {
+            dirty_settings = true;
+        }
+        for k in APP_CONFIG_ONLY_KEYS {
+            if let Some(val) = obj.remove(*k) {
+                if !cfg_obj.contains_key(*k) {
+                    cfg_obj.insert((*k).to_string(), val);
+                    dirty_cfg = true;
+                }
+                dirty_settings = true;
+            }
+        }
+        for k in WORKSPACE_STATE_KEYS {
+            if let Some(val) = obj.remove(*k) {
+                let ws_entry = cfg_obj
+                    .entry("workspace".to_string())
+                    .or_insert_with(|| Value::Object(Map::new()));
+                if let Some(ws_obj) = ws_entry.as_object_mut() {
+                    if !ws_obj.contains_key(*k) {
+                        ws_obj.insert((*k).to_string(), val);
+                        dirty_cfg = true;
+                    }
+                }
+                dirty_settings = true;
+            }
+        }
+    }
+
+    (dirty_settings, dirty_cfg)
+}
+
+/// Ensures secrets inside `app_cfg` are encrypted on disk; returns true if anything changed.
+fn ensure_app_cfg_secrets_encrypted(app_cfg: &mut Value, master_key: &[u8; 32]) -> bool {
+    let before = app_cfg.clone();
+    lumina_core::secrets::encrypt_settings_secrets(app_cfg, master_key);
+    *app_cfg != before
+}
+
 pub(super) fn get_setting_sync(key: Option<String>) -> Result<Value, String> {
     let _guard = settings_io_lock().lock().unwrap_or_else(|e| e.into_inner());
     let ws_path = resolve_workspace_path();
     let settings_file = ws_path.join(".lumina").join("settings.json");
     let mut settings = read_json_file(&settings_file);
-    if !settings.is_object() {
-        settings = Value::Object(Map::new());
+    ensure_object(&mut settings);
+
+    let cfg_path = get_app_config_path();
+    let mut app_cfg = read_json_file(&cfg_path);
+    ensure_object(&mut app_cfg);
+
+    let master_key = settings_master_key();
+
+    // One-time seamless migration: move any legacy secrets, tokens, or workspace
+    // UI state out of `<workspace>/.lumina/settings.json` into `app_config.json`.
+    let (dirty_settings, mut dirty_cfg) = migrate_legacy_keys(&mut settings, &mut app_cfg);
+    if ensure_app_cfg_secrets_encrypted(&mut app_cfg, &master_key) {
+        dirty_cfg = true;
     }
-    lumina_core::secrets::decrypt_settings_secrets(&mut settings, &settings_master_key());
-    let app_cfg = read_json_file(&get_app_config_path());
+
+    if dirty_cfg {
+        if let Ok(c) = serde_json::to_string_pretty(&app_cfg) {
+            let _ = write_string_atomic(&cfg_path, &c);
+        }
+    }
+    if dirty_settings {
+        if let Ok(s) = serde_json::to_string_pretty(&settings) {
+            let _ = write_string_atomic(&settings_file, &s);
+        }
+    }
+
+    // Decrypt secrets from `app_config.json` and merge into the returned view
+    lumina_core::secrets::decrypt_settings_secrets(&mut app_cfg, &master_key);
 
     if let Some(obj) = settings.as_object_mut() {
-        obj.remove("metaPosition");
         obj.insert(
             "workspacePath".to_string(),
             Value::String(ws_path.to_string_lossy().to_string()),
         );
-        if let Some(theme) = app_cfg.get("theme") {
-            obj.entry("theme".to_string()).or_insert_with(|| theme.clone());
-        }
-        if let Some(shortcuts) = app_cfg.get("shortcuts") {
-            obj.entry("shortcuts".to_string())
-                .or_insert_with(|| shortcuts.clone());
-        }
-        if let Some(note_appearance) = app_cfg.get("noteAppearance") {
-            obj.insert("noteAppearance".to_string(), note_appearance.clone());
-        }
-        if let Some(recorder_webcam) = app_cfg.get("recorderWebcam") {
-            obj.insert("recorderWebcam".to_string(), recorder_webcam.clone());
-        }
-        if let Some(ws) = app_cfg.get("workspace").and_then(|v| v.as_object()) {
-            for k in [
-                "pinnedFolders",
-                "folderOrder",
-                "expandedFolders",
-                "openTabs",
-                "pinnedTabIds",
-                "lastNoteId",
-                "lastSnippetId",
-                "splitLayout",
-            ] {
-                if let Some(val) = ws.get(k) {
-                    obj.insert(k.to_string(), val.clone());
+        if let Some(cfg_obj) = app_cfg.as_object() {
+            for k in APP_CONFIG_ONLY_KEYS {
+                if let Some(val) = cfg_obj.get(*k) {
+                    obj.insert((*k).to_string(), val.clone());
+                }
+            }
+            if let Some(ws) = cfg_obj.get("workspace").and_then(|v| v.as_object()) {
+                for k in WORKSPACE_STATE_KEYS {
+                    if let Some(val) = ws.get(*k) {
+                        obj.insert((*k).to_string(), val.clone());
+                    }
                 }
             }
         }
@@ -95,66 +193,55 @@ fn save_settings_sync(new_settings: Value) -> Result<bool, String> {
     let settings_file = lumina_dir.join("settings.json");
 
     let mut current = read_json_file(&settings_file);
-    if !current.is_object() {
-        current = Value::Object(Map::new());
-    }
+    ensure_object(&mut current);
 
     let cfg_path = get_app_config_path();
     let mut app_cfg = read_json_file(&cfg_path);
-    if !app_cfg.is_object() {
-        app_cfg = Value::Object(Map::new());
-    }
+    ensure_object(&mut app_cfg);
 
-    let ws_keys = [
-        "pinnedFolders",
-        "folderOrder",
-        "expandedFolders",
-        "openTabs",
-        "pinnedTabIds",
-        "lastNoteId",
-        "lastSnippetId",
-        "splitLayout",
-    ];
+    let master_key = settings_master_key();
+
+    // Strip any legacy keys so `settings.json` stays strictly for app settings
+    let (mut dirty_settings, mut dirty_cfg) = migrate_legacy_keys(&mut current, &mut app_cfg);
 
     if let (Some(curr_obj), Some(cfg_obj)) = (current.as_object_mut(), app_cfg.as_object_mut()) {
-        curr_obj.remove("metaPosition");
         for (k, v) in updates {
             if k == "workspacePath" || k == "vaultPath" || k == "metaPosition" {
                 continue;
             }
-            if k == "noteAppearance" {
-                cfg_obj.insert("noteAppearance".to_string(), v.clone());
+            if APP_CONFIG_ONLY_KEYS.contains(&k.as_str()) {
+                cfg_obj.insert(k.clone(), v.clone());
+                dirty_cfg = true;
                 continue;
             }
-            if k == "recorderWebcam" {
-                cfg_obj.insert("recorderWebcam".to_string(), v.clone());
-                continue;
-            }
-            if k == "theme" {
-                cfg_obj.insert("theme".to_string(), v.clone());
-            }
-            if k == "shortcuts" {
-                cfg_obj.insert("shortcuts".to_string(), v.clone());
-            }
-            if ws_keys.contains(&k.as_str()) {
+            if WORKSPACE_STATE_KEYS.contains(&k.as_str()) {
                 let ws_entry = cfg_obj
                     .entry("workspace".to_string())
                     .or_insert_with(|| Value::Object(Map::new()));
                 if let Some(ws_obj) = ws_entry.as_object_mut() {
                     ws_obj.insert(k.clone(), v.clone());
+                    dirty_cfg = true;
                 }
+                continue;
             }
             curr_obj.insert(k.clone(), v.clone());
+            dirty_settings = true;
         }
     }
 
-    lumina_core::secrets::encrypt_settings_secrets(&mut current, &settings_master_key());
-
-    if let Ok(s) = serde_json::to_string_pretty(&current) {
-        let _ = write_string_atomic(&settings_file, &s);
+    if ensure_app_cfg_secrets_encrypted(&mut app_cfg, &master_key) {
+        dirty_cfg = true;
     }
-    if let Ok(c) = serde_json::to_string_pretty(&app_cfg) {
-        let _ = write_string_atomic(&cfg_path, &c);
+
+    if dirty_settings {
+        if let Ok(s) = serde_json::to_string_pretty(&current) {
+            let _ = write_string_atomic(&settings_file, &s);
+        }
+    }
+    if dirty_cfg {
+        if let Ok(c) = serde_json::to_string_pretty(&app_cfg) {
+            let _ = write_string_atomic(&cfg_path, &c);
+        }
     }
     Ok(true)
 }

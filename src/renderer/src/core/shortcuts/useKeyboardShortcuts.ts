@@ -672,13 +672,47 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
       if (e.repeat) return
 
       // When focus is inside the terminal, pass through all typing and keys to the shell,
-      // only intercepting the toggleTerminal shortcut (Ctrl + J) so the user can close the dock.
+      // only intercepting global shell-escape shortcuts (Ctrl+J, Ctrl+,, Ctrl+P, Ctrl+Shift+P).
       const isInsideTerminal = !!(document.activeElement as HTMLElement)?.closest?.('.xterm, .lumina-terminal, .xterm-helper-textarea')
       if (isInsideTerminal) {
         if (matchesShortcut(e, getKey('toggleTerminal')) && shortcutsRef.current.onToggleTerminal) {
           e.preventDefault()
           e.stopPropagation()
           shortcutsRef.current.onToggleTerminal()
+          return
+        }
+        const termSettingsKey = getKey('settings') || 'Ctrl + ,'
+        const termQuickKey = getKey('quickSearch') || 'Ctrl + P'
+        const termCmdKey =
+          userShortcuts['commandPalette'] || userShortcuts['commandMode'] || 'Ctrl + Shift + P'
+        if (matchesShortcut(e, termSettingsKey) && shortcutsRef.current.onToggleSettings) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+          shortcutsRef.current.onToggleSettings()
+          return
+        }
+        if (matchesShortcut(e, termQuickKey) && shortcutsRef.current.onTogglePalette) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+          shortcutsRef.current.onTogglePalette()
+          return
+        }
+        if (
+          matchesShortcut(e, termCmdKey) &&
+          (shortcutsRef.current.onTogglePaletteCommandMode ||
+            shortcutsRef.current.onToggleCommandPalette)
+        ) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+          if (shortcutsRef.current.onTogglePaletteCommandMode) {
+            shortcutsRef.current.onTogglePaletteCommandMode()
+          } else {
+            shortcutsRef.current.onToggleCommandPalette?.()
+          }
+          return
         }
         return
       }
@@ -809,9 +843,12 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
-      // Settings
-      if (matchesShortcut(e, getKey('settings')) && shortcutsRef.current.onToggleSettings) {
+      // Settings (Ctrl + , / Cmd + ,) — works from any focused surface
+      const settingsKey = getKey('settings') || 'Ctrl + ,'
+      if (matchesShortcut(e, settingsKey) && shortcutsRef.current.onToggleSettings) {
         e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
         shortcutsRef.current.onToggleSettings()
         return
       }

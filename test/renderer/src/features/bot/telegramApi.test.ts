@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   isSenderAllowed,
+  markdownToTelegramHtml,
   parseAllowedUserIds,
   splitMessageForTelegram,
   telegramGetMe,
@@ -26,6 +27,46 @@ describe('Telegram bot API helpers', () => {
     expect(parts.length).toBe(2)
     expect(parts[0]).toBe('a'.repeat(30))
     expect(parts[1]).toBe('b'.repeat(30))
+  })
+
+  it('balances unclosed fenced code blocks across split chunks', () => {
+    const code = [
+      '```ts',
+      'const line1 = 111111111111;',
+      'const line2 = 222222222222;',
+      'const line3 = 333333333333;',
+      '```'
+    ].join('\n')
+    const parts = splitMessageForTelegram(code, 55)
+    expect(parts.length).toBeGreaterThan(1)
+    expect(parts[0].endsWith('```')).toBe(true)
+    expect(parts[1].startsWith('```ts\n')).toBe(true)
+    expect(parts[parts.length - 1].endsWith('```')).toBe(true)
+  })
+
+  it('renders rich Markdown (tables, links, blockquotes, strikethrough) to Telegram HTML', () => {
+    const md = [
+      '> Important note',
+      '> Second line',
+      '',
+      'Read [Lumina](https://lumina.app) and ~~old~~ **new**.',
+      '',
+      '| Name | Role |',
+      '| --- | --- |',
+      '| Alice | Admin |'
+    ].join('\n')
+    const html = markdownToTelegramHtml(md)
+    expect(html).toContain('<blockquote>Important note\nSecond line</blockquote>')
+    expect(html).toContain('<a href="https://lumina.app">Lumina</a>')
+    expect(html).toContain('<s>old</s>')
+    expect(html).toContain('<b>new</b>')
+    expect(html).toContain('<pre>')
+    expect(html).toContain('Alice')
+  })
+
+  it('ignores unsafe javascript: links in Markdown', () => {
+    const html = markdownToTelegramHtml('[bad](javascript:alert(1))')
+    expect(html).not.toContain('<a href=')
   })
 
   it('calls Telegram getMe and sendMessage with clean payloads', async () => {

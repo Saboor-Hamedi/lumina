@@ -13,7 +13,7 @@
   --island-border: color-mix(in srgb, var(--border-color) 78%, var(--text-main) 12%);
   --island-border-focused: color-mix(
     in srgb,
-    var(--accent-color, var(--text-accent)) 26%,
+    var(--accent-color, var(--text-accent)) 72%,
     var(--island-border)
   );
   /* Three-layer static elevation (contact + lift + top rim highlight) — zero GPU blur cost */
@@ -23,10 +23,10 @@
     0 14px 28px -14px rgba(0, 0, 0, 0.1),
     inset 0 1px 0 color-mix(in srgb, var(--text-main) 7%, transparent);
   --island-elevation-focused:
-    0 1px 3px rgba(0, 0, 0, 0.08),
-    0 8px 22px -6px rgba(0, 0, 0, 0.16),
-    0 16px 32px -14px color-mix(in srgb, var(--accent-color, var(--text-accent)) 16%, rgba(0, 0, 0, 0.12)),
-    inset 0 1px 0 color-mix(in srgb, var(--accent-color, var(--text-accent)) 20%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--accent-color, var(--text-accent)) 52%, transparent),
+    0 10px 26px -6px color-mix(in srgb, var(--accent-color, var(--text-accent)) 22%, rgba(0, 0, 0, 0.24)),
+    0 18px 36px -14px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 color-mix(in srgb, var(--accent-color, var(--text-accent)) 35%, transparent);
   /* Smooth multi-stop studio ambient gradient anchored at bottom-left, bottom-center & bottom-right.
    * Adapts automatically to every light & dark theme with zero runtime animation cost. */
   --shell-ambient-bg:
@@ -154,11 +154,12 @@
   background: var(--accent-color, var(--text-accent));
 }
 
-/* Subtle accent-tinted border cue on whichever floating island currently has focus */
+/* Crisp accent-tinted border & elevation ring on whichever floating island currently has focus */
 [data-modern-ui='true'] .shell-center-workspace:not(:has(.workspace-split-container)):focus-within,
 [data-modern-ui='true'] .app-shell.left-open .shell-sidebar-left:focus-within,
 [data-modern-ui='true'] .app-shell.right-open .shell-sidebar-right:focus-within,
 [data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock:focus-within .chat-container,
 [data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-browser-dock:focus-within .lumina-browser-body-island {
   border-color: var(--island-border-focused) !important;
+  box-shadow: var(--island-elevation-focused) !important;
 }

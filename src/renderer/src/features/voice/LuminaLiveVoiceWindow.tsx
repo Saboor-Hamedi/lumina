@@ -1,12 +1,12 @@
 /**
- * LuminaLiveVoiceWindow.tsx - Standalone Floating OS-Level Live Voice Host
+ * LuminaLiveVoiceWindow.tsx - Minimal Floating Sound Wave Spotlight
  *
- * Thin host wrapper around the exact same `LuminaLiveVoiceBar` used inside
- * the Editor (`standalone={true}`), ensuring 100% identical appearance,
- * controls, transcript, and behavior when launched via global hotkey outside Lumina.
+ * Frameless, transparent, always-on-top audio waveform pill — zero text,
+ * zero chrome bloat. Drag anywhere to move, click to interrupt/mute,
+ * double-click or press Escape / Ctrl+Space to hide.
  */
 
-import React, { useCallback, useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
@@ -14,13 +14,35 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { applyTheme } from '../theme/hooks/themeDefinitions'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
-import { luminaLiveVoice } from './LuminaLiveVoiceEngine'
-import { luminaGeminiLive } from './LuminaGeminiLiveEngine'
-import { LuminaLiveVoiceBar } from './LuminaLiveVoiceBar'
+import { luminaLiveVoice, type LuminaLiveVoiceState } from './LuminaLiveVoiceEngine'
+import { luminaGeminiLive, type LuminaGeminiLiveState } from './LuminaGeminiLiveEngine'
+import './LuminaLiveVoice.css'
+
+/** Symmetrical weights for 13 crisp vertical waveform bars. */
+const BAR_WEIGHTS = [0.22, 0.36, 0.54, 0.72, 0.88, 0.96, 1.0, 0.96, 0.88, 0.72, 0.54, 0.36, 0.22]
 
 export const LuminaLiveVoiceWindow: React.FC = () => {
   const bootedRef = useRef<boolean>(false)
   const startingRef = useRef<boolean>(false)
+  const [uniState, setUniState] = useState<LuminaLiveVoiceState>(() => luminaLiveVoice.state)
+  const [gemState, setGemState] = useState<LuminaGeminiLiveState>(() => luminaGeminiLive.state)
+
+  useEffect(() => {
+    const unsubUni = luminaLiveVoice.subscribe(setUniState)
+    const unsubGem = luminaGeminiLive.subscribe(setGemState)
+    return () => {
+      unsubUni()
+      unsubGem()
+    }
+  }, [])
+
+  const isGeminiActive = gemState.isActive
+  const activeState = isGeminiActive ? gemState : uniState
+  const phase = activeState.phase
+  const isMuted = activeState.isMuted
+  const hasError = Boolean(activeState.error)
+  const audioLevel = Math.min(1, Math.max(0, activeState.audioLevel || 0))
+  const speechDetected = activeState.speechDetected
 
   const startPreferredEngine = useCallback(async () => {
     if (startingRef.current) return
@@ -43,10 +65,28 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
   }, [])
 
   const hideWindow = useCallback(() => {
+    if (luminaLiveVoice.state.isActive) luminaLiveVoice.stop()
+    if (luminaGeminiLive.state.isActive) luminaGeminiLive.stop()
     void invoke('hide_live_voice_window').catch(() => {
       void getCurrentWindow().hide().catch(() => {})
     })
   }, [])
+
+  const handleInterruptOrMute = useCallback(() => {
+    if (isGeminiActive) {
+      if (gemState.phase === 'speaking') {
+        luminaGeminiLive.interrupt()
+      } else {
+        luminaGeminiLive.toggleMute()
+      }
+    } else if (uniState.isActive) {
+      if (uniState.phase === 'speaking' || uniState.phase === 'thinking') {
+        luminaLiveVoice.interrupt()
+      } else {
+        luminaLiveVoice.toggleMute()
+      }
+    }
+  }, [gemState.phase, isGeminiActive, uniState.isActive, uniState.phase])
 
   useEffect(() => {
     document.documentElement.classList.add('lumina-live-window-mode')
@@ -59,6 +99,17 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
       bootedRef.current = true
       void startPreferredEngine()
     }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        hideWindow()
+      } else if (e.code === 'Space') {
+        e.preventDefault()
+        handleInterruptOrMute()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
 
     let unlistenShow: (() => void) | null = null
     let unlistenHide: (() => void) | null = null
@@ -79,26 +130,60 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
     })
 
     void listen('live-voice-space-action', () => {
-      if (luminaGeminiLive.state.isActive && luminaGeminiLive.state.phase === 'speaking') {
-        luminaGeminiLive.interrupt()
-      } else if (
-        luminaLiveVoice.state.isActive &&
-        (luminaLiveVoice.state.phase === 'speaking' || luminaLiveVoice.state.phase === 'thinking')
-      ) {
-        luminaLiveVoice.interrupt()
-      }
+      handleInterruptOrMute()
     }).then((fn) => {
       unlistenSpace = fn
     })
 
     return () => {
+      window.removeEventListener('keydown', onKeyDown)
       unlistenShow?.()
       unlistenHide?.()
       unlistenSpace?.()
       document.documentElement.classList.remove('lumina-live-window-mode')
       document.body.classList.remove('lumina-live-window-mode')
     }
-  }, [startPreferredEngine])
+  }, [handleInterruptOrMute, hideWindow, startPreferredEngine])
 
-  return <LuminaLiveVoiceBar standalone onStandaloneClose={hideWindow} />
+  const phaseClass = hasError
+    ? 'is-error'
+    : isMuted
+      ? 'is-muted'
+      : `phase-${phase}`
+
+  const energy = isMuted ? 0.08 : speechDetected || phase === 'speaking' ? Math.max(0.28, audioLevel) : Math.max(0.14, audioLevel * 0.7)
+
+  return (
+    <div
+      className="lumina-wave-shell"
+      data-tauri-drag-region
+      onClick={handleInterruptOrMute}
+      onDoubleClick={hideWindow}
+      role="button"
+      tabIndex={0}
+      aria-label="Lumina Voice Wave"
+    >
+      <div className={`lumina-wave-pill ${phaseClass}`} data-tauri-drag-region>
+        <div className="lumina-wave-glow" aria-hidden="true" />
+        <div className="lumina-wave-bars" aria-hidden="true" data-tauri-drag-region>
+          {BAR_WEIGHTS.map((weight, idx) => {
+            const dynamicScale = Math.min(1, Math.max(0.12, weight * (0.28 + energy * 1.15)))
+            return (
+              <span
+                key={idx}
+                className="lumina-wave-bar"
+                style={
+                  {
+                    '--bar-scale': dynamicScale.toFixed(3),
+                    '--bar-delay': `${(idx * 55) % 420}ms`,
+                    '--bar-weight': weight
+                  } as React.CSSProperties
+                }
+              />
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
 }

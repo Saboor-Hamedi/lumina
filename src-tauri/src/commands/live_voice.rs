@@ -20,8 +20,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const LIVE_VOICE_WINDOW_LABEL: &str = "live-voice";
-const LIVE_VOICE_WIDTH: f64 = 316.0;
-const LIVE_VOICE_HEIGHT: f64 = 460.0;
+const LIVE_VOICE_WIDTH: f64 = 220.0;
+const LIVE_VOICE_HEIGHT: f64 = 68.0;
 const TOGGLE_DEBOUNCE_MS: u64 = 380;
 
 static IS_TOGGLING: AtomicBool = AtomicBool::new(false);
@@ -212,7 +212,7 @@ fn show_or_create_live_voice_window(
         let scale = monitor.scale_factor();
         let logical_w = (size.width as f64) / scale.max(1.0);
         let x = ((logical_w - LIVE_VOICE_WIDTH) / 2.0).max(24.0);
-        builder = builder.position(x, 60.0);
+        builder = builder.position(x, 44.0);
     }
 
     let win = builder

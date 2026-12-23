@@ -254,6 +254,7 @@ pub fn run() {
             pick_import_files_dialog,
             import_external_paths,
             save_image_from_path,
+            download_telegram_asset,
             clean_orphans,
             list_workspace_files,
             build_workspace_zip_bytes,

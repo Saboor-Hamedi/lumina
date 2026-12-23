@@ -2,10 +2,17 @@ export { BotRunner } from './BotRunner'
 export { useBotStore } from './botStore'
 export {
   buildBotReply,
+  buildBotResponse,
   startTelegramBot,
   stopTelegramBot,
   testTelegramBotConnection
 } from './botService'
+export {
+  buildAttachmentActionKeyboard,
+  buildNoteActionKeyboard,
+  decodeQuickAction,
+  encodeQuickAction
+} from './botActions'
 export {
   isSenderAllowed,
   parseAllowedUserIds,

@@ -228,6 +228,10 @@ where
             apply_transform_to_field(token_obj, field, &transform);
         }
     }
+
+    if let Some(bot_obj) = obj.get_mut("telegramBot").and_then(|b| b.as_object_mut()) {
+        apply_transform_to_field(bot_obj, "token", &transform);
+    }
 }
 
 pub fn encrypt_settings_secrets(settings: &mut Value, master_key: &[u8; 32]) {
@@ -300,6 +304,11 @@ mod tests {
                     "access_token": "ya29.access",
                     "refresh_token": "1//refresh"
                 }
+            },
+            "telegramBot": {
+                "enabled": true,
+                "token": "123456:AAH-secret-bot-token",
+                "allowedUserIds": "42"
             }
         });
 
@@ -307,8 +316,11 @@ mod tests {
         assert_eq!(settings["theme"], "dark");
         assert_eq!(settings["fontSize"], 16);
         assert_eq!(settings["googleUser"]["email"], "user@example.com");
+        assert_eq!(settings["telegramBot"]["enabled"], true);
+        assert_eq!(settings["telegramBot"]["allowedUserIds"], "42");
         assert!(settings["deepSeekKey"].as_str().unwrap().starts_with(ENC_PREFIX));
         assert!(settings["openaiKey"].as_str().unwrap().starts_with(ENC_PREFIX));
+        assert!(settings["telegramBot"]["token"].as_str().unwrap().starts_with(ENC_PREFIX));
         assert!(settings["googleUser"]["token"]["access_token"]
             .as_str()
             .unwrap()
@@ -321,6 +333,7 @@ mod tests {
         decrypt_settings_secrets(&mut settings, &key);
         assert_eq!(settings["deepSeekKey"], "ds-secret");
         assert_eq!(settings["openaiKey"], "sk-openai");
+        assert_eq!(settings["telegramBot"]["token"], "123456:AAH-secret-bot-token");
         assert_eq!(settings["googleUser"]["token"]["access_token"], "ya29.access");
         assert_eq!(settings["googleUser"]["token"]["refresh_token"], "1//refresh");
     }

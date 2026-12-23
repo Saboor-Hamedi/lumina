@@ -116,8 +116,16 @@
 .lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='lumina'] > .lumina-browser-dock .lumina-browser-root,
 .lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='browser'] > .lumina-backdrop-frame .shell-workbench-row,
 .lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='browser'] > .lumina-isolated-dock.is-open .lumina-isolated-dock-body {
-  opacity: 0.9;
+  opacity: 0.72;
   transition: opacity var(--dur-med) var(--ease-home);
+}
+
+/* Unmistakable active column highlight (accent rim + crisp elevation) across Editor, Lumina & Browser */
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='editor'] > .lumina-backdrop-frame .shell-center-workspace:not(:has(.workspace-split-container)),
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='lumina'] > .lumina-isolated-dock.is-open .chat-container,
+.lumina-backdrop-stage[data-multi-surface='true'][data-active-surface='browser'] > .lumina-browser-dock .lumina-browser-body-island {
+  border-color: var(--island-border-focused, color-mix(in srgb, var(--accent-color, var(--text-accent)) 72%, var(--border-color))) !important;
+  box-shadow: var(--island-elevation-focused, 0 0 0 1px color-mix(in srgb, var(--accent-color, var(--text-accent)) 52%, transparent)) !important;
 }
 
 .lumina-backdrop-stage[data-multi-surface='true'] .lumina-isolated-dock.is-open:hover .lumina-isolated-dock-body,
