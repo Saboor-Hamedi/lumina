@@ -420,7 +420,7 @@ export async function refineVoiceTranscript(
   const { contextHints = [], signal } = options
   const uniqueHints = Array.from(
     new Set(
-      ['Lumina', 'Markdown', 'DeepSeek', ...contextHints]
+      ['Lumina', 'Markdown', ...contextHints]
         .map((h) => h.trim())
         .filter((h) => h.length > 0 && h.length <= 60)
     )

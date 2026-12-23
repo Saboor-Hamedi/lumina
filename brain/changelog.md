@@ -2,6 +2,24 @@
 
 ## New Features
 
+- **Voice Settings Tab & Isolated Local Hex Dictation (`Settings → Voice`)**:
+  - Optional, free offline speech-to-text powered by standalone **Hex** (`anomalyco/hex`) binary downloaded strictly inside `<app_data_dir>/lumina-hex/` (`bin/`, `data/`, `cache/`, `config/` via `HEX_HOME` & `XDG_*_HOME`).
+  - Live download percentage (`0%–100%`) and progress bar backed by a global Zustand store (`useHexVoiceStore`) so progress persists seamlessly across tab switches and closing Settings.
+  - Auto-detects pre-existing system Hex installs without forcing a duplicate download; **Uninstall** removes **only** Lumina's `lumina-hex/` folder and temp `.wav` files while leaving any global Hex install untouched.
+  - **Automatic Fallback & Universal Grammar/Profanity Cleanup**: Dictation priority is `Hex (optional) → OpenAI Whisper → Google AI Studio → Lumina Pro`, followed by instant deterministic profanity scrubbing and active-AI grammar/punctuation/duplicate-phrase cleanup (`provider.chatStream`) before inserting or sending.
+- **Live Voice & Spotlight Upgrades**:
+  - Added hands-free **echo-cancelled barge-in** (automatically interrupts Lumina when you speak over it for ~220 ms) and **PCM sentence prefetching** (`startCloudTtsPrefetch` / `schedulePrefetchedPcm`) for gapless cloud neural TTS playback.
+  - **Strict Spotlight ↔ Live Chat Mutual Blocking**: When Spotlight is open, the inline Live Chat button is disabled and never closes Spotlight (Spotlight closes only by double-clicking directly on it). When inline Live Chat is active on the Composer, Spotlight cannot open (`set_inline_live_voice_active` / `is_spotlight_visible`).
+  - Compact borderless `380 × 124` top-center Spotlight sound wave; zero provider names leaked in voice error or fallback messages.
+  - Added unified Vercel voice proxy (`lumina-share/api/pro/voice.ts?mode=asr|tts`) with `_voiceAuth.ts` (Admin/Pro entitlement + `401 TOKEN_EXPIRED` JWT refresh retry).
+- **Lumina Canvas Studio Polish & 13 Modular Templates**:
+  - Extracted 11 modular template files into `features/lumina-draw/templates/templateWrite/` (including the full 5-layer Lumina Architecture), compact right-side flyout sub-menus for Templates & Coloring Pages, SVG/emoji thumbnails, and camera-preserving insertion (`placeElementsAtScenePoint`).
+  - Added independent **Text** `DrawColorPicker`, **Canvas Focus Lock** (`window.__luminaCanvasFocusLocked`), true transparent `"No fill"` paint bucket anywhere inside frames, sleek pill connector labels, cascade-delete for attached arrows, and camera restore after exiting Presentation Mode.
+- **Inline Audio Player & Image Carousel Polish**:
+  - Added subtle inline voice player pill (`audioExtension.ts`) with `Voice / Source` toggle and clean labels.
+  - Fixed individual photo resizing (`.has-custom-width`), instant first-click **Group as carousel**, and smooth settle animations.
+- **Strict Settings Split (`settings.json` vs `app_config.json`)**:
+  - Kept workspace `settings.json` strictly for editor/app preferences; moved all encrypted API keys, `googleUser`, `telegramBot`, `theme`, `shortcuts`, `noteAppearance`, `recorderWebcam`, `useHexVoice`, and per-workspace UI state (`workspaces.<path>`) into `app_config.json` with automatic migration.
 - **Built-In Telegram Bot (`Settings → Bot`)**: Connect your own `@BotFather` bot with free long-polling (no server or webhook required) to control Lumina from your phone:
   - **17 Real Workspace & PC Tools**: Full note CRUD (`list_notes`, `read_note`, `create_note`, `update_note`, `clear_note`, `rename_note`, `move_note`, `delete_note`, `open_note`), native `.canvas` diagram creation (`create_diagram`), UI controls (`toggle_sidebar`, `toggle_zen_mode`), local PC file search & upload up to 25 MB (`search_pc_files`, `send_pc_file` backed by Rust `local_read_file_base64` with secret-path denylist), and reminder tools (`schedule_reminder`, `list_reminders`, `cancel_reminder`).
   - **Tool Calling Across All AI Providers**: Shared 6-step `runToolCallingLoop()` works with Lumina AI (`deepseek` proxy with 401/402 session refresh), **OpenAI**, **OpenRouter**, and **Ollama**, with automatic plain-chat fallback if a model rejects `tools`.

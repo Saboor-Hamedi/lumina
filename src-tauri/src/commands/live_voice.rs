@@ -26,6 +26,7 @@ const TOGGLE_DEBOUNCE_MS: u64 = 380;
 
 static IS_TOGGLING: AtomicBool = AtomicBool::new(false);
 static IS_HOTKEYS_PAUSED: AtomicBool = AtomicBool::new(false);
+static INLINE_LIVE_ACTIVE: AtomicBool = AtomicBool::new(false);
 static LAST_TOGGLE_MS: AtomicU64 = AtomicU64::new(0);
 #[cfg(target_os = "windows")]
 static HOTKEY_THREAD_ID: AtomicU32 = AtomicU32::new(0);
@@ -182,12 +183,21 @@ fn show_or_create_live_voice_window(
         if toggle_if_visible && is_visible {
             let _ = win.emit("live-voice-window-hide", ());
             let _ = win.hide();
+            let _ = app.emit("live-voice-spotlight-state", false);
+            return Ok(false);
+        }
+        if !is_visible && INLINE_LIVE_ACTIVE.load(Ordering::SeqCst) {
             return Ok(false);
         }
         let _ = win.show();
         let _ = win.set_focus();
         let _ = win.emit("live-voice-window-show", ());
+        let _ = app.emit("live-voice-spotlight-state", true);
         return Ok(true);
+    }
+
+    if INLINE_LIVE_ACTIVE.load(Ordering::SeqCst) {
+        return Ok(false);
     }
 
     let mut builder = WebviewWindowBuilder::new(
@@ -219,13 +229,17 @@ fn show_or_create_live_voice_window(
         .build()
         .map_err(|e| format!("Failed to create Live Voice window: {e}"))?;
 
+    let _ = app.emit("live-voice-spotlight-state", true);
+
     // Intercept OS close (Alt+F4) so the window hides cleanly and stays warm for instant re-open
     let win_clone = win.clone();
+    let app_clone = app.clone();
     win.on_window_event(move |event| {
         if let tauri::WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
             let _ = win_clone.emit("live-voice-window-hide", ());
             let _ = win_clone.hide();
+            let _ = app_clone.emit("live-voice-spotlight-state", false);
         }
     });
 
@@ -247,19 +261,40 @@ pub async fn hide_live_voice_window(app: AppHandle) -> Result<(), String> {
         let _ = win.emit("live-voice-window-hide", ());
         let _ = win.hide();
     }
+    let _ = app.emit("live-voice-spotlight-state", false);
     Ok(())
 }
 
+#[tauri::command]
+pub fn set_inline_live_voice_active(active: bool) -> Result<(), String> {
+    INLINE_LIVE_ACTIVE.store(active, Ordering::SeqCst);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn is_spotlight_visible(app: AppHandle) -> Result<bool, String> {
+    Ok(app
+        .get_webview_window(LIVE_VOICE_WINDOW_LABEL)
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false))
+}
+
 /// Global Spacebar handler from the main Lumina window:
-/// - If Live Voice is currently visible, interrupts speech without closing the window.
-/// - If Live Voice is closed/hidden, opens it cleanly.
+/// - If Spotlight Live Voice is currently visible, stops and hides it immediately.
+/// - If Spotlight Live Voice is closed/hidden (and inline Live Chat is not active), opens it cleanly.
 #[tauri::command]
 pub async fn handle_live_voice_space(app: AppHandle) -> Result<bool, String> {
     if let Some(win) = app.get_webview_window(LIVE_VOICE_WINDOW_LABEL) {
         if win.is_visible().unwrap_or(false) {
             let _ = win.emit("live-voice-space-action", ());
-            return Ok(true);
+            let _ = win.emit("live-voice-window-hide", ());
+            let _ = win.hide();
+            let _ = app.emit("live-voice-spotlight-state", false);
+            return Ok(false);
         }
+    }
+    if INLINE_LIVE_ACTIVE.load(Ordering::SeqCst) {
+        return Ok(false);
     }
     tauri::async_runtime::spawn_blocking(move || show_or_create_live_voice_window(&app, false))
         .await

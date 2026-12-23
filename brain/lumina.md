@@ -54,8 +54,8 @@ Unlike generic AI tools that forget who you are every time you start a new conve
 
 ### 🎙️ Speak Your Mind with Voice Dictation & Live Voice
 When your thoughts are racing faster than your fingers can type, let your voice take the lead:
-- **Voice Dictation (`Shift + Alt + V`):** Speak naturally—Lumina transcribes your voice directly into text inside your note or composer.
-- **Real-Time Live Voice (`Shift + Alt + L`):** Start a hands-free, two-way voice conversation inline inside Lumina Chat across all supported AI models (DeepSeek, Gemini, OpenAI, Claude, and Ollama), or from the OS Spotlight floating window. Lumina sees your workspace and active draft in real time, supports **Quiet-Listen & Silent Note-Capture** (*"keep quiet"*, *"just listen"*, or *"open a note and write whatever we say"*), interrupts cleanly with `Space`, and routes live web searches straight into chat.
+- **Voice Dictation (`Shift + Alt + V`):** Speak naturally—Lumina transcribes your voice directly into your note or composer using either **free offline local Hex** (`Settings → Voice`, isolated inside Lumina with one-click install/uninstall and live `%` progress) or automatic **Lumina AI** cloud fallback. Every transcript is automatically scrubbed for profanity and polished for grammar, punctuation, and accidental repeats before inserting or sending.
+- **Real-Time Live Voice (`Shift + Alt + L`):** Start a hands-free, two-way voice conversation inline inside Lumina Chat, or launch the compact borderless **Spotlight** wave (`Ctrl + Space`). Includes **echo-cancelled barge-in** (talk over Lumina to interrupt naturally), gapless **PCM sentence prefetching**, strict **Spotlight ↔ Live Chat mutual blocking**, live workspace/draft awareness, and **Quiet-Listen & Silent Note-Capture**.
 
 ---
 

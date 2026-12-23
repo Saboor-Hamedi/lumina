@@ -152,10 +152,58 @@ function resolvePreferredEngine(): 'universal' | 'gemini' {
   return useSettingsStore.getState().settings?.activeProvider === 'gemini' ? 'gemini' : 'universal'
 }
 
+let spotlightVisibleGlobal = false
+const spotlightListeners = new Set<(v: boolean) => void>()
+let spotlightSyncBooted = false
+
+function setSpotlightVisibleGlobal(next: boolean): void {
+  if (spotlightVisibleGlobal === next) return
+  spotlightVisibleGlobal = next
+  spotlightListeners.forEach((fn) => fn(next))
+}
+
+function ensureSpotlightSync(): void {
+  if (spotlightSyncBooted || typeof window === 'undefined') return
+  const isTauri = Boolean(
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+  )
+  if (!isTauri) return
+  spotlightSyncBooted = true
+
+  void import('@tauri-apps/api/core')
+    .then(({ invoke }) => invoke<boolean>('is_spotlight_visible'))
+    .then((visible) => setSpotlightVisibleGlobal(Boolean(visible)))
+    .catch(() => {})
+
+  void import('@tauri-apps/api/event')
+    .then(({ listen }) =>
+      listen<boolean>('live-voice-spotlight-state', (ev) => {
+        setSpotlightVisibleGlobal(Boolean(ev.payload))
+      })
+    )
+    .catch(() => {
+      spotlightSyncBooted = false
+    })
+}
+
+export function useSpotlightVisible(): boolean {
+  const [visible, setVisible] = useState<boolean>(() => spotlightVisibleGlobal)
+
+  useEffect(() => {
+    ensureSpotlightSync()
+    spotlightListeners.add(setVisible)
+    setVisible(spotlightVisibleGlobal)
+    return () => {
+      spotlightListeners.delete(setVisible)
+    }
+  }, [])
+
+  return visible
+}
+
 /**
  * Toggles Live Voice directly inline inside Lumina Chat (no popup modal or floating window).
- * All spoken messages & replies stream directly into the Lumina chat dock.
- * The standalone transparent floating window is reserved for the OS Spotlight hotkey.
+ * Strictly blocked while Spotlight is open — Spotlight only closes when double-clicked directly.
  */
 export function toggleLuminaLiveVoice(): void {
   if (luminaLiveVoice.state.isActive) {
@@ -164,6 +212,10 @@ export function toggleLuminaLiveVoice(): void {
   }
   if (luminaGeminiLive.state.isActive) {
     luminaGeminiLive.stop()
+    return
+  }
+  // Never open inline Live Chat or close Spotlight while Spotlight is active
+  if (spotlightVisibleGlobal) {
     return
   }
   // Ensure the isolated Lumina chat dock is open so live conversation appears right in chat
@@ -188,6 +240,7 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
 }) => {
   const universalState = useLuminaLiveVoice()
   const geminiState = useLuminaGeminiLive()
+  const spotlightOpen = useSpotlightVisible()
   const isActive = universalState.isActive || geminiState.isActive
   const activePhase = geminiState.isActive
     ? geminiState.phase
@@ -195,13 +248,20 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
       ? universalState.phase
       : 'idle'
 
+  const disabledBySpotlight = spotlightOpen && !isActive
+
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault()
     e.stopPropagation()
+    if (disabledBySpotlight) return
     toggleLuminaLiveVoice()
   }
 
-  const tooltip = isActive ? 'End Live Voice (Space to interrupt)' : 'Live Voice'
+  const tooltip = disabledBySpotlight
+    ? 'Close Spotlight first'
+    : isActive
+      ? 'End Live Voice (Space to stop)'
+      : 'Live Voice'
 
   return (
     <div style={{ display: 'inline-flex', alignItems: 'center' }}>
@@ -210,8 +270,11 @@ export const LuminaLiveVoiceButton: React.FC<LuminaLiveVoiceButtonProps> = ({
           type="button"
           className={`voice-trigger-btn lumina-live-trigger-btn${isActive ? ` is-live phase-${activePhase}` : ''}`}
           onClick={handleClick}
+          disabled={disabledBySpotlight}
+          style={disabledBySpotlight ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}
           aria-label={tooltip}
           aria-pressed={isActive}
+          aria-disabled={disabledBySpotlight}
         >
           <AudioLines size={13} className={isActive ? 'lumina-live-icon-anim' : undefined} />
         </button>
@@ -255,12 +318,15 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
   const suppressClickRef = useRef<boolean>(false)
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null)
 
-  // Global shortcut & Command Palette listener (works anywhere in Lumina; skipped in standalone window)
+  // Global shortcut & Command Palette listener (syncs spotlight state; never auto-closes each other)
   useEffect(() => {
     if (standalone) return
+    ensureSpotlightSync()
     const onToggleLive = () => toggleLuminaLiveVoice()
     window.addEventListener('toggle-live-voice', onToggleLive)
-    return () => window.removeEventListener('toggle-live-voice', onToggleLive)
+    return () => {
+      window.removeEventListener('toggle-live-voice', onToggleLive)
+    }
   }, [standalone])
 
   const activeEngine: 'gemini' | 'universal' | null = geminiState.isActive
@@ -272,6 +338,18 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
   const activeState = activeEngine === 'gemini' ? geminiState : universalState
   const { isActive, phase, isMuted, audioLevel, speechDetected, statusDetail, error, transcript } =
     activeState
+
+  // Inform Rust when inline Live Chat is active so Spotlight cannot open simultaneously
+  useEffect(() => {
+    if (standalone) return
+    const isTauri = Boolean(
+      (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+    )
+    if (!isTauri) return
+    void import('@tauri-apps/api/core')
+      .then(({ invoke }) => invoke('set_inline_live_voice_active', { active: isActive }))
+      .catch(() => {})
+  }, [standalone, isActive])
 
   // Resolve and track the active Editor host so the widget lives literally inside the Editor
   useEffect(() => {
@@ -385,27 +463,21 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
           (target.tagName === 'TEXTAREA' ||
             target.tagName === 'INPUT' ||
             target.tagName === 'SELECT' ||
-            target.tagName === 'BUTTON' ||
-            target.tagName === 'A' ||
             target.isContentEditable ||
             target.closest('.cm-editor, .cm-content, .xterm, [contenteditable="true"]'))
       )
       if (inEditable) return
 
       if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Space always stops active Live Voice mode immediately, regardless of focus
         if (isActive && activeEngine) {
-          if (phase === 'speaking' || (!ctrl.isGemini && phase === 'thinking')) {
-            e.preventDefault()
-            ctrl.interrupt()
-          } else if (!ctrl.isGemini && phase === 'listening' && speechDetected) {
-            e.preventDefault()
-            ctrl.sendNow()
-          }
+          e.preventDefault()
+          e.stopPropagation()
+          ctrl.stop()
           return
         }
 
-        // Global Spacebar from main window: interrupt standalone Live Voice if visible,
-        // or open Live Voice when closed.
+        // Global Spacebar from main window: stop Spotlight if visible, or open it if closed
         if (!standalone) {
           e.preventDefault()
           const isTauri = Boolean(

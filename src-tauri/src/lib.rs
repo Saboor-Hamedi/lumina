@@ -360,6 +360,8 @@ pub fn run() {
             toggle_live_voice_window,
             hide_live_voice_window,
             handle_live_voice_space,
+            set_inline_live_voice_active,
+            is_spotlight_visible,
             pause_live_voice_hotkey,
             resume_live_voice_hotkey,
             sync_live_voice_hotkey,

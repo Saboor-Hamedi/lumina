@@ -107,12 +107,9 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' || e.code === 'Space') {
         e.preventDefault()
         hideWindow()
-      } else if (e.code === 'Space') {
-        e.preventDefault()
-        handleInterruptOrMute()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -136,7 +133,7 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
     })
 
     void listen('live-voice-space-action', () => {
-      handleInterruptOrMute()
+      hideWindow()
     }).then((fn) => {
       unlistenSpace = fn
     })

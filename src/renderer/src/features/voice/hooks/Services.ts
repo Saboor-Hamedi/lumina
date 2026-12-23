@@ -9,7 +9,6 @@
 import { AudioRecorder } from './Record'
 import {
   transcribeWithDeepSeek,
-  refineVoiceTranscript,
   sanitizeProfanity,
   VOICE_REFINER_SYSTEM_PROMPT
 } from './deepseekVoice'
@@ -433,59 +432,54 @@ export class VoiceService {
       let cleanedText = sanitizeProfanity(rawText)
       if (cleanedText) {
         const contextHints = this.getVoiceContextHints()
-        if (deepSeekKey) {
-          cleanedText = await refineVoiceTranscript(cleanedText, deepSeekKey, {
-            contextHints,
-            signal
-          })
-        } else {
-          // Run grammar, punctuation, and profanity cleanup via the active AI provider
-          // (OpenAI, Google AI Studio, Lumina Pro, Anthropic, Ollama) for every STT engine including Hex.
-          const resolved = resolveProviderConfig(settings)
-          const canRefine =
-            resolved.providerType === 'ollama' ||
-            Boolean(resolved.apiKey?.trim()) ||
-            (resolved.providerType === 'deepseek' && canUseDeepSeekPro)
-          if (canRefine) {
+        // Always refine via the active AI provider (works identically for Hex, OpenAI,
+        // Google AI Studio, Lumina Pro, Anthropic, and Ollama — never bypasses active provider
+        // or fails silently on a stale personal key).
+        const resolved = resolveProviderConfig(settings)
+        const canRefine =
+          resolved.providerType === 'ollama' ||
+          Boolean(resolved.apiKey?.trim()) ||
+          (resolved.providerType === 'deepseek' && canUseDeepSeekPro)
+        if (canRefine) {
+          try {
+            const provider = AIProviderFactory.createProvider(resolved.providerType, {
+              apiKey: resolved.apiKey || undefined,
+              baseUrl: resolved.baseUrl
+            })
+            const hintsBlock =
+              contextHints.length > 0 ? `Context hints: ${contextHints.slice(0, 12).join(', ')}\n\n` : ''
+            let out = ''
+            const refineAbort = new AbortController()
+            const onAbort = () => refineAbort.abort()
+            signal.addEventListener('abort', onAbort, { once: true })
+            const timer = setTimeout(() => refineAbort.abort(), 8000)
             try {
-              const provider = AIProviderFactory.createProvider(resolved.providerType, {
-                apiKey: resolved.apiKey || undefined,
-                baseUrl: resolved.baseUrl
-              })
-              const hintsBlock =
-                contextHints.length > 0 ? `Context hints: ${contextHints.slice(0, 12).join(', ')}\n\n` : ''
-              let out = ''
-              const refineAbort = new AbortController()
-              const onAbort = () => refineAbort.abort()
-              signal.addEventListener('abort', onAbort, { once: true })
-              const timer = setTimeout(() => refineAbort.abort(), 8000)
-              try {
-                for await (const delta of provider.chatStream(
-                  [
-                    { role: 'system', content: VOICE_REFINER_SYSTEM_PROMPT },
-                    { role: 'user', content: `${hintsBlock}Transcript:\n${cleanedText}` }
-                  ],
-                  {
-                    model: resolved.activeModel || undefined,
-                    temperature: 0.1,
-                    max_tokens: 512,
-                    signal: refineAbort.signal
-                  }
-                )) {
-                  if (delta) out += delta
+              for await (const delta of provider.chatStream(
+                [
+                  { role: 'system', content: VOICE_REFINER_SYSTEM_PROMPT },
+                  { role: 'user', content: `${hintsBlock}Transcript:\n${cleanedText}` }
+                ],
+                {
+                  model: resolved.activeModel || undefined,
+                  temperature: 0.1,
+                  max_tokens: 512,
+                  signal: refineAbort.signal
                 }
-              } finally {
-                clearTimeout(timer)
-                signal.removeEventListener('abort', onAbort)
+              )) {
+                if (delta) out += delta
               }
-              const stripped = sanitizeProfanity(out.replace(/^["']|["']$/g, '').trim())
-              if (stripped && stripped.length <= cleanedText.length * 2.5 + 80) {
-                cleanedText = stripped
-              }
-            } catch (refineErr) {
-              // Keep deterministic profanity-cleaned transcript on timeout/error
-              console.warn('[VoiceService] Transcript refinement skipped:', refineErr)
+            } finally {
+              clearTimeout(timer)
+              signal.removeEventListener('abort', onAbort)
             }
+            const stripped = sanitizeProfanity(out.replace(/^["']|["']$/g, '').trim())
+            if (stripped && stripped.length <= cleanedText.length * 2.5 + 80) {
+              cleanedText = stripped
+            } else if (!stripped) {
+              console.warn('[VoiceService] Transcript refinement returned empty output.')
+            }
+          } catch (refineErr) {
+            console.warn('[VoiceService] Transcript refinement failed:', refineErr)
           }
         }
       }
