@@ -202,25 +202,37 @@ export const Editor: React.FC<EditorProps> = memo(
       }))
     }, [isActive, snippet?.id])
 
-    // Fast scroll viewport synchronization: immediately requests measure on scroll
-    // to prevent blank/hidden text during rapid momentum scrolling (VS Code parity)
+    // Fast scroll viewport synchronization: throttled per-frame measure so rapid
+    // scrolling updates CodeMirror's viewport on every frame without starving rAF.
     useEffect(() => {
       const scroller = scrollerRef.current
       if (!scroller) return
 
       let rafId: number | null = null
+      let settleTimer: number | null = null
+      const measureView = () => {
+        if (realViewRef.current && !(realViewRef.current as any).isDestroyed) {
+          realViewRef.current.requestMeasure()
+        }
+      }
       const handleFastScroll = () => {
-        if (rafId) cancelAnimationFrame(rafId)
-        rafId = requestAnimationFrame(() => {
-          if (realViewRef.current && !(realViewRef.current as any).isDestroyed) {
-            realViewRef.current.requestMeasure()
-          }
-        })
+        if (rafId === null) {
+          rafId = requestAnimationFrame(() => {
+            rafId = null
+            measureView()
+          })
+        }
+        if (settleTimer !== null) window.clearTimeout(settleTimer)
+        settleTimer = window.setTimeout(() => {
+          settleTimer = null
+          measureView()
+        }, 80)
       }
 
       scroller.addEventListener('scroll', handleFastScroll, { passive: true })
       return () => {
-        if (rafId) cancelAnimationFrame(rafId)
+        if (rafId !== null) cancelAnimationFrame(rafId)
+        if (settleTimer !== null) window.clearTimeout(settleTimer)
         scroller.removeEventListener('scroll', handleFastScroll)
       }
     }, [])

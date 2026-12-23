@@ -90,6 +90,7 @@ pub async fn delete_file(path: String) -> Result<(), String> {
         let full_path = safe_join_workspace(&ws_path, &path)?;
         ensure_not_workspace_root(&ws_path, &full_path)?;
         if full_path.exists() && full_path.is_file() {
+            mark_internal_workspace_write();
             fs::remove_file(&full_path).map_err(|e| e.to_string())?;
             mark_internal_workspace_write();
         }

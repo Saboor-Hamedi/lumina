@@ -778,7 +778,6 @@
   padding: 0 16px;
   box-sizing: border-box;
   cursor: text;
-  contain: layout style;
   -webkit-overflow-scrolling: touch;
 }
 

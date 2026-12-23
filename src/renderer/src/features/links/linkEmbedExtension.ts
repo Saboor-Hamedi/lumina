@@ -488,12 +488,35 @@ const linkEmbedConfigListener = ViewPlugin.fromClass(
   class {
     private readonly view: EditorView
     private readonly onConfigChange: () => void
+    private readonly onInsertAboveLink: (e: Event) => void
     private readonly onKeyDown: (e: KeyboardEvent) => void
 
     constructor(view: EditorView) {
       this.view = view
       this.onConfigChange = () => {
         view.dispatch({ effects: refreshLinkCardsEffect.of(null) })
+      }
+      this.onInsertAboveLink = (e: Event) => {
+        const detail = (e as CustomEvent<{ url?: string; markdown?: string }>).detail
+        if (!detail?.url || !detail?.markdown) return
+        const doc = view.state.doc
+        const docText = doc.toString()
+        const idx = docText.indexOf(detail.url)
+        if (idx === -1) return
+        let targetLine = doc.lineAt(idx)
+        // If inside a ```links fence, insert right above the opening fence so the grid stays valid
+        for (let n = targetLine.number - 1; n >= 1; n--) {
+          const lineTxt = doc.line(n).text
+          if (FENCE_CLOSE_RE.test(lineTxt.trim())) break
+          if (parseLinkGridHeader(lineTxt).isGridOpen) {
+            targetLine = doc.line(n)
+            break
+          }
+        }
+        view.dispatch({
+          changes: { from: targetLine.from, to: targetLine.from, insert: `${detail.markdown}\n\n` },
+          scrollIntoView: true
+        })
       }
       this.onKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape' && view.state.field(linkEmbedField).sourceRange) {
@@ -503,6 +526,7 @@ const linkEmbedConfigListener = ViewPlugin.fromClass(
       }
       if (typeof window !== 'undefined') {
         window.addEventListener(LINK_CARDS_CONFIG_EVENT, this.onConfigChange)
+        window.addEventListener('lumina-insert-above-link', this.onInsertAboveLink)
       }
       view.contentDOM.addEventListener('keydown', this.onKeyDown)
     }
@@ -543,6 +567,7 @@ const linkEmbedConfigListener = ViewPlugin.fromClass(
     destroy() {
       if (typeof window !== 'undefined') {
         window.removeEventListener(LINK_CARDS_CONFIG_EVENT, this.onConfigChange)
+        window.removeEventListener('lumina-insert-above-link', this.onInsertAboveLink)
       }
       this.view.contentDOM.removeEventListener('keydown', this.onKeyDown)
     }

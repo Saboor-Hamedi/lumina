@@ -16,6 +16,7 @@
 import { WidgetType, type EditorView } from '@codemirror/view'
 import { openImageLightbox } from '../../../core/mermaid'
 import { copyImageToClipboard } from './imageClipboard'
+import { decodeAssetPath, encodeMarkdownImageUrl } from '../utils/assetUrl'
 
 export interface CarouselSlide {
   altText: string
@@ -124,14 +125,18 @@ function deleteUnusedLocalAsset(view: EditorView, rawUrl: string, isDirect: (u: 
   const escaped = rawUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const count = (docText.match(new RegExp(escaped, 'g')) || []).length
   if (count > 1) return
-  const cleanUrl = rawUrl.startsWith('/') ? rawUrl.slice(1) : rawUrl
+  const cleanUrl = decodeAssetPath(rawUrl)
   const deleteAsset = (window as any).api?.deleteAsset
   if (typeof deleteAsset === 'function') {
-    deleteAsset(cleanUrl).catch((err: any) => {
-      if (!err?.message?.includes('ENOENT')) {
-        console.error('Failed to delete unused asset:', err)
-      }
-    })
+    deleteAsset(cleanUrl)
+      .then(() => {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      })
+      .catch((err: any) => {
+        if (!err?.message?.includes('ENOENT')) {
+          console.error('Failed to delete unused asset:', err)
+        }
+      })
   }
 }
 
@@ -148,16 +153,18 @@ function saveFilesAndInsert(
     for (const file of imageFiles) {
       const name = file.name.replace(/\.[^.]+$/, '') || 'Image'
       try {
-        const saveAsset = (window as any).api?.saveAsset
-        if (typeof saveAsset === 'function') {
-          const buf = await file.arrayBuffer()
-          const res = await saveAsset(file.name, new Uint8Array(buf))
-          const savedPath = typeof res === 'string' ? res : res?.path || res?.relativePath
-          if (savedPath) {
-            const encoded = savedPath.split('/').map(encodeURIComponent).join('/')
-            snippets.push(`![${name}](${encoded})`)
-            continue
-          }
+        const api = (window as any).api
+        const buf = await file.arrayBuffer()
+        let savedPath: string | null = null
+        if (typeof api?.saveImage === 'function') {
+          savedPath = await api.saveImage(new Uint8Array(buf), file.name)
+        } else if (typeof api?.saveAsset === 'function') {
+          const res = await api.saveAsset(file.name, new Uint8Array(buf))
+          savedPath = typeof res === 'string' ? res : res?.path || res?.relativePath || null
+        }
+        if (savedPath) {
+          snippets.push(`![${name}](${encodeMarkdownImageUrl(savedPath)})`)
+          continue
         }
       } catch {
         // Fallback to data URL below
@@ -186,6 +193,8 @@ function saveFilesAndInsert(
   void processAll()
 }
 
+const carouselHeightCache = new Map<string, number>()
+
 export class ImageCarouselWidget extends WidgetType {
   readonly slides: CarouselSlide[]
   readonly groupKey: string
@@ -199,7 +208,7 @@ export class ImageCarouselWidget extends WidgetType {
   }
 
   get estimatedHeight(): number {
-    return 320
+    return (this.groupKey && carouselHeightCache.get(this.groupKey)) || 320
   }
 
   eq(other: ImageCarouselWidget): boolean {
@@ -232,6 +241,8 @@ export class ImageCarouselWidget extends WidgetType {
 
     const frame = document.createElement('div')
     frame.className = 'cm-image-carousel-frame'
+    // Reserve known/estimated height before image decodes so CM6 measure() never oscillates
+    frame.style.minHeight = `${Math.max(140, this.estimatedHeight - 12)}px`
 
     const img = document.createElement('img')
     img.className = 'cm-image-carousel-img'
@@ -294,13 +305,22 @@ export class ImageCarouselWidget extends WidgetType {
     })
 
     const delBtn = makeToolBtn(ICONS.trash, 'Remove slide', () => {
+      const scroller = (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
+      const savedScrollTop = scroller.scrollTop
       const slide = this.slides[activeIdx]
       deleteUnusedLocalAsset(view, slide.url, this.helpers.isDirectImageUrl)
       const doc = view.state.doc
       const line = doc.lineAt(slide.from)
       const from = line.from
       const to = line.to < doc.length ? line.to + 1 : line.to
-      view.dispatch({ changes: { from, to, insert: '' } })
+      view.dispatch({
+        changes: { from, to, insert: '' },
+        scrollIntoView: false
+      })
+      scroller.scrollTop = savedScrollTop
+      requestAnimationFrame(() => {
+        scroller.scrollTop = savedScrollTop
+      })
     })
     delBtn.classList.add('delete')
 
@@ -467,10 +487,17 @@ export class ImageCarouselWidget extends WidgetType {
       errorMsg.textContent = `Could not load ${slide?.actualAlt || 'image'}`
       img.style.display = 'none'
       errorBanner.style.display = 'flex'
+      frame.style.minHeight = ''
     })
     img.addEventListener('load', () => {
       errorBanner.style.display = 'none'
       img.style.display = 'block'
+      frame.style.minHeight = ''
+      const measured = wrap.offsetHeight || frame.offsetHeight
+      if (this.groupKey && measured >= 40) {
+        carouselHeightCache.set(this.groupKey, Math.round(measured))
+      }
+      view.requestMeasure?.()
     })
 
     const loadSlideSrc = (idx: number) => {
@@ -724,6 +751,21 @@ export class ImageCarouselWidget extends WidgetType {
     frame.appendChild(nextBtn)
     frame.appendChild(overlayBottom)
     wrap.appendChild(frame)
+
+    ;(wrap as HTMLElement & { __onAssetDeleted?: (path: string) => void }).__onAssetDeleted = (
+      deletedPath: string
+    ) => {
+      this.slides.forEach((slide, idx) => {
+        if (decodeAssetPath(slide.url) === deletedPath) {
+          resolvedUrls.delete(idx)
+          if (idx === activeIdx) {
+            errorMsg.textContent = 'Image not found'
+            img.style.display = 'none'
+            errorBanner.style.display = 'flex'
+          }
+        }
+      })
+    }
 
     setSlide(0)
     return wrap

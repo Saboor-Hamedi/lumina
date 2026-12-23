@@ -54,7 +54,7 @@ export const PdfsSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.mem
           e.stopPropagation()
           void (async () => {
             const api = (window as any).api
-            const paths: string[] = (await api?.pickImportFiles?.()) || []
+            const paths: string[] = (await (api?.pickImportFilesDialog?.() ?? api?.pickImportFiles?.())) || []
             if (paths.length === 0 || !api?.importExternalPaths) return
             const res = await api.importExternalPaths(paths, '')
             await useWorkspaceStore.getState().loadWorkspace()

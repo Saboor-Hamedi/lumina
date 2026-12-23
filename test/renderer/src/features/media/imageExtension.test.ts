@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { imageWidgetExtension, ImageWidget } from '@renderer/features/media/hooks/imageExtension'
+import {
+  imageWidgetExtension,
+  ImageWidget,
+  markAssetDeleted,
+  isAssetKnownMissing,
+  invalidateAssetCache
+} from '@renderer/features/media/hooks/imageExtension'
+import { useSettingsStore } from '@renderer/core/store/SettingStore'
 
 function createEditor(doc: string, anchor = 0): EditorView {
   const parent = document.createElement('div')
@@ -94,5 +101,92 @@ describe('imageExtension sleek widget & side-by-side layout', () => {
     expect(blobArg.type).toBe('image/webp')
     const img = dom.querySelector('img') as HTMLImageElement
     expect(img.src).toContain('blob:mock-webp')
+  })
+
+  it('removes deleted sidebar asset from open editor without scroll jump and uses compact estimatedHeight', () => {
+    const assetPath = '.lumina/assets/deleted-shot.png'
+    invalidateAssetCache(assetPath)
+
+    const scroller = document.createElement('div')
+    scroller.className = 'editor-scroller'
+    Object.defineProperty(scroller, 'scrollTop', {
+      value: 320,
+      writable: true,
+      configurable: true
+    })
+    const parent = document.createElement('div')
+    scroller.appendChild(parent)
+    document.body.appendChild(scroller)
+
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: `Intro\n![Shot](${assetPath})\nAfter`,
+        selection: { anchor: 0 },
+        extensions: [imageWidgetExtension]
+      })
+    })
+
+    markAssetDeleted(assetPath)
+    expect(isAssetKnownMissing(assetPath)).toBe(true)
+
+    // Removed cleanly from the open editor without jumping scroll
+    expect(view.state.doc.toString()).toBe('Intro\nAfter')
+    expect(scroller.scrollTop).toBe(320)
+    expect(parent.querySelector('.cm-image-widget-wrapper')).toBeNull()
+
+    const widget = new ImageWidget('Shot', assetPath, 0, 35, null, true)
+    expect(widget.estimatedHeight).toBe(56)
+
+    view.destroy()
+    invalidateAssetCache(assetPath)
+  })
+
+  it('preserves .editor-scroller scrollTop and separated group state when deleting an image', () => {
+    const img1 = '.lumina/assets/sep-1.png'
+    const img2 = '.lumina/assets/sep-2.png'
+    const img3 = '.lumina/assets/sep-3.png'
+    markAssetDeleted(img2)
+
+    const groupKey = [img1, img2, img3].slice().sort().join('|')
+    useSettingsStore.setState((s) => ({
+      settings: { ...s.settings, separatedCarouselGroups: [groupKey] }
+    }))
+
+    const scroller = document.createElement('div')
+    scroller.className = 'editor-scroller'
+    Object.defineProperty(scroller, 'scrollTop', {
+      value: 480,
+      writable: true,
+      configurable: true
+    })
+    const parent = document.createElement('div')
+    scroller.appendChild(parent)
+    document.body.appendChild(scroller)
+
+    const doc = [`![One](${img1})`, `![Two](${img2})`, `![Three](${img3})`].join('\n')
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc,
+        selection: { anchor: 0 },
+        extensions: [imageWidgetExtension]
+      })
+    })
+
+    expect(parent.querySelectorAll('.cm-image-widget-wrapper').length).toBe(3)
+    const removeBtn = parent.querySelector('.image-error-remove-btn') as HTMLButtonElement
+    expect(removeBtn).not.toBeNull()
+
+    removeBtn.click()
+
+    expect(scroller.scrollTop).toBe(480)
+    expect(view.state.doc.toString()).not.toContain(img2)
+    // Remaining two images stay separated instead of collapsing into a carousel and jumping up
+    expect(parent.querySelectorAll('.cm-image-carousel-wrapper').length).toBe(0)
+    expect(parent.querySelectorAll('.cm-image-widget-wrapper').length).toBe(2)
+
+    view.destroy()
+    invalidateAssetCache(img2)
   })
 })

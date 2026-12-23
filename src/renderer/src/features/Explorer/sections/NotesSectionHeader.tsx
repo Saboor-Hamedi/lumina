@@ -6,7 +6,7 @@
  * for section actions (New Note, New Folder, Collapse All Folders, Focus).
  */
 import React from 'react'
-import { ChevronRight, FileText } from 'lucide-react'
+import { ChevronRight, FileText, Plus } from 'lucide-react'
 import type { ExplorerSectionHeaderProps } from './types'
 
 export const NotesSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.memo(
@@ -42,6 +42,20 @@ export const NotesSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.me
       {collapsed && hasActiveItem && (
         <span className="explorer-section-active-dot is-notes" aria-label="Contains active tab" />
       )}
+      <span
+        role="button"
+        tabIndex={-1}
+        className="explorer-section-quick-add"
+        data-lumina-tooltip="New Note"
+        aria-label="New Note"
+        onClick={(e) => {
+          e.stopPropagation()
+          window.dispatchEvent(new CustomEvent('trigger-new-note'))
+        }}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        <Plus size={11} strokeWidth={2.2} />
+      </span>
       <span className="explorer-section-count">{count}</span>
     </button>
   )

@@ -36,6 +36,7 @@ import { useExternalFileDrop } from './drop'
 import { useFileTree } from './hooks/FileTree'
 import {
   ExplorerSectionMenu,
+  ImagesSection,
   getSnippetSection,
   persistCollapsedSections,
   readInitialCollapsedSections,
@@ -913,6 +914,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               />
             </DndContext>
           </div>
+          <ImagesSection />
         </div>
       </div>
 

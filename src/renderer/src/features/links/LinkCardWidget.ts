@@ -27,6 +27,7 @@ import {
   openMediaPeekModal,
   openYouTubeModal
 } from './mediaModal'
+import { extractXStatusId, saveSingleLinkImageOffline, saveXPostImagesOffline } from './saveXImages'
 import { createLinkWrapperElement } from './LinkWrapper'
 
 function resolveWidgetHeight(): number {
@@ -168,6 +169,79 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
   )
   retryBtn.style.display = cached?.failed ? '' : 'none'
 
+  const xStatusId = extractXStatusId(url)
+  const saveOfflineBtn = createIconButton(
+    'lumina-link-card-action',
+    LINK_ICONS.download,
+    xStatusId ? 'Save post images offline (keeps link)' : 'Save image offline (keeps link)',
+    async () => {
+      saveOfflineBtn.disabled = true
+      saveOfflineBtn.style.opacity = '0.5'
+      try {
+        if (xStatusId) {
+          const count = await saveXPostImagesOffline(url, (mdBlock) => {
+            window.dispatchEvent(
+              new CustomEvent('lumina-insert-above-link', {
+                detail: { url, markdown: mdBlock }
+              })
+            )
+          })
+          window.dispatchEvent(
+            new CustomEvent('show-toast', {
+              detail: {
+                message: `Saved ${count} image${count === 1 ? '' : 's'} offline above this link`,
+                type: 'success',
+                duration: 2400
+              }
+            })
+          )
+        } else if (currentImageUrl) {
+          await saveSingleLinkImageOffline(
+            currentImageUrl,
+            titleEl.textContent || domain,
+            (mdLine) => {
+              window.dispatchEvent(
+                new CustomEvent('lumina-insert-above-link', {
+                  detail: { url, markdown: mdLine }
+                })
+              )
+            }
+          )
+          window.dispatchEvent(
+            new CustomEvent('show-toast', {
+              detail: {
+                message: 'Saved image offline above this link',
+                type: 'success',
+                duration: 2200
+              }
+            })
+          )
+        }
+      } catch (err) {
+        const errMsg =
+          typeof err === 'string' && err.trim()
+            ? err
+            : err instanceof Error && err.message
+              ? err.message
+              : 'Could not save image offline'
+        window.dispatchEvent(
+          new CustomEvent('show-toast', {
+            detail: {
+              message: errMsg,
+              type: 'error',
+              duration: 4500
+            }
+          })
+        )
+      } finally {
+        saveOfflineBtn.disabled = false
+        saveOfflineBtn.style.opacity = ''
+      }
+    }
+  )
+  saveOfflineBtn.style.display = xStatusId || (currentImageUrl && currentImageUrl.startsWith('https://')) ? '' : 'none'
+  actions.appendChild(saveOfflineBtn)
+
   actions.appendChild(retryBtn)
   actions.appendChild(peekBtn)
   actions.appendChild(copyBtn)
@@ -233,12 +307,16 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
     if (mediaSlot.childElementCount > 0) return
     currentImageUrl = imgUrl
     peekBtn.style.display = ''
+    if (imgUrl.startsWith('https://')) {
+      saveOfflineBtn.style.display = ''
+    }
 
     const ogImg = document.createElement('img')
     ogImg.src = imgUrl
     ogImg.alt = ''
     ogImg.decoding = 'async'
-    ogImg.loading = 'lazy'
+    ogImg.loading = 'eager'
+    ogImg.referrerPolicy = 'no-referrer'
     ogImg.onload = () => {
       const w = ogImg.naturalWidth
       const h = ogImg.naturalHeight
@@ -251,6 +329,7 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
       card.classList.remove('has-media')
       currentImageUrl = null
       peekBtn.style.display = 'none'
+      if (!xStatusId) saveOfflineBtn.style.display = 'none'
     }
     mediaSlot.appendChild(ogImg)
 
@@ -276,7 +355,8 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
     img.src = getYouTubeThumbnailUrl(youtubeId)
     img.alt = label || 'YouTube thumbnail'
     img.decoding = 'async'
-    img.loading = 'lazy'
+    img.loading = 'eager'
+    img.referrerPolicy = 'no-referrer'
     let fallbackStage = 0
     const fallbackNext = () => {
       if (fallbackStage === 0) {

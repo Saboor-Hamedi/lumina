@@ -393,6 +393,146 @@ fn try_fetch_oembed(endpoint: &str) -> Option<(Option<String>, Option<String>, O
     }
 }
 
+/// Parses public `x.com/<user>/status/<id>` or `twitter.com/<user>/status/<id>` URLs.
+fn parse_x_status_url(url: &str) -> Option<(String, String)> {
+    let lower = url.to_ascii_lowercase();
+    let without_scheme = lower
+        .strip_prefix("https://")
+        .or_else(|| lower.strip_prefix("http://"))?;
+    let (host, rest) = without_scheme.split_once('/')?;
+    let clean_host = host.split(':').next().unwrap_or(host);
+    if !matches!(
+        clean_host,
+        "x.com" | "www.x.com" | "mobile.x.com" | "twitter.com" | "www.twitter.com" | "mobile.twitter.com"
+    ) {
+        return None;
+    }
+    let parts: Vec<&str> = rest
+        .split('?')
+        .next()
+        .unwrap_or(rest)
+        .split('#')
+        .next()
+        .unwrap_or(rest)
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .collect();
+    if parts.len() >= 3 && parts[1] == "status" && parts[2].chars().all(|c| c.is_ascii_digit()) {
+        return Some((parts[0].to_string(), parts[2].to_string()));
+    }
+    None
+}
+
+struct XPostData {
+    author: Option<String>,
+    text: Option<String>,
+    image_urls: Vec<String>,
+}
+
+/// Fetches public X.com post metadata & all attached full-res image URLs via free `api.fxtwitter.com`
+/// (with `api.vxtwitter.com` fallback). Zero API key required.
+fn try_fetch_x_post(user: &str, status_id: &str) -> Option<XPostData> {
+    let fx_url = format!("https://api.fxtwitter.com/{user}/status/{status_id}");
+    if let Ok(body) = curl_fetch(&fx_url, "Lumina-Desktop/4.0", "6") {
+        if let Ok(json) = serde_json::from_str::<Value>(&body) {
+            if let Some(tweet) = json.get("tweet") {
+                let author_name = tweet
+                    .get("author")
+                    .and_then(|a| a.get("name"))
+                    .and_then(Value::as_str)
+                    .and_then(|s| clean_text(s, 80));
+                let handle = tweet
+                    .get("author")
+                    .and_then(|a| a.get("screen_name"))
+                    .and_then(Value::as_str)
+                    .map(|s| format!("@{s}"));
+                let author = match (author_name, handle) {
+                    (Some(n), Some(h)) => Some(format!("{n} ({h})")),
+                    (Some(n), None) => Some(n),
+                    (None, Some(h)) => Some(h),
+                    _ => None,
+                };
+                let text = tweet
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .and_then(|s| clean_text(s, 320));
+                let mut image_urls: Vec<String> = Vec::new();
+                if let Some(photos) = tweet
+                    .get("media")
+                    .and_then(|m| m.get("photos"))
+                    .and_then(Value::as_array)
+                {
+                    for p in photos {
+                        if let Some(u) = p.get("url").and_then(Value::as_str) {
+                            if let Some(clean_u) = resolve_relative_url(u, None) {
+                                image_urls.push(clean_u);
+                            }
+                        }
+                    }
+                }
+                if author.is_some() || text.is_some() || !image_urls.is_empty() {
+                    return Some(XPostData {
+                        author,
+                        text,
+                        image_urls,
+                    });
+                }
+            }
+        }
+    }
+
+    let vx_url = format!("https://api.vxtwitter.com/{user}/status/{status_id}");
+    if let Ok(body) = curl_fetch(&vx_url, "Lumina-Desktop/4.0", "6") {
+        if let Ok(json) = serde_json::from_str::<Value>(&body) {
+            let author = json
+                .get("user_name")
+                .and_then(Value::as_str)
+                .and_then(|s| clean_text(s, 80));
+            let text = json
+                .get("text")
+                .and_then(Value::as_str)
+                .and_then(|s| clean_text(s, 320));
+            let mut image_urls: Vec<String> = Vec::new();
+            if let Some(media) = json.get("media_extended").and_then(Value::as_array) {
+                for m in media {
+                    if m.get("type").and_then(Value::as_str) == Some("image") {
+                        if let Some(u) = m.get("url").and_then(Value::as_str) {
+                            if let Some(clean_u) = resolve_relative_url(u, None) {
+                                image_urls.push(clean_u);
+                            }
+                        }
+                    }
+                }
+            }
+            if author.is_some() || text.is_some() || !image_urls.is_empty() {
+                return Some(XPostData {
+                    author,
+                    text,
+                    image_urls,
+                });
+            }
+        }
+    }
+
+    None
+}
+
+#[tauri::command]
+pub async fn fetch_x_post_images(url: String) -> Result<Vec<String>, String> {
+    let trimmed = url.trim().to_string();
+    let (user, status_id) = parse_x_status_url(&trimmed)
+        .ok_or_else(|| "Not a valid X.com / Twitter status link.".to_string())?;
+    run_blocking(move || {
+        let post = try_fetch_x_post(&user, &status_id)
+            .ok_or_else(|| "Could not fetch this X.com post (it may be private or deleted).".to_string())?;
+        if post.image_urls.is_empty() {
+            return Err("No images found in this X.com post.".to_string());
+        }
+        Ok(post.image_urls)
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn fetch_link_metadata(url: String) -> Result<LinkMetadata, String> {
     let trimmed = url.trim().to_string();
@@ -411,6 +551,28 @@ pub async fn fetch_link_metadata(url: String) -> Result<LinkMetadata, String> {
         let mut site_name: Option<String> = None;
         let mut author: Option<String> = None;
         let mut favicon: Option<String> = default_favicon;
+
+        // 0. For public X.com / Twitter status posts, fetch rich text + image thumbnail via fxtwitter/vxtwitter
+        if let Some((x_user, x_id)) = parse_x_status_url(&trimmed) {
+            if let Some(post) = try_fetch_x_post(&x_user, &x_id) {
+                author = post.author;
+                description = post.text;
+                title = author.clone().or_else(|| Some("Post on X".to_string()));
+                site_name = Some("X".to_string());
+                image = post.image_urls.into_iter().next();
+                if title.is_some() && image.is_some() {
+                    return Ok(LinkMetadata {
+                        url: trimmed,
+                        title,
+                        description,
+                        image,
+                        favicon,
+                        site_name,
+                        author,
+                    });
+                }
+            }
+        }
 
         // 1. Try native oEmbed first for YouTube, Pinterest, X, TikTok, Reddit, Spotify, Vimeo
         if let Some(oembed_url) = oembed_endpoint_for(&host, &trimmed) {

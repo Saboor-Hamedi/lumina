@@ -9,7 +9,6 @@ import {
   highlightSpecialChars,
   keymap,
   rectangularSelection,
-  scrollPastEnd,
   type Panel
 } from '@codemirror/view'
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state'
@@ -125,7 +124,6 @@ export function AtomicCodeMirrorEditor({
             drawSelection(),
             preciseSelectionExtension,
             dropCursor(),
-            scrollPastEnd(),
             EditorState.allowMultipleSelections.of(false),
             indentOnInput(),
             rectangularSelection(),

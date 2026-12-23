@@ -117,7 +117,13 @@ export function createWorkspaceBridge({
       notifyWorkspaceUpdated()
       return res
     },
-    deleteAsset: (relativePath: string) => invoke('delete_snippet', { id: relativePath }),
+    deleteAsset: async (relativePath: string) => {
+      const res = await invoke('delete_snippet', { id: relativePath })
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      }
+      return res
+    },
     /** Reads a workspace binary asset (PDF, image, etc.) and normalizes it to a Uint8Array. */
     readAsset: async (relativePath: string) => {
       const raw = await invoke<unknown>('read_asset_bytes', { relativePath })
@@ -160,30 +166,56 @@ export function createWorkspaceBridge({
         return false
       }
     },
-    saveImage: (buffer: Uint8Array | number[], name?: string) =>
-      invoke('save_workspace_image', {
+    saveImage: async (buffer: Uint8Array | number[], name?: string) => {
+      const res = await invoke('save_workspace_image', {
         bytes: Array.from(buffer || []),
         targetFolder: '.lumina/assets',
         name: name || null
-      }),
-    saveImageFromPath: (filePath: string, filename?: string) =>
-      invoke<string | null>('save_image_from_path', {
+      })
+      if (res && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      }
+      return res
+    },
+    saveImageFromPath: async (filePath: string, filename?: string) => {
+      const res = await invoke<string | null>('save_image_from_path', {
         filePath,
         filename: filename || null
-      }),
-    saveWorkspaceImage: (buffer: Uint8Array | number[], targetFolder?: string, name?: string) =>
-      invoke('save_workspace_image', {
+      })
+      if (res && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      }
+      return res
+    },
+    saveWorkspaceImage: async (buffer: Uint8Array | number[], targetFolder?: string, name?: string) => {
+      const res = await invoke('save_workspace_image', {
         bytes: Array.from(buffer || []),
         targetFolder: targetFolder || '',
         name: name || null
-      }),
-    saveVaultImage: (buffer: Uint8Array | number[], targetFolder?: string, name?: string) =>
-      invoke('save_workspace_image', {
+      })
+      if (res && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      }
+      return res
+    },
+    saveVaultImage: async (buffer: Uint8Array | number[], targetFolder?: string, name?: string) => {
+      const res = await invoke('save_workspace_image', {
         bytes: Array.from(buffer || []),
         targetFolder: targetFolder || '',
         name: name || null
-      }),
-    cleanOrphans: () => invoke<{ deleted: number }>('clean_orphans'),
+      })
+      if (res && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      }
+      return res
+    },
+    cleanOrphans: async () => {
+      const res = await invoke<{ deleted: number }>('clean_orphans')
+      if (res?.deleted && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      }
+      return res
+    },
 
     // OS Paths & Workspace Picker
     openWorkspaceFolder: (relativePath = '') => invoke('open_path_in_os', { path: relativePath }),

@@ -62,6 +62,54 @@ pub async fn save_workspace_image(
 }
 
 /// Downloads a Telegram Bot API file straight to `.lumina/assets/` via native `curl`
+fn download_url_to_workspace_asset(trimmed: &str, name: &str) -> Result<String, String> {
+    let ws_path = resolve_workspace_path();
+    let target_dir = safe_join_workspace(&ws_path, WORKSPACE_ASSETS_DIR)?;
+    fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
+    let safe_name = sanitize_filename(name);
+    let dst = dedup_dest_path(&target_dir, &safe_name);
+    let final_name = dst
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| "Invalid destination file name".to_string())?
+        .to_string();
+    let rel_path = format!("{WORKSPACE_ASSETS_DIR}/{final_name}");
+    let full_path = safe_join_workspace(&ws_path, &rel_path)?;
+
+    let mut cmd = std::process::Command::new("curl");
+    cmd.args([
+        "-fsSL",
+        "-4",
+        "--connect-timeout",
+        "15",
+        "--max-time",
+        "60",
+        "--retry",
+        "3",
+        "--retry-delay",
+        "1",
+        "-o",
+    ])
+    .arg(&full_path)
+    .arg(trimmed);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let output = cmd.output().map_err(|e| format!("Failed to run curl: {e}"))?;
+    if !output.status.success() {
+        let _ = fs::remove_file(&full_path);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "Download failed: {}",
+            stderr.trim().chars().take(160).collect::<String>()
+        ));
+    }
+    mark_internal_workspace_write();
+    Ok(rel_path)
+}
+
 /// so WebView2 CORS rules on `api.telegram.org/file/bot...` never block incoming attachments.
 #[tauri::command]
 pub async fn download_telegram_asset(url: String, name: String) -> Result<String, String> {
@@ -70,51 +118,42 @@ pub async fn download_telegram_asset(url: String, name: String) -> Result<String
         if !trimmed.starts_with("https://api.telegram.org/file/bot") {
             return Err("Only Telegram Bot file URLs are permitted.".to_string());
         }
-        let ws_path = resolve_workspace_path();
-        let target_dir = safe_join_workspace(&ws_path, WORKSPACE_ASSETS_DIR)?;
-        fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
-        let safe_name = sanitize_filename(&name);
-        let dst = dedup_dest_path(&target_dir, &safe_name);
-        let final_name = dst
-            .file_name()
-            .and_then(|s| s.to_str())
-            .ok_or_else(|| "Invalid destination file name".to_string())?
-            .to_string();
-        let rel_path = format!("{WORKSPACE_ASSETS_DIR}/{final_name}");
-        let full_path = safe_join_workspace(&ws_path, &rel_path)?;
+        download_url_to_workspace_asset(trimmed, &name)
+    })
+    .await
+}
 
-        let mut cmd = std::process::Command::new("curl");
-        cmd.args([
-            "-fsSL",
-            "-4",
-            "--connect-timeout",
-            "15",
-            "--max-time",
-            "60",
-            "--retry",
-            "3",
-            "--retry-delay",
-            "1",
-            "-o",
-        ])
-        .arg(&full_path)
-        .arg(trimmed);
-        #[cfg(target_os = "windows")]
+/// Downloads a remote HTTPS image (X/Twitter, Pinterest, or any public link thumbnail)
+/// directly into `.lumina/assets/` for offline viewing, blocking local/private hosts.
+#[tauri::command]
+pub async fn download_remote_image_asset(url: String, name: String) -> Result<String, String> {
+    run_blocking(move || {
+        let trimmed = url.trim();
+        let lower = trimmed.to_ascii_lowercase();
+        let without_scheme = lower
+            .strip_prefix("https://")
+            .ok_or_else(|| "Only HTTPS image URLs are permitted.".to_string())?;
+        let host = without_scheme
+            .split('/')
+            .next()
+            .unwrap_or("")
+            .split(':')
+            .next()
+            .unwrap_or("");
+        if host.is_empty()
+            || host == "localhost"
+            || host == "127.0.0.1"
+            || host == "0.0.0.0"
+            || host == "::1"
+            || host.starts_with("10.")
+            || host.starts_with("192.168.")
+            || host.starts_with("169.254.")
+            || host.ends_with(".local")
+            || host.ends_with(".internal")
         {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
+            return Err("Blocked private or local image host.".to_string());
         }
-        let output = cmd.output().map_err(|e| format!("Failed to run curl: {e}"))?;
-        if !output.status.success() {
-            let _ = fs::remove_file(&full_path);
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(format!(
-                "Download failed: {}",
-                stderr.trim().chars().take(160).collect::<String>()
-            ));
-        }
-        mark_internal_workspace_write();
-        Ok(rel_path)
+        download_url_to_workspace_asset(trimmed, &name)
     })
     .await
 }

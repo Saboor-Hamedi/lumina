@@ -12,7 +12,7 @@
  * =========================================================================================
  */
 
-import { WidgetType, EditorView, Decoration, type DecorationSet } from '@codemirror/view'
+import { WidgetType, EditorView, Decoration, ViewPlugin, type DecorationSet } from '@codemirror/view'
 import { StateEffect, StateField, type EditorState } from '@codemirror/state'
 import '../css/imageExtension.css'
 import { attachLightbox } from '../../../core/mermaid'
@@ -24,8 +24,72 @@ import { ImageCarouselWidget, type CarouselSlide } from './imageCarouselWidget'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 
 const MAX_RESOLVED_URL_CACHE = 250
+const MAX_HEIGHT_CACHE = 400
+const FAILED_URL_TTL_MS = 30_000
+const MISSING_IMAGE_HEIGHT = 56
+const ASSET_DELETED_EVENT = 'lumina-asset-deleted'
 const urlCache = new Map<string, Promise<string | null>>()
 const resolvedUrlCache = new Map<string, string>()
+const failedUrlCache = new Map<string, number>()
+const measuredHeightCache = new Map<string, number>()
+const measuredBodyHeightCache = new Map<string, number>()
+
+function normalizeAssetKey(rawUrl: string): string {
+  return decodeAssetPath(rawUrl)
+}
+
+function getHeightCacheKey(url: string, width: string, align: string): string {
+  return `${normalizeAssetKey(url)}|${width}|${align}`
+}
+
+function recordMeasuredHeight(
+  url: string,
+  width: string,
+  align: string,
+  height: number,
+  bodyHeight?: number
+): void {
+  if (!Number.isFinite(height) || height < 20) return
+  const key = getHeightCacheKey(url, width, align)
+  if (measuredHeightCache.has(key)) measuredHeightCache.delete(key)
+  measuredHeightCache.set(key, Math.round(height))
+  if (bodyHeight && Number.isFinite(bodyHeight) && bodyHeight >= 20) {
+    if (measuredBodyHeightCache.has(key)) measuredBodyHeightCache.delete(key)
+    measuredBodyHeightCache.set(key, Math.round(bodyHeight))
+  }
+  while (measuredHeightCache.size > MAX_HEIGHT_CACHE) {
+    const oldest = measuredHeightCache.keys().next().value
+    if (oldest === undefined) break
+    measuredHeightCache.delete(oldest)
+    measuredBodyHeightCache.delete(oldest)
+  }
+}
+
+function clearMeasuredHeightForUrl(rawUrl: string): void {
+  const norm = normalizeAssetKey(rawUrl)
+  for (const key of Array.from(measuredHeightCache.keys())) {
+    if (key.startsWith(`${norm}|`)) {
+      measuredHeightCache.delete(key)
+      measuredBodyHeightCache.delete(key)
+    }
+  }
+}
+
+export function getEditorScroller(view: EditorView): HTMLElement {
+  const outer = view.dom?.closest?.('.editor-scroller') as HTMLElement | null
+  return outer || view.scrollDOM
+}
+
+export function isAssetKnownMissing(rawUrl: string): boolean {
+  const ts = failedUrlCache.get(rawUrl) ?? failedUrlCache.get(normalizeAssetKey(rawUrl))
+  if (!ts) return false
+  if (Date.now() - ts > FAILED_URL_TTL_MS) {
+    failedUrlCache.delete(rawUrl)
+    failedUrlCache.delete(normalizeAssetKey(rawUrl))
+    return false
+  }
+  return true
+}
 
 export function getCachedAssetUrl(rawUrl: string): string | null {
   const hit = resolvedUrlCache.get(rawUrl)
@@ -34,6 +98,51 @@ export function getCachedAssetUrl(rawUrl: string): string | null {
   resolvedUrlCache.delete(rawUrl)
   resolvedUrlCache.set(rawUrl, hit)
   return hit
+}
+
+export function invalidateAssetCache(
+  rawUrl: string,
+  options?: { markMissing?: boolean }
+): void {
+  const normalized = normalizeAssetKey(rawUrl)
+  const encoded = normalized.split('/').map(encodeURIComponent).join('/')
+  const variants = Array.from(
+    new Set([
+      rawUrl,
+      normalized,
+      `/${normalized}`,
+      `./${normalized}`,
+      encoded,
+      `/${encoded}`,
+      `./${encoded}`
+    ])
+  )
+  const now = Date.now()
+  for (const key of variants) {
+    const cached = resolvedUrlCache.get(key)
+    resolvedUrlCache.delete(key)
+    urlCache.delete(key)
+    if (options?.markMissing) {
+      failedUrlCache.set(key, now)
+    } else {
+      failedUrlCache.delete(key)
+    }
+    if (cached && cached.startsWith('blob:') && typeof URL?.revokeObjectURL === 'function') {
+      try {
+        URL.revokeObjectURL(cached)
+      } catch {
+        // Ignore revoke errors
+      }
+    }
+  }
+  clearMeasuredHeightForUrl(rawUrl)
+  if (options?.markMissing && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ASSET_DELETED_EVENT, { detail: { path: normalized } }))
+  }
+}
+
+export function markAssetDeleted(rawUrl: string): void {
+  invalidateAssetCache(rawUrl, { markMissing: true })
 }
 
 function setCachedAssetUrl(rawUrl: string, url: string): void {
@@ -96,13 +205,16 @@ const icons = {
 }
 
 export function resolveLocalAssetUrl(rawUrl: string): Promise<string | null> {
+  if (isAssetKnownMissing(rawUrl)) {
+    return Promise.resolve(null)
+  }
   if (urlCache.has(rawUrl)) {
     return urlCache.get(rawUrl)!
   }
 
   const cleanUrl = decodeAssetPath(rawUrl)
 
-  const fetchWithRetry = async (retries = 3, delay = 60): Promise<string | null> => {
+  const fetchWithRetry = async (retries = 2, delay = 60): Promise<string | null> => {
     const readAsset = (window as any).api?.readAsset
     if (!readAsset) return null
 
@@ -122,10 +234,12 @@ export function resolveLocalAssetUrl(rawUrl: string): Promise<string | null> {
   }
 
   const promise = fetchWithRetry().then((url) => {
-    // Never cache failures so newly saved or synced images recover cleanly
+    // Negative-cache missing assets for 30s to prevent infinite spinner/blink loops
     if (!url) {
       urlCache.delete(rawUrl)
+      failedUrlCache.set(rawUrl, Date.now())
     } else {
+      failedUrlCache.delete(rawUrl)
       setCachedAssetUrl(rawUrl, url)
     }
     return url
@@ -190,9 +304,14 @@ export class ImageWidget extends WidgetType {
   }
 
   get estimatedHeight(): number {
+    if (this.url && !isDirectImageUrl(this.url) && isAssetKnownMissing(this.url)) {
+      return MISSING_IMAGE_HEIGHT
+    }
+    const cached = measuredHeightCache.get(getHeightCacheKey(this.url, this.width, this.align))
+    if (cached) return cached
     const parsedWidth = parseInt(this.width, 10)
     if (!isNaN(parsedWidth) && this.width.includes('px')) {
-      return parsedWidth * 0.75
+      return Math.min(420, Math.round(parsedWidth * 0.75))
     }
     return 240
   }
@@ -386,26 +505,53 @@ export class ImageWidget extends WidgetType {
       e.stopPropagation()
       if (view.state.readOnly) return
 
+      const scroller = getEditorScroller(view)
+      const savedScrollTop = scroller.scrollTop
+
       if (this.url && !isDirectImageUrl(this.url)) {
-        const cleanUrl = this.url.startsWith('/') ? this.url.slice(1) : this.url
+        const cleanUrl = decodeAssetPath(this.url)
         if ((window as any).api?.deleteAsset) {
-          ;(window as any).api.deleteAsset(cleanUrl).catch((err: any) => {
-            if (!err?.message?.includes('ENOENT')) {
-              console.error('Failed to delete asset:', err)
-            }
-          })
+          ;(window as any).api.deleteAsset(cleanUrl)
+            .then(() => {
+              markAssetDeleted(cleanUrl)
+              window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+            })
+            .catch((err: any) => {
+              if (!err?.message?.includes('ENOENT')) {
+                console.error('Failed to delete asset:', err)
+              }
+            })
         }
       }
 
       if (this.onUpdate) {
         this.onUpdate('')
+        scroller.scrollTop = savedScrollTop
+        requestAnimationFrame(() => {
+          scroller.scrollTop = savedScrollTop
+        })
         return
       }
 
       const found = locateImageMatch()
       if (found) {
+        let from = found.from
+        let to = found.from + found.len
+        const line = view.state.doc.lineAt(from)
+        if (line.text.trim() === view.state.doc.sliceString(from, to).trim()) {
+          from = line.from
+          to = line.to < view.state.doc.length ? line.to + 1 : line.to
+        }
+        const oldKey = wrap.__imageWidget?.carouselGroupKey || this.carouselGroupKey
+        const effects = buildPreserveSeparatedEffects(view.state, from, to, oldKey)
         view.dispatch({
-          changes: { from: found.from, to: found.from + found.len, insert: '' }
+          changes: { from, to, insert: '' },
+          effects,
+          scrollIntoView: false
+        })
+        scroller.scrollTop = savedScrollTop
+        requestAnimationFrame(() => {
+          scroller.scrollTop = savedScrollTop
         })
       }
     })
@@ -697,16 +843,73 @@ export class ImageWidget extends WidgetType {
       }
     })
 
-    const showImageError = () => {
+    const showImageError = (fromToDOM = false) => {
+      if (body.querySelector('.image-widget-error')) return
+      body.style.minHeight = ''
       const widget = wrap.__imageWidget
       const errorDiv = document.createElement('div')
       errorDiv.className = 'image-widget-error'
+      errorDiv.style.display = 'inline-flex'
+      errorDiv.style.alignItems = 'center'
+      errorDiv.style.gap = '10px'
+      errorDiv.style.flexWrap = 'wrap'
+
       const codeEl = document.createElement('code')
       codeEl.textContent = widget?.actualAlt || widget?.url || 'image'
       const msg = document.createElement('span')
-      msg.textContent = 'Image Not Found: '
+      msg.textContent = 'Image missing: '
       msg.appendChild(codeEl)
       errorDiv.appendChild(msg)
+
+      const removeBtn = document.createElement('button')
+      removeBtn.type = 'button'
+      removeBtn.className = 'image-error-remove-btn'
+      removeBtn.textContent = 'Remove'
+      removeBtn.setAttribute('data-lumina-tooltip', 'Remove broken image from note')
+      removeBtn.setAttribute('aria-label', 'Remove broken image from note')
+      removeBtn.style.cssText =
+        'padding:2px 8px;border-radius:5px;border:1px solid rgba(239,68,68,0.4);background:rgba(239,68,68,0.12);color:#f87171;font-size:11.5px;font-weight:500;cursor:pointer;'
+      removeBtn.addEventListener('mousedown', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+      })
+      removeBtn.addEventListener('click', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (view.state.readOnly) return
+        const scroller = getEditorScroller(view)
+        const savedScrollTop = scroller.scrollTop
+        const found = locateImageMatch()
+        const oldKey = widget?.carouselGroupKey || this.carouselGroupKey
+        if (found) {
+          let from = found.from
+          let to = found.from + found.len
+          const line = view.state.doc.lineAt(from)
+          if (line.text.trim() === view.state.doc.sliceString(from, to).trim()) {
+            from = line.from
+            to = line.to < view.state.doc.length ? line.to + 1 : line.to
+          }
+          const effects = buildPreserveSeparatedEffects(view.state, from, to, oldKey)
+          view.dispatch({
+            changes: { from, to, insert: '' },
+            effects,
+            scrollIntoView: false
+          })
+          scroller.scrollTop = savedScrollTop
+          requestAnimationFrame(() => {
+            scroller.scrollTop = savedScrollTop
+          })
+          return
+        }
+        if (widget?.onUpdate) {
+          widget.onUpdate('')
+          scroller.scrollTop = savedScrollTop
+          requestAnimationFrame(() => {
+            scroller.scrollTop = savedScrollTop
+          })
+        }
+      })
+      errorDiv.appendChild(removeBtn)
 
       loadingEl?.remove()
       if (img.parentNode) {
@@ -714,30 +917,58 @@ export class ImageWidget extends WidgetType {
       } else {
         body.appendChild(errorDiv)
       }
-      if (view?.requestMeasure) view.requestMeasure()
+      recordMeasuredHeight(this.url, this.width, this.align, MISSING_IMAGE_HEIGHT)
+      if (!fromToDOM && view?.requestMeasure) view.requestMeasure()
     }
 
+    ;(wrap as HTMLElement & { __markImageMissing?: () => void }).__markImageMissing = () =>
+      showImageError(false)
+    wrap.dataset.assetKey = normalizeAssetKey(this.url)
+
     let loadingEl: HTMLElement | null = null
+
+    // Reserve known/estimated height synchronously inside toDOM() so CodeMirror's
+    // measure() loop never sees a 400px -> 44px collapse before img.onload fires
+    // (which causes "Measure loop restarted more than 5 times" and blank viewports).
+    const reserveHeightBeforeLoad = () => {
+      const cachedBodyH = measuredBodyHeightCache.get(
+        getHeightCacheKey(this.url, this.width, this.align)
+      )
+      const reserved = cachedBodyH || Math.max(44, this.estimatedHeight - 16)
+      body.style.minHeight = `${reserved}px`
+    }
 
     img.onload = () => {
       loadingEl?.remove()
       loadingEl = null
       img.style.display = 'block'
+      body.style.minHeight = ''
+      const h = wrap.offsetHeight || img.offsetHeight
+      const bodyH = body.offsetHeight || img.offsetHeight
+      if (h > 0) {
+        recordMeasuredHeight(this.url, this.width, this.align, h, bodyH)
+      }
       if (view?.requestMeasure) view.requestMeasure()
     }
 
     img.onerror = () => {
-      showImageError()
+      showImageError(false)
     }
 
     if (this.url && !isDirectImageUrl(this.url)) {
       const cachedUrl = getCachedAssetUrl(this.url)
       if (cachedUrl) {
-        // Synchronous cache hit — zero flash, zero @pulse spinner!
+        // Synchronous cache hit — reserve cached height so CM6 measure() is stable on frame 0
+        reserveHeightBeforeLoad()
+        img.decoding = 'sync'
         img.src = cachedUrl
         img.style.display = 'block'
         body.appendChild(img)
+      } else if (isAssetKnownMissing(this.url)) {
+        // Synchronous negative-cache hit — show Remove button immediately with zero blink/spinner!
+        showImageError(true)
       } else {
+        reserveHeightBeforeLoad()
         loadingEl = document.createElement('span')
         loadingEl.className = 'image-widget-loading'
         loadingEl.innerHTML = renderPulseLoaderHtml('', 'xs', true)
@@ -750,14 +981,15 @@ export class ImageWidget extends WidgetType {
             if (objectUrl) {
               img.src = objectUrl
             } else {
-              showImageError()
+              showImageError(false)
             }
           })
           .catch(() => {
-            showImageError()
+            showImageError(false)
           })
       }
     } else {
+      reserveHeightBeforeLoad()
       img.src = this.url
       body.appendChild(img)
     }
@@ -972,6 +1204,59 @@ function saveSeparatedGroups(groups: Set<string>): void {
 }
 
 const toggleCarouselGroupEffect = StateEffect.define<string>()
+const ensureSeparatedCarouselGroupEffect = StateEffect.define<string>()
+
+function buildPreserveSeparatedEffects(
+  state: EditorState,
+  delFrom: number,
+  delTo: number,
+  oldKey: string | null | undefined
+): StateEffect<string>[] {
+  if (!oldKey) return []
+  const separated = state.field(separatedCarouselGroupsField, false)
+  if (!separated?.has(oldKey)) return []
+
+  const doc = state.doc
+  const totalLines = doc.lines
+  const anchorLine = doc.lineAt(Math.min(Math.max(0, delFrom), doc.length))
+
+  // Expand up/down across consecutive image-only / blank lines
+  let start = anchorLine.number
+  while (start > 1) {
+    const txt = doc.line(start - 1).text
+    if (txt.trim() === '' || parseImageOnlyLine(doc.line(start - 1).from, txt)) {
+      start -= 1
+    } else {
+      break
+    }
+  }
+  let end = anchorLine.number
+  while (end < totalLines) {
+    const txt = doc.line(end + 1).text
+    if (txt.trim() === '' || parseImageOnlyLine(doc.line(end + 1).from, txt)) {
+      end += 1
+    } else {
+      break
+    }
+  }
+
+  const remaining: CarouselSlide[] = []
+  for (let n = start; n <= end; n++) {
+    const line = doc.line(n)
+    const slides = parseImageOnlyLine(line.from, line.text)
+    if (!slides) continue
+    for (const s of slides) {
+      // Skip any slide overlapping the deleted range
+      if (s.from < delTo && s.to > delFrom) continue
+      remaining.push(s)
+    }
+  }
+
+  if (remaining.length < 2) return []
+  const newKey = buildGroupKey(remaining)
+  if (newKey === oldKey || separated.has(newKey)) return []
+  return [ensureSeparatedCarouselGroupEffect.of(newKey)]
+}
 
 const separatedCarouselGroupsField = StateField.define<Set<string>>({
   create: () => loadSeparatedGroups(),
@@ -987,6 +1272,12 @@ const separatedCarouselGroupsField = StateField.define<Set<string>>({
           next.add(effect.value)
         }
         changed = true
+      } else if (effect.is(ensureSeparatedCarouselGroupEffect)) {
+        if (!next.has(effect.value)) {
+          next = new Set(next)
+          next.add(effect.value)
+          changed = true
+        }
       }
     }
     if (changed) saveSeparatedGroups(next)
@@ -1192,7 +1483,10 @@ const imageDecorationsField = StateField.define<DecorationSet>({
     return buildDecorations(state)
   },
   update(value, tr) {
-    if (tr.docChanged || tr.effects.some((e) => e.is(toggleCarouselGroupEffect))) {
+    if (
+      tr.docChanged ||
+      tr.effects.some((e) => e.is(toggleCarouselGroupEffect) || e.is(ensureSeparatedCarouselGroupEffect))
+    ) {
       return buildDecorations(tr.state)
     }
     if (tr.selection) {
@@ -1210,6 +1504,178 @@ const imageDecorationsField = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f)
 })
 
-export const imageWidgetExtension = [separatedCarouselGroupsField, imageDecorationsField]
+function findDeletedAssetRanges(
+  doc: EditorState['doc'],
+  normDeleted: string
+): Array<{ from: number; to: number }> {
+  const rawRanges: Array<{ from: number; to: number }> = []
+  const regex = /!\[([^\]]*)\]\(([^)]+)\)/g
+  for (let lineNum = 1; lineNum <= doc.lines; lineNum++) {
+    const line = doc.line(lineNum)
+    if (!lineHasImageSyntax(line.text)) continue
+    regex.lastIndex = 0
+    let m: RegExpExecArray | null = null
+    while ((m = regex.exec(line.text)) !== null) {
+      if (normalizeAssetKey(m[2]) !== normDeleted) continue
+      const matchFrom = line.from + m.index
+      const matchTo = matchFrom + m[0].length
+      if (line.text.trim() === m[0]) {
+        const from = line.from
+        const to = line.to < doc.length ? line.to + 1 : line.to
+        rawRanges.push({ from, to })
+      } else {
+        rawRanges.push({ from: matchFrom, to: matchTo })
+      }
+    }
+  }
+  if (rawRanges.length <= 1) return rawRanges
+  rawRanges.sort((a, b) => a.from - b.from)
+  const merged: Array<{ from: number; to: number }> = [rawRanges[0]]
+  for (let i = 1; i < rawRanges.length; i++) {
+    const prev = merged[merged.length - 1]
+    const cur = rawRanges[i]
+    if (cur.from <= prev.to) {
+      prev.to = Math.max(prev.to, cur.to)
+    } else {
+      merged.push(cur)
+    }
+  }
+  return merged
+}
+
+function buildPreserveSeparatedEffectsForRanges(
+  state: EditorState,
+  deletedRanges: Array<{ from: number; to: number }>
+): StateEffect<string>[] {
+  const separated = state.field(separatedCarouselGroupsField, false)
+  if (!separated || separated.size === 0 || deletedRanges.length === 0) return []
+
+  const doc = state.doc
+  const totalLines = doc.lines
+  const effects: StateEffect<string>[] = []
+  const seenKeys = new Set<string>()
+
+  let i = 1
+  while (i <= totalLines) {
+    const line = doc.line(i)
+    const firstSlides = parseImageOnlyLine(line.from, line.text)
+    if (!firstSlides) {
+      i++
+      continue
+    }
+    const group: CarouselSlide[] = [...firstSlides]
+    let cursorLine = i + 1
+    let lastSlideLine = i
+    while (cursorLine <= totalLines) {
+      const nextLine = doc.line(cursorLine)
+      if (nextLine.text.trim() === '') {
+        cursorLine++
+        continue
+      }
+      const nextSlides = parseImageOnlyLine(nextLine.from, nextLine.text)
+      if (nextSlides) {
+        group.push(...nextSlides)
+        lastSlideLine = cursorLine
+        cursorLine++
+      } else {
+        break
+      }
+    }
+
+    if (group.length >= 2) {
+      const oldKey = buildGroupKey(group)
+      if (separated.has(oldKey)) {
+        const remaining = group.filter(
+          (s) => !deletedRanges.some((r) => s.from < r.to && s.to > r.from)
+        )
+        if (remaining.length >= 2 && remaining.length < group.length) {
+          const newKey = buildGroupKey(remaining)
+          if (newKey !== oldKey && !separated.has(newKey) && !seenKeys.has(newKey)) {
+            seenKeys.add(newKey)
+            effects.push(ensureSeparatedCarouselGroupEffect.of(newKey))
+          }
+        }
+      }
+    }
+    i = lastSlideLine + 1
+  }
+
+  return effects
+}
+
+const assetDeletedSyncPlugin = ViewPlugin.fromClass(
+  class {
+    private readonly onAssetDeleted: (e: Event) => void
+    constructor(view: EditorView) {
+      this.onAssetDeleted = (e: Event) => {
+        const deletedPath = (e as CustomEvent<{ path?: string }>)?.detail?.path
+        if (!deletedPath) return
+        const normDeleted = normalizeAssetKey(deletedPath)
+        const scroller = getEditorScroller(view)
+        const savedScrollTop = scroller.scrollTop
+
+        // Remove references to the deleted asset directly from the editor document
+        // so deleting an image from the sidebar never leaves stale/broken images behind.
+        if (!view.state.readOnly) {
+          const ranges = findDeletedAssetRanges(view.state.doc, normDeleted)
+          if (ranges.length > 0) {
+            const effects = buildPreserveSeparatedEffectsForRanges(view.state, ranges)
+            view.dispatch({
+              changes: ranges.map((r) => ({ from: r.from, to: r.to, insert: '' })),
+              effects,
+              scrollIntoView: false
+            })
+            scroller.scrollTop = savedScrollTop
+            requestAnimationFrame(() => {
+              scroller.scrollTop = savedScrollTop
+            })
+            return
+          }
+        }
+
+        let touched = false
+        const widgets = view.dom.querySelectorAll('.cm-image-widget-wrapper')
+        widgets.forEach((el) => {
+          const host = el as HTMLElement & { __markImageMissing?: () => void }
+          if (host.dataset.assetKey === normDeleted && typeof host.__markImageMissing === 'function') {
+            host.__markImageMissing()
+            touched = true
+          }
+        })
+
+        const carousels = view.dom.querySelectorAll('.cm-image-carousel-wrapper')
+        carousels.forEach((el) => {
+          const host = el as HTMLElement & { __onAssetDeleted?: (path: string) => void }
+          if (typeof host.__onAssetDeleted === 'function') {
+            host.__onAssetDeleted(normDeleted)
+            touched = true
+          }
+        })
+
+        if (touched) {
+          scroller.scrollTop = savedScrollTop
+          requestAnimationFrame(() => {
+            scroller.scrollTop = savedScrollTop
+          })
+        }
+      }
+      if (typeof window !== 'undefined') {
+        window.addEventListener(ASSET_DELETED_EVENT, this.onAssetDeleted)
+      }
+    }
+
+    destroy() {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(ASSET_DELETED_EVENT, this.onAssetDeleted)
+      }
+    }
+  }
+)
+
+export const imageWidgetExtension = [
+  separatedCarouselGroupsField,
+  imageDecorationsField,
+  assetDeletedSyncPlugin
+]
 
 export default imageWidgetExtension
