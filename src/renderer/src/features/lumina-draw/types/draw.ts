@@ -76,6 +76,7 @@ export interface BindingRef {
 export interface StyleConfig {
   strokeColor: string;
   backgroundColor: string;
+  textColor?: string;
   fillStyle: FillStyle;
   strokeWidth: number;
   strokeStyle: StrokeStyle;
@@ -98,6 +99,8 @@ export interface DrawElement {
   type: ElementType;
   /** Optional custom human-readable layer name (editable via F2, Layers panel, or Inspector). */
   name?: string;
+  /** Optional independent text color override (frames, stickies, shapes, connectors, text). */
+  textColor?: string;
   x: number;
   y: number;
   width: number;

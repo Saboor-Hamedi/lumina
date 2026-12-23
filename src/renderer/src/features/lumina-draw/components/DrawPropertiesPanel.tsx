@@ -193,7 +193,7 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
   return (
     <aside
       aria-label="Shape properties"
-      className="pointer-events-auto w-[216px] max-w-[calc(100%-24px)] max-h-full overflow-y-auto island-scroll rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.42)] backdrop-blur-xl p-2.5 space-y-2.5 select-none"
+      className="pointer-events-auto w-[196px] max-w-[calc(100%-16px)] max-h-full overflow-y-auto island-scroll rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.42)] backdrop-blur-xl p-2 space-y-2 select-none"
     >
       {/* Compact Header with Inline Rename + Dimensions Chip */}
       <div className="flex items-center justify-between gap-1.5 pb-1.5 border-b border-[var(--border-subtle)]">
@@ -571,16 +571,28 @@ export const DrawPropertiesPanel = memo(function DrawPropertiesPanel({
         </div>
       )}
 
-      {/* Typography (Compact 2-row block) */}
+      {/* Typography (Compact 2-row block + independent Text Color) */}
       {hasTextOrShape && (
-        <DrawPropertiesTypographySection
-          fontFamily={current.fontFamily}
-          fontSize={current.fontSize}
-          textAlign={current.textAlign}
-          showTextAlign={selectedElements.some((e) => e.type === 'text')}
-          trackCls={trackCls}
-          onChangeStyle={onChangeStyle}
-        />
+        <div className="space-y-1.5">
+          <DrawPropertiesTypographySection
+            fontFamily={current.fontFamily}
+            fontSize={current.fontSize}
+            textAlign={current.textAlign}
+            showTextAlign={selectedElements.some((e) => e.type === 'text')}
+            trackCls={trackCls}
+            onChangeStyle={onChangeStyle}
+          />
+          <DrawColorPicker
+            mode="stroke"
+            variant="field"
+            label="Text"
+            value={first?.textColor || current.textColor || current.strokeColor}
+            isDark={isDark}
+            onChange={(hex) => onChangeStyle({ textColor: hex })}
+            onPreview={onPreviewStyle ? (hex) => onPreviewStyle({ textColor: hex }) : undefined}
+            onCommitPreview={onCommitPreviewStyle}
+          />
+        </div>
       )}
 
       {/* Single-Row Inline Opacity Slider */}

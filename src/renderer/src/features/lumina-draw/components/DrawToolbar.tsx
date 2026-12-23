@@ -290,7 +290,7 @@ export const DrawToolbar = memo(function DrawToolbar({
         data-lumina-tooltip={`${tool.label} (${tool.shortcut})`}
         aria-label={tool.label}
         aria-pressed={isActive}
-        className={`relative w-7 h-7 shrink-0 rounded-lg flex items-center justify-center touch-manipulation transition-[background-color,color,transform] duration-150 active:scale-[0.94] cursor-pointer ${
+        className={`relative w-6 h-6 shrink-0 rounded-md flex items-center justify-center touch-manipulation transition-[background-color,color,transform] duration-150 active:scale-[0.94] cursor-pointer ${
           isActive
             ? 'bg-[var(--text-accent)] text-white shadow-sm ring-1 ring-inset ring-white/20'
             : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -312,7 +312,7 @@ export const DrawToolbar = memo(function DrawToolbar({
 
   return (
     <div
-      className="pointer-events-auto h-[34px] box-border flex items-center gap-0.5 px-1 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_22px_-8px_rgba(0,0,0,0.32)] backdrop-blur-md select-none overflow-x-auto max-w-[calc(100%-6rem)] [scrollbar-width:none]"
+      className="pointer-events-auto h-[30px] box-border flex items-center gap-0.5 px-1 rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_22px_-8px_rgba(0,0,0,0.32)] backdrop-blur-md select-none overflow-x-auto max-w-[calc(100%-6rem)] [scrollbar-width:none]"
       role="toolbar"
       aria-label="Drawing tools"
     >

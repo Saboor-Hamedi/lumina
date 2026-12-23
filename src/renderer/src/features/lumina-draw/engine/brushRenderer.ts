@@ -223,8 +223,11 @@ const FILLABLE_TYPES = new Set<DrawElement['type']>([
 ]);
 
 /**
- * Kid-friendly 1-tap Paint Bucket fill: splashes the active fill (or stroke) color onto
- * the topmost unlocked fillable shape at `scenePt` with solid fill.
+ * 1-tap Paint Bucket fill:
+ * - Hits shapes normally, and falls back to any containing frame so clicking ANYWHERE inside
+ *   a frame fills or clears it (not just its top 32px header bar).
+ * - Respects `backgroundColor === 'transparent'` so selecting "No fill" actually removes
+ *   the background fill instead of splashing `strokeColor`.
  */
 export function applyPaintBucketFill(
   snapshot: DrawElement[],
@@ -233,16 +236,40 @@ export function applyPaintBucketFill(
   touchScale: number,
   styleConfig: StyleConfig
 ): DrawElement[] | null {
-  const hit = pickElementAtPoint(snapshot, scenePt, (8 * touchScale) / zoom, []);
+  let hit = pickElementAtPoint(snapshot, scenePt, (8 * touchScale) / zoom, []);
+  if (!hit) {
+    // Allow filling or clearing a frame by clicking anywhere inside its body
+    let bestFrame: DrawElement | null = null;
+    let bestArea = Infinity;
+    for (let i = snapshot.length - 1; i >= 0; i -= 1) {
+      const el = snapshot[i];
+      if (el.isHidden || el.isLocked || el.type !== 'frame') continue;
+      if (
+        scenePt.x >= el.x &&
+        scenePt.x <= el.x + el.width &&
+        scenePt.y >= el.y &&
+        scenePt.y <= el.y + el.height
+      ) {
+        const area = Math.abs(el.width * el.height);
+        if (area < bestArea) {
+          bestArea = area;
+          bestFrame = el;
+        }
+      }
+    }
+    hit = bestFrame;
+  }
   if (!hit || hit.isLocked || !FILLABLE_TYPES.has(hit.type)) return null;
-  const splashColor =
-    styleConfig.backgroundColor && styleConfig.backgroundColor !== 'transparent'
-      ? styleConfig.backgroundColor
-      : styleConfig.strokeColor;
+  const splashColor = styleConfig.backgroundColor || 'transparent';
   const now = Date.now();
   return snapshot.map((el) =>
-    el.id === hit.id
-      ? { ...el, backgroundColor: splashColor, fillStyle: 'solid', updatedAt: now }
+    el.id === hit!.id
+      ? {
+          ...el,
+          backgroundColor: splashColor,
+          fillStyle: splashColor === 'transparent' ? el.fillStyle : 'solid',
+          updatedAt: now,
+        }
       : el
   );
 }

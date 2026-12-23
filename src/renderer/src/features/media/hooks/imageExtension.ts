@@ -448,13 +448,16 @@ export class ImageWidget extends WidgetType {
 
         const groupFrom = doc.line(startLineNo).from
         const groupTo = doc.line(endLineNo).to
-        const outsidePos =
-          groupTo < doc.length ? Math.min(doc.length, groupTo + 1) : Math.max(0, groupFrom - 1)
+        const sel = view.state.selection.main
+        const selInsideGroup = sel.from <= groupTo && sel.to >= groupFrom
+        // Prefer staying on an empty boundary without jumping into adjacent text/audio lines
+        const safeOutside =
+          groupTo < doc.length ? groupTo : groupFrom > 0 ? groupFrom - 1 : 0
 
         const isCurrentlySeparated = view.state.field(separatedCarouselGroupsField, false)?.has(liveKey) === true
         view.dispatch({
           effects: isCurrentlySeparated ? toggleCarouselGroupEffect.of(liveKey) : [],
-          selection: { anchor: outsidePos }
+          ...(selInsideGroup ? { selection: { anchor: safeOutside } } : {})
         })
         if (view.requestMeasure) view.requestMeasure()
       })

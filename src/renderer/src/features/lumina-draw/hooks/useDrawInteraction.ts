@@ -390,6 +390,7 @@ export function useDrawInteraction({
       });
     },
     [
+      activeTool,
       cameraRef,
       editingGroupId,
       elementsRef,
@@ -612,7 +613,7 @@ export function useDrawInteraction({
 
   const handleDoubleClick = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
-      if (editingTextId) return;
+      if (editingTextId || activeTool === 'fill') return;
       const screenPt = getLocalScreenPoint(e);
       runCanvasDoubleClick({
         elements: elementsRef.current,
@@ -628,6 +629,7 @@ export function useDrawInteraction({
       });
     },
     [
+      activeTool,
       cameraRef,
       editingGroupId,
       editingTextId,

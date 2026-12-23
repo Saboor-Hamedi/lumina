@@ -40,12 +40,10 @@ export function drawFrame(
 
   ctx.save();
   if (bg && bg !== 'transparent') {
-    ctx.globalAlpha *= el.fillStyle === 'solid' ? 0.94 : isDark ? 0.24 : 0.32;
+    ctx.globalAlpha *= el.fillStyle === 'solid' ? 0.94 : isDark ? 0.38 : 0.45;
     ctx.fillStyle = bg;
-  } else {
-    ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.05)' : 'rgba(15, 23, 42, 0.025)';
+    ctx.fill();
   }
-  ctx.fill();
   ctx.restore();
 
   applyFrameStrokeDash(
@@ -80,7 +78,7 @@ export function drawFrame(
       Math.min(15, Math.max(12, el.fontSize - 3)),
       600
     );
-    ctx.fillStyle = stroke;
+    ctx.fillStyle = el.textColor || stroke;
     ctx.globalAlpha *= el.text?.trim() ? 0.92 : 0.48;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
@@ -149,7 +147,7 @@ export function drawStickyNote(
     ctx.save();
     const fontSize = Math.min(el.fontSize, 20);
     ctx.font = getFontCss(el.fontFamily, fontSize, 500);
-    ctx.fillStyle = isDark ? '#f8fafc' : '#1e293b';
+    ctx.fillStyle = el.textColor || (isDark ? '#f8fafc' : '#1e293b');
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
     const pad = 16;

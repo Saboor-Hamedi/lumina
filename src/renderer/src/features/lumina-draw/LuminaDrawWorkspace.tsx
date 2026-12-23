@@ -136,6 +136,7 @@ export function LuminaDrawWorkspace({
   const {
     camera,
     cameraRef,
+    animateCameraTo,
     screenToScene,
     sceneToScreen,
     panBy,
@@ -148,7 +149,7 @@ export function LuminaDrawWorkspace({
   } = useCanvasViewport(initialSceneRef.current?.camera);
 
   const viewportSize = useObservedCanvasViewport(containerRef, elementsRef, isActive, zoomToFit, Boolean(initialSceneRef.current?.camera));
-  const slides = useDrawSlides({ elements, viewportSize, zoomToFit, setFocusMode, setSelectedIds, onNotifyRef });
+  const slides = useDrawSlides({ elements, viewportSize, cameraRef, animateCameraTo, zoomToFit, setFocusMode, setSelectedIds, onNotifyRef });
   const effectiveSurface = useMemo(() => (canvasBg ? { ...surface, bgCanvas: canvasBg } : surface), [canvasBg, surface]);
 
   const { eyedropperState, setEyedropperState, sampleCanvasPixelHex } =
@@ -495,7 +496,7 @@ export function LuminaDrawWorkspace({
         )}
 
         {!focusMode && (
-          <div className="pointer-events-none absolute top-3 inset-x-3 z-20 flex justify-center">
+          <div className="pointer-events-none absolute top-2 inset-x-2.5 z-20 flex justify-center">
             <DrawToolbar
               activeTool={activeTool}
               toolLocked={toolLocked}

@@ -95,7 +95,7 @@ export function DrawRightDock({
   if (!showProperties && !layersOpen) return null;
 
   return (
-    <div className="pointer-events-none absolute top-[48px] right-3 bottom-14 z-20 flex items-start">
+    <div className="pointer-events-none absolute top-[42px] right-1.5 bottom-12 z-20 flex items-start">
       {showProperties ? (
         <DrawPropertiesPanel
           activeTool={activeTool}

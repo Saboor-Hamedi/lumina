@@ -592,6 +592,19 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
+      // Canvas Focus Lock: keep all input strictly inside the Canvas (block opening anything outside)
+      if ((window as any).__luminaCanvasFocusLocked) {
+        const isMetaEsc =
+          (e.ctrlKey || e.metaKey) &&
+          ['p', 'k', ',', 'n', 'o', 'j', 'b', 'f', 't', '\\'].includes(e.key.toLowerCase())
+        if (isMetaEsc) {
+          e.preventDefault()
+          e.stopPropagation()
+          e.stopImmediatePropagation()
+        }
+        return
+      }
+
       const userShortcuts = useSettingsStore.getState().settings.shortcuts || {}
       const getKey = (id: string): string => getActiveShortcutKey(id, userShortcuts)
 

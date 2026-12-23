@@ -255,12 +255,12 @@ function drawArrowhead(
 ) {
   if (type === 'none') return;
   const angle = Math.atan2(tip.y - from.y, tip.x - from.x);
-  const size = Math.max(11, strokeWidth * 4.2);
+  const size = Math.max(7.5, strokeWidth * 2.9);
 
   if (type === 'dot') {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(tip.x, tip.y, Math.max(4, strokeWidth * 2), 0, Math.PI * 2);
+    ctx.arc(tip.x, tip.y, Math.max(2.8, strokeWidth * 1.4), 0, Math.PI * 2);
     ctx.fillStyle = ctx.strokeStyle;
     ctx.fill();
     ctx.restore();
@@ -509,27 +509,25 @@ function drawElementText(ctx: CanvasRenderingContext2D, el: DrawElement, strokeC
 function drawConnectorLabel(ctx: CanvasRenderingContext2D, el: DrawElement, strokeColor: string, isDark: boolean) {
   if (!el.text) return;
   const mid = getConnectorLabelCenter(el);
-  const fontSize = Math.min(el.fontSize, 18);
-  const measured = measureTextBlock(el.text, el.fontFamily, fontSize, 280);
+  const fontSize = Math.min(el.fontSize, 13.5);
+  const measured = measureTextBlock(el.text, el.fontFamily, fontSize, 240);
 
   ctx.save();
-  const padX = 8;
-  const padY = 4;
+  const padX = 7;
+  const padY = 2.5;
   const boxW = measured.width + padX * 2;
   const boxH = measured.height + padY * 2;
-  ctx.fillStyle = isDark ? 'rgba(15, 18, 25, 0.94)' : 'rgba(249, 250, 252, 0.95)';
+  // Subtle rounded pill mask so the arrow line doesn't cut through text (no bulky box border)
+  ctx.fillStyle = isDark ? 'rgba(15, 18, 25, 0.88)' : 'rgba(249, 250, 252, 0.92)';
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(mid.x - boxW / 2, mid.y - boxH / 2, boxW, boxH, 6);
+    ctx.roundRect(mid.x - boxW / 2, mid.y - boxH / 2, boxW, boxH, 999);
   } else {
     ctx.rect(mid.x - boxW / 2, mid.y - boxH / 2, boxW, boxH);
   }
   ctx.fill();
-  ctx.strokeStyle = isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.12)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
 
-  ctx.font = getFontCss(el.fontFamily, fontSize);
+  ctx.font = getFontCss(el.fontFamily, fontSize, 500);
   ctx.fillStyle = strokeColor;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -585,12 +583,12 @@ export function renderDrawElement(
       else drawRoughEllipse(ctx, el, rng);
     }
     if (!hideText && el.text) {
-      drawElementText(ctx, el, resolveLabelColorForFill(stroke, bg, el.fillStyle), true);
+      drawElementText(ctx, el, el.textColor || resolveLabelColorForFill(stroke, bg, el.fillStyle), true);
     }
   } else if (el.type === 'arrow' || el.type === 'line') {
     applyStrokeDash(ctx, el.strokeStyle, el.strokeWidth);
     drawConnector(ctx, el);
-    if (!hideText && el.text) drawConnectorLabel(ctx, el, stroke, isDark);
+    if (!hideText && el.text) drawConnectorLabel(ctx, el, el.textColor || stroke, isDark);
   } else if (el.type === 'freedraw') {
     if ((el.brushType && el.brushType !== 'pen') || (el.points && el.points.length === 1)) {
       drawCreativeFreedraw(ctx, el);
@@ -600,7 +598,7 @@ export function renderDrawElement(
   } else if (el.type === 'image') {
     drawEmbeddedImage(ctx, el, isDark, onImageReady);
   } else if (el.type === 'text' && !hideText) {
-    drawElementText(ctx, el, stroke, false);
+    drawElementText(ctx, el, el.textColor || stroke, false);
   }
 
   ctx.restore();

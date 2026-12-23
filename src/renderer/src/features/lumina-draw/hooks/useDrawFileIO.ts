@@ -566,20 +566,9 @@ export function useDrawFileIO({
     })();
   };
 
-  const handleInsertTemplate = (tpl: DiagramTemplate) => {
-    handleInsertImportedElements(tpl.createElements(), `Template: ${tpl.label}`);
-  };
-
-  /** Smoothly drops a coloring page or sticker centered right at the released pointer coordinates. */
-  const handleDropTemplateAt = useCallback(
-    (tpl: DiagramTemplate, clientX: number, clientY: number) => {
-      const rect = canvasRef.current?.getBoundingClientRect();
-      if (!rect) {
-        handleInsertImportedElements(tpl.createElements(), tpl.label);
-        return;
-      }
-      const scenePt = screenToScene(clientX - rect.left, clientY - rect.top);
-      const incoming = tpl.createElements();
+  /** Places elements centered at the given scene point without touching camera zoom or pan. */
+  const placeElementsAtScenePoint = useCallback(
+    (incoming: DrawElement[], scenePt: Point) => {
       if (incoming.length === 0) return;
       clearLayoutResetBaseline();
       const bounds = getSelectionBounds(incoming);
@@ -592,17 +581,23 @@ export function useDrawFileIO({
       setEditingGroupId(null);
       setActiveTool('select');
     },
-    [
-      canvasRef,
-      clearLayoutResetBaseline,
-      commitSnapshot,
-      elementsRef,
-      handleInsertImportedElements,
-      screenToScene,
-      setActiveTool,
-      setEditingGroupId,
-      setSelectedIds,
-    ]
+    [clearLayoutResetBaseline, commitSnapshot, elementsRef, setActiveTool, setEditingGroupId, setSelectedIds]
+  );
+
+  const handleInsertTemplate = (tpl: DiagramTemplate) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    const center = rect ? screenToScene(rect.width / 2, rect.height / 2) : { x: 0, y: 0 };
+    placeElementsAtScenePoint(tpl.createElements(), center);
+  };
+
+  /** Smoothly drops a coloring page or sticker centered right at the released pointer coordinates. */
+  const handleDropTemplateAt = useCallback(
+    (tpl: DiagramTemplate, clientX: number, clientY: number) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return handleInsertTemplate(tpl);
+      placeElementsAtScenePoint(tpl.createElements(), screenToScene(clientX - rect.left, clientY - rect.top));
+    },
+    [canvasRef, placeElementsAtScenePoint, screenToScene]
   );
 
   /** Smoothly drops a single shape/sticky/card centered right at the released pointer coordinates. */

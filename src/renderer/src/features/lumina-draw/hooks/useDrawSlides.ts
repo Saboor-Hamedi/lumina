@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getOrderedSlideFrames } from '../engine/exportSlidesPdf';
-import type { DrawElement } from '../types/draw';
+import type { Camera, DrawElement } from '../types/draw';
 
 /**
  * Multi-Frame Slide Deck presentation controller for Lumina Canvas.
- * Orders visible Section Frames in reading order (top-to-bottom, left-to-right)
- * and smoothly animates the camera to frame each slide during presentation mode.
+ * Orders visible Section Frames in reading order (top-to-bottom, left-to-right),
+ * saves the user's previous camera on entry, and smoothly restores it on exit.
  */
 
 interface UseDrawSlidesParams {
   elements: DrawElement[];
   viewportSize: { width: number; height: number };
+  cameraRef: React.MutableRefObject<Camera>;
+  animateCameraTo: (target: Camera, durationMs?: number) => void;
   zoomToFit: (elements: DrawElement[], viewW: number, viewH: number, maxFitZoom?: number) => void;
   setFocusMode: (v: boolean) => void;
   setSelectedIds: (ids: string[]) => void;
@@ -22,6 +24,8 @@ interface UseDrawSlidesParams {
 export function useDrawSlides({
   elements,
   viewportSize,
+  cameraRef,
+  animateCameraTo,
   zoomToFit,
   setFocusMode,
   setSelectedIds,
@@ -29,8 +33,17 @@ export function useDrawSlides({
 }: UseDrawSlidesParams) {
   const [slideMode, setSlideMode] = useState(false);
   const [slideIndex, setSlideIndex] = useState(0);
+  const previousCameraRef = useRef<Camera | null>(null);
 
   const slideFrames = useMemo(() => getOrderedSlideFrames(elements), [elements]);
+
+  const restorePreviousCamera = useCallback(() => {
+    const saved = previousCameraRef.current;
+    previousCameraRef.current = null;
+    if (saved) {
+      animateCameraTo(saved, 220);
+    }
+  }, [animateCameraTo]);
 
   const goToSlide = useCallback(
     (rawIdx: number) => {
@@ -54,26 +67,38 @@ export function useDrawSlides({
       );
       return;
     }
+    previousCameraRef.current = { ...cameraRef.current };
     setSelectedIds([]);
     setFocusMode(true);
     setSlideMode(true);
     setSlideIndex(0);
     zoomToFit([slideFrames[0]], viewportSize.width, viewportSize.height, 1.25);
-  }, [onNotifyRef, setFocusMode, setSelectedIds, slideFrames, viewportSize.height, viewportSize.width, zoomToFit]);
+  }, [
+    cameraRef,
+    onNotifyRef,
+    setFocusMode,
+    setSelectedIds,
+    slideFrames,
+    viewportSize.height,
+    viewportSize.width,
+    zoomToFit,
+  ]);
 
   const exitSlides = useCallback(() => {
     setSlideMode(false);
     setFocusMode(false);
-  }, [setFocusMode]);
+    restorePreviousCamera();
+  }, [restorePreviousCamera, setFocusMode]);
 
   useEffect(() => {
     if (slideMode && slideFrames.length === 0) {
       setSlideMode(false);
       setFocusMode(false);
+      restorePreviousCamera();
     } else if (slideMode && slideIndex >= slideFrames.length) {
       setSlideIndex(Math.max(0, slideFrames.length - 1));
     }
-  }, [setFocusMode, slideFrames.length, slideIndex, slideMode]);
+  }, [restorePreviousCamera, setFocusMode, slideFrames.length, slideIndex, slideMode]);
 
   return {
     slideMode,

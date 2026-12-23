@@ -409,7 +409,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'canvas':
           return (
-            <ToolTip text="Canvas" position={tooltipPos}>
+            <ToolTip text={`Canvas (${isMac ? '⌘⇧C' : 'Ctrl+Shift+C'})`} position={tooltipPos}>
               <button
                 type="button"
                 className={`activity-bar-btn${actions.isCanvasActive ? ' active' : ''}`}

@@ -2,6 +2,7 @@ import { DEFAULT_INK_LIGHT } from '../constants/defaults';
 import { buildConnectorPoints, getPerimeterPoint, getShapeAnchorNormal } from '../geometry/arrows';
 import { randomSeed, uid } from '../geometry/math';
 import type { DrawElement, ResearchCardKind } from '../types/draw';
+import { TEMPLATE_WRITE_TEMPLATES } from './templateWrite';
 
 export interface DiagramTemplate {
   id: string;
@@ -381,4 +382,5 @@ export const STARTER_TEMPLATES: DiagramTemplate[] = [
       ];
     },
   },
+  ...TEMPLATE_WRITE_TEMPLATES,
 ];

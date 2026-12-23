@@ -11,6 +11,7 @@ import {
   Image as ImageIcon,
   Layers,
   LayoutTemplate,
+  Lock,
   Magnet,
   Map as MapIcon,
   Menu,
@@ -24,11 +25,12 @@ import {
   SlidersHorizontal,
   Trash2,
   Undo2,
+  Unlock,
   Workflow,
 } from 'lucide-react';
-import { COLORING_PAGE_TEMPLATES } from '../templates/coloringPages';
-import { STARTER_TEMPLATES, type DiagramTemplate } from '../templates/starterDiagrams';
+import type { DiagramTemplate } from '../templates/starterDiagrams';
 import type { GridStyleMode } from '../types/draw';
+import { DrawTemplatesMenu } from './DrawTemplatesMenu';
 
 const PAPER_TINT_PRESETS: Array<{ value: string; label: string; swatch: string }> = [
   { value: '', label: 'Auto (Theme)', swatch: 'var(--bg-editor)' },
@@ -106,8 +108,33 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
   const [templatesExpanded, setTemplatesExpanded] = useState(false);
   const [coloringExpanded, setColoringExpanded] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [canvasFocusLocked, setCanvasFocusLocked] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? Boolean((window as any).__luminaCanvasFocusLocked) : false
+  );
   const menuRef = useRef<HTMLDivElement>(null);
   const exportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as any).__luminaCanvasFocusLocked = canvasFocusLocked;
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.canvasFocusLocked = canvasFocusLocked ? 'true' : 'false';
+    }
+    window.dispatchEvent(
+      new CustomEvent('lumina-canvas-focus-lock', { detail: { locked: canvasFocusLocked } })
+    );
+  }, [canvasFocusLocked]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined') {
+        (window as any).__luminaCanvasFocusLocked = false;
+      }
+      if (typeof document !== 'undefined') {
+        delete document.documentElement.dataset.canvasFocusLocked;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!menuOpen && !exportOpen) return;
@@ -126,20 +153,20 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
   }, [exportOpen, menuOpen]);
 
   const pillBtnCls =
-    'w-[34px] h-[34px] box-border rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0';
+    'w-[30px] h-[30px] box-border rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors shrink-0';
 
   const menuItemCls =
     'w-full px-2.5 py-1.5 rounded-lg flex items-center gap-2 text-xs text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer text-left transition-colors';
 
   const popoverCls =
-    'absolute top-[40px] rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-xl p-1.5 space-y-0.5 z-50 max-h-[calc(100vh-140px)] overflow-y-auto';
+    'absolute top-[36px] rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-xl p-1.5 space-y-0.5 z-50';
 
   const gridLabel = !gridEnabled ? 'Clean' : gridStyle === 'dots' ? 'Dots' : 'Lines';
 
   return (
     <>
       {/* Top-Left: Compact Floating Menu Pill */}
-      <div ref={menuRef} className="pointer-events-auto absolute top-3 left-3 z-30 select-none">
+      <div ref={menuRef} className="pointer-events-auto absolute top-2 left-2.5 z-30 select-none">
         <button
           type="button"
           onClick={() => {
@@ -219,67 +246,57 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
               </button>
             )}
             <div className="my-1 border-t border-[var(--border-subtle)]" />
-            <button
-              type="button"
-              onClick={() => setTemplatesExpanded((v) => !v)}
-              className={menuItemCls}
-            >
-              <LayoutTemplate className="w-3.5 h-3.5 text-[var(--text-accent)]" />
-              <span className="flex-1">Starter templates</span>
-              <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                {templatesExpanded ? '−' : '+'}
-              </span>
-            </button>
-            {templatesExpanded && (
-              <div className="pl-2 space-y-0.5 py-0.5">
-                {STARTER_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => {
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setColoringExpanded(false);
+                  setTemplatesExpanded((v) => !v);
+                }}
+                className={`${menuItemCls} ${templatesExpanded ? 'bg-[var(--bg-hover)] text-[var(--text-accent)]' : ''}`}
+              >
+                <LayoutTemplate className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                <span className="flex-1">Templates</span>
+                <span className="text-[11px] font-mono text-[var(--text-muted)]">›</span>
+              </button>
+              {templatesExpanded && (
+                <div className="absolute left-full top-0 ml-1.5 z-50">
+                  <DrawTemplatesMenu
+                    onSelect={(tpl) => {
                       setMenuOpen(false);
                       setTemplatesExpanded(false);
                       onInsertTemplate(tpl);
                     }}
-                    className={menuItemCls}
-                  >
-                    <span className="truncate flex-1">{tpl.label}</span>
-                    <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
-                      {tpl.category}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setColoringExpanded((v) => !v)}
-              className={menuItemCls}
-            >
-              <Palette className="w-3.5 h-3.5 text-[var(--text-accent)]" />
-              <span className="flex-1">Coloring pages</span>
-              <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                {coloringExpanded ? '−' : '+'}
-              </span>
-            </button>
-            {coloringExpanded && (
-              <div className="pl-2 space-y-0.5 py-0.5">
-                {COLORING_PAGE_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => {
+                  />
+                </div>
+              )}
+            </div>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setTemplatesExpanded(false);
+                  setColoringExpanded((v) => !v);
+                }}
+                className={`${menuItemCls} ${coloringExpanded ? 'bg-[var(--bg-hover)] text-[var(--text-accent)]' : ''}`}
+              >
+                <Palette className="w-3.5 h-3.5 text-[var(--text-accent)]" />
+                <span className="flex-1">Coloring pages</span>
+                <span className="text-[11px] font-mono text-[var(--text-muted)]">›</span>
+              </button>
+              {coloringExpanded && (
+                <div className="absolute left-full top-0 ml-1.5 z-50">
+                  <DrawTemplatesMenu
+                    variant="coloring"
+                    onSelect={(tpl) => {
                       setMenuOpen(false);
                       setColoringExpanded(false);
                       onInsertTemplate(tpl);
                     }}
-                    className={menuItemCls}
-                  >
-                    <span className="truncate flex-1">{tpl.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+                  />
+                </div>
+              )}
+            </div>
             {onChangeCanvasBg && (
               <div className="px-2 py-1.5">
                 <div className="text-[10px] font-medium text-[var(--text-muted)] mb-1">Paper tint</div>
@@ -336,15 +353,35 @@ export const DrawStudioHeader = memo(function DrawStudioHeader({
         )}
       </div>
 
-      {/* Top-Right: Compact Floating Style Toggle (if hidden) + Export Pill */}
-      <div className="pointer-events-auto absolute top-3 right-3 z-30 flex items-center gap-1.5 select-none">
+      {/* Top-Right: Canvas Focus Lock + Compact Style Toggle + Export Pill */}
+      <div className="pointer-events-auto absolute top-2 right-2.5 z-30 flex items-center gap-1 select-none">
+        <button
+          type="button"
+          onClick={() => setCanvasFocusLocked((v) => !v)}
+          data-lumina-tooltip={
+            canvasFocusLocked
+              ? 'Canvas focus locked — click to unlock'
+              : 'Lock focus inside Canvas (blocks outside shortcuts)'
+          }
+          aria-label={canvasFocusLocked ? 'Unlock Canvas focus' : 'Lock Canvas focus'}
+          aria-pressed={canvasFocusLocked}
+          data-testid="canvas-focus-lock-btn"
+          className={`w-[30px] h-[30px] box-border rounded-[10px] border shadow-md backdrop-blur-md flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+            canvasFocusLocked
+              ? 'bg-[var(--text-accent)] border-[var(--text-accent)] text-white'
+              : 'bg-[var(--bg-panel)] border-[var(--border-main)] text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+          }`}
+        >
+          {canvasFocusLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+        </button>
+
         {showStyleToggle && !propertiesOpen && (
           <button
             type="button"
             onClick={onToggleProperties}
             data-lumina-tooltip="Show style inspector"
             aria-label="Show style inspector"
-            className="h-[34px] box-border px-2 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center gap-1.5 text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+            className="h-[30px] box-border px-2 rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-md backdrop-blur-md flex items-center gap-1.5 text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
           >
             <span
               className="w-2.5 h-2.5 rounded-sm border border-[var(--border-main)] shrink-0"
@@ -507,12 +544,12 @@ export const DrawBottomBar = memo(function DrawBottomBar({
         : 'Lines';
   const ultraNarrow = containerWidth < 460;
   const dockCls =
-    'flex items-center gap-0.5 p-1 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_22px_-6px_rgba(0,0,0,0.32)] backdrop-blur-md';
+    'flex items-center gap-0.5 h-[30px] box-border px-1 rounded-[10px] bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_8px_22px_-6px_rgba(0,0,0,0.32)] backdrop-blur-md';
   const btnCls =
-    'w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed transition-[background-color,color,transform] duration-150 active:scale-[0.94]';
+    'w-6 h-6 rounded-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed transition-[background-color,color,transform] duration-150 active:scale-[0.94]';
 
   return (
-    <div className="pointer-events-none absolute bottom-3 inset-x-3 z-20 flex items-center justify-between gap-2 select-none">
+    <div className="pointer-events-none absolute bottom-2 inset-x-2.5 z-20 flex items-center justify-between gap-2 select-none">
       {/* Unified Bottom-Left Dock: Undo/Redo + Stepped Zoom */}
       <div className={`pointer-events-auto ${dockCls}`}>
         <button

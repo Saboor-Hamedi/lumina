@@ -265,16 +265,18 @@ export function useDrawWorkspaceActions({
         .map((e) => e.id)
     );
     if (del.size === 0) return;
+    // Cascade-delete any unlocked arrow/line connectors attached to deleted shapes
+    for (const el of elementsRef.current) {
+      if (el.isLocked || (el.type !== 'arrow' && el.type !== 'line')) continue;
+      if (
+        (el.startBinding && del.has(el.startBinding.elementId)) ||
+        (el.endBinding && del.has(el.endBinding.elementId))
+      ) {
+        del.add(el.id);
+      }
+    }
     clearLayoutResetBaseline();
-    applyChange((prev) =>
-      prev
-        .filter((el) => !del.has(el.id))
-        .map((el) => ({
-          ...el,
-          startBinding: el.startBinding && del.has(el.startBinding.elementId) ? null : el.startBinding,
-          endBinding: el.endBinding && del.has(el.endBinding.elementId) ? null : el.endBinding,
-        }))
-    );
+    applyChange((prev) => prev.filter((el) => !del.has(el.id)));
     setSelectedIds((prev) => prev.filter((id) => !del.has(id)));
   }, [applyChange, clearLayoutResetBaseline, elementsRef, selectedIds, setSelectedIds]);
 
