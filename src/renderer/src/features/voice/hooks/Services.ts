@@ -9,6 +9,7 @@
 import { AudioRecorder } from './Record'
 import { transcribeWithDeepSeek, refineVoiceTranscript } from './deepseekVoice'
 import { useSettingsStore } from '../../../core/store/SettingStore'
+import { hasLuminaProAuth } from '../../../core/luminaProClient'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import type { VoiceState, VoiceListener } from '../types'
 
@@ -294,10 +295,11 @@ export class VoiceService {
       const settings = useSettingsStore.getState().settings || {}
       const activeProvider = settings.activeProvider || 'deepseek'
       const deepSeekKey = this.getStoredDeepSeekKey()?.trim() || ''
+      const canUseDeepSeekPro = hasLuminaProAuth()
       const openaiKey = (settings.openaiKey || '').trim()
       const geminiKey = (settings.geminiKey || '').trim()
 
-      if (!deepSeekKey && !openaiKey && !geminiKey) {
+      if (!deepSeekKey && !canUseDeepSeekPro && !openaiKey && !geminiKey) {
         this.updateState({
           isTranscribing: false,
           error: 'Add a Google AI Studio, OpenAI, or DeepSeek API key in Settings > AI Assistant.'
@@ -378,7 +380,7 @@ export class VoiceService {
       const tryOrder: Array<'gemini' | 'openai' | 'deepseek'> = []
       if (activeProvider === 'gemini' && geminiKey) tryOrder.push('gemini')
       if (activeProvider === 'openai' && openaiKey) tryOrder.push('openai')
-      if (activeProvider === 'deepseek' && deepSeekKey) tryOrder.push('deepseek')
+      if (activeProvider === 'deepseek' && (deepSeekKey || canUseDeepSeekPro)) tryOrder.push('deepseek')
       if (openaiKey && !tryOrder.includes('openai')) tryOrder.push('openai')
       if (geminiKey && !tryOrder.includes('gemini')) tryOrder.push('gemini')
       // Only try DeepSeek as fallback if user actually has DeepSeek selected or no AI Studio/OpenAI key

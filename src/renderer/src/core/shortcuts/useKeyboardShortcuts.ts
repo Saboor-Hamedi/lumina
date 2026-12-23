@@ -605,6 +605,11 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         return
       }
 
+      // Always block WebView2/Chromium's native Print dialog on Ctrl+P / Cmd+P
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+      }
+
       const userShortcuts = useSettingsStore.getState().settings.shortcuts || {}
       const getKey = (id: string): string => getActiveShortcutKey(id, userShortcuts)
 

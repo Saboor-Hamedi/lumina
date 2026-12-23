@@ -132,6 +132,19 @@ export function getLuminaProChatUrl(): string {
   return `${getLuminaProApiBase()}/api/pro/chat`
 }
 
+export function getLuminaProAsrUrl(): string {
+  return `${getLuminaProApiBase()}/api/pro/voice?mode=asr`
+}
+
+export function getLuminaProTtsUrl(): string {
+  return `${getLuminaProApiBase()}/api/pro/voice?mode=tts`
+}
+
+/** True when the user has a stored Supabase JWT or Polar.sh device token. */
+export function hasLuminaProAuth(): boolean {
+  return Boolean(getStoredAuthToken() || getStoredDeviceToken())
+}
+
 function generateUuidV4(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID()

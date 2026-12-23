@@ -21,7 +21,7 @@ import {
   type DeepSeekVoiceId
 } from './hooks/deepseekVoice'
 import { streamOpenAISpeechPcm, streamOpenRouterSpeechPcm } from './hooks/openrouterVoice'
-import { getStoredAuthToken, getStoredDeviceToken } from '../../core/luminaProClient'
+import { hasLuminaProAuth } from '../../core/luminaProClient'
 import { voiceService } from './hooks/Services'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { extractMemoryCapture, luminaMemory } from '../../core/ai/memory/luminaMemory'
@@ -250,7 +250,12 @@ export class LuminaLiveVoiceEngine {
   }
 
   private hasNeuralTtsKey(): boolean {
-    return Boolean(this.getOpenRouterKey() || this.getOpenAIKey() || this.getDeepSeekKey())
+    return Boolean(
+      this.getOpenRouterKey() ||
+        this.getOpenAIKey() ||
+        this.getDeepSeekKey() ||
+        hasLuminaProAuth()
+    )
   }
 
   setVoiceId(voiceId: LuminaLiveVoiceId): void {
@@ -278,10 +283,8 @@ export class LuminaLiveVoiceEngine {
 
     const settings = useSettingsStore.getState().settings || {}
     const resolved = resolveProviderConfig(settings)
-    const hasLuminaProAuth =
-      resolved.providerType === 'deepseek' &&
-      Boolean(getStoredAuthToken() || getStoredDeviceToken())
-    if (resolved.providerType !== 'ollama' && !hasLuminaProAuth && !normalizeApiKey(resolved.apiKey)) {
+    const hasProAuth = resolved.providerType === 'deepseek' && hasLuminaProAuth()
+    if (resolved.providerType !== 'ollama' && !hasProAuth && !normalizeApiKey(resolved.apiKey)) {
       const noAiMessage =
         'No AI provider is available. Add an API key in Settings → AI Assistant to start Spotlight.'
       this.emit({
@@ -931,9 +934,10 @@ export class LuminaLiveVoiceEngine {
       const settings = useSettingsStore.getState().settings || {}
       const activeProvider = settings.activeProvider || 'deepseek'
       const dsKey = this.getDeepSeekKey()
+      const canUseDeepSeekVoice = Boolean(dsKey || hasLuminaProAuth())
       const openaiKey = this.getOpenAIKey()
       const geminiKey = this.getGeminiKey()
-      if (!dsKey && !openaiKey && !geminiKey) {
+      if (!canUseDeepSeekVoice && !openaiKey && !geminiKey) {
         this.emit({
           error: 'No speech-to-text API key found. Add a Google AI Studio, OpenAI, or DeepSeek key in Settings → AI Assistant.',
           statusDetail: 'STT key missing'
@@ -946,10 +950,10 @@ export class LuminaLiveVoiceEngine {
       const tryOrder: Array<'gemini' | 'openai' | 'deepseek'> = []
       if (activeProvider === 'gemini' && geminiKey) tryOrder.push('gemini')
       if (activeProvider === 'openai' && openaiKey) tryOrder.push('openai')
-      if (activeProvider === 'deepseek' && dsKey) tryOrder.push('deepseek')
+      if (activeProvider === 'deepseek' && canUseDeepSeekVoice) tryOrder.push('deepseek')
       if (openaiKey && !tryOrder.includes('openai')) tryOrder.push('openai')
       if (geminiKey && !tryOrder.includes('gemini')) tryOrder.push('gemini')
-      if (dsKey && !tryOrder.includes('deepseek') && tryOrder.length === 0) tryOrder.push('deepseek')
+      if (canUseDeepSeekVoice && !tryOrder.includes('deepseek') && tryOrder.length === 0) tryOrder.push('deepseek')
 
       let transcript = ''
       let firstErr: unknown = null
@@ -1100,7 +1104,7 @@ export class LuminaLiveVoiceEngine {
         }
 
         const dsKey = this.getDeepSeekKey()
-        if (dsKey) {
+        if (dsKey || hasLuminaProAuth()) {
           try {
             await this.streamAndPlayDeepSeekPcm(item.text, dsKey, item.mode, epoch)
             continue

@@ -1,8 +1,29 @@
 import type { VoiceApiError } from '../types'
+import {
+  buildLuminaProAuthHeaders,
+  getLuminaProAsrUrl,
+  getLuminaProTtsUrl,
+  hasLuminaProAuth
+} from '../../../core/luminaProClient'
 
 const DEEPSEEK_ASR_URL = 'https://api.deepseek.com/v1/tools/asr'
 const DEEPSEEK_CHAT_URL = 'https://api.deepseek.com/chat/completions'
 const DEEPSEEK_TTS_URL = 'https://api.deepseek.com/v1/tools/tts'
+
+function resolveDeepSeekVoiceTarget(
+  directUrl: string,
+  proxyUrl: string,
+  apiKey: string
+): { url: string; headers: Record<string, string>; isProxy: boolean } {
+  const cleanKey = (apiKey || '').trim()
+  if (cleanKey) {
+    return { url: directUrl, headers: { Authorization: `Bearer ${cleanKey}` }, isProxy: false }
+  }
+  if (hasLuminaProAuth()) {
+    return { url: proxyUrl, headers: buildLuminaProAuthHeaders(), isProxy: true }
+  }
+  throw new Error('Add your DeepSeek API key or sign in to Lumina Pro in Settings > AI Assistant.')
+}
 
 export type DeepSeekVoiceId = 'stella' | 'tide'
 
@@ -273,9 +294,7 @@ export async function transcribeWithDeepSeek(
   apiKey: string,
   signal?: AbortSignal
 ): Promise<string> {
-  if (!apiKey || !apiKey.trim()) {
-    throw new Error('Add your DeepSeek API key in Settings > AI Assistant.')
-  }
+  const target = resolveDeepSeekVoiceTarget(DEEPSEEK_ASR_URL, getLuminaProAsrUrl(), apiKey)
 
   if (!audioBlob || audioBlob.size < 1200) {
     return ''
@@ -290,18 +309,31 @@ export async function transcribeWithDeepSeek(
   const formData = new FormData()
   formData.append('file', readyBlob, filename)
 
-  const response = await fetchWithTimeout(
-    DEEPSEEK_ASR_URL,
+  let response = await fetchWithTimeout(
+    target.url,
     {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey.trim()}`
-      },
+      headers: target.headers,
       body: formData
     },
     15000,
     signal
   )
+
+  // If a stale/invalid personal deepSeekKey returned 401/403 while signed in to Polar.sh,
+  // automatically retry through the managed Lumina Pro voice proxy.
+  if ((response.status === 401 || response.status === 403) && !target.isProxy && hasLuminaProAuth()) {
+    response = await fetchWithTimeout(
+      getLuminaProAsrUrl(),
+      {
+        method: 'POST',
+        headers: buildLuminaProAuthHeaders(),
+        body: formData
+      },
+      15000,
+      signal
+    )
+  }
 
   if (!response.ok) {
     let errMsg = 'DeepSeek voice transcription failed'
@@ -473,16 +505,14 @@ export async function streamDeepSeekSpeechPcm(
 ): Promise<void> {
   const cleanText = text.trim()
   if (!cleanText) return
-  if (!apiKey || !apiKey.trim()) {
-    throw new Error('Add your DeepSeek API key in Settings > AI Assistant.')
-  }
+  const target = resolveDeepSeekVoiceTarget(DEEPSEEK_TTS_URL, getLuminaProTtsUrl(), apiKey)
 
-  const response = await fetchWithTimeout(
-    DEEPSEEK_TTS_URL,
+  let response = await fetchWithTimeout(
+    target.url,
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${apiKey.trim()}`,
+        ...target.headers,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
@@ -495,6 +525,29 @@ export async function streamDeepSeekSpeechPcm(
     18_000,
     signal
   )
+
+  // If a stale/invalid personal deepSeekKey returned 401/403 while signed in to Polar.sh,
+  // automatically retry through the managed Lumina Pro voice proxy.
+  if ((response.status === 401 || response.status === 403) && !target.isProxy && hasLuminaProAuth()) {
+    response = await fetchWithTimeout(
+      getLuminaProTtsUrl(),
+      {
+        method: 'POST',
+        headers: {
+          ...buildLuminaProAuthHeaders(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          text: cleanText,
+          voice_id: voiceId,
+          format: 'pcm',
+          filter_markdown: true
+        })
+      },
+      18_000,
+      signal
+    )
+  }
 
   if (!response.ok) {
     throw new Error(`DeepSeek TTS failed (HTTP ${response.status})`)
