@@ -22,14 +22,12 @@ export type { WorkspacePaneId, SplitOrientation, SplitPosition, PaneState, Split
 
 export const GRAPH_TAB_ID = '__graph__'
 export const LUMINA_TAB_ID = '__lumina__'
-export const BROWSER_TAB_ID = '__lumina_browser__'
 export const RELEASE_NOTES_TAB_ID = 'release-notes'
 
-/** Returns true for built-in non-note tabs (Graph, Lumina, Browser, Release Notes). */
+/** Returns true for built-in non-note tabs (Graph, Lumina, Release Notes). */
 export const isVirtualTabId = (id: string | null | undefined): boolean =>
   id === GRAPH_TAB_ID ||
   id === LUMINA_TAB_ID ||
-  id === BROWSER_TAB_ID ||
   id === RELEASE_NOTES_TAB_ID
 
 /**
@@ -114,7 +112,6 @@ export interface WorkspaceStoreState {
   closeAllTabs: () => void
   togglePinTab: (id: string) => void
   openGraphTab: () => void
-  openBrowserTab: () => void
   openLuminaTab: () => void
   openReleaseNotesTab: () => void
   setPinnedTabs: (pinnedTabIds: string[]) => void

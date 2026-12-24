@@ -15,8 +15,14 @@
 
 import { WidgetType, type EditorView } from '@codemirror/view'
 import { openImageLightbox } from '../../../core/mermaid'
+import { requestConfirm } from '../../modals/Confirm'
 import { decodeAssetPath, encodeMarkdownImageUrl } from '../utils/assetUrl'
 import type { CarouselHelpers, CarouselSlide } from './imageCarouselWidget'
+import {
+  IMAGES_FENCE_CLOSE_RE,
+  IMAGES_FENCE_OPEN_RE,
+  buildSlideMarkdown
+} from './imageFenceUtils'
 
 export interface ImageGridFenceInfo {
   openLine: string
@@ -34,7 +40,8 @@ const GRID_ICONS = {
   carousel: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="13" height="13" rx="2"/><path d="M8 21h10a3 3 0 0 0 3-3V8"/></svg>`,
   stack: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="7" rx="1.5"/></svg>`,
   add: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
-  code: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+  code: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+  remove: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
   trash: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`
 }
 
@@ -71,16 +78,6 @@ function recordGridHeight(groupKey: string, height: number): void {
   }
 }
 
-function buildSlideMarkdown(slide: CarouselSlide, newAlt?: string): string {
-  const parts = [(newAlt !== undefined ? newAlt : slide.actualAlt).trim()]
-  if (slide.width && slide.width !== 'auto') parts.push(slide.width)
-  if (slide.align && slide.align !== 'center') parts.push(slide.align)
-  return `![${parts.join('|')}](${slide.url})`
-}
-
-const GRID_FENCE_OPEN_RE = /^`{3,}\s*(?:images?|gallery)(?:\s+(\d+))?\s*$/i
-const GRID_FENCE_CLOSE_RE = /^`{3,}\s*$/
-
 interface GridHostElement extends HTMLDivElement {
   __gridSlides?: CarouselSlide[]
   __gridFence?: ImageGridFenceInfo
@@ -108,9 +105,9 @@ function resolveLiveGridRange(
       // Check anchorLine and a small neighborhood upward (e.g. when widget is a side:1 live preview below source)
       for (let ln = anchorLine.number; ln >= Math.max(1, anchorLine.number - 40); ln--) {
         const lineText = doc.line(ln).text.trim()
-        if (GRID_FENCE_OPEN_RE.test(lineText)) {
+        if (IMAGES_FENCE_OPEN_RE.test(lineText)) {
           for (let k = ln + 1; k <= doc.lines; k++) {
-            if (GRID_FENCE_CLOSE_RE.test(doc.line(k).text.trim())) {
+            if (IMAGES_FENCE_CLOSE_RE.test(doc.line(k).text.trim())) {
               const openLineObj = doc.line(ln)
               const closeLineObj = doc.line(k)
               // Accept if anchorLine is inside/at this fence
@@ -126,7 +123,7 @@ function resolveLiveGridRange(
           }
           break
         }
-        if (ln < anchorLine.number && GRID_FENCE_CLOSE_RE.test(lineText)) {
+        if (ln < anchorLine.number && IMAGES_FENCE_CLOSE_RE.test(lineText)) {
           // anchorLine was right below a closing fence; keep scanning up to find its opening fence
           continue
         }
@@ -378,8 +375,11 @@ export class ImageGridWidget extends WidgetType {
         (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
       const savedScrollTop = scroller.scrollTop
       const newFenceBlock = `\`\`\`images ${targetCols}\n${liveSlides.map((s) => buildSlideMarkdown(s)).join('\n')}\n\`\`\``
+      const sel = view.state.selection.main
+      const selInsideOrEdge = sel.from <= liveRange.to && sel.to >= liveRange.from
       view.dispatch({
         changes: { from: liveRange.from, to: liveRange.to, insert: newFenceBlock },
+        ...(selInsideOrEdge ? { selection: { anchor: liveRange.from } } : {}),
         scrollIntoView: false
       })
       view.requestMeasure?.({
@@ -818,31 +818,69 @@ export class ImageGridWidget extends WidgetType {
         }
       }
 
-      const delTileBtn = document.createElement('button')
-      delTileBtn.type = 'button'
-      delTileBtn.className = 'cm-image-grid-tile-delete'
-      delTileBtn.setAttribute('data-lumina-tooltip', 'Remove image')
-      delTileBtn.setAttribute('aria-label', 'Remove image')
-      delTileBtn.innerHTML = GRID_ICONS.trash
-      delTileBtn.onmousedown = (e) => {
+      const tileActions = document.createElement('div')
+      tileActions.className = 'cm-image-grid-tile-actions'
+
+      const removeTileBtn = document.createElement('button')
+      removeTileBtn.type = 'button'
+      removeTileBtn.className = 'cm-image-grid-tile-btn'
+      removeTileBtn.setAttribute('data-lumina-tooltip', 'Remove from note (keeps file)')
+      removeTileBtn.setAttribute('aria-label', 'Remove from note')
+      removeTileBtn.innerHTML = GRID_ICONS.remove
+      removeTileBtn.onmousedown = (e) => {
         e.preventDefault()
         e.stopPropagation()
       }
-      delTileBtn.onclick = (e) => {
+      removeTileBtn.onclick = (e) => {
         e.preventDefault()
         e.stopPropagation()
         if (view.state.readOnly) return
         const cur = getSlides()
-        const target = cur[idx]
-        if (!target) return
-        deleteUnusedAsset(view, target.url, this.helpers.isDirectImageUrl)
+        if (!cur[idx]) return
         const remaining = cur.filter((_, i) => i !== idx)
         replaceGridLine(view, wrap, cur, remaining, getFence())
+      }
+      tileActions.appendChild(removeTileBtn)
+
+      if (!this.helpers.isDirectImageUrl(slide.url)) {
+        const delTileBtn = document.createElement('button')
+        delTileBtn.type = 'button'
+        delTileBtn.className = 'cm-image-grid-tile-btn is-delete'
+        delTileBtn.setAttribute('data-lumina-tooltip', 'Delete image permanently')
+        delTileBtn.setAttribute('aria-label', 'Delete image permanently')
+        delTileBtn.innerHTML = GRID_ICONS.trash
+        delTileBtn.onmousedown = (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+        delTileBtn.onclick = async (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          if (view.state.readOnly) return
+          const cur = getSlides()
+          const target = cur[idx]
+          if (!target) return
+          const label = target.actualAlt || decodeAssetPath(target.url).split('/').pop() || 'this image'
+          const confirmed = await requestConfirm({
+            title: 'Delete image permanently?',
+            message: `This will permanently delete "${label}" from your workspace assets and remove it from this note.`,
+            confirmText: 'Delete',
+            cancelText: 'Cancel',
+            danger: true
+          })
+          if (!confirmed) return
+          const latest = getSlides()
+          const latestTarget = latest[idx] || target
+          deleteUnusedAsset(view, latestTarget.url, this.helpers.isDirectImageUrl)
+          const remaining = latest.filter((s) => s !== latestTarget)
+          replaceGridLine(view, wrap, latest, remaining, getFence())
+        }
+        tileActions.appendChild(delTileBtn)
       }
 
       mediaBox.appendChild(img)
       mediaBox.appendChild(errBox)
-      mediaBox.appendChild(delTileBtn)
+      mediaBox.appendChild(tileActions)
       tile.appendChild(mediaBox)
 
       if (slide.actualAlt) {

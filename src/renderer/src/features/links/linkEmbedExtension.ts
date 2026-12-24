@@ -573,7 +573,14 @@ const linkEmbedField = StateField.define<LinkEmbedState>({
     }
 
     // Never collapse a URL line or ```links block into a block widget while the user is actively typing/editing it
-    if (!sourceRange && tr.docChanged && !tr.isUserEvent('input.paste')) {
+    // Only trigger on actual keyboard typing/deletion — never on programmatic widget updates (e.g. 1|2|3 column switcher or drag-reorder)
+    if (
+      !sourceRange &&
+      tr.docChanged &&
+      (tr.isUserEvent('input.type') ||
+        tr.isUserEvent('delete.backward') ||
+        tr.isUserEvent('delete.forward'))
+    ) {
       const typingRange = findEditableLinkRangeAtCursor(tr.state)
       if (typingRange) {
         sourceRange = typingRange

@@ -1,14 +1,34 @@
 /**
  * sections/ImagesSection.tsx
  *
- * Collapsible 4th section ("Images") in the File Explorer sidebar matching
- * Notes, Canvases, and PDFs. Lists saved workspace images from `.lumina/assets/`
- * with live thumbnails, click-to-open Lightbox carousel, drag-and-drop into the
- * editor, copy Markdown, and delete.
+ * Full-height "Images" gallery tab in the File Explorer sidebar.
+ * Lists saved workspace images from `.lumina/assets/` with live thumbnails,
+ * silky `@dnd-kit/sortable` grid drag-and-sort with live placeholder & floating
+ * `DragOverlay`, drag-and-drop into the editor / ` ```images ` grids,
+ * click-to-insert, lightbox preview, copy Markdown, and confirmed permanent delete.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronRight, Copy, Eye, Image as ImageIcon, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Copy, Eye, Image as ImageIcon, Plus, Trash2 } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
+import {
+  DndContext,
+  DragOverlay,
+  MeasuringStrategy,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  arrayMove,
+  rectSortingStrategy,
+  useSortable
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import {
   getCachedAssetUrl,
   invalidateAssetCache,
@@ -17,9 +37,10 @@ import {
   resolveLocalAssetUrl
 } from '../../media/hooks/imageExtension'
 import { openImageLightbox } from '../../../core/mermaid/imageLightbox'
+import { useSettingsStore } from '../../../core/store/SettingStore'
+import { requestConfirm } from '../../modals/Confirm'
 
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)$/i
-const COLLAPSED_KEY = 'lumina:explorer-images-collapsed'
 
 interface WorkspaceImageItem {
   relPath: string
@@ -34,6 +55,24 @@ function toImageItem(rawPath: string): WorkspaceImageItem | null {
   const name = norm.split('/').pop() || norm
   const alt = name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Image'
   return { relPath: norm, name, alt }
+}
+
+function applySavedImageOrder(
+  rawItems: WorkspaceImageItem[],
+  savedOrder: string[] | null | undefined
+): WorkspaceImageItem[] {
+  const defaultSorted = rawItems.slice().sort((a, b) => b.name.localeCompare(a.name))
+  if (!Array.isArray(savedOrder) || savedOrder.length === 0) return defaultSorted
+  const orderMap = new Map<string, number>()
+  savedOrder.forEach((p, idx) => orderMap.set(p, idx))
+  const inOrder: WorkspaceImageItem[] = []
+  const fresh: WorkspaceImageItem[] = []
+  for (const it of defaultSorted) {
+    if (orderMap.has(it.relPath)) inOrder.push(it)
+    else fresh.push(it)
+  }
+  inOrder.sort((a, b) => (orderMap.get(a.relPath) ?? 0) - (orderMap.get(b.relPath) ?? 0))
+  return [...fresh, ...inOrder]
 }
 
 const ImageThumb: React.FC<{ relPath: string }> = React.memo(({ relPath }) => {
@@ -60,41 +99,186 @@ const ImageThumb: React.FC<{ relPath: string }> = React.memo(({ relPath }) => {
     )
   }
 
-  return <img src={src} alt="" loading="eager" decoding="async" className="explorer-image-thumb" />
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="eager"
+      decoding="async"
+      draggable={false}
+      onDragStart={(e) => e.preventDefault()}
+      className="explorer-image-thumb"
+    />
+  )
 })
 ImageThumb.displayName = 'ImageThumb'
 
-export const ImagesSection: React.FC = React.memo(() => {
-  const [items, setItems] = useState<WorkspaceImageItem[]>([])
-  const [loading, setLoading] = useState(false)
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(COLLAPSED_KEY) === '1'
-    } catch {
-      return false
+interface SortableImageCardProps {
+  item: WorkspaceImageItem
+  index: number
+  onInsert: (item: WorkspaceImageItem) => void
+  onOpenLightbox: (index: number) => void
+  onCopyMarkdown: (e: React.MouseEvent, item: WorkspaceImageItem) => void
+  onDeleteAsset: (e: React.MouseEvent, item: WorkspaceImageItem) => void
+}
+
+const SortableImageCard: React.FC<SortableImageCardProps> = React.memo(
+  ({ item, index, onInsert, onOpenLightbox, onCopyMarkdown, onDeleteAsset }) => {
+    const {
+      attributes,
+      listeners,
+      setNodeRef,
+      transform,
+      transition,
+      isDragging
+    } = useSortable({ id: item.relPath })
+
+    const wasDraggingRef = useRef(false)
+    useEffect(() => {
+      if (isDragging) {
+        wasDraggingRef.current = true
+      }
+    }, [isDragging])
+
+    const style: React.CSSProperties = {
+      transform: CSS.Transform.toString(transform),
+      transition: transition || 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)'
     }
-  })
+
+    return (
+      <div
+        ref={setNodeRef}
+        style={style}
+        className={`explorer-image-card ${isDragging ? 'is-placeholder' : ''}`}
+        data-lumina-tooltip={
+          isDragging ? undefined : `${item.name} · Click to insert · Drag to arrange or drop in editor`
+        }
+        aria-label={item.name}
+        {...attributes}
+        {...listeners}
+        onClick={() => {
+          if (wasDraggingRef.current) {
+            wasDraggingRef.current = false
+            return
+          }
+          onInsert(item)
+        }}
+      >
+        <div className="explorer-image-card-media">
+          <ImageThumb relPath={item.relPath} />
+          {!isDragging && (
+            <div
+              className="explorer-image-card-actions"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="explorer-image-card-btn"
+                data-lumina-tooltip="Preview image"
+                aria-label="Preview image"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onOpenLightbox(index)
+                }}
+              >
+                <Eye size={10} />
+              </button>
+              <button
+                type="button"
+                className="explorer-image-card-btn"
+                data-lumina-tooltip="Copy Markdown"
+                aria-label="Copy image Markdown"
+                onClick={(e) => onCopyMarkdown(e, item)}
+              >
+                <Copy size={10} />
+              </button>
+              <button
+                type="button"
+                className="explorer-image-card-btn is-delete"
+                data-lumina-tooltip="Delete from assets"
+                aria-label="Delete image from assets"
+                onClick={(e) => onDeleteAsset(e, item)}
+              >
+                <Trash2 size={10} />
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+)
+SortableImageCard.displayName = 'SortableImageCard'
+
+export interface ImagesSectionProps {
+  /** When true, renders full-height as the active Explorer tab with a 2-column visual thumbnail grid. */
+  fullHeight?: boolean
+  onCountChange?: (count: number) => void
+}
+
+const DND_MEASURING_CONFIG = {
+  droppable: {
+    strategy: MeasuringStrategy.Always
+  }
+}
+
+export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHeight = true, onCountChange }) => {
+  const [items, setItems] = useState<WorkspaceImageItem[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [activeCardWidth, setActiveCardWidth] = useState<number | null>(null)
+  const pointerPosRef = useRef<{ x: number; y: number } | null>(null)
+  const activeGridTargetRef = useRef<HTMLElement | null>(null)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 5 }
+    })
+  )
+
+  const persistOrder = useCallback((nextItems: WorkspaceImageItem[]) => {
+    const order = nextItems.map((it) => it.relPath)
+    void useSettingsStore.getState().updateSettings({ imageOrder: order })
+  }, [])
+
+  const reorderItems = useCallback(
+    (fromIdx: number, toIdx: number) => {
+      setItems((prev) => {
+        if (
+          fromIdx < 0 ||
+          toIdx < 0 ||
+          fromIdx >= prev.length ||
+          toIdx >= prev.length ||
+          fromIdx === toIdx
+        ) {
+          return prev
+        }
+        const next = arrayMove(prev, fromIdx, toIdx)
+        persistOrder(next)
+        return next
+      })
+    },
+    [persistOrder]
+  )
 
   const refresh = useCallback(async () => {
     const isTauri = Boolean(
       (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
     )
     if (!isTauri) return
-    setLoading(true)
     try {
       const files = await invoke<string[]>('list_workspace_files')
-      const next = (files || [])
+      const raw = (files || [])
         .map(toImageItem)
         .filter((item): item is WorkspaceImageItem => item !== null)
-        .sort((a, b) => b.name.localeCompare(a.name))
+      const savedOrder = useSettingsStore.getState().settings?.imageOrder
+      const next = applySavedImageOrder(raw, savedOrder)
       setItems(next)
+      onCountChange?.(next.length)
       reconcileWorkspaceAssets(next.map((it) => it.relPath))
     } catch {
       // Keep previous list on transient error
-    } finally {
-      setLoading(false)
     }
-  }, [])
+  }, [onCountChange])
 
   useEffect(() => {
     void refresh()
@@ -118,20 +302,33 @@ export const ImagesSection: React.FC = React.memo(() => {
     }
   }, [refresh])
 
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev
-      try {
-        window.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0')
-      } catch {
-        // ignore
+  // Track pointer position while dragging so dropping over the editor or a ```images grid works seamlessly
+  useEffect(() => {
+    if (!activeId) return
+    const onPointerMove = (ev: PointerEvent) => {
+      pointerPosRef.current = { x: ev.clientX, y: ev.clientY }
+      if (activeGridTargetRef.current) {
+        activeGridTargetRef.current.classList.remove('is-grid-drop-target')
+        activeGridTargetRef.current = null
       }
-      if (!next) void refresh()
-      return next
-    })
-  }
+      const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+      const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
+      if (gridEl) {
+        activeGridTargetRef.current = gridEl
+        gridEl.classList.add('is-grid-drop-target')
+      }
+    }
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      if (activeGridTargetRef.current) {
+        activeGridTargetRef.current.classList.remove('is-grid-drop-target')
+        activeGridTargetRef.current = null
+      }
+    }
+  }, [activeId])
 
-  const handleCopyMarkdown = (e: React.MouseEvent, item: WorkspaceImageItem) => {
+  const handleCopyMarkdown = useCallback((e: React.MouseEvent, item: WorkspaceImageItem) => {
     e.stopPropagation()
     const md = `![${item.alt}](${item.relPath})`
     void navigator.clipboard?.writeText(md).then(() => {
@@ -141,27 +338,42 @@ export const ImagesSection: React.FC = React.memo(() => {
         })
       )
     })
-  }
+  }, [])
 
-  const handleDeleteAsset = (e: React.MouseEvent, item: WorkspaceImageItem) => {
-    e.stopPropagation()
-    const api = (window as unknown as { api?: { deleteAsset?: (p: string) => Promise<void> } }).api
-    if (!api?.deleteAsset) return
-    void api
-      .deleteAsset(item.relPath)
-      .then(() => {
-        markAssetDeleted(item.relPath)
-        setItems((prev) => prev.filter((x) => x.relPath !== item.relPath))
+  const handleDeleteAsset = useCallback(
+    async (e: React.MouseEvent, item: WorkspaceImageItem) => {
+      e.stopPropagation()
+      const api = (window as unknown as { api?: { deleteAsset?: (p: string) => Promise<void> } }).api
+      if (!api?.deleteAsset) return
+      const confirmed = await requestConfirm({
+        title: 'Delete image permanently?',
+        message: `This will permanently delete "${item.name}" from your workspace assets and remove it from open notes.`,
+        confirmText: 'Delete',
+        cancelText: 'Cancel',
+        danger: true
       })
-      .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : String(err || 'Failed to delete image')
-        window.dispatchEvent(
-          new CustomEvent('show-toast', {
-            detail: { message: msg, type: 'error', duration: 2800 }
+      if (!confirmed) return
+      void api
+        .deleteAsset(item.relPath)
+        .then(() => {
+          markAssetDeleted(item.relPath)
+          setItems((prev) => {
+            const next = prev.filter((x) => x.relPath !== item.relPath)
+            onCountChange?.(next.length)
+            return next
           })
-        )
-      })
-  }
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : String(err || 'Failed to delete image')
+          window.dispatchEvent(
+            new CustomEvent('show-toast', {
+              detail: { message: msg, type: 'error', duration: 2800 }
+            })
+          )
+        })
+    },
+    [onCountChange]
+  )
 
   const handleImportImages = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -214,8 +426,6 @@ export const ImagesSection: React.FC = React.memo(() => {
     }
   }, [])
 
-  const pointerDraggedRef = useRef(false)
-
   const handleInsertIntoEditor = useCallback((item: WorkspaceImageItem, clientX?: number, clientY?: number) => {
     window.dispatchEvent(
       new CustomEvent('lumina-insert-image', {
@@ -228,94 +438,58 @@ export const ImagesSection: React.FC = React.memo(() => {
     )
   }, [])
 
-  const handlePointerDragStart = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>, item: WorkspaceImageItem) => {
-      if (e.button !== 0) return
-      if ((e.target as HTMLElement | null)?.closest('button')) return
-      const startX = e.clientX
-      const startY = e.clientY
-      let dragging = false
-      let ghost: HTMLElement | null = null
-      let activeGridTarget: HTMLElement | null = null
+  const handleDragStart = useCallback((event: DragStartEvent) => {
+    setActiveId(String(event.active.id))
+    const w = event.active.rect.current.initial?.width
+    setActiveCardWidth(typeof w === 'number' && w > 20 ? w : null)
+  }, [])
 
-      const clearHighlight = () => {
-        if (activeGridTarget) {
-          activeGridTarget.classList.remove('is-grid-drop-target')
-          activeGridTarget = null
-        }
-      }
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const draggedId = String(event.active.id)
+      const draggedItem = items.find((it) => it.relPath === draggedId)
+      const lastPos = pointerPosRef.current
+      setActiveId(null)
+      setActiveCardWidth(null)
+      pointerPosRef.current = null
 
-      const onMove = (ev: PointerEvent) => {
-        if (!dragging && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return
-        if (!dragging) {
-          dragging = true
-          pointerDraggedRef.current = true
-          document.body.style.cursor = 'grabbing'
-          ghost = document.createElement('div')
-          ghost.style.cssText =
-            'position:fixed;pointer-events:none;z-index:999999;display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:999px;background:rgba(16,18,24,0.88);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:11px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,0.35);white-space:nowrap;'
-          const thumbSrc = getCachedAssetUrl(item.relPath)
-          if (thumbSrc) {
-            const img = document.createElement('img')
-            img.src = thumbSrc
-            img.style.cssText = 'width:18px;height:18px;border-radius:4px;object-fit:cover;display:block;'
-            ghost.appendChild(img)
-          }
-          const lbl = document.createElement('span')
-          lbl.textContent = item.name
-          ghost.appendChild(lbl)
-          document.body.appendChild(ghost)
-        }
-        if (ghost) {
-          ghost.style.left = `${ev.clientX + 10}px`
-          ghost.style.top = `${ev.clientY + 10}px`
-        }
-        clearHighlight()
-        const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+      // 1. Check if dropped into the editor or a ```images grid
+      if (draggedItem && lastPos) {
+        const hit = document.elementFromPoint(lastPos.x, lastPos.y) as HTMLElement | null
         const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
         if (gridEl) {
-          activeGridTarget = gridEl
-          gridEl.classList.add('is-grid-drop-target')
+          gridEl.dispatchEvent(
+            new CustomEvent('lumina-sidebar-image-drop', {
+              detail: { relPath: draggedItem.relPath, alt: draggedItem.alt }
+            })
+          )
+          return
+        }
+        const editorHit = hit?.closest('.cm-editor, .editor-scroller')
+        if (editorHit) {
+          handleInsertIntoEditor(draggedItem, lastPos.x, lastPos.y)
+          return
         }
       }
 
-      const onUp = (ev: PointerEvent) => {
-        window.removeEventListener('pointermove', onMove)
-        window.removeEventListener('pointerup', onUp)
-        window.removeEventListener('pointercancel', onUp)
-        clearHighlight()
-        document.body.style.cursor = ''
-        if (ghost) {
-          ghost.remove()
-          ghost = null
-        }
-        if (dragging) {
-          window.setTimeout(() => {
-            pointerDraggedRef.current = false
-          }, 40)
-          const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
-          const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
-          if (gridEl) {
-            gridEl.dispatchEvent(
-              new CustomEvent('lumina-sidebar-image-drop', {
-                detail: { relPath: item.relPath, alt: item.alt }
-              })
-            )
-            return
-          }
-          const editorHit = hit?.closest('.cm-editor, .editor-scroller')
-          if (editorHit) {
-            handleInsertIntoEditor(item, ev.clientX, ev.clientY)
-          }
+      // 2. Otherwise smoothly commit the reordered sidebar grid position
+      const { over } = event
+      if (over && draggedId !== String(over.id)) {
+        const oldIndex = items.findIndex((it) => it.relPath === draggedId)
+        const newIndex = items.findIndex((it) => it.relPath === String(over.id))
+        if (oldIndex !== -1 && newIndex !== -1) {
+          reorderItems(oldIndex, newIndex)
         }
       }
-
-      window.addEventListener('pointermove', onMove)
-      window.addEventListener('pointerup', onUp)
-      window.addEventListener('pointercancel', onUp)
     },
-    [handleInsertIntoEditor]
+    [items, handleInsertIntoEditor, reorderItems]
   )
+
+  const handleDragCancel = useCallback(() => {
+    setActiveId(null)
+    setActiveCardWidth(null)
+    pointerPosRef.current = null
+  }, [])
 
   const handleOpenLightbox = useCallback(
     (index: number) => {
@@ -330,119 +504,91 @@ export const ImagesSection: React.FC = React.memo(() => {
       openImageLightbox(initialSrc, {
         title: target.name,
         items: lightboxItems,
-        initialIndex: index
+        initialIndex: index,
+        onReorder: reorderItems
       })
     },
-    [items]
+    [items, reorderItems]
+  )
+
+  const itemIds = useMemo(() => items.map((it) => it.relPath), [items])
+  const activeItem = useMemo(
+    () => (activeId ? items.find((it) => it.relPath === activeId) || null : null),
+    [activeId, items]
   )
 
   return (
-    <div className="explorer-images-section">
-      <button
-        type="button"
-        className={`explorer-section-header is-images ${collapsed ? 'is-collapsed' : ''}`}
-        aria-expanded={!collapsed}
-        data-lumina-tooltip={`Images (${items.length}) · Click to preview · Drag into editor`}
-        onClick={(e) => {
-          e.stopPropagation()
-          toggleCollapsed()
-        }}
-      >
-        <ChevronRight
-          size={12}
-          strokeWidth={2.2}
-          className={`explorer-section-chevron ${collapsed ? '' : 'is-expanded'}`}
-          aria-hidden="true"
-        />
-        <span className="explorer-section-badge is-images" aria-hidden="true">
-          <ImageIcon size={11} strokeWidth={2} />
+    <div className={`explorer-images-section ${fullHeight ? 'is-full-height' : ''}`}>
+      <div className="explorer-images-topbar">
+        <span className="explorer-images-topbar-count">
+          {items.length} {items.length === 1 ? 'image' : 'images'}
         </span>
-        <span className="explorer-section-label">Images</span>
-        <span
-          role="button"
-          tabIndex={-1}
-          className="explorer-section-quick-add"
-          data-lumina-tooltip="Import image…"
-          aria-label="Import image"
+        <button
+          type="button"
+          className="explorer-images-import-btn"
+          data-lumina-tooltip="Import images into workspace"
+          aria-label="Import images"
           onClick={(e) => void handleImportImages(e)}
           onPointerDown={(e) => e.stopPropagation()}
         >
           <Plus size={11} strokeWidth={2.2} />
-        </span>
-        <span
-          role="button"
-          tabIndex={-1}
-          className="explorer-section-quick-add"
-          data-lumina-tooltip="Refresh images"
-          aria-label="Refresh images"
-          onClick={(e) => {
-            e.stopPropagation()
-            void refresh()
-          }}
-        >
-          <RefreshCw size={10} strokeWidth={2.2} className={loading ? 'animate-spin' : ''} />
-        </span>
-        <span className="explorer-section-count">{items.length}</span>
-      </button>
+          <span>Import</span>
+        </button>
+      </div>
 
-      {!collapsed && (
-        <div className="explorer-images-list seamless-scrollbar">
-          {items.length === 0 ? (
-            <div className="explorer-images-empty">
-              No saved images yet. Save one from any link card.
-            </div>
-          ) : (
-            items.map((item, idx) => (
-              <div
-                key={item.relPath}
-                className="explorer-image-row"
-                data-lumina-tooltip={`${item.name} · Click to insert at cursor · Drag into editor`}
-                aria-label={item.name}
-                onPointerDown={(e) => handlePointerDragStart(e, item)}
-                onClick={() => {
-                  if (pointerDraggedRef.current) return
-                  handleInsertIntoEditor(item)
-                }}
-              >
-                <ImageThumb relPath={item.relPath} />
-                <span className="explorer-image-name">{item.name}</span>
-                <span className="explorer-image-actions">
-                  <button
-                    type="button"
-                    className="explorer-image-action-btn"
-                    data-lumina-tooltip="Preview image"
-                    aria-label="Preview image"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleOpenLightbox(idx)
-                    }}
-                  >
-                    <Eye size={11} />
-                  </button>
-                  <button
-                    type="button"
-                    className="explorer-image-action-btn"
-                    data-lumina-tooltip="Copy Markdown"
-                    aria-label="Copy image Markdown"
-                    onClick={(e) => handleCopyMarkdown(e, item)}
-                  >
-                    <Copy size={11} />
-                  </button>
-                  <button
-                    type="button"
-                    className="explorer-image-action-btn is-delete"
-                    data-lumina-tooltip="Delete from assets"
-                    aria-label="Delete image from assets"
-                    onClick={(e) => handleDeleteAsset(e, item)}
-                  >
-                    <Trash2 size={11} />
-                  </button>
-                </span>
+      <div className="explorer-images-list">
+        {items.length === 0 ? (
+          <div className="explorer-section-empty">No saved images yet</div>
+        ) : (
+          <DndContext
+            sensors={sensors}
+            measuring={DND_MEASURING_CONFIG}
+            collisionDetection={closestCenter}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={handleDragCancel}
+          >
+            <SortableContext items={itemIds} strategy={rectSortingStrategy}>
+              <div className="explorer-images-grid">
+                {items.map((item, idx) => (
+                  <SortableImageCard
+                    key={item.relPath}
+                    item={item}
+                    index={idx}
+                    onInsert={handleInsertIntoEditor}
+                    onOpenLightbox={handleOpenLightbox}
+                    onCopyMarkdown={handleCopyMarkdown}
+                    onDeleteAsset={handleDeleteAsset}
+                  />
+                ))}
               </div>
-            ))
-          )}
-        </div>
-      )}
+            </SortableContext>
+            {typeof document !== 'undefined' &&
+              createPortal(
+                <DragOverlay
+                  zIndex={9999}
+                  dropAnimation={{
+                    duration: 180,
+                    easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+                  }}
+                  style={{ pointerEvents: 'none' }}
+                >
+                  {activeItem ? (
+                    <div
+                      className="explorer-image-card explorer-image-drag-overlay"
+                      style={activeCardWidth ? { width: `${activeCardWidth}px` } : undefined}
+                    >
+                      <div className="explorer-image-card-media">
+                        <ImageThumb relPath={activeItem.relPath} />
+                      </div>
+                    </div>
+                  ) : null}
+                </DragOverlay>,
+                document.body
+              )}
+          </DndContext>
+        )}
+      </div>
     </div>
   )
 })

@@ -58,26 +58,34 @@ function evaluateSectionDrop(
   const hasFolder = paths.some(isLikelyFolderPath)
   const allPdfs = paths.every(isPdfPath)
   const allCanvases = paths.every(isCanvasPath)
+  const allImages = paths.every(isImagePath)
 
-  if (sectionId === 'pdfs') {
-    if (allPdfs) return { allowed: true, label: paths.length > 1 ? `Drop ${paths.length} PDFs here` : 'Drop PDF here' }
-    if (hasFolder) return { allowed: true, label: 'Drop folder to import' }
-    if (allCanvases) return { allowed: false, label: 'Drop canvases in Canvases' }
-    return { allowed: false, label: 'Drop notes in Notes' }
+  // Smart auto-routing: never block a valid file just because you're viewing another tab!
+  if (allImages) {
+    return {
+      allowed: true,
+      label: paths.length > 1 ? `Save ${paths.length} images to Images` : 'Save image to Images'
+    }
   }
-
-  if (sectionId === 'canvases') {
-    if (allCanvases) return { allowed: true, label: paths.length > 1 ? `Drop ${paths.length} canvases` : 'Drop canvas here' }
-    if (hasFolder) return { allowed: true, label: 'Drop folder to import' }
-    if (allPdfs) return { allowed: false, label: 'Drop PDFs in PDFs' }
-    return { allowed: false, label: 'Drop notes in Notes' }
+  if (allPdfs) {
+    return {
+      allowed: true,
+      label: paths.length > 1 ? `Import ${paths.length} PDFs → PDF` : 'Import PDF → PDF'
+    }
   }
-
-  // `notes` section
-  if (allPdfs) return { allowed: false, label: 'Drop PDFs in PDFs' }
-  if (allCanvases) return { allowed: false, label: 'Drop canvases in Canvases' }
-  if (hasFolder) return { allowed: true, label: 'Drop folder into Notes' }
-  return { allowed: true, label: paths.length > 1 ? `Drop ${paths.length} files into Notes` : 'Drop into Notes' }
+  if (allCanvases) {
+    return {
+      allowed: true,
+      label: paths.length > 1 ? `Import ${paths.length} canvases → Canvas` : 'Import canvas → Canvas'
+    }
+  }
+  if (hasFolder) {
+    return { allowed: true, label: 'Drop folder to import' }
+  }
+  return {
+    allowed: true,
+    label: paths.length > 1 ? `Import ${paths.length} files` : 'Drop to import'
+  }
 }
 
 function resolveElementAtTauriPos(pos?: { x?: number; y?: number } | null): {
@@ -222,11 +230,6 @@ export function useWorkspaceDrop(): {
               if (paths.length === 0) return
 
               const { el, clientX, clientY } = resolveElementAtTauriPos(payload?.position)
-              const droppedSection = resolveExplorerSectionAtElement(el)
-              if (droppedSection) {
-                const verdict = evaluateSectionDrop(paths, droppedSection)
-                if (!verdict.allowed) return
-              }
 
               // Dropping image(s) directly onto the Markdown Editor inserts them inline into the note
               if (
@@ -259,7 +262,42 @@ export function useWorkspaceDrop(): {
                 return
               }
 
-              if (!(window as any).api?.importExternalPaths) return
+              // Smart auto-routing for OS files dropped onto the Explorer sidebar or workspace:
+              // Images go directly to `.lumina/assets/` (Images tab); PDFs/Canvases/Notes import via
+              // `importExternalPaths` and automatically appear in their dedicated tab.
+              const imagePaths = paths.filter(isImagePath)
+              const otherPaths = paths.filter((p) => !isImagePath(p))
+
+              if (imagePaths.length > 0 && (window as any).api?.saveImageFromPath) {
+                let savedCount = 0
+                for (const imgPath of imagePaths) {
+                  try {
+                    const fileName = imgPath.split(/[\\/]/).pop() || 'image.png'
+                    const relPath = await (window as any).api.saveImageFromPath(imgPath, fileName)
+                    if (relPath) savedCount += 1
+                  } catch {
+                    // skip unreadable image
+                  }
+                }
+                if (savedCount > 0) {
+                  window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+                  if (otherPaths.length === 0) {
+                    void useSettingsStore.getState().updateSetting('explorerActiveTab', 'images')
+                    window.dispatchEvent(
+                      new CustomEvent('show-toast', {
+                        detail: {
+                          message: `Saved ${savedCount} image${savedCount === 1 ? '' : 's'} to Images`,
+                          type: 'success',
+                          duration: 2000
+                        }
+                      })
+                    )
+                    return
+                  }
+                }
+              }
+
+              if (otherPaths.length === 0 || !(window as any).api?.importExternalPaths) return
 
               // Optional: detect if dropped directly onto a folder in the left Explorer sidebar
               let targetFolder = ''
@@ -272,8 +310,13 @@ export function useWorkspaceDrop(): {
               }
 
               try {
-                const res = await (window as any).api.importExternalPaths(paths, targetFolder)
+                const res = await (window as any).api.importExternalPaths(otherPaths, targetFolder)
                 await useWorkspaceStore.getState().loadWorkspace()
+                if (otherPaths.every(isPdfPath)) {
+                  void useSettingsStore.getState().updateSetting('explorerActiveTab', 'pdfs')
+                } else if (otherPaths.every(isCanvasPath)) {
+                  void useSettingsStore.getState().updateSetting('explorerActiveTab', 'canvases')
+                }
                 if (Array.isArray(res?.importedFolderIds) && res.importedFolderIds.length > 0) {
                   const currentExpanded = useSettingsStore.getState().settings.expandedFolders || []
                   const nextExpanded = Array.from(new Set([...currentExpanded, ...res.importedFolderIds]))

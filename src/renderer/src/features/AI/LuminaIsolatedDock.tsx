@@ -166,7 +166,6 @@ export const LuminaIsolatedDock: React.FC = () => {
 
       const nextSide: LuminaDockSide = e.clientX < window.innerWidth / 2 ? 'left' : 'right'
       setDragTargetSide(nextSide)
-      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
     }
 
     const onUp = (e: PointerEvent) => {
@@ -180,7 +179,6 @@ export const LuminaIsolatedDock: React.FC = () => {
       }
       setIsDragging(false)
       setDragFloatRect(null)
-      requestAnimationFrame(() => window.dispatchEvent(new Event('lumina-browser-bounds-dirty')))
     }
 
     document.body.style.cursor = 'grabbing'
@@ -227,7 +225,6 @@ export const LuminaIsolatedDock: React.FC = () => {
         Math.max(COLLAPSED_RAIL_WIDTH, Math.min(maxW, rawNext))
       )
       setLiveWidth(visualWidth)
-      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
     }
 
     const onUp = () => {

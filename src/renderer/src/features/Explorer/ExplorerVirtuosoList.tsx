@@ -22,6 +22,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useLayoutEffect, useSta
 import { Virtuoso } from 'react-virtuoso'
 import { FileText, Folder, LayoutDashboard } from 'lucide-react'
 import { useDroppable } from '@dnd-kit/core'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { SortableListItem } from './components'
 import { ExplorerSectionRow } from './sections'
@@ -207,6 +208,7 @@ export interface ExplorerVirtuosoListProps {
   handleExternalDragOver: (e: React.DragEvent, folderId: string) => void
   handleExternalDragLeave: (e: React.DragEvent) => void
   handleExternalDrop: (e: React.DragEvent, folderId: string) => void
+  activeTab?: 'notes' | 'canvases' | 'pdfs'
 }
 
 /**
@@ -250,7 +252,8 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
   handleExternalDragEnter,
   handleExternalDragOver,
   handleExternalDragLeave,
-  handleExternalDrop
+  handleExternalDrop,
+  activeTab
 }) => {
   countExplorerPerfRender('ExplorerVirtuosoList')
   const scrollerElementRef = useRef<HTMLElement | null>(null)
@@ -308,7 +311,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
   // IMPORTANT: selectedSnippetId and selectedNoteIds are read from REFS (not reactive deps)
   // so that switching tabs does not invalidate this callback and re-render all Virtuoso rows.
   const renderItemContent = useCallback(
-    (index: number, item: any, context: any) => {
+    (index: number, item: any, context: any, isSortable = false) => {
       const depth = item.depth || 0
       const inTargetFolder = isRowInTargetFolder(item, hoveredFolderId)
       const isTargetHead =
@@ -537,6 +540,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
             <SortableListItem
               key={item.snippet.id}
               snippet={item.snippet}
+              isSortable={isSortable}
               onClick={(snippet, e) => {
                 if (e) handleNoteClick(snippet, index, e)
               }}
@@ -772,10 +776,20 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
               )
             ) : sectionPanes.length > 0 ? (
               <div className="explorer-sections-container">
-                {sectionPanes.map((pane, paneIdx) => {
+                {(activeTab
+                  ? sectionPanes.filter((p) => p.header.id === activeTab)
+                  : sectionPanes
+                ).map((pane, paneIdx) => {
                   const sectionKey = pane.header.id as SectionKey
-                  const isCollapsed = Boolean(pane.header.collapsed)
+                  const isSingleTab = Boolean(activeTab)
+                  const isCollapsed = isSingleTab ? false : Boolean(pane.header.collapsed)
                   const isNotes = sectionKey === 'notes'
+                  const isSortableSection = sectionKey === 'canvases' || sectionKey === 'pdfs'
+                  const sortableIds = isSortableSection
+                    ? pane.items
+                        .filter((entry) => entry.item?.type === 'file' && entry.item?.snippet?.id)
+                        .map((entry) => String(entry.item.snippet.id))
+                    : []
                   const emptyHint =
                     sectionKey === 'canvases'
                       ? 'No canvases yet'
@@ -783,9 +797,9 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
                         ? 'No PDFs yet'
                         : 'No notes yet'
 
-                  // Show a drag-resizer before this expanded pane if a previous expanded pane exists
+                  // Show a drag-resizer before this expanded pane only in stacked multi-pane mode
                   let prevExpandedKey: SectionKey | null = null
-                  if (!isCollapsed && paneIdx > 0) {
+                  if (!isSingleTab && !isCollapsed && paneIdx > 0) {
                     for (let k = paneIdx - 1; k >= 0; k--) {
                       if (!sectionPanes[k].header.collapsed) {
                         prevExpandedKey = sectionPanes[k].header.id as SectionKey
@@ -794,7 +808,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
                     }
                   }
                   const dividerId = prevExpandedKey ? `${prevExpandedKey}-${sectionKey}` : null
-                  const paneWeight = sectionWeights[sectionKey] ?? 1
+                  const paneWeight = isSingleTab ? 1 : (sectionWeights[sectionKey] ?? 1)
 
                   return (
                     <React.Fragment key={pane.header.id}>
@@ -812,7 +826,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
                         ref={(el) => {
                           sectionPaneRefs.current[sectionKey] = el
                         }}
-                        className={`explorer-section-pane ${isCollapsed ? 'is-collapsed' : 'is-expanded'} ${paneIdx > 0 ? 'is-subsequent' : ''}`}
+                        className={`explorer-section-pane ${isCollapsed ? 'is-collapsed' : 'is-expanded'} ${!isSingleTab && paneIdx > 0 ? 'is-subsequent' : ''}`}
                         style={!isCollapsed ? { flex: `${paneWeight} 1 0px`, position: 'relative' } : { position: 'relative' }}
                         data-explorer-section={pane.header.id}
                       >
@@ -823,13 +837,41 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
                             blocked={!sectionDropOverlay.allowed}
                           />
                         )}
-                        <div className="explorer-section-pane-header">
-                          {renderItemContent(pane.headerIndex, pane.header, virtuosoContext)}
-                        </div>
+                        {!isSingleTab && (
+                          <div className="explorer-section-pane-header">
+                            {renderItemContent(pane.headerIndex, pane.header, virtuosoContext)}
+                          </div>
+                        )}
                         {!isCollapsed && (
                           <div className="explorer-section-pane-body">
                             {pane.items.length === 0 ? (
                               <div className="explorer-section-empty">{emptyHint}</div>
+                            ) : isSortableSection ? (
+                              <SortableContext
+                                items={sortableIds}
+                                strategy={verticalListSortingStrategy}
+                              >
+                                <Virtuoso
+                                  className="explorer-section-scroller"
+                                  style={{
+                                    flex: 1,
+                                    height: '100%',
+                                    contain: 'layout style'
+                                  }}
+                                  data={pane.items}
+                                  defaultItemHeight={28}
+                                  increaseViewportBy={VIRTUOSO_INCREASE_VIEWPORT}
+                                  overscan={VIRTUOSO_OVERSCAN}
+                                  computeItemKey={(idx, entry) =>
+                                    computeVirtuosoItemKey(idx, entry.item)
+                                  }
+                                  context={virtuosoContext}
+                                  components={VIRTUOSO_COMPONENTS}
+                                  itemContent={(_idx, entry, ctx) =>
+                                    renderItemContent(entry.globalIndex, entry.item, ctx, true)
+                                  }
+                                />
+                              </SortableContext>
                             ) : (
                               <Virtuoso
                                 ref={isNotes ? virtuosoRef : undefined}
@@ -856,7 +898,7 @@ const ExplorerVirtuosoListComponent: React.FC<ExplorerVirtuosoListProps> = ({
                                 context={virtuosoContext}
                                 components={VIRTUOSO_COMPONENTS}
                                 itemContent={(_idx, entry, ctx) =>
-                                  renderItemContent(entry.globalIndex, entry.item, ctx)
+                                  renderItemContent(entry.globalIndex, entry.item, ctx, false)
                                 }
                               />
                             )}

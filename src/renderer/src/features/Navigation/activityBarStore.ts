@@ -13,7 +13,6 @@ export type ActivityBarItemId =
   | 'search'
   | 'explorer'
   | 'daily'
-  | 'browser'
   | 'terminal'
   | 'theme'
   | 'backdrop'
@@ -56,7 +55,7 @@ export const ALL_ACTIVITY_ZONES: readonly ActivityBarZone[] = [
 ] as const
 
 export const DEFAULT_ACTIVITY_BAR_LAYOUT: ActivityBarLayout = {
-  'left-top': ['explorer', 'search', 'daily', 'browser', 'terminal', 'theme', 'backdrop', 'recorder'],
+  'left-top': ['explorer', 'search', 'daily', 'terminal', 'theme', 'backdrop', 'recorder'],
   'left-bottom': ['docs', 'mail', 'settings'],
   'right-top': ['details', 'outline', 'backlinks', 'graph', 'canvas'],
   'right-bottom': []
@@ -82,7 +81,6 @@ export const ACTIVITY_BAR_ITEM_META: Record<ActivityBarItemId, ActivityBarItemMe
   search: { id: 'search', label: 'Search / Ask AI', shortcut: (m) => (m ? '⌘P' : 'Ctrl+P') },
   explorer: { id: 'explorer', label: 'Explorer', shortcut: (m) => (m ? '⌘B' : 'Ctrl+B') },
   daily: { id: 'daily', label: 'Daily Note' },
-  browser: { id: 'browser', label: 'Lumina Browser' },
   terminal: { id: 'terminal', label: 'Terminal', shortcut: (m) => (m ? '⌘J' : 'Ctrl+J') },
   theme: { id: 'theme', label: 'Theme Settings' },
   backdrop: { id: 'backdrop', label: 'App Backdrop', shortcut: (m) => (m ? '⌘⌥B' : 'Ctrl+Alt+B') },

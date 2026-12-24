@@ -9,30 +9,16 @@ import {
 } from '../../../../../src/renderer/src/features/AI/tools/createDemoWebsite'
 import { buildSiteSrcDoc } from '../../../../../src/renderer/src/features/AI/services/siteBundler'
 import { LuminaSiteBadge } from '../../../../../src/renderer/src/features/AI/components/LuminaSiteBadge'
-import { useBrowserStore } from '../../../../../src/renderer/src/features/browser/utils/browserStore'
-import {
-  useWorkspaceStore,
-  BROWSER_TAB_ID
-} from '../../../../../src/renderer/src/core/store/workspaceStore'
+import { useWorkspaceStore } from '../../../../../src/renderer/src/core/store/workspaceStore'
 
 describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
   let siteFiles: Array<{ name: string; text: string }>
   let readDemoSiteFilesMock: ReturnType<typeof vi.fn>
   let writeDemoSiteFileMock: ReturnType<typeof vi.fn>
   let getDemoSitePreviewUrlMock: ReturnType<typeof vi.fn>
-  let openInAppBrowserMock: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
     vi.clearAllMocks()
-    // Start from a clean Lumina Browser / workspace state (same reset as browser.test.ts)
-    useBrowserStore.setState({
-      tabs: [{ id: 'btab-home', url: '', title: 'New Tab', createdAt: 1 }],
-      activeTabId: 'btab-home',
-      searchEngine: 'google',
-      history: [],
-      savedAccounts: [],
-      hydrated: true
-    })
     useWorkspaceStore.setState({
       openTabs: [],
       activeTabId: null
@@ -54,7 +40,6 @@ describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
 
     readDemoSiteFilesMock = vi.fn(async () => siteFiles.map((f) => ({ ...f })))
     getDemoSitePreviewUrlMock = vi.fn(async (slug: string) => `http://127.0.0.1:4321/${slug}/index.html`)
-    openInAppBrowserMock = vi.fn(async () => ({ x: 64, y: 74, width: 1152, height: 672 }))
     writeDemoSiteFileMock = vi.fn(async ({ slug, title, description, path, content }: any) => {
       const idx = siteFiles.findIndex((f) => f.name === path)
       if (idx >= 0) siteFiles[idx] = { name: path, text: content }
@@ -82,8 +67,7 @@ describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
       ...(window as any).api,
       readDemoSiteFiles: readDemoSiteFilesMock,
       writeDemoSiteFile: writeDemoSiteFileMock,
-      getDemoSitePreviewUrl: getDemoSitePreviewUrlMock,
-      openInAppBrowser: openInAppBrowserMock
+      getDemoSitePreviewUrl: getDemoSitePreviewUrlMock
     }
   })
 
@@ -195,23 +179,18 @@ describe('Web Canvas in-place updates & Gemini-style Canvas preview', () => {
       // No redundant second header/Expand bar inside the inline Canvas
       expect(screen.queryByText(/Click to open in Lumina Browser/i)).not.toBeInTheDocument()
 
-      // Clicking Run opens the site in the isolated Lumina Browser side dock
-      // (openInLuminaBrowser -> openUrlInBrowserTab -> useBrowserStore.openDock),
-      // not the legacy modal native WebView (window.api.openInAppBrowser).
+      // Clicking Run opens the site in the borderless centered web modal (openWebModal)
       fireEvent.click(screen.getByTestId('lumina-site-run-btn'))
       await waitFor(() => {
-        const browserState = useBrowserStore.getState()
-        const openedTab = browserState.tabs.find(
-          (t) => t.url === 'http://127.0.0.1:4321/demo-site/index.html'
-        )
-        expect(openedTab).toBeDefined()
-        expect(openedTab?.title).toBe('Demo Site')
-        expect(browserState.activeTabId).toBe(openedTab?.id)
-        expect(browserState.isDockOpen).toBe(true)
+        const modal = document.querySelector('.web-modal-overlay[role="dialog"]')
+        const iframe = modal?.querySelector('iframe.web-modal-iframe') as HTMLIFrameElement | null
+        expect(modal).not.toBeNull()
+        expect(iframe?.src).toBe('http://127.0.0.1:4321/demo-site/index.html')
       })
-      expect(openInAppBrowserMock).not.toHaveBeenCalled()
+      document.querySelector('.web-modal-overlay')?.remove()
 
-      // Code drawer still opens cleanly
+      // Code drawer still opens cleanly from the Share dropdown menu
+      fireEvent.click(screen.getByTestId('lumina-site-share-btn'))
       fireEvent.click(screen.getByTestId('lumina-site-code-btn'))
       expect(await screen.findByText('index.html')).toBeInTheDocument()
     })

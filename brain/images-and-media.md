@@ -8,36 +8,34 @@ All workspace images live in `.lumina/assets/` and stay automatically synchroniz
 
 - **Upload, Paste, Drag-and-Drop, or Download**: Any image pasted from clipboard, dropped from your computer, imported via the sidebar `+` button, or saved offline from a Link Card (X.com / web links) is saved to `.lumina/assets/` and appears immediately in the sidebar `Images` panel.
 - **Unified Delete**: Deleting an image from the editor, from the sidebar `Images` panel, or directly from `.lumina/assets/` on disk keeps everything in sync cleanly without leaving stale broken images, shaking, or exposing adjacent Mermaid/Link source.
-- **Drag from Sidebar to Editor**: Drag any thumbnail from the sidebar `Images` panel straight into a note, carousel, or side-by-side column grid.
+- **Click to Insert or Drag from Sidebar to Editor**: Click any row in the sidebar `Images` panel to insert it right at your current editor cursor, click the **Eye** icon to preview in the Lightbox, or drag any row directly into a note or ` ```images ` column grid (using Tauri-native pointer drag-and-drop).
 
-## 2. Three Visual Layouts (100% Portable Markdown)
+## 2. Three Opt-In Visual Layouts (100% Portable Markdown)
 
-Every multi-image group supports three instant layouts via its hover toolbar:
+Consecutive pasted images stay **individual by default** — Lumina never force-groups your images or lets one section interfere with another. Whenever you want to organize a sequence, hover any image in it and choose a layout from its compact floating frosted-glass pill:
 
-### A. Side-by-Side Columns (`2`, `3`, or `4` Columns)
-Two ways to create a side-by-side column grid:
+### A. Side-by-Side Columns (` ```images [2|3|4] `)
+Type ` ```images ` (or ` ```images 2 `, ` ```images 3 `, ` ```images 4 `, ` ```gallery `) and press **Enter** (auto-closes ` ``` `), or click **Side-by-side columns** on any image sequence:
 
-1. **Same-line Markdown (fastest):** Place 2–4 images on the same line:
-   ```markdown
-   ![Photo 1](.lumina/assets/a.png) ![Photo 2](.lumina/assets/b.png) ![Photo 3](.lumina/assets/c.png)
-   ```
-2. **Fenced ` ```images ` block (explicit column count, matching ` ```links `):**
-   ````markdown
-   ```images 3
-   ![Photo 1](.lumina/assets/a.png)
-   ![Photo 2](.lumina/assets/b.png)
-   ![Photo 3](.lumina/assets/c.png)
-   ```
-   ````
-   *(Supports ` ```images 2 `, ` ```images 3 `, ` ```images 4 `, ` ```images `, or ` ```gallery 3 `.)*
+````markdown
+```images 3
+![Photo 1](.lumina/assets/a.png)
+![Photo 2](.lumina/assets/b.png)
+![Photo 3](.lumina/assets/c.png)
+```
+````
+*(Also accepts bare asset paths or image URLs inside ` ```images `, and shows an interactive **+ Add images** dropzone while editing an empty block.)*
 
-- **Grid Features**: Equal-aspect tiles, drag any tile onto another tile to reorder columns smoothly, drop images from the editor, sidebar, or desktop directly into the grid, click any tile for the Lightbox, hover to delete a single tile, or switch the entire row to **Carousel** or **Stacked** in one click.
+- **Grid Features**: Equal-aspect `object-fit: contain` tiles, compact **`2 | 3 | 4`** column switcher pill, pointer drag-to-swap tiles within a grid **and** atomic cross-grid drag-and-drop between different ` ```images ` grids (`Ctrl+Z` undoes the entire move in one step), drag standalone images or sidebar images straight into any grid, and 1-click **Carousel** or **Stack** switching.
 
-### B. Image Albums (Instagram-Style Carousel)
-Place 2 or more consecutive image-only lines (`![a](u1)\n![b](u2)`) and Lumina automatically groups them into a swipeable album:
+### B. Image Albums (Opt-In Instagram-Style Carousel)
+Click **Group as carousel** on any image in a consecutive sequence to turn **only that sequence** into a swipeable album (leaving other sections untouched):
 
 - **Controls**: `1 / N` counter, `<` / `>` arrows, touch swipe, 2-finger trackpad horizontal swipe, pagination dots, and click-to-rename caption.
-- **Toolbar**: **Align Left / Center / Right** (preserved even when removing a slide), **Live Edge Resize** (spaced cleanly outside the frame away from the `<`/`>` icons), **`+` Add images**, **Side-by-Side Columns**, **Separate (Stack)**, **Edit Source (`<>`)**, **Copy**, and **Remove Slide**.
+- **Toolbar**: Compact floating frosted-glass pill with **Align Left / Center / Right** (preserved when removing slides), **Live Edge Resize** (double-click handle to reset), **`+` Add images**, **Side-by-Side Columns**, **Separate (Stack)**, **Edit Source (`<>`)** (stays open until you click **Preview** or press `Escape`), **Copy**, and **Remove Slide**.
+
+### C. Smart Link Grids (` ```links [1|2|3] `) — Matching Image UX
+Type ` ```links ` + **Enter** (auto-closes ` ``` `, paired Backspace removes empty fences cleanly, empty dropzone lets you paste a URL or drag cards in), switch between **`1 | 2 | 3`** columns via the matching compact frosted-glass pill, and drag link cards to reorder within a grid or move atomically between different ` ```links ` grids. External links open cleanly in your system browser (with YouTube videos opening in the lightweight cinema modal).
 
 ### C. Stacked & Writing Beside Images (Left / Right Wrap)
 - Click **Align Left** or **Align Right** on any standalone image (`![alt|280px|left](url)`) to float it beside your text. Lumina automatically places your cursor right beside the image so you can start typing immediately, and clicking the empty space beside a floated image places the caret cleanly in the text column.

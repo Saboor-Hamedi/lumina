@@ -131,7 +131,15 @@
 .settings-body,
 .chat-messages {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--text-muted) 26%, transparent) transparent;
+  scrollbar-color: transparent transparent;
+}
+
+.sidebar-scrollable-content:hover,
+.explorer-tree-container:hover,
+.inspector-body-card:hover,
+.settings-body:hover,
+.chat-messages:hover {
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 28%, transparent) transparent;
 }
 
 .sidebar-scrollable-content::-webkit-scrollbar,
@@ -156,7 +164,7 @@
 .inspector-body-card::-webkit-scrollbar-thumb,
 .settings-body::-webkit-scrollbar-thumb,
 .chat-messages::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-muted) 22%, transparent);
+  background: transparent;
   border-radius: 999px;
 }
 
@@ -165,5 +173,5 @@
 .inspector-body-card:hover::-webkit-scrollbar-thumb,
 .settings-body:hover::-webkit-scrollbar-thumb,
 .chat-messages:hover::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-muted) 40%, transparent);
+  background: color-mix(in srgb, var(--text-muted) 32%, transparent);
 }

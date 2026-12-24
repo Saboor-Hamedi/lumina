@@ -1,17 +1,42 @@
-import React, { useEffect, useRef, useCallback } from 'react'
+import React, { useEffect, useRef, useCallback, useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { Dialog, Button } from '../../ui'
 import './css/confirm.css'
 
-export interface ConfirmProps {
-  isOpen: boolean
-  onClose: () => void
-  onConfirm?: () => void
+export interface ConfirmOptions {
   title?: string
   message?: React.ReactNode
   confirmText?: string
   cancelText?: string
   danger?: boolean
+}
+
+export interface ConfirmProps extends ConfirmOptions {
+  isOpen: boolean
+  onClose: () => void
+  onConfirm?: () => void
+}
+
+const CONFIRM_EVENT = 'lumina-request-confirm'
+
+interface ConfirmRequestDetail {
+  options: ConfirmOptions
+  resolve: (confirmed: boolean) => void
+}
+
+/**
+ * Imperative helper so both React components and CodeMirror widgets can open
+ * Lumina's standard `Confirm` modal and await the user's decision.
+ */
+export function requestConfirm(options: ConfirmOptions): Promise<boolean> {
+  if (typeof window === 'undefined') return Promise.resolve(true)
+  return new Promise<boolean>((resolve) => {
+    window.dispatchEvent(
+      new CustomEvent<ConfirmRequestDetail>(CONFIRM_EVENT, {
+        detail: { options, resolve }
+      })
+    )
+  })
 }
 
 /**
@@ -77,4 +102,56 @@ const Confirm: React.FC<ConfirmProps> = ({
   )
 }
 
-export default React.memo(Confirm)
+const MemoConfirm = React.memo(Confirm)
+
+export const ConfirmHost: React.FC = React.memo(() => {
+  const [pending, setPending] = useState<ConfirmRequestDetail | null>(null)
+  const resolvedRef = useRef(false)
+
+  useEffect(() => {
+    const onRequest = (e: Event) => {
+      const detail = (e as CustomEvent<ConfirmRequestDetail>).detail
+      if (!detail) return
+      resolvedRef.current = false
+      setPending(detail)
+    }
+    window.addEventListener(CONFIRM_EVENT, onRequest)
+    return () => window.removeEventListener(CONFIRM_EVENT, onRequest)
+  }, [])
+
+  const handleClose = useCallback(() => {
+    setPending((curr) => {
+      if (curr && !resolvedRef.current) {
+        resolvedRef.current = true
+        curr.resolve(false)
+      }
+      return null
+    })
+  }, [])
+
+  const handleConfirm = useCallback(() => {
+    setPending((curr) => {
+      if (curr && !resolvedRef.current) {
+        resolvedRef.current = true
+        curr.resolve(true)
+      }
+      return null
+    })
+  }, [])
+
+  return (
+    <MemoConfirm
+      isOpen={pending !== null}
+      onClose={handleClose}
+      onConfirm={handleConfirm}
+      title={pending?.options.title}
+      message={pending?.options.message}
+      confirmText={pending?.options.confirmText}
+      cancelText={pending?.options.cancelText}
+      danger={pending?.options.danger}
+    />
+  )
+})
+ConfirmHost.displayName = 'ConfirmHost'
+
+export default MemoConfirm

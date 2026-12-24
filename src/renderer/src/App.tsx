@@ -12,6 +12,7 @@ import { AppBackdrop } from './features/backdrop'
 import { LuminaRecordingDock } from './features/recorder'
 import { BotRunner } from './features/bot'
 import { LuminaTooltipDelegate } from './components/atoms/LuminaTooltipDelegate'
+import { ConfirmHost } from './features/modals/Confirm'
 import './assets/globalErrorHandler.css'
 
 interface AppErrorData {
@@ -39,10 +40,6 @@ function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-modern-ui', String(isModernUi))
-    const rafId = requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
-    })
-    return () => cancelAnimationFrame(rafId)
   }, [isModernUi])
 
   useEffect(() => {
@@ -120,6 +117,7 @@ function App() {
         </div>
       </AppBackdrop>
       <LuminaTooltipDelegate />
+      <ConfirmHost />
     </GlobalErrorHandler>
   )
 }

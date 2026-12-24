@@ -319,6 +319,8 @@ export function createInitialSettings(): Settings {
     // Image carousel groups & alignments (persisted in app_config.json)
     separatedCarouselGroups: [],
     groupedCarouselGroups: [],
-    carouselAlignments: {}
+    carouselAlignments: {},
+    explorerImagesCollapsed: false,
+    explorerActiveTab: 'notes'
   }
 }

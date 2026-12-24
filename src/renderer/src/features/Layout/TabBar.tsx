@@ -26,7 +26,6 @@ import {
   ArrowRight,
   Image,
   Network,
-  Globe,
   Sparkles,
   Edit3,
   Columns2,
@@ -54,7 +53,6 @@ import {
   useWorkspaceStore,
   GRAPH_TAB_ID,
   LUMINA_TAB_ID,
-  BROWSER_TAB_ID,
   RELEASE_NOTES_TAB_ID,
   type WorkspacePaneId
 } from '../../core/store/workspaceStore'
@@ -111,8 +109,6 @@ const SortableTabItem = memo<SortableTabItemProps>(
         return <Sparkles size={12} className="tab-icon" />
       if (id === GRAPH_TAB_ID || snippet?.type === 'graph')
         return <Network size={12} className="tab-icon" />
-      if (id === BROWSER_TAB_ID || snippet?.type === 'browser')
-        return <Globe size={12} className="tab-icon" />
       if (snippet) return getSnippetIcon(snippet, 12, 'tab-icon')
       return null
     }
@@ -121,7 +117,6 @@ const SortableTabItem = memo<SortableTabItemProps>(
       if (id === RELEASE_NOTES_TAB_ID) return "What's New"
       if (id === LUMINA_TAB_ID) return 'Lumina AI'
       if (id === GRAPH_TAB_ID) return 'Knowledge Graph'
-      if (id === BROWSER_TAB_ID) return 'Lumina Browser'
       return snippet?.title || 'Untitled'
     }
 
@@ -143,7 +138,6 @@ const SortableTabItem = memo<SortableTabItemProps>(
               snippet &&
               id !== GRAPH_TAB_ID &&
               id !== LUMINA_TAB_ID &&
-              id !== BROWSER_TAB_ID &&
               id !== RELEASE_NOTES_TAB_ID
             ) {
               window.dispatchEvent(
@@ -503,7 +497,6 @@ export const TabBar: React.FC<TabBarProps> = ({ paneId = 'primary' }) => {
       !snippet &&
       id !== GRAPH_TAB_ID &&
       id !== LUMINA_TAB_ID &&
-      id !== BROWSER_TAB_ID &&
       id !== RELEASE_NOTES_TAB_ID
     )
       return null
@@ -511,13 +504,11 @@ export const TabBar: React.FC<TabBarProps> = ({ paneId = 'primary' }) => {
       snippet ||
       (id === GRAPH_TAB_ID
         ? { id: GRAPH_TAB_ID, title: 'Knowledge Graph', type: 'graph' }
-        : id === BROWSER_TAB_ID
-          ? { id: BROWSER_TAB_ID, title: 'Lumina Browser', type: 'browser' }
-          : id === LUMINA_TAB_ID
-            ? { id: LUMINA_TAB_ID, title: 'Lumina AI', type: 'ai' }
-            : id === RELEASE_NOTES_TAB_ID
-              ? { id: RELEASE_NOTES_TAB_ID, title: "What's New", type: 'release-notes' }
-              : null)
+        : id === LUMINA_TAB_ID
+          ? { id: LUMINA_TAB_ID, title: 'Lumina AI', type: 'ai' }
+          : id === RELEASE_NOTES_TAB_ID
+            ? { id: RELEASE_NOTES_TAB_ID, title: "What's New", type: 'release-notes' }
+            : null)
     return (
       <SortableTabItem
         key={id}
@@ -765,7 +756,6 @@ export const TabBar: React.FC<TabBarProps> = ({ paneId = 'primary' }) => {
               : []),
             ...(contextMenu.id !== GRAPH_TAB_ID &&
             contextMenu.id !== LUMINA_TAB_ID &&
-            contextMenu.id !== BROWSER_TAB_ID &&
             contextMenu.id !== RELEASE_NOTES_TAB_ID
               ? [
                   {
@@ -872,9 +862,7 @@ export const TabBar: React.FC<TabBarProps> = ({ paneId = 'primary' }) => {
                       ? 'Lumina AI'
                       : activeDragId === GRAPH_TAB_ID
                         ? 'Knowledge Graph'
-                        : activeDragId === BROWSER_TAB_ID
-                          ? 'Lumina Browser'
-                          : snippetMap.get(activeDragId)?.title || 'Untitled'}
+                        : snippetMap.get(activeDragId)?.title || 'Untitled'}
                 </span>
               </div>
             ) : null}

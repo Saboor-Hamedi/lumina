@@ -116,7 +116,7 @@
   border-bottom-right-radius: 0 !important;
 }
 
-/* Island UI ON without Backdrop: keep crisp 6px gap between Editor, Lumina, and Browser */
+/* Island UI ON without Backdrop: keep crisp 6px gap between Editor and Lumina */
 [data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.open,
 [data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-dock-resizer.closed {
   width: var(--island-gap, 6px) !important;
@@ -191,14 +191,12 @@
   background: var(--bg-shell, var(--bg-app)) !important;
 }
 
-/* Without Backdrop, avoid double 6px+6px gap between Main App and docked Lumina/Browser so the gap matches .sidebar-resizer (6px) exactly */
-.lumina-backdrop-stage:not(.is-active):has(> .lumina-isolated-dock.side-right) .lumina-backdrop-frame .shell-body:not(:has(> .lumina-activity-bar.lumina-activity-bar-right:not(.zen-hidden))),
-.lumina-backdrop-stage:not(.is-active):has(> .lumina-browser-dock.side-right) .lumina-backdrop-frame .shell-body:not(:has(> .lumina-activity-bar.lumina-activity-bar-right:not(.zen-hidden))) {
+/* Without Backdrop, avoid double 6px+6px gap between Main App and docked Lumina so the gap matches .sidebar-resizer (6px) exactly */
+.lumina-backdrop-stage:not(.is-active):has(> .lumina-isolated-dock.side-right) .lumina-backdrop-frame .shell-body:not(:has(> .lumina-activity-bar.lumina-activity-bar-right:not(.zen-hidden))) {
   padding-right: 0 !important;
 }
 
-.lumina-backdrop-stage:not(.is-active):has(> .lumina-isolated-dock.side-left) .lumina-backdrop-frame .shell-body:not(:has(> .lumina-activity-bar:not(.lumina-activity-bar-right):not(.zen-hidden))),
-.lumina-backdrop-stage:not(.is-active):has(> .lumina-browser-dock.side-left) .lumina-backdrop-frame .shell-body:not(:has(> .lumina-activity-bar:not(.lumina-activity-bar-right):not(.zen-hidden))) {
+.lumina-backdrop-stage:not(.is-active):has(> .lumina-isolated-dock.side-left) .lumina-backdrop-frame .shell-body:not(:has(> .lumina-activity-bar:not(.lumina-activity-bar-right):not(.zen-hidden))) {
   padding-left: 0 !important;
 }
 

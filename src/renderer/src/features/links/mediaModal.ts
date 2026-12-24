@@ -16,7 +16,6 @@ import {
 import { useSettingStore } from '../../core/store/SettingStore'
 import { resolveLinkCardSettings } from './linkCardConfig'
 import { createIconButton, LINK_ICONS } from './linkIcons'
-import { openUrlInBrowserTab } from '../browser'
 import './linkEmbed.css'
 
 let activeCloseFn: (() => void) | null = null
@@ -36,129 +35,6 @@ export function openExternalUrl(url: string): void {
   } else if (typeof window !== 'undefined') {
     window.open(normalized, '_blank', 'noopener,noreferrer')
   }
-}
-
-/**
- * Opens a URL inside Lumina's dedicated multi-tab embedded browser workspace tab (`Lumina Browser`),
- * shared by both Note Links and Lumina Chat links.
- */
-export function openInLuminaBrowser(url: string, title?: string): void {
-  const normalized = normalizeClickableUrl(url)
-  if (!normalized) return
-  closeYouTubeModal()
-  openUrlInBrowserTab(normalized, title)
-}
-
-/**
- * Legacy modal-based native WebView helper (retained for reference).
- */
-export function openInLuminaBrowserModal(url: string, title?: string): void {
-  const normalized = normalizeClickableUrl(url)
-  if (!normalized) return
-  url = normalized
-  const api = (window as any).api
-  if (!api?.openInAppBrowser || typeof document === 'undefined') {
-    if (!openWebModal(url, title)) openExternalUrl(url)
-    return
-  }
-
-  closeYouTubeModal()
-
-  const overlay = document.createElement('div')
-  overlay.className = 'yt-modal-overlay native-web-overlay'
-  overlay.setAttribute('role', 'dialog')
-  overlay.setAttribute('aria-modal', 'true')
-  overlay.setAttribute('aria-label', title || 'Lumina Browser')
-
-  let closed = false
-  let unlistenNative: (() => void) | null = null
-  let unlistenBounds: (() => void) | null = null
-
-  const applyFrameBounds = (bounds?: { x: number; y: number; width: number; height: number } | null) => {
-    if (!bounds || typeof bounds.x !== 'number' || typeof bounds.width !== 'number') return
-    frame.style.position = 'fixed'
-    frame.style.left = `${Math.round(bounds.x)}px`
-    frame.style.top = `${Math.round(bounds.y)}px`
-    frame.style.width = `${Math.round(bounds.width)}px`
-    frame.style.height = `${Math.round(bounds.height)}px`
-    frame.style.transform = 'none'
-  }
-
-  const close = (fromNative = false) => {
-    if (closed) return
-    closed = true
-    if (activeCloseFn === closeModal) activeCloseFn = null
-    if (unlistenNative) {
-      unlistenNative()
-      unlistenNative = null
-    }
-    if (unlistenBounds) {
-      unlistenBounds()
-      unlistenBounds = null
-    }
-    window.removeEventListener('keydown', onKeyDown, true)
-    window.removeEventListener('close-lightbox', closeModal)
-    // Remove overlay immediately so closing the native WebView never flashes a lingering backdrop
-    if (overlay.parentNode) overlay.parentNode.removeChild(overlay)
-    if (!fromNative && api.closeInAppBrowser) {
-      Promise.resolve(api.closeInAppBrowser()).catch(() => {})
-    }
-  }
-
-  const closeModal = () => close(false)
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' || e.key === 'Esc') {
-      e.preventDefault()
-      e.stopPropagation()
-      e.stopImmediatePropagation()
-      closeModal()
-    }
-  }
-
-  const frame = document.createElement('div')
-  frame.className = 'native-web-frame'
-
-  const controls = document.createElement('div')
-  controls.className = 'yt-modal-controls native-web-controls'
-  controls.appendChild(
-    createIconButton('yt-modal-ctrl-btn', LINK_ICONS.externalLg, 'Open in system browser', () => {
-      openExternalUrl(url)
-      closeModal()
-    })
-  )
-  controls.appendChild(
-    createIconButton('yt-modal-ctrl-btn', LINK_ICONS.closeLg, 'Close (Esc)', closeModal)
-  )
-  controls.addEventListener('click', (e) => e.stopPropagation())
-  frame.appendChild(controls)
-  overlay.appendChild(frame)
-
-  document.body.appendChild(overlay)
-
-  activeCloseFn = closeModal
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) closeModal()
-  })
-  window.addEventListener('keydown', onKeyDown, true)
-  window.addEventListener('close-lightbox', closeModal)
-
-  if (typeof api.onInAppBrowserClosed === 'function') {
-    unlistenNative = api.onInAppBrowserClosed(() => close(true))
-  }
-  if (typeof api.onInAppBrowserBounds === 'function') {
-    unlistenBounds = api.onInAppBrowserBounds((bounds: any) => applyFrameBounds(bounds))
-  }
-
-  requestAnimationFrame(() => overlay.classList.add('show'))
-
-  Promise.resolve(api.openInAppBrowser(url, title))
-    .then((bounds: any) => {
-      if (!closed && bounds) applyFrameBounds(bounds)
-    })
-    .catch(() => {
-      close(true)
-      if (!openWebModal(url, title)) openExternalUrl(url)
-    })
 }
 
 function mountModalOverlay(

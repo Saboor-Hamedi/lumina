@@ -9,11 +9,9 @@
  */
 
 import { useLuminaDockStore } from '../../features/AI/store/luminaDockStore'
-import { useBrowserStore } from '../../features/browser/utils/browserStore'
 import {
   GRAPH_TAB_ID,
   LUMINA_TAB_ID,
-  BROWSER_TAB_ID,
   RELEASE_NOTES_TAB_ID,
   isVirtualTabId,
   ensureLuminaTab,
@@ -363,25 +361,6 @@ export const createWorkspaceTabsSlice = (set: WorkspaceStoreSet) => ({
         panes: {
           ...state.panes,
           primary: { id: 'primary', tabs: nextTabs, activeTabId: GRAPH_TAB_ID }
-        }
-      }
-    })
-  },
-
-  /** Toggles the isolated Lumina Browser dock and strips any legacy browser tab entry. */
-  openBrowserTab: () => {
-    useBrowserStore.getState().toggleDock()
-    set((state) => {
-      if (!state.openTabs.includes(BROWSER_TAB_ID)) return state
-      const nextTabs = state.openTabs.filter((id) => id !== BROWSER_TAB_ID)
-      const nextActive =
-        state.activeTabId === BROWSER_TAB_ID ? (nextTabs[0] ?? null) : state.activeTabId
-      return {
-        openTabs: nextTabs,
-        activeTabId: nextActive,
-        panes: {
-          ...state.panes,
-          primary: { id: 'primary', tabs: nextTabs, activeTabId: nextActive }
         }
       }
     })

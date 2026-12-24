@@ -3,7 +3,6 @@ import { KeyboardShortcutHandlers, ShortcutMap } from './types'
 import { DEFAULT_SHORTCUTS, buildShortcutGroups, SHORTCUT_DISPLAY_GROUPS } from './defaultShortcuts'
 import { useSettingsStore } from '../store/SettingStore'
 import { useLuminaDockStore } from '../../features/AI/store/luminaDockStore'
-import { useBrowserStore } from '../../features/browser/utils/browserStore'
 import { switchSurfaceFocus } from './surfaceFocus'
 
 export { buildShortcutGroups, SHORTCUT_DISPLAY_GROUPS }
@@ -261,40 +260,11 @@ const handleGlobalKeyUp = (e: KeyboardEvent): void => {
   }
 }
 
-// Single singleton listener for shortcuts forwarded from embedded Lumina Browser WebViews
-// so multiple mounted `useKeyboardShortcuts` hooks never fire `switchSurfaceFocus` / `nudgeDockWidth`
-// multiple times for a single keypress.
-let browserShortcutListenerInitialized = false
-function ensureBrowserShortcutListener(): void {
-  if (browserShortcutListenerInitialized) return
-  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return
-  browserShortcutListenerInitialized = true
-  void import('@tauri-apps/api/event')
-    .then(async ({ listen }) => {
-      await listen<{ action?: string }>('lumina-browser:shortcut', (ev) => {
-        const action = ev.payload?.action
-        if (action === 'resize-left' || action === 'resize-right') {
-          const dir: 'left' | 'right' = action === 'resize-left' ? 'left' : 'right'
-          useBrowserStore.getState().nudgeDockWidth(dir, 16)
-        } else if (action === 'focus-left' || action === 'focus-right') {
-          const dir: 'left' | 'right' = action === 'focus-left' ? 'left' : 'right'
-          switchSurfaceFocus(dir, 'browser')
-        } else if (action === 'toggle-browser') {
-          useBrowserStore.getState().toggleDock()
-        }
-      })
-    })
-    .catch(() => {
-      browserShortcutListenerInitialized = false
-    })
-}
-
 // Single singleton listeners for Escape stack + bare Alt guard (capture) and Zen Mode fallback exit (bubble)
 if (typeof window !== 'undefined') {
   window.addEventListener('keydown', handleGlobalKeyDown, { capture: true })
   window.addEventListener('keyup', handleGlobalKeyUp, { capture: true })
   window.addEventListener('keydown', handleZenModeEscapeBubble, false)
-  ensureBrowserShortcutListener()
 }
 
 /**
@@ -487,23 +457,9 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
   useEffect(() => {
     let glideRafId: number | null = null
     let glideDir: 'left' | 'right' | null = null
-    let glideTarget: 'lumina' | 'browser' = 'lumina'
     let glideLastTs = 0
     let glideDelayTimer: ReturnType<typeof setTimeout> | null = null
     const GLIDE_PX_PER_SEC = 520
-
-    const resolveResizeTarget = (): 'lumina' | 'browser' => {
-      const browserOpen = useBrowserStore.getState().isDockOpen
-      const luminaOpen = useLuminaDockStore.getState().isOpen
-      const surface =
-        typeof document !== 'undefined'
-          ? document.querySelector('.lumina-backdrop-stage')?.getAttribute('data-active-surface')
-          : null
-      if (browserOpen && (surface === 'browser' || !luminaOpen)) {
-        return 'browser'
-      }
-      return 'lumina'
-    }
 
     const stopDockResizeGlide = (): void => {
       if (glideDelayTimer) {
@@ -516,52 +472,32 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
       }
       glideDir = null
       useLuminaDockStore.getState().settleKeyboardResize()
-      useBrowserStore.getState().settleKeyboardResize()
     }
 
-    const startDockResizeGlide = (dir: 'left' | 'right', target: 'lumina' | 'browser'): void => {
-      if (
-        glideDir === dir &&
-        glideTarget === target &&
-        (glideRafId !== null || glideDelayTimer !== null)
-      ) {
+    const startDockResizeGlide = (dir: 'left' | 'right'): void => {
+      if (glideDir === dir && (glideRafId !== null || glideDelayTimer !== null)) {
         return
       }
       stopDockResizeGlide()
       glideDir = dir
-      glideTarget = target
       // Short 130ms grace before continuous 60fps glide so single taps feel crisp & animated
       glideDelayTimer = setTimeout(() => {
         glideDelayTimer = null
         if (glideDir !== dir) return
-        if (target === 'browser') {
-          useBrowserStore.getState().setKeyboardResizing(true)
-        } else {
-          useLuminaDockStore.getState().setKeyboardResizing(true)
-        }
+        useLuminaDockStore.getState().setKeyboardResizing(true)
         glideLastTs = performance.now()
         const tick = (now: number) => {
           if (glideDir !== dir) return
           const dt = Math.min(0.05, Math.max(0.004, (now - glideLastTs) / 1000))
           glideLastTs = now
           const step = Math.max(1, Math.round(GLIDE_PX_PER_SEC * dt))
-          if (target === 'browser') {
-            const browser = useBrowserStore.getState()
-            const beforeOpen = browser.isDockOpen
-            browser.nudgeDockWidth(dir, step)
-            if (beforeOpen && !useBrowserStore.getState().isDockOpen) {
-              stopDockResizeGlide()
-              return
-            }
-          } else {
-            const dock = useLuminaDockStore.getState()
-            const beforeOpen = dock.isOpen
-            dock.nudgeWidth(dir, step)
-            if (beforeOpen && !useLuminaDockStore.getState().isOpen) {
-              // Just crossed close threshold -> let the 240ms CSS curtain glide finish smoothly
-              stopDockResizeGlide()
-              return
-            }
+          const dock = useLuminaDockStore.getState()
+          const beforeOpen = dock.isOpen
+          dock.nudgeWidth(dir, step)
+          if (beforeOpen && !useLuminaDockStore.getState().isOpen) {
+            // Just crossed close threshold -> let the 240ms CSS curtain glide finish smoothly
+            stopDockResizeGlide()
+            return
           }
           glideRafId = requestAnimationFrame(tick)
         }
@@ -579,8 +515,6 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         stopDockResizeGlide()
       }
     }
-
-    ensureBrowserShortcutListener()
 
     const handleOtherKeys = (e: KeyboardEvent): void => {
       // Never trigger any shortcut if user is currently recording a new shortcut
@@ -628,38 +562,13 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         }
       }
 
-      // Smooth 60fps hold-to-resize / open / close for focused Dock (Lumina AI or Lumina Browser)
+      // Smooth 60fps hold-to-resize / open / close for focused Lumina AI Dock
       // (default: Shift + Alt + Left / Right; Shift + Option on macOS)
       const isResizeLeft = matchesShortcut(e, getKey('resizeLuminaLeft'))
       const isResizeRight = !isResizeLeft && matchesShortcut(e, getKey('resizeLuminaRight'))
       if (isResizeLeft || isResizeRight) {
         const dir: 'left' | 'right' = isResizeLeft ? 'left' : 'right'
-        const target = resolveResizeTarget()
-
-        if (target === 'browser') {
-          const browser = useBrowserStore.getState()
-          const wasOpen = browser.isDockOpen
-          if (!e.repeat) {
-            const handled = browser.nudgeDockWidth(dir)
-            if (handled) {
-              if (wasOpen && useBrowserStore.getState().isDockOpen) {
-                startDockResizeGlide(dir, 'browser')
-              }
-              e.preventDefault()
-              e.stopPropagation()
-              e.stopImmediatePropagation()
-              return
-            }
-          } else {
-            if (useBrowserStore.getState().isDockOpen) {
-              startDockResizeGlide(dir, 'browser')
-            }
-            e.preventDefault()
-            e.stopPropagation()
-            e.stopImmediatePropagation()
-            return
-          }
-        } else {
+        {
           const dock = useLuminaDockStore.getState()
           const wasOpen = dock.isOpen
 
@@ -667,7 +576,7 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
             const handled = dock.nudgeWidth(dir)
             if (handled) {
               if (wasOpen && useLuminaDockStore.getState().isOpen) {
-                startDockResizeGlide(dir, 'lumina')
+                startDockResizeGlide(dir)
               }
               e.preventDefault()
               e.stopPropagation()
@@ -676,7 +585,7 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
             }
           } else {
             if (useLuminaDockStore.getState().isOpen) {
-              startDockResizeGlide(dir, 'lumina')
+              startDockResizeGlide(dir)
             }
             e.preventDefault()
             e.stopPropagation()
@@ -1044,21 +953,6 @@ export const useKeyboardShortcuts = (shortcuts: KeyboardShortcutHandlers): void 
         e.preventDefault()
         e.stopPropagation()
         shortcutsRef.current.onToggleAIChat()
-        return
-      }
-
-      // Toggle Lumina Browser (default: Shift + Alt + \; customizable in Settings → Shortcuts)
-      if (matchesShortcut(e, getKey('toggleBrowser'))) {
-        e.preventDefault()
-        e.stopPropagation()
-        e.stopImmediatePropagation()
-        const now = Date.now()
-        const win = window as unknown as { __lastBrowserToggleDispatch?: number }
-        if (win.__lastBrowserToggleDispatch && now - win.__lastBrowserToggleDispatch < 250) {
-          return
-        }
-        win.__lastBrowserToggleDispatch = now
-        useBrowserStore.getState().toggleDock()
         return
       }
 

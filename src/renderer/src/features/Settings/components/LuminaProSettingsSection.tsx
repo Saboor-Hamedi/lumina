@@ -536,7 +536,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 inputMode="numeric"
                 required
                 value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 6))}
                 placeholder="Enter 6-digit code"
                 aria-label="Verification code"
                 className="settings-secret-input"

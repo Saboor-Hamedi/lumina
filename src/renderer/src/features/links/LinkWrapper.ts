@@ -14,7 +14,12 @@
  */
 
 import { EditorView, WidgetType } from '@codemirror/view'
-import { parseStandaloneLinkLine, type StandaloneLinkMatch } from './urlParser'
+import {
+  isHttpUrl,
+  normalizeClickableUrl,
+  parseStandaloneLinkLine,
+  type StandaloneLinkMatch
+} from './urlParser'
 import type { LinkCardColumns } from './linkCardConfig'
 import { createIconButton, LINK_ICONS } from './linkIcons'
 import { createLinkCardElement } from './LinkCardWidget'
@@ -154,8 +159,11 @@ function replaceLinkGridItems(
   const replacement = formatLinkBlockReplacement(nextItems, openLine)
   const scroller = getScroller(view)
   const savedScrollTop = scroller.scrollTop
+  const sel = view.state.selection.main
+  const selWasInside = sel.from < live.to && sel.to > live.from
   view.dispatch({
     changes: { from: live.from, to: live.to, insert: replacement },
+    ...(selWasInside ? { selection: { anchor: live.from } } : {}),
     scrollIntoView: false
   })
   lockScroll(view, scroller, savedScrollTop)
@@ -226,7 +234,7 @@ export function createLinkWrapperElement(opts: CreateLinkWrapperOptions): HTMLEl
   const wrap = document.createElement('div')
   wrap.className =
     items.length === 0
-      ? 'lumina-link-wrapper lumina-link-grid lumina-link-grid-empty cols-1'
+      ? 'lumina-link-wrapper lumina-link-grid cols-1'
       : `lumina-link-wrapper lumina-link-grid cols-${columns}`
   wrap.setAttribute('contenteditable', 'false')
 
@@ -280,6 +288,9 @@ export function createLinkWrapperElement(opts: CreateLinkWrapperOptions): HTMLEl
 
   // Empty ```links interactive dropzone / quick-add prompt
   if (items.length === 0) {
+    const emptyBox = document.createElement('div')
+    emptyBox.className = 'lumina-link-grid-empty'
+
     const emptyInner = document.createElement('div')
     emptyInner.className = 'lumina-link-empty-inner'
 
@@ -298,10 +309,38 @@ export function createLinkWrapperElement(opts: CreateLinkWrapperOptions): HTMLEl
     input.addEventListener('mousedown', (e) => e.stopPropagation())
     input.addEventListener('click', (e) => e.stopPropagation())
 
+    const errorEl = document.createElement('span')
+    errorEl.className = 'lumina-link-empty-error'
+    errorEl.setAttribute('role', 'alert')
+    errorEl.style.display = 'none'
+
+    const clearError = () => {
+      input.classList.remove('is-invalid')
+      errorEl.style.display = 'none'
+      errorEl.textContent = ''
+    }
+
+    const showError = (msg: string) => {
+      input.classList.add('is-invalid')
+      errorEl.textContent = msg
+      errorEl.style.display = 'block'
+    }
+
+    input.addEventListener('input', clearError)
+
     const submitUrl = () => {
       const raw = input.value.trim()
-      if (!raw) return
-      const normalized = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+      if (!raw) {
+        input.focus()
+        return
+      }
+      const normalized = normalizeClickableUrl(raw)
+      if (!normalized || !isHttpUrl(normalized)) {
+        showError('Enter a valid URL (e.g. https://example.com)')
+        input.focus()
+        return
+      }
+      clearError()
       input.value = ''
       onAddUrl?.(normalized)
     }
@@ -336,7 +375,9 @@ export function createLinkWrapperElement(opts: CreateLinkWrapperOptions): HTMLEl
     addRow.appendChild(addBtn)
     emptyInner.appendChild(label)
     emptyInner.appendChild(addRow)
-    wrap.appendChild(emptyInner)
+    emptyInner.appendChild(errorEl)
+    emptyBox.appendChild(emptyInner)
+    wrap.appendChild(emptyBox)
     return wrap
   }
 

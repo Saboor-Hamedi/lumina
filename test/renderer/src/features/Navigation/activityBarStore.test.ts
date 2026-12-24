@@ -14,10 +14,10 @@ describe('activityBarStore layout helpers', () => {
     expect(normalized).toEqual(DEFAULT_ACTIVITY_BAR_LAYOUT)
 
     const partial = normalizeActivityBarLayout({
-      'left-top': ['browser', 'browser', 'invalid-id'],
+      'left-top': ['terminal', 'terminal', 'invalid-id'],
       'right-top': ['explorer']
     })
-    expect(partial['left-top'][0]).toBe('browser')
+    expect(partial['left-top'][0]).toBe('terminal')
     expect(partial['right-top'][0]).toBe('explorer')
     // No duplicates & all default items preserved
     const all = [
@@ -36,9 +36,9 @@ describe('activityBarStore layout helpers', () => {
   })
 
   it('moves an icon from Left ActivityBar to Right ActivityBar cleanly', () => {
-    const next = moveActivityItemInLayout(DEFAULT_ACTIVITY_BAR_LAYOUT, 'browser', 'right-top', 1)
-    expect(next['left-top']).not.toContain('browser')
-    expect(next['right-top'][1]).toBe('browser')
+    const next = moveActivityItemInLayout(DEFAULT_ACTIVITY_BAR_LAYOUT, 'terminal', 'right-top', 1)
+    expect(next['left-top']).not.toContain('terminal')
+    expect(next['right-top'][1]).toBe('terminal')
   })
 
   it('moves an icon from Right ActivityBar to Left ActivityBar cleanly', () => {
@@ -57,16 +57,16 @@ describe('activityBarStore layout helpers', () => {
 
   it('swaps two icons directly in-place within the same rail and across Left ↔ Right', () => {
     const explorerIdx = DEFAULT_ACTIVITY_BAR_LAYOUT['left-top'].indexOf('explorer')
-    const browserIdx = DEFAULT_ACTIVITY_BAR_LAYOUT['left-top'].indexOf('browser')
+    const terminalIdx = DEFAULT_ACTIVITY_BAR_LAYOUT['left-top'].indexOf('terminal')
     const graphIdx = DEFAULT_ACTIVITY_BAR_LAYOUT['right-top'].indexOf('graph')
 
-    const sameRail = swapActivityItemsInLayout(DEFAULT_ACTIVITY_BAR_LAYOUT, 'explorer', 'browser')
-    expect(sameRail['left-top'][explorerIdx]).toBe('browser')
-    expect(sameRail['left-top'][browserIdx]).toBe('explorer')
+    const sameRail = swapActivityItemsInLayout(DEFAULT_ACTIVITY_BAR_LAYOUT, 'explorer', 'terminal')
+    expect(sameRail['left-top'][explorerIdx]).toBe('terminal')
+    expect(sameRail['left-top'][terminalIdx]).toBe('explorer')
 
-    const crossRail = swapActivityItemsInLayout(DEFAULT_ACTIVITY_BAR_LAYOUT, 'browser', 'graph')
-    expect(crossRail['left-top'][browserIdx]).toBe('graph')
-    expect(crossRail['right-top'][graphIdx]).toBe('browser')
+    const crossRail = swapActivityItemsInLayout(DEFAULT_ACTIVITY_BAR_LAYOUT, 'terminal', 'graph')
+    expect(crossRail['left-top'][terminalIdx]).toBe('graph')
+    expect(crossRail['right-top'][graphIdx]).toBe('terminal')
   })
 
   it('toggles and normalizes hidden activity bar items cleanly', () => {

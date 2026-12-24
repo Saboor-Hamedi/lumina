@@ -6,13 +6,11 @@ import {
 } from './utils/backdropConfig'
 import { isCssBackgroundValue } from '../Editor/meta/coverWallpapers'
 import LuminaIsolatedDock from '../AI/LuminaIsolatedDock'
-import LuminaBrowserDock from '../browser/LuminaBrowserDock'
 import { useLuminaDockStore } from '../AI/store/luminaDockStore'
-import { useBrowserStore } from '../browser/utils/browserStore'
 import { SURFACE_FOCUS_EVENT } from '../../core/shortcuts/surfaceFocus'
 import './css/backdrop.css'
 
-export type ActiveBackdropSurface = 'editor' | 'lumina' | 'browser'
+export type ActiveBackdropSurface = 'editor' | 'lumina'
 
 export interface AppBackdropProps {
   children: ReactNode
@@ -32,15 +30,13 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
   const updateSetting = useSettingsStore((state) => state.updateSetting)
   const [activeSurface, setActiveSurface] = useState<ActiveBackdropSurface>('editor')
   const isLuminaOpen = useLuminaDockStore((s) => s.isOpen)
-  const isBrowserOpen = useBrowserStore((s) => s.isDockOpen)
-  const isMultiSurface = isLuminaOpen || isBrowserOpen
+  const isMultiSurface = isLuminaOpen
 
-  // Track which surface (Editor, Lumina AI, or Browser) currently has user focus
+  // Track which surface (Editor or Lumina AI) currently has user focus
   useEffect(() => {
     if (typeof document === 'undefined') return
     const resolveSurface = (target: EventTarget | null): ActiveBackdropSurface | null => {
       if (!(target instanceof Element)) return null
-      if (target.closest('.lumina-browser-dock')) return 'browser'
       if (target.closest('.lumina-isolated-dock')) return 'lumina'
       if (target.closest('.lumina-backdrop-frame')) return 'editor'
       return null
@@ -53,7 +49,7 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
     }
     const handleExplicitSurfaceFocus = (e: Event) => {
       const next = (e as CustomEvent<{ surface?: ActiveBackdropSurface }>).detail?.surface
-      if (next === 'editor' || next === 'lumina' || next === 'browser') {
+      if (next === 'editor' || next === 'lumina') {
         setActiveSurface((prev) => (prev === next ? prev : next))
       }
     }
@@ -61,39 +57,14 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
     document.addEventListener('focusin', handleInteraction, true)
     window.addEventListener(SURFACE_FOCUS_EVENT, handleExplicitSurfaceFocus)
 
-    let disposed = false
-    let unlistenBrowserFocus: (() => void) | null = null
-    if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
-      import('@tauri-apps/api/event')
-        .then(async ({ listen }) => {
-          if (disposed) return
-          const un = await listen('lumina-browser:focus', () => {
-            setActiveSurface('browser')
-          })
-          if (disposed) un()
-          else unlistenBrowserFocus = un
-        })
-        .catch(() => {})
-    }
-
     return () => {
-      disposed = true
-      unlistenBrowserFocus?.()
       document.removeEventListener('pointerdown', handleInteraction, true)
       document.removeEventListener('focusin', handleInteraction, true)
       window.removeEventListener(SURFACE_FOCUS_EVENT, handleExplicitSurfaceFocus)
     }
   }, [])
 
-  // Shift focus cleanly when a dock opens or closes
-  useEffect(() => {
-    if (isBrowserOpen) {
-      setActiveSurface('browser')
-    } else {
-      setActiveSurface((prev) => (prev === 'browser' ? 'editor' : prev))
-    }
-  }, [isBrowserOpen])
-
+  // Shift focus cleanly when Lumina dock opens or closes
   useEffect(() => {
     if (isLuminaOpen) {
       setActiveSurface('lumina')
@@ -124,11 +95,7 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
     } else {
       document.documentElement.removeAttribute('data-app-backdrop')
     }
-    const rafId = requestAnimationFrame(() => {
-      window.dispatchEvent(new Event('lumina-browser-bounds-dirty'))
-    })
     return () => {
-      cancelAnimationFrame(rafId)
       document.documentElement.removeAttribute('data-app-backdrop')
     }
   }, [isActive, config.padding, config.borderRadius])
@@ -189,7 +156,6 @@ export const AppBackdrop: React.FC<AppBackdropProps> = ({ children, className = 
         {children}
       </div>
       <LuminaIsolatedDock />
-      <LuminaBrowserDock />
     </div>
   )
 }

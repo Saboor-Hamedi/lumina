@@ -1298,20 +1298,123 @@
   color: inherit;
 }
 
-.explorer-images-section {
-  border-top: 1px solid var(--border-dim, rgba(255, 255, 255, 0.08));
-  margin: 0 2px 10px 2px;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  flex: 0 1 auto;
+/* =========================================================================
+ * SEGMENTED TOP PILL BAR (Notes · Canvas · PDF · Images)
+ * Gives the active section 100% full sidebar height with zero split clutter.
+ * ========================================================================= */
+.explorer-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  margin: 2px 8px 6px;
+  padding: 2px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-panel, rgba(255, 255, 255, 0.04)) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border-dim, rgba(255, 255, 255, 0.08)) 65%, transparent);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.explorer-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted, #8e8e93);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  min-width: 0;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.explorer-tab-btn:hover {
+  color: var(--text-main, #e4e4e7);
+  background: color-mix(in srgb, var(--text-main) 5%, transparent);
+}
+
+.explorer-tab-btn.is-active {
+  background: var(--bg-card, var(--bg-app, #1e1e24));
+  color: var(--text-main, #f4f4f5);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.explorer-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-tab-count {
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+  flex-shrink: 0;
+}
+
+.explorer-tab-btn.is-active .explorer-tab-count {
+  opacity: 0.72;
+}
+
+.explorer-images-tab-host {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  max-height: 60%;
+  overflow: hidden;
+}
+
+.explorer-images-section {
+  flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   background: inherit;
   position: relative;
-  z-index: 2;
+}
+
+.explorer-images-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 10px 6px;
+  flex-shrink: 0;
+}
+
+.explorer-images-topbar-count {
+  font-size: 11px;
+  color: var(--text-faint, #8e8e93);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.explorer-images-import-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #94a3b8);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.explorer-images-import-btn:hover {
+  color: var(--text-main, #f4f4f5);
+  background: var(--bg-hover, rgba(255, 255, 255, 0.08));
 }
 
 .explorer-images-list {
@@ -1319,37 +1422,170 @@
   min-height: 0;
   max-height: none;
   overflow-y: auto;
-  padding: 2px 4px 6px;
+  padding: 0 8px 14px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
 }
 
-.explorer-images-empty {
-  font-size: 11.5px;
-  color: var(--text-faint);
-  padding: 6px 10px;
+.explorer-images-list:hover {
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 28%, transparent) transparent;
 }
 
-.explorer-image-row {
+.explorer-images-list::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.explorer-images-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.explorer-images-list::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  transition: background-color 140ms ease;
+}
+
+.explorer-images-list:hover::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 32%, transparent);
+}
+
+.explorer-images-list::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-muted) 48%, transparent);
+}
+
+/* Crisp 2-column visual thumbnail gallery */
+.explorer-images-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.explorer-image-card {
+  position: relative;
+  border-radius: 7px;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
+  border: 1px solid color-mix(in srgb, var(--border-dim, rgba(255, 255, 255, 0.1)) 75%, transparent);
+  background: color-mix(in srgb, var(--bg-panel, #181b22) 55%, transparent);
+  transition: border-color 140ms ease, transform 120ms ease, opacity 120ms ease;
+}
+
+.explorer-image-card:hover {
+  border-color: color-mix(in srgb, var(--border-strong, var(--border-dim)) 95%, transparent);
+}
+
+.explorer-image-card.is-placeholder {
+  border: 1.5px dashed color-mix(in srgb, var(--text-accent, #6366f1) 62%, transparent);
+  background: color-mix(in srgb, var(--text-accent, #6366f1) 8%, transparent);
+}
+
+.explorer-image-card.is-placeholder .explorer-image-card-media {
+  opacity: 0;
+}
+
+/* Smooth dashed accent placeholder for sortable Canvas & PDF rows (matches Images placeholder) */
+.explorer-sortable-placeholder {
+  border-radius: 6px;
+  border: 1.5px dashed color-mix(in srgb, var(--text-accent, #6366f1) 62%, transparent);
+  background: color-mix(in srgb, var(--text-accent, #6366f1) 8%, transparent);
+  box-sizing: border-box;
+}
+
+.explorer-sortable-placeholder > * {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+.explorer-image-drag-overlay {
+  cursor: grabbing;
+  transform: scale(1.04);
+  border-color: color-mix(in srgb, var(--text-accent, #6366f1) 75%, transparent);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42), 0 0 0 1px color-mix(in srgb, var(--text-accent, #6366f1) 35%, transparent);
+  pointer-events: none;
+}
+
+.explorer-image-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 3px 6px;
-  border-radius: 6px;
-  cursor: grab;
-  font-size: 12px;
-  color: var(--text-main);
-  min-width: 0;
-  transition: background-color 120ms ease;
+  justify-content: center;
+  overflow: hidden;
 }
 
-.explorer-image-row:hover {
-  background: var(--bg-hover, rgba(255, 255, 255, 0.06));
+.explorer-image-card-media .explorer-image-thumb {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+  object-fit: cover;
+  display: block;
 }
 
-.explorer-image-row:active {
-  cursor: grabbing;
+.explorer-image-card-media .explorer-image-thumb-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  border: none;
+}
+
+.explorer-image-card-actions {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(16, 18, 24, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 130ms ease;
+}
+
+.explorer-image-card:hover .explorer-image-card-actions,
+.explorer-image-card:focus-within .explorer-image-card-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.explorer-image-card-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.explorer-image-card-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.explorer-image-card-btn.is-delete:hover {
+  background: rgba(239, 68, 68, 0.84);
+  color: #ffffff;
 }
 
 .explorer-image-thumb,

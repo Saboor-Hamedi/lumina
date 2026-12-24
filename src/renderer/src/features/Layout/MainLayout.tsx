@@ -27,11 +27,9 @@ import {
   useWorkspaceStore,
   GRAPH_TAB_ID,
   LUMINA_TAB_ID,
-  BROWSER_TAB_ID,
   RELEASE_NOTES_TAB_ID
 } from '../../core/store/workspaceStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
-import { useBrowserStore } from '../browser/utils/browserStore'
 import { useToast } from '../../core/notification'
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 import '../../assets/mainlayout.css'
@@ -301,7 +299,6 @@ export const MainLayout: React.FC = () => {
       openTabs.some(
         (id: string) =>
           id === GRAPH_TAB_ID ||
-          id === BROWSER_TAB_ID ||
           id === RELEASE_NOTES_TAB_ID ||
           snippetMap.has(id)
       ),
@@ -360,8 +357,6 @@ export const MainLayout: React.FC = () => {
     ]
   )
 
-  const isBrowserDockOpen = useBrowserStore((s) => s.isDockOpen)
-
   return (
     <div
       ref={appShellRef}
@@ -383,11 +378,8 @@ export const MainLayout: React.FC = () => {
           onToggleCanvas={handleOpenOrCreateCanvasTab}
           isCanvasActive={
             activeTabId !== GRAPH_TAB_ID &&
-            activeTabId !== BROWSER_TAB_ID &&
             isCanvasNote(selectedSnippet)
           }
-          onToggleBrowser={() => useWorkspaceStore.getState().openBrowserTab()}
-          isBrowserActive={isBrowserDockOpen}
           onToggleTerminal={handleToggleTerminal}
           isTerminalOpen={isTerminalOpen}
           onOpenSettings={handleOpenSettings}
@@ -546,11 +538,8 @@ export const MainLayout: React.FC = () => {
           onToggleCanvas={handleOpenOrCreateCanvasTab}
           isCanvasActive={
             activeTabId !== GRAPH_TAB_ID &&
-            activeTabId !== BROWSER_TAB_ID &&
             isCanvasNote(selectedSnippet)
           }
-          onToggleBrowser={() => useWorkspaceStore.getState().openBrowserTab()}
-          isBrowserActive={isBrowserDockOpen}
           onToggleTerminal={handleToggleTerminal}
           isTerminalOpen={isTerminalOpen}
           onOpenSettings={handleOpenSettings}

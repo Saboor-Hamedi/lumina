@@ -23,7 +23,6 @@ import { resolveLinkCardSettings } from './linkCardConfig'
 import { createIconButton, LINK_ICONS, renderSiteIcon } from './linkIcons'
 import {
   handleExternalLinkClick,
-  openInLuminaBrowser,
   openMediaPeekModal,
   openYouTubeModal
 } from './mediaModal'
@@ -391,7 +390,7 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
     mediaSlot.addEventListener('click', (e) => {
       e.preventDefault()
       e.stopPropagation()
-      openInLuminaBrowser(url, titleEl.textContent || undefined)
+      handleExternalLinkClick(url, titleEl.textContent || undefined)
     })
 
     card.appendChild(mediaSlot)

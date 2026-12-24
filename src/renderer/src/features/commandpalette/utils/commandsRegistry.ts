@@ -334,16 +334,6 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
     }
   },
   {
-    id: 'navigation.luminaBrowser',
-    title: 'Navigation: Open Lumina Browser',
-    category: 'View',
-    keywords: ['browser', 'web', 'internet', 'lumina browser', 'tab', 'url', 'search'],
-    iconName: 'Globe',
-    execute: () => {
-      useWorkspaceStore.getState().openBrowserTab()
-    }
-  },
-  {
     id: 'navigation.nextTab',
     title: 'View: Next Tab',
     category: 'View',

@@ -83,6 +83,7 @@ export interface Settings {
   sortBy: string
   sortDirection: string
   noteOrder: string[] | null
+  imageOrder?: string[] | null
   inlineMetadata: boolean
   inlineTitle: boolean
   // Link & YouTube Preview Cards
@@ -103,30 +104,6 @@ export interface Settings {
     'right-bottom'?: string[]
   }
   activityBarHidden?: string[]
-  // Lumina Browser config: search engine, bounded history (max 250), and saved site accounts (stored in app_config.json)
-  browser?: {
-    searchEngine?: 'google' | 'duckduckgo' | 'bing' | 'perplexity'
-    zoomMode?: 'auto' | 'manual'
-    zoomFactor?: number
-    dockOpen?: boolean
-    dockSide?: 'left' | 'between' | 'right'
-    dockWidth?: number
-    history?: Array<{
-      url: string
-      title: string
-      visitedAt: number
-      visits: number
-    }>
-    savedAccounts?: Array<{
-      id: string
-      domain: string
-      label: string
-      username: string
-      password?: string
-      loginUrl?: string
-      updatedAt: number
-    }>
-  }
   // Per-note Notion-style cover banner & profile emoji (stored ONLY in app_config.json)
   noteAppearance?: Record<
     string,
@@ -273,6 +250,8 @@ export interface Settings {
   separatedCarouselGroups?: string[]
   groupedCarouselGroups?: string[]
   carouselAlignments?: Record<string, 'left' | 'center' | 'right'>
+  explorerImagesCollapsed?: boolean
+  explorerActiveTab?: 'notes' | 'canvases' | 'pdfs' | 'images'
 
   // Built-in Telegram Bot configuration (persisted in app_config.json)
   telegramBot?: TelegramBotSettings

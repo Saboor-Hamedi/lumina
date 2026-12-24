@@ -21,7 +21,8 @@
 
 import React, { useEffect, useLayoutEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { DndContext, pointerWithin, rectIntersection } from '@dnd-kit/core'
+import { DndContext, MeasuringStrategy, pointerWithin, rectIntersection } from '@dnd-kit/core'
+import { FileText, Image as ImageIcon, LayoutDashboard, BookOpen, Plus } from 'lucide-react'
 import { useWorkspaceStore, GRAPH_TAB_ID } from '../../core/store/workspaceStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useResizable } from '../../core/utils/useResizable'
@@ -527,6 +528,44 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     return map
   }, [allSnippets])
 
+  // Segmented Top Pill Bar active tab (persisted in app_config.json)
+  const storedExplorerTab = useSettingsStore((s) => s.settings?.explorerActiveTab)
+  const activeExplorerTab: 'notes' | 'canvases' | 'pdfs' | 'images' =
+    storedExplorerTab === 'canvases' ||
+    storedExplorerTab === 'pdfs' ||
+    storedExplorerTab === 'images'
+      ? storedExplorerTab
+      : 'notes'
+  const [imagesCount, setImagesCount] = useState<number>(0)
+
+  const sectionCounts = useMemo(() => {
+    let notes = 0
+    let canvases = 0
+    let pdfs = 0
+    snippetSectionMap.forEach((sec) => {
+      if (sec === 'canvases') canvases += 1
+      else if (sec === 'pdfs') pdfs += 1
+      else notes += 1
+    })
+    return { notes, canvases, pdfs }
+  }, [snippetSectionMap])
+
+  const handleSelectExplorerTab = useCallback(
+    (tab: 'notes' | 'canvases' | 'pdfs' | 'images') => {
+      void useSettingsStore.getState().updateSetting('explorerActiveTab', tab)
+      if (tab !== 'images') {
+        setCollapsedSections((prev) => {
+          if (!prev.has(tab)) return prev
+          const next = new Set(prev)
+          next.delete(tab)
+          persistCollapsedSections(next)
+          return next
+        })
+      }
+    },
+    []
+  )
+
   // Section-aware collision detection:
   // Prevents dragging Notes onto Canvases/PDFs, Canvases onto Notes/PDFs, or PDFs onto Notes/Canvases.
   // Because incompatible targets are filtered here, drop highlights (hairlines & folder scopes)
@@ -738,6 +777,38 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
           collapseAllFolders={collapseAllFolders}
         />
 
+        {/* Segmented Top Pill Bar: Notes · Canvas · PDF · Images (100% full-height active pane) */}
+        <div className="explorer-tab-bar" role="tablist" aria-label="Explorer sections">
+          {(
+            [
+              { id: 'notes', label: 'Notes', icon: FileText, count: sectionCounts.notes },
+              { id: 'canvases', label: 'Canvas', icon: LayoutDashboard, count: sectionCounts.canvases },
+              { id: 'pdfs', label: 'PDF', icon: BookOpen, count: sectionCounts.pdfs },
+              { id: 'images', label: 'Images', icon: ImageIcon, count: imagesCount }
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeExplorerTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`explorer-tab-btn ${isActive ? 'is-active' : ''}`}
+                data-lumina-tooltip={`${tab.label} (${tab.count})`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleSelectExplorerTab(tab.id)
+                }}
+              >
+                <Icon size={12} strokeWidth={2} aria-hidden="true" />
+                <span className="explorer-tab-label">{tab.label}</span>
+              </button>
+            )
+          })}
+        </div>
+
         {/* Scrollable Explorer Body */}
         <div
           className={`start-menu-body ${sidebarFocus === 'root' ? 'root-body-focused' : ''}`}
@@ -814,10 +885,58 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             setFolderContext({ folderId: '', x: e.clientX, y: e.clientY })
           }}
         >
-          {/* All Notes Tree Section (Part 2 Virtualized List) */}
-          <div className="start-section" onClick={handleBackgroundClick}>
+          {/* Active Explorer Tab View: 100% full-height Notes / Canvas / PDF or 2-col Images Grid */}
+          <div
+            className="start-section"
+            style={activeExplorerTab === 'images' ? { display: 'none' } : undefined}
+            onClick={handleBackgroundClick}
+          >
+            {activeExplorerTab !== 'images' && (
+              <div className="explorer-images-topbar">
+                <span className="explorer-images-topbar-count">
+                  {activeExplorerTab === 'notes'
+                    ? `${sectionCounts.notes} ${sectionCounts.notes === 1 ? 'note' : 'notes'}`
+                    : activeExplorerTab === 'canvases'
+                      ? `${sectionCounts.canvases} ${sectionCounts.canvases === 1 ? 'canvas' : 'canvases'}`
+                      : `${sectionCounts.pdfs} ${sectionCounts.pdfs === 1 ? 'PDF' : 'PDFs'}`}
+                </span>
+                <button
+                  type="button"
+                  className="explorer-images-import-btn"
+                  data-lumina-tooltip={
+                    activeExplorerTab === 'notes'
+                      ? 'Create new note'
+                      : activeExplorerTab === 'canvases'
+                        ? 'Create new canvas'
+                        : 'Import PDF files'
+                  }
+                  aria-label={
+                    activeExplorerTab === 'notes'
+                      ? 'New note'
+                      : activeExplorerTab === 'canvases'
+                        ? 'New canvas'
+                        : 'Import PDF'
+                  }
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (activeExplorerTab === 'notes') {
+                      setCreating({ type: 'file', parentId: '' })
+                    } else if (activeExplorerTab === 'canvases') {
+                      window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
+                    } else {
+                      void handleImportExternalFiles()
+                    }
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <Plus size={11} strokeWidth={2.2} />
+                  <span>{activeExplorerTab === 'pdfs' ? 'Import' : 'New'}</span>
+                </button>
+              </div>
+            )}
             <DndContext
               sensors={sensors}
+              measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
               autoScroll={autoScrollConfig}
               collisionDetection={explorerCollisionDetection}
               onDragStart={handleListDragStart}
@@ -827,6 +946,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             >
               <React.Profiler id="ExplorerVirtuosoList" onRender={handleExplorerProfiler}>
                 <ExplorerVirtuosoList
+                  activeTab={activeExplorerTab === 'images' ? 'notes' : activeExplorerTab}
                   virtuosoRef={virtuosoRef}
                   flatTree={flatTree}
                   isLoading={isLoading}
@@ -914,7 +1034,12 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               />
             </DndContext>
           </div>
-          <ImagesSection />
+          <div
+            className="explorer-images-tab-host"
+            style={activeExplorerTab === 'images' ? undefined : { display: 'none' }}
+          >
+            <ImagesSection fullHeight onCountChange={setImagesCount} />
+          </div>
         </div>
       </div>
 

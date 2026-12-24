@@ -536,7 +536,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   inputMode="numeric"
                   required
                   value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 8))}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 6))}
                   placeholder="6-digit code"
                   aria-label="Verification code"
                   className="sub-otp-input sub-otp-code"

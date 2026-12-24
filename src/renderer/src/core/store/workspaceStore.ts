@@ -34,7 +34,6 @@ import { attachWorkspacePersistence } from './workspaceStorePersistence'
 export {
   GRAPH_TAB_ID,
   LUMINA_TAB_ID,
-  BROWSER_TAB_ID,
   RELEASE_NOTES_TAB_ID,
   isVirtualTabId
 } from './workspaceStoreTypes'

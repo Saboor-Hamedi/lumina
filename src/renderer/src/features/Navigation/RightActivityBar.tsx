@@ -25,8 +25,6 @@ export interface RightActivityBarProps {
   isGraphActive?: boolean
   onToggleCanvas?: () => void
   isCanvasActive?: boolean
-  onToggleBrowser?: () => void
-  isBrowserActive?: boolean
   onToggleTerminal?: () => void
   isTerminalOpen?: boolean
   onOpenSettings?: () => void
@@ -44,8 +42,6 @@ export const RightActivityBar: React.FC<RightActivityBarProps> = memo(
     isGraphActive = false,
     onToggleCanvas,
     isCanvasActive = false,
-    onToggleBrowser,
-    isBrowserActive = false,
     onToggleTerminal,
     isTerminalOpen = false,
     onOpenSettings,
@@ -62,8 +58,6 @@ export const RightActivityBar: React.FC<RightActivityBarProps> = memo(
 
     const actions = useMemo<ActivityBarSharedActions>(
       () => ({
-        onToggleBrowser,
-        isBrowserActive,
         onToggleTerminal,
         isTerminalOpen,
         onOpenSettings,
@@ -78,8 +72,6 @@ export const RightActivityBar: React.FC<RightActivityBarProps> = memo(
         isCanvasActive
       }),
       [
-        onToggleBrowser,
-        isBrowserActive,
         onToggleTerminal,
         isTerminalOpen,
         onOpenSettings,

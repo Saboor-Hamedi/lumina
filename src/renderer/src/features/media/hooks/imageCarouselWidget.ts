@@ -15,8 +15,10 @@
 
 import { WidgetType, type EditorView } from '@codemirror/view'
 import { openImageLightbox } from '../../../core/mermaid'
+import { requestConfirm } from '../../modals/Confirm'
 import { copyImageToClipboard } from './imageClipboard'
 import { decodeAssetPath, encodeMarkdownImageUrl } from '../utils/assetUrl'
+import { buildSlideMarkdown } from './imageFenceUtils'
 
 export interface CarouselSlide {
   altText: string
@@ -49,17 +51,11 @@ const ICONS = {
   alignLeft: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="12" x2="3" y2="12"/><polyline points="8 7 3 12 8 17"/><line x1="21" y1="19" x2="21" y2="5"/></svg>`,
   alignCenter: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="12" x2="3" y2="12"/><polyline points="8 7 3 12 8 17"/><polyline points="16 17 21 12 16 7"/></svg>`,
   alignRight: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="12" x2="21" y2="12"/><polyline points="16 7 21 12 16 17"/><line x1="3" y1="19" x2="3" y2="5"/></svg>`,
-  code: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>`,
+  code: `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
   copy: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
   check: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  remove: `<svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
   trash: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`
-}
-
-function buildUpdatedMarkdown(slide: CarouselSlide, newAlt: string): string {
-  const parts = [newAlt.trim()]
-  if (slide.width && slide.width !== 'auto') parts.push(slide.width)
-  if (slide.align && slide.align !== 'center') parts.push(slide.align)
-  return `![${parts.join('|')}](${slide.url})`
 }
 
 function updateAllSlidesMeta(
@@ -90,7 +86,7 @@ function updateAllSlidesMeta(
 }
 
 function renameSlideInView(view: EditorView, slide: CarouselSlide, newAlt: string): void {
-  const replacement = buildUpdatedMarkdown(slide, newAlt)
+  const replacement = buildSlideMarkdown(slide, newAlt)
   const docLen = view.state.doc.length
   if (slide.from < 0 || slide.to > docLen) return
   view.dispatch({
@@ -114,7 +110,7 @@ function reorderSlidesInView(
   const firstLine = doc.lineAt(slides[0].from)
   const lastLine = doc.lineAt(slides[slides.length - 1].to)
   const replacement = reordered
-    .map((s) => buildUpdatedMarkdown(s, s.actualAlt))
+    .map((s) => buildSlideMarkdown(s, s.actualAlt))
     .join('\n')
   view.dispatch({
     changes: { from: firstLine.from, to: lastLine.to, insert: replacement }
@@ -338,13 +334,14 @@ export class ImageCarouselWidget extends WidgetType {
       }
     })
 
-    const delBtn = makeToolBtn(ICONS.trash, 'Remove slide', () => {
+    const removeActiveSlideFromNote = (deleteAssetFile: boolean) => {
+      if (view.state.readOnly) return
       const scroller = (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
       const savedScrollTop = scroller.scrollTop
       const slides = getSlides()
       const slide = slides[activeIdx]
       if (!slide) return
-      // Carry over current alignment to the remaining groupKey so deleting 1 slide
+      // Carry over current alignment to the remaining groupKey so removing 1 slide
       // from a left/right-aligned carousel never snaps the remaining slides to center.
       const remaining = slides.filter((_, idx) => idx !== activeIdx)
       if (remaining.length >= 2) {
@@ -353,7 +350,9 @@ export class ImageCarouselWidget extends WidgetType {
           this.helpers.setAlignment?.(nextKey, currentAlign)
         }
       }
-      deleteUnusedLocalAsset(view, slide.url, this.helpers.isDirectImageUrl)
+      if (deleteAssetFile) {
+        deleteUnusedLocalAsset(view, slide.url, this.helpers.isDirectImageUrl)
+      }
       const doc = view.state.doc
       const sel = view.state.selection.main
       const line = doc.lineAt(slide.from)
@@ -371,6 +370,30 @@ export class ImageCarouselWidget extends WidgetType {
       requestAnimationFrame(() => {
         scroller.scrollTop = savedScrollTop
       })
+    }
+
+    const removeBtn = makeToolBtn(ICONS.remove, 'Remove slide from note (keeps file)', () => {
+      removeActiveSlideFromNote(false)
+    })
+
+    const delBtn = makeToolBtn(ICONS.trash, 'Delete image permanently', async () => {
+      if (view.state.readOnly) return
+      const slide = getSlides()[activeIdx]
+      if (!slide) return
+      if (this.helpers.isDirectImageUrl(slide.url)) {
+        removeActiveSlideFromNote(false)
+        return
+      }
+      const label = slide.actualAlt || decodeAssetPath(slide.url).split('/').pop() || 'this image'
+      const confirmed = await requestConfirm({
+        title: 'Delete image permanently?',
+        message: `This will permanently delete "${label}" from your workspace assets and remove it from this note.`,
+        confirmText: 'Delete',
+        cancelText: 'Cancel',
+        danger: true
+      })
+      if (!confirmed) return
+      removeActiveSlideFromNote(true)
     })
     delBtn.classList.add('delete')
 
@@ -433,6 +456,7 @@ export class ImageCarouselWidget extends WidgetType {
     toolbar.appendChild(separateBtn)
     toolbar.appendChild(srcBtn)
     toolbar.appendChild(copyBtn)
+    toolbar.appendChild(removeBtn)
     toolbar.appendChild(delBtn)
 
     // --- Arrows ---
@@ -769,20 +793,34 @@ export class ImageCarouselWidget extends WidgetType {
       e.preventDefault()
       e.stopPropagation()
       const startX = e.clientX
-      const startWidth = frame.offsetWidth || img.naturalWidth || 320
+      const startWidth = Math.round(
+        img.getBoundingClientRect().width || frame.offsetWidth || img.naturalWidth || 320
+      )
       const maxWidth = Math.max(220, (view.contentDOM?.clientWidth || 720) - 28)
+      const hadCustomWidth = wrap.classList.contains('has-custom-width')
+      const prevFrameWidth = frame.style.width
+      const prevImgWidth = img.style.width
+      const prevImgMaxWidth = img.style.maxWidth
+
+      // Lock exact rendered width BEFORE adding `.resizing` so grabbing never jumps bigger
+      frame.style.width = `${startWidth}px`
       wrap.classList.add('resizing')
       document.body.style.cursor = 'ew-resize'
-      sizeBadge.textContent = `${Math.round(startWidth)}px`
+      sizeBadge.textContent = `${startWidth}px`
       let rafId: number | null = null
+      let hasMoved = false
+      let currentWidth = startWidth
 
       const onMouseMove = (moveEvent: MouseEvent) => {
+        if (!hasMoved && Math.abs(moveEvent.clientX - startX) < 2) return
+        hasMoved = true
         if (rafId) cancelAnimationFrame(rafId)
         rafId = requestAnimationFrame(() => {
           let deltaX = moveEvent.clientX - startX
           if (currentAlign === 'center') deltaX *= 2
           else if (currentAlign === 'right') deltaX = -deltaX
           const newWidth = Math.max(160, Math.min(maxWidth, Math.round(startWidth + deltaX)))
+          currentWidth = newWidth
           wrap.classList.add('has-custom-width')
           frame.style.width = `${newWidth}px`
           img.style.width = '100%'
@@ -799,7 +837,14 @@ export class ImageCarouselWidget extends WidgetType {
         window.removeEventListener('blur', onMouseUp)
         wrap.classList.remove('resizing')
         document.body.style.cursor = ''
-        const finalWidth = Math.max(160, Math.min(maxWidth, Math.round(frame.offsetWidth || startWidth)))
+        if (!hasMoved) {
+          if (!hadCustomWidth) wrap.classList.remove('has-custom-width')
+          frame.style.width = prevFrameWidth
+          img.style.width = prevImgWidth
+          img.style.maxWidth = prevImgMaxWidth
+          return
+        }
+        const finalWidth = Math.max(160, Math.min(maxWidth, Math.round(currentWidth)))
         updateAllSlidesMeta(view, getSlides(), currentAlign, `${finalWidth}px`)
       }
 

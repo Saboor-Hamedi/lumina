@@ -21,19 +21,8 @@ pub fn run() {
             if window.label() == "main" {
                 use tauri::Manager;
                 match event {
-                    tauri::WindowEvent::Focused(true) => {
-                        commands::sync_in_app_browser_with_main(window.app_handle(), true);
-                        commands::sync_browser_tabs_with_main(window.app_handle());
-                    }
-                    tauri::WindowEvent::Moved(_) => {
-                        // Embedded child WebView moves with `main` natively at zero cost;
-                        // only sync standalone floating browser windows here.
-                        commands::sync_in_app_browser_with_main(window.app_handle(), false);
-                    }
                     tauri::WindowEvent::Resized(size) => {
-                        commands::sync_in_app_browser_with_main(window.app_handle(), false);
                         if size.width > 0 && size.height > 0 {
-                            commands::clamp_browser_tabs_to_window(window.app_handle(), *size);
                             #[cfg(target_os = "windows")]
                             {
                                 use std::sync::atomic::Ordering;
@@ -80,9 +69,6 @@ pub fn run() {
                                 }
                             }
                         }
-                    }
-                    tauri::WindowEvent::Destroyed => {
-                        commands::close_browser_views_sync(window.app_handle());
                     }
                     _ => {}
                 }
@@ -311,25 +297,6 @@ pub fn run() {
             install_app_update,
             fetch_link_metadata,
             fetch_x_post_images,
-            open_in_app_browser,
-            close_in_app_browser,
-            browser_sync_tab,
-            browser_set_bounds,
-            browser_set_zoom,
-            browser_navigate,
-            browser_history_nav,
-            browser_hide_all,
-            browser_close_all,
-            browser_close_tab,
-            browser_suspend_inactive,
-            browser_autofill_login,
-            browser_focus_active,
-            browser_focus_main,
-            browser_history_record,
-            browser_history_update_title,
-            browser_history_search,
-            browser_history_delete,
-            browser_history_clear,
             save_demo_site,
             write_demo_site_file,
             get_demo_site_preview_url,

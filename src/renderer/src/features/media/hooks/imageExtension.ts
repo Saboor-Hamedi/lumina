@@ -22,7 +22,21 @@ import { createCaptionElement } from './imageCaption'
 import { assetResponseToUrl, decodeAssetPath, encodeMarkdownImageUrl } from '../utils/assetUrl'
 import { ImageCarouselWidget, type CarouselSlide } from './imageCarouselWidget'
 import { ImageGridWidget } from './imageGridWidget'
+import {
+  ANY_FENCE_OPEN_RE,
+  IMAGES_FENCE_CLOSE_RE,
+  IMAGES_FENCE_OPEN_RE,
+  buildGroupKey,
+  buildSlideMarkdown,
+  findEmptyClosingFenceLine,
+  findEmptyOpeningFenceLine,
+  lineHasImageSyntax,
+  parseImageFenceHeader,
+  parseImageFenceLine,
+  parseImageOnlyLine
+} from './imageFenceUtils'
 import { useSettingsStore } from '../../../core/store/SettingStore'
+import { requestConfirm } from '../../modals/Confirm'
 
 const MAX_RESOLVED_URL_CACHE = 250
 const MAX_HEIGHT_CACHE = 400
@@ -289,11 +303,12 @@ const icons = {
   left: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="12" x2="3" y2="12"></line><polyline points="8 7 3 12 8 17"></polyline><line x1="21" y1="19" x2="21" y2="5"></line></svg>`,
   center: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" y1="12" x2="3" y2="12"></line><polyline points="8 7 3 12 8 17"></polyline><polyline points="16 17 21 12 16 7"></polyline></svg>`,
   right: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="12" x2="21" y2="12"></line><polyline points="16 7 21 12 16 17"></polyline><line x1="3" y1="19" x2="3" y2="5"></line></svg>`,
-  code: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`,
+  code: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>`,
   copy: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`,
   check: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
   layers: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="13" height="13" rx="2"/><path d="M8 21h10a3 3 0 0 0 3-3V8"/></svg>`,
   columns: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/></svg>`,
+  remove: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
   trash: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`
 }
 
@@ -614,29 +629,10 @@ export class ImageWidget extends WidgetType {
       })
     })
 
-    const btnDelete = this.createBtn(icons.trash, 'Delete Image', (e) => {
-      e.preventDefault()
-      e.stopPropagation()
+    const removeImageFromNote = () => {
       if (view.state.readOnly) return
-
       const scroller = getEditorScroller(view)
       const savedScrollTop = scroller.scrollTop
-
-      if (this.url && !isDirectImageUrl(this.url)) {
-        const cleanUrl = decodeAssetPath(this.url)
-        if ((window as any).api?.deleteAsset) {
-          ;(window as any).api.deleteAsset(cleanUrl)
-            .then(() => {
-              markAssetDeleted(cleanUrl)
-              window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
-            })
-            .catch((err: any) => {
-              if (!err?.message?.includes('ENOENT')) {
-                console.error('Failed to delete asset:', err)
-              }
-            })
-        }
-      }
 
       if (this.onUpdate) {
         this.onUpdate('')
@@ -666,8 +662,47 @@ export class ImageWidget extends WidgetType {
         view.dispatch(spec)
         lockScrollDuringMeasure(view, scroller, savedScrollTop)
       }
+    }
+
+    const btnRemove = this.createBtn(icons.remove, 'Remove from note (keeps file)', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      removeImageFromNote()
     })
-    btnDelete.classList.add('delete')
+
+    const isLocalAsset = Boolean(this.url && !isDirectImageUrl(this.url))
+    const btnDelete = isLocalAsset
+      ? this.createBtn(icons.trash, 'Delete image permanently', async (e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          if (view.state.readOnly) return
+          const label = this.actualAlt || decodeAssetPath(this.url).split('/').pop() || 'this image'
+          const confirmed = await requestConfirm({
+            title: 'Delete image permanently?',
+            message: `This will permanently delete "${label}" from your workspace assets and remove it from this note.`,
+            confirmText: 'Delete',
+            cancelText: 'Cancel',
+            danger: true
+          })
+          if (!confirmed) return
+          const cleanUrl = decodeAssetPath(this.url)
+          if ((window as any).api?.deleteAsset) {
+            ;(window as any).api
+              .deleteAsset(cleanUrl)
+              .then(() => {
+                markAssetDeleted(cleanUrl)
+                window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+              })
+              .catch((err: any) => {
+                if (!err?.message?.includes('ENOENT')) {
+                  console.error('Failed to delete asset:', err)
+                }
+              })
+          }
+          removeImageFromNote()
+        })
+      : null
+    if (btnDelete) btnDelete.classList.add('delete')
 
     toolbar.appendChild(btnLeft)
     toolbar.appendChild(btnCenter)
@@ -737,7 +772,8 @@ export class ImageWidget extends WidgetType {
     }
     toolbar.appendChild(btnSource)
     toolbar.appendChild(btnCopy)
-    toolbar.appendChild(btnDelete)
+    toolbar.appendChild(btnRemove)
+    if (btnDelete) toolbar.appendChild(btnDelete)
     card.appendChild(toolbar)
 
     // Inline Markdown Source Editor
@@ -1247,16 +1283,31 @@ export class ImageWidget extends WidgetType {
       e.stopPropagation()
 
       const startX = e.clientX
-      const startWidth = body.offsetWidth || img.naturalWidth || 240
+      const renderedWidth = img.getBoundingClientRect().width || body.offsetWidth || img.naturalWidth || 240
+      const startWidth = Math.round(renderedWidth)
       const maxWidth = Math.max(180, (view.contentDOM?.clientWidth || 720) - 28)
+      const hadCustomWidth = wrap.classList.contains('has-custom-width')
+      const prevBodyWidth = body.style.width
+      const prevCardWidth = card.style.width
+      const prevImgMaxHeight = img.style.maxHeight
+      const prevImgHeight = img.style.height
+
+      // Lock exact current rendered width BEFORE adding `.resizing` so removing
+      // max-width/max-height never causes the image to jump bigger on grab.
+      body.style.width = `${startWidth}px`
+      card.style.width = `${startWidth}px`
       wrap.classList.add('resizing')
       document.body.style.cursor = 'ew-resize'
 
       const align = wrap.__imageWidget?.align || 'center'
-      sizeBadge.textContent = `${Math.round(startWidth)}px`
+      sizeBadge.textContent = `${startWidth}px`
       let animationFrame: number | null = null
+      let hasMoved = false
+      let currentWidth = startWidth
 
       const onMouseMove = (moveEvent: MouseEvent) => {
+        if (!hasMoved && Math.abs(moveEvent.clientX - startX) < 2) return
+        hasMoved = true
         if (animationFrame) cancelAnimationFrame(animationFrame)
         animationFrame = requestAnimationFrame(() => {
           let deltaX = moveEvent.clientX - startX
@@ -1267,6 +1318,7 @@ export class ImageWidget extends WidgetType {
           }
 
           const newWidth = Math.max(100, Math.min(maxWidth, Math.round(startWidth + deltaX)))
+          currentWidth = newWidth
           wrap.classList.add('has-custom-width')
           body.style.width = `${newWidth}px`
           card.style.width = `${newWidth}px`
@@ -1288,7 +1340,15 @@ export class ImageWidget extends WidgetType {
 
       const onMouseUp = () => {
         cleanup()
-        const finalWidth = Math.max(100, Math.min(maxWidth, Math.round(body.offsetWidth || startWidth)))
+        if (!hasMoved) {
+          if (!hadCustomWidth) wrap.classList.remove('has-custom-width')
+          body.style.width = prevBodyWidth
+          card.style.width = prevCardWidth
+          img.style.maxHeight = prevImgMaxHeight
+          img.style.height = prevImgHeight
+          return
+        }
+        const finalWidth = Math.max(100, Math.min(maxWidth, Math.round(currentWidth)))
         const widget = wrap.__imageWidget
         if (widget) {
           updateImage(`${finalWidth}px`, widget.align)
@@ -1377,86 +1437,6 @@ export class ImageWidget extends WidgetType {
   ignoreEvent(): boolean {
     return true
   }
-}
-
-function parseSingleImageMatch(
-  altRaw: string,
-  url: string,
-  from: number,
-  to: number
-): CarouselSlide {
-  const parts = (altRaw || '').replace(/\\\|/g, '|').split('|')
-  const actualAlt = parts[0] ? parts[0].trim() : ''
-  let width = 'auto'
-  let align = 'center'
-  for (let i = 1; i < parts.length; i++) {
-    const p = parts[i].toLowerCase().trim()
-    if (['left', 'center', 'right'].includes(p)) {
-      align = p
-    } else if (/^\d+x\d+$/.test(p)) {
-      width = `${p.split('x')[0]}px`
-    } else if (/^\d+%$/.test(p) || /^\d+px$/.test(p)) {
-      width = p
-    } else if (/^\d+$/.test(p)) {
-      width = `${p}px`
-    }
-  }
-  return { altText: altRaw, actualAlt, url, from, to, align, width }
-}
-
-/**
- * Parses a line that contains ONLY markdown image token(s) (and optional whitespace).
- * Supports both single-image lines AND multiple images placed on the same line (`![a](u1) ![b](u2)`).
- */
-function parseImageOnlyLine(lineFrom: number, text: string): CarouselSlide[] | null {
-  if (!lineHasImageSyntax(text)) return null
-  const slides: CarouselSlide[] = []
-  const regex = /!\[([^\]]*)\]\(([^)]+)\)/g
-  let lastEnd = 0
-  let m: RegExpExecArray | null = null
-  while ((m = regex.exec(text)) !== null) {
-    if (text.slice(lastEnd, m.index).trim() !== '') return null
-    const from = lineFrom + m.index
-    const to = from + m[0].length
-    slides.push(parseSingleImageMatch(m[1], m[2], from, to))
-    lastEnd = m.index + m[0].length
-  }
-  if (slides.length === 0 || text.slice(lastEnd).trim() !== '') return null
-  return slides
-}
-
-const BARE_IMAGE_LINE_RE =
-  /^(?:(?:https?:\/\/\S+)|(?:\.?\/?(?:\.lumina\/)?assets\/\S+))$/i
-const BARE_IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)(?:[?#].*)?$/i
-
-/**
- * Parses a line inside a ` ```images ` / ` ```gallery ` fence.
- * Accepts standard Markdown images `![alt](url)` AND bare asset paths / image URLs.
- */
-function parseImageFenceLine(lineFrom: number, text: string): CarouselSlide[] | null {
-  const mdSlides = parseImageOnlyLine(lineFrom, text)
-  if (mdSlides) return mdSlides
-  const trimmed = text.trim()
-  if (!trimmed) return null
-  if (BARE_IMAGE_LINE_RE.test(trimmed) && (trimmed.includes('assets/') || BARE_IMAGE_EXT_RE.test(trimmed))) {
-    const startOffset = text.indexOf(trimmed)
-    const from = lineFrom + Math.max(0, startOffset)
-    const to = from + trimmed.length
-    const fileName = trimmed.split('/').pop()?.split('?')[0] || ''
-    const alt = decodeURIComponent(fileName.replace(/\.[^.]+$/, '')).replace(/[-_]+/g, ' ').trim()
-    return [
-      {
-        altText: alt,
-        actualAlt: alt,
-        url: trimmed,
-        from,
-        to,
-        align: 'center',
-        width: 'auto'
-      }
-    ]
-  }
-  return null
 }
 
 function loadGroupedCarouselGroups(): Set<string> {
@@ -1602,7 +1582,7 @@ function openImageGroupSource(view: EditorView, from: number, to: number): void 
     const slides = parseImageOnlyLine(startLine.from, startLine.text)
     if (slides && slides.length >= 2) {
       const cols = Math.min(4, Math.max(2, slides.length))
-      const formatted = `\`\`\`images ${cols}\n${slides.map(buildSlideMd).join('\n')}\n\`\`\``
+      const formatted = `\`\`\`images ${cols}\n${slides.map((s) => buildSlideMarkdown(s)).join('\n')}\n\`\`\``
       const newTo = startLine.from + formatted.length
       view.dispatch({
         changes: { from: startLine.from, to: startLine.to, insert: formatted },
@@ -1709,15 +1689,6 @@ const groupedCarouselGroupsField = StateField.define<Set<string>>({
   }
 })
 
-function buildGroupKey(slides: CarouselSlide[]): string {
-  // Sort URLs so reordering slides keeps the same group identity
-  return slides
-    .map((s) => s.url)
-    .slice()
-    .sort()
-    .join('|')
-}
-
 function loadCarouselAlignment(groupKey: string): 'left' | 'center' | 'right' | undefined {
   try {
     const map = useSettingsStore.getState().settings.carouselAlignments
@@ -1758,13 +1729,6 @@ function saveCarouselAlignment(groupKey: string, align: 'left' | 'center' | 'rig
   }
 }
 
-function buildSlideMd(slide: CarouselSlide): string {
-  const parts = [slide.actualAlt.trim()]
-  if (slide.width && slide.width !== 'auto') parts.push(slide.width)
-  if (slide.align && slide.align !== 'center') parts.push(slide.align)
-  return `![${parts.join('|')}](${slide.url})`
-}
-
 function switchGroupToColumns(view: EditorView, slides: CarouselSlide[]): void {
   if (slides.length < 2) return
   const doc = view.state.doc
@@ -1775,7 +1739,7 @@ function switchGroupToColumns(view: EditorView, slides: CarouselSlide[]): void {
   const cols = Math.min(4, Math.max(2, slides.length))
   // Store column layout as a clean ```images N block so every image stays on its own
   // sequential line when inspecting Source mode (instead of one cramped plain-text line).
-  const fencedBlock = `\`\`\`images ${cols}\n${slides.map(buildSlideMd).join('\n')}\n\`\`\``
+  const fencedBlock = `\`\`\`images ${cols}\n${slides.map((s) => buildSlideMarkdown(s)).join('\n')}\n\`\`\``
   view.dispatch({
     changes: { from: firstLine.from, to: lastLine.to, insert: fencedBlock },
     scrollIntoView: false
@@ -1795,7 +1759,7 @@ function switchGridToLines(
   const lastLine = doc.lineAt(Math.min(Math.max(0, slides[slides.length - 1].to), doc.length))
   const scroller = getEditorScroller(view)
   const savedScrollTop = scroller.scrollTop
-  const multiLine = slides.map(buildSlideMd).join('\n')
+  const multiLine = slides.map((s) => buildSlideMarkdown(s)).join('\n')
   view.dispatch({
     changes: { from: firstLine.from, to: lastLine.to, insert: multiLine },
     effects: separate
@@ -1814,17 +1778,6 @@ const CAROUSEL_HELPERS = {
   setAlignment: saveCarouselAlignment,
   onSwitchToColumns: switchGroupToColumns,
   onEditSource: openImageGroupSource
-}
-
-const IMAGES_FENCE_OPEN_RE = /^`{3,}\s*(?:images?|gallery)(?:\s+(\d+))?\s*$/i
-const IMAGES_FENCE_CLOSE_RE = /^`{3,}\s*$/
-
-function parseImageFenceHeader(lineText: string): { isOpen: boolean; explicitCols?: number } {
-  const m = lineText.trim().match(IMAGES_FENCE_OPEN_RE)
-  if (!m) return { isOpen: false }
-  if (!m[1]) return { isOpen: true }
-  const raw = parseInt(m[1], 10)
-  return { isOpen: true, explicitCols: Math.min(4, Math.max(1, Number.isFinite(raw) ? raw : 2)) }
 }
 
 function buildDecorations(state: EditorState): DecorationSet {
@@ -1906,7 +1859,7 @@ function buildDecorations(state: EditorState): DecorationSet {
               const doc = view.state.doc
               const scroller = getEditorScroller(view)
               const savedScrollTop = scroller.scrollTop
-              const multiLine = slides.map(buildSlideMd).join('\n')
+              const multiLine = slides.map((s) => buildSlideMarkdown(s)).join('\n')
               view.dispatch({
                 changes: {
                   from: Math.min(blockFrom, doc.length),
@@ -1925,7 +1878,7 @@ function buildDecorations(state: EditorState): DecorationSet {
               const doc = view.state.doc
               const scroller = getEditorScroller(view)
               const savedScrollTop = scroller.scrollTop
-              const multiLine = slides.map(buildSlideMd).join('\n')
+              const multiLine = slides.map((s) => buildSlideMarkdown(s)).join('\n')
               view.dispatch({
                 changes: {
                   from: Math.min(blockFrom, doc.length),
@@ -2123,14 +2076,6 @@ function buildDecorations(state: EditorState): DecorationSet {
   }
 
   return Decoration.set(widgets, true)
-}
-
-function lineHasImageSyntax(text: string): boolean {
-  return (
-    (text.includes('![') && text.includes('](')) ||
-    IMAGES_FENCE_OPEN_RE.test(text.trim()) ||
-    IMAGES_FENCE_CLOSE_RE.test(text.trim())
-  )
 }
 
 function lineOrNeighborHasImage(doc: EditorState['doc'], lineNum: number): boolean {
@@ -2486,28 +2431,6 @@ const assetDeletedSyncPlugin = ViewPlugin.fromClass(
     }
   }
 )
-
-const ANY_FENCE_OPEN_RE = /^`{3,}\s*[\w-]*(?:\s+\d+)?\s*$/
-
-function findEmptyClosingFenceLine(doc: EditorState['doc'], openLineNo: number): number {
-  for (let k = openLineNo + 1; k <= Math.min(doc.lines, openLineNo + 3); k++) {
-    const txt = doc.line(k).text.trim()
-    if (txt === '') continue
-    if (IMAGES_FENCE_CLOSE_RE.test(txt)) return k
-    return -1
-  }
-  return -1
-}
-
-function findEmptyOpeningFenceLine(doc: EditorState['doc'], closeLineNo: number): number {
-  for (let k = closeLineNo - 1; k >= Math.max(1, closeLineNo - 3); k--) {
-    const txt = doc.line(k).text.trim()
-    if (txt === '') continue
-    if (ANY_FENCE_OPEN_RE.test(txt)) return k
-    return -1
-  }
-  return -1
-}
 
 const imageFenceAutoCloseKeymap = Prec.high(
   keymap.of([

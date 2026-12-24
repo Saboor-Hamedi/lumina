@@ -46,8 +46,6 @@ import {
 
 export interface ActivityBarSharedActions {
   // Left-origin actions
-  onToggleBrowser?: () => void
-  isBrowserActive?: boolean
   onToggleTerminal?: () => void
   isTerminalOpen?: boolean
   onOpenDocs?: () => void
@@ -70,7 +68,6 @@ const GHOST_META: Record<
   search: { label: 'Search', icon: Search },
   explorer: { label: 'Explorer', icon: Files },
   daily: { label: 'Daily Note', icon: Calendar },
-  browser: { label: 'Browser', icon: Globe },
   terminal: { label: 'Terminal', icon: Terminal },
   theme: { label: 'Theme', icon: Palette },
   backdrop: { label: 'Backdrop', icon: Frame },
@@ -209,22 +206,6 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'daily':
           return <DailyNotes isActivityBar={true} tooltipPosition={tooltipPos} />
-
-        case 'browser':
-          return (
-            <ToolTip text="Lumina Browser" position={tooltipPos}>
-              <button
-                type="button"
-                className={`activity-bar-btn ${actions.isBrowserActive ? 'active' : ''}`}
-                onClick={() => actions.onToggleBrowser?.()}
-                aria-label="Lumina Browser"
-                aria-pressed={Boolean(actions.isBrowserActive)}
-                data-testid="activity-bar-browser-btn"
-              >
-                <Globe size={16} />
-              </button>
-            </ToolTip>
-          )
 
         case 'terminal':
           return (

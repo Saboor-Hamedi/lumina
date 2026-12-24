@@ -5,7 +5,7 @@
  * Composes 4 domain-focused sibling modules while preserving 100% of public exports:
  *
  * - `tauriBridgeWorkspace.ts` — Notes/folders CRUD, assets, local FS, Rayon search, Brain, and PDF FTS5
- * - `tauriBridgeBrowser.ts`   — Embedded/floating native WebView browser, SQLite history, and demo sites
+ * - `tauriBridgeSites.ts`     — Lumina demo site builder, preview URL, ZIP export, and Share publish
  * - `tauriBridgeMedia.ts`     — Settings, memory, lazy export & Google Drive pipelines, Gmail, MCP, OpenRouter
  * - `tauriBridgeSystem.ts`    — Window controls, ConPTY terminal, global hotkeys, and GitHub auto-updater
  *
@@ -16,7 +16,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { createWorkspaceBridge, normalizeBinaryAsset } from './tauriBridgeWorkspace'
-import { createBrowserBridge } from './tauriBridgeBrowser'
+import { createSitesBridge } from './tauriBridgeSites'
 import { createMediaAndServicesBridge } from './tauriBridgeMedia'
 import {
   createSystemBridge,
@@ -115,7 +115,7 @@ export function initTauriBridge(): void {
       notifyWorkspaceUpdated,
       emitIndexProgress: emitProgress
     }),
-    ...createBrowserBridge(),
+    ...createSitesBridge(),
     ...createMediaAndServicesBridge({
       settingsListeners,
       emitBackupProgress: emitProgress
@@ -128,12 +128,8 @@ export function initTauriBridge(): void {
 
   ;(window as any).api = tauriApi
 
-  // Clean up any stray native browser views and run a silent background update check after boot
+  // Run a silent background update check after boot
   if (isTauriRuntime) {
-    void invoke('browser_close_all').catch(() => {})
-    window.addEventListener('beforeunload', () => {
-      void invoke('browser_close_all').catch(() => {})
-    })
     setTimeout(() => {
       void tauriApi.checkForUpdates()
     }, 3500)

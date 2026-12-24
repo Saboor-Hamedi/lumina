@@ -3,10 +3,8 @@ import { createWorkspaceTabsSlice } from '../../../../../src/renderer/src/core/s
 import {
   GRAPH_TAB_ID,
   LUMINA_TAB_ID,
-  BROWSER_TAB_ID,
   RELEASE_NOTES_TAB_ID
 } from '../../../../../src/renderer/src/core/store/workspaceStoreTypes'
-import { useBrowserStore } from '../../../../../src/renderer/src/features/browser/utils/browserStore'
 import { useLuminaDockStore } from '../../../../../src/renderer/src/features/AI/store/luminaDockStore'
 
 function harness(overrides: Record<string, unknown> = {}) {
@@ -38,7 +36,6 @@ function harness(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
-  useBrowserStore.setState({ isDockOpen: false })
   useLuminaDockStore.setState({ isOpen: false })
 })
 
@@ -219,20 +216,6 @@ describe('workspaceStoreTabs virtual tabs', () => {
     expect(state.activeTabId).toBe(RELEASE_NOTES_TAB_ID)
     expect(state.selectedNote).toBeNull()
     expect(state.selectedSnippet).toBeNull()
-  })
-
-  it('openBrowserTab toggles the browser dock and strips legacy browser tabs', () => {
-    const { state, slice } = harness({
-      openTabs: ['1', BROWSER_TAB_ID, '2'],
-      activeTabId: BROWSER_TAB_ID,
-      panes: {
-        primary: { id: 'primary', tabs: ['1', BROWSER_TAB_ID, '2'], activeTabId: BROWSER_TAB_ID }
-      }
-    })
-    slice.openBrowserTab()
-    expect(useBrowserStore.getState().isDockOpen).toBe(true)
-    expect(state.openTabs).toEqual(['1', '2'])
-    expect(state.activeTabId).toBe('1')
   })
 
   it('openLuminaTab opens the AI dock and strips legacy Lumina tabs', () => {

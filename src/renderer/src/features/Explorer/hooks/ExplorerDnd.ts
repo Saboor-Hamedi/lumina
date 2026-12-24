@@ -1,3 +1,17 @@
+/**
+ * ExplorerDnd.ts
+ *
+ * Drag-and-drop state and lifecycle hook (`useExplorerDnd`) for Lumina's File Explorer.
+ *
+ * Responsibilities:
+ * - Configures `@dnd-kit/core` pointer/touch sensors and Explorer-scoped auto-scroll.
+ * - Tracks single- and multi-selection drags for Notes, Folders, Canvases, and PDFs.
+ * - Enforces strict per-section DnD isolation:
+ *   - Notes (.md) & Folders can move between folders, vault root, or custom `noteOrder`.
+ *   - Canvases (.canvas) and PDFs (.pdf) reorder smoothly within their own flat tabs
+ *     via `arrayMove` + persisted `noteOrder` without relocating files on disk.
+ * - Supports dropping Explorer items onto the Lumina AI Composer (`@mention`) and TabBar.
+ */
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import {
   useSensor,
@@ -29,10 +43,12 @@ interface DndActiveData {
   snippet?: Snippet
 }
 
+/** Returns the Tauri/desktop Explorer bridge API exposed on `window.api`. */
 function getExplorerApi(): ExplorerBridgeApi | undefined {
   return (window as Window & { api?: ExplorerBridgeApi }).api
 }
 
+/** Extracts viewport client coordinates (`x`, `y`) from a pointer/mouse activator event. */
 function getEventClientCoords(ev: Event | null | undefined): { x: number; y: number } | null {
   if (!ev) return null
   const candidate = ev as Partial<MouseEvent>
@@ -42,6 +58,10 @@ function getEventClientCoords(ev: Event | null | undefined): { x: number; y: num
   return null
 }
 
+/**
+ * Re-maps open tabs, pinned tabs, and active selection in `workspaceStore` after
+ * image or PDF files are moved to new relative paths on disk.
+ */
 function patchStoreForMigratedImages(migratedImages: Map<string, string>): void {
   if (migratedImages.size === 0) return
   const freshSnippets = useWorkspaceStore.getState().notes || []
@@ -123,6 +143,11 @@ interface ExplorerDndResult {
   handleListDragEnd: (event: DragEndEvent) => Promise<void>
 }
 
+/**
+ * Main File Explorer drag-and-drop hook.
+ * Coordinates sensors, hover highlights, tab/composer drop detection, folder moves,
+ * and persisted custom ordering (`noteOrder`) across Notes, Canvases, and PDFs.
+ */
 export function useExplorerDnd({
   allSnippets,
   flatTree,
@@ -306,6 +331,7 @@ export function useExplorerDnd({
     })
   )
 
+  /** Initializes drag state and resolves single vs. multi-selected items on drag start. */
   const handleListDragStart = useCallback(
     (event: DragStartEvent) => {
       const { active } = event
@@ -382,6 +408,7 @@ export function useExplorerDnd({
     [allSnippets, selectedNoteIds, selectedFolderIds, setSelectedNoteIds, setSelectedFolderIds, setSidebarFocus]
   )
 
+  /** Updates hovered folder target during Notes drags (isolated from Canvases/PDFs). */
   const handleListDragOver = useCallback(
     (event: DragOverEvent) => {
       const overId = event.over?.id ? String(event.over.id) : null
@@ -433,6 +460,7 @@ export function useExplorerDnd({
     [snippetFolderMap, snippetSectionMap]
   )
 
+  /** Resets all transient drag/hover/tab-drop state when a drag is cancelled. */
   const handleListDragCancel = useCallback(() => {
     setCurrentOverId(null)
     dragOverFolderIdRef.current = null
@@ -445,6 +473,7 @@ export function useExplorerDnd({
     }
   }, [clearSelection])
 
+  /** Commits drop target action: AI Composer @mention, TabBar split, Canvas/PDF sort, or folder move. */
   const handleListDragEnd = useCallback(
     async (event: DragEndEvent) => {
       setCurrentOverId(null)
@@ -747,14 +776,25 @@ export function useExplorerDnd({
       if (activeSection !== 'notes') {
         if (overSnippet) {
           const currentListIds = allSnippets.map((s) => s.id)
-          const remaining = currentListIds.filter((id) => !idsToMove.includes(id))
-          const overIdx = remaining.indexOf(String(over.id))
-          const insertIdx = overIdx === -1 ? remaining.length : overIdx
-          const newOrder = [
-            ...remaining.slice(0, insertIdx),
-            ...idsToMove,
-            ...remaining.slice(insertIdx)
-          ]
+          const overIdStr = String(over.id)
+          let newOrder: string[]
+          if (idsToMove.length === 1) {
+            const oldIdx = currentListIds.indexOf(idsToMove[0])
+            const newIdx = currentListIds.indexOf(overIdStr)
+            newOrder =
+              oldIdx !== -1 && newIdx !== -1
+                ? arrayMove(currentListIds, oldIdx, newIdx)
+                : currentListIds
+          } else {
+            const remaining = currentListIds.filter((id) => !idsToMove.includes(id))
+            const overIdx = remaining.indexOf(overIdStr)
+            const insertIdx = overIdx === -1 ? remaining.length : overIdx
+            newOrder = [
+              ...remaining.slice(0, insertIdx),
+              ...idsToMove,
+              ...remaining.slice(insertIdx)
+            ]
+          }
           useSettingsStore.getState().updateSettings({
             noteOrder: newOrder,
             sortBy: 'custom'

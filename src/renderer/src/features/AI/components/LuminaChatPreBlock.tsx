@@ -25,7 +25,8 @@ import {
 import {
   createLinkWrapperElement,
   extractYouTubeId,
-  openInLuminaBrowser,
+  openExternalUrl,
+  openWebModal,
   parseGridLinkLine,
   type LinkCardColumns,
   type LinkWrapperItem
@@ -404,7 +405,7 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
         files: [{ path: 'index.html', content: codeString }]
       })
       const url = saved?.previewUrl || (await api.getDemoSitePreviewUrl(saved.slug))
-      if (url) openInLuminaBrowser(url, title)
+      if (url && !openWebModal(url, title)) openExternalUrl(url)
     } catch (err) {
       console.error('Failed to run HTML preview:', err)
     } finally {
@@ -446,7 +447,7 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
               className="chat-code-copy-btn"
               onClick={handleRunHtmlInBrowser}
               disabled={runningHtml}
-              title="Run in Lumina Browser"
+              title="Open preview"
               style={{
                 background: 'var(--accent-color, #6366f1)',
                 color: '#fff',

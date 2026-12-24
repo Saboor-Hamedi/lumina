@@ -34,27 +34,34 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
   padding: 0;
   border-radius: 999px;
   border: none;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.72);
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
 .lumina-img-lightbox-close:hover {
-  background: rgba(239, 68, 68, 0.75);
+  background: rgba(239, 68, 68, 0.78);
   color: #ffffff;
 }
 
 /* ─── Inline Counter inside Single Top Bar ─── */
 .lumina-img-lightbox-counter {
-  padding: 0 6px;
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  margin-right: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 10.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -207,44 +214,53 @@
 .lumina-img-lightbox-bar {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 6px 4px 10px;
+  gap: 2px;
+  height: 32px;
+  padding: 0 5px 0 8px;
   border-radius: 999px;
-  background: rgba(15, 17, 22, 0.62);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  background: rgba(16, 18, 24, 0.78);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-sizing: border-box;
+}
+
+.lumina-img-lightbox-zoom-group,
+.lumina-img-lightbox-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
 }
 
 /* ─── Subtle Inline Rename Input / Label ─── */
 .lumina-img-lightbox-rename-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   min-width: 0;
 }
 
 .lumina-img-lightbox-title-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  max-width: min(190px, 34vw);
-  height: 24px;
+  gap: 5px;
+  max-width: min(176px, 30vw);
+  height: 22px;
   padding: 0 7px;
-  border: 1px solid transparent;
+  border: none;
   border-radius: 999px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.88);
   font-family: var(--font-editor, system-ui, sans-serif);
   font-size: 11.5px;
   font-weight: 500;
   cursor: text;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .lumina-img-lightbox-title-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
 }
 
 .lumina-img-lightbox-title-text {
@@ -254,58 +270,59 @@
 }
 
 .lumina-img-lightbox-title-text.is-placeholder {
-  color: rgba(255, 255, 255, 0.55);
-  font-style: italic;
+  color: rgba(255, 255, 255, 0.5);
+  font-style: normal;
 }
 
 .lumina-img-lightbox-edit-icon {
   display: inline-flex;
-  opacity: 0.55;
+  opacity: 0;
   flex-shrink: 0;
+  transition: opacity 120ms ease;
 }
 
 .lumina-img-lightbox-title-btn:hover .lumina-img-lightbox-edit-icon {
-  opacity: 1;
+  opacity: 0.8;
 }
 
 .lumina-img-lightbox-rename-input {
-  width: min(220px, 42vw);
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--text-accent, #60a5fa);
+  width: min(180px, 34vw);
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--text-accent, #6366f1) 75%, transparent);
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.36);
   color: #ffffff;
   font-family: var(--font-editor, system-ui, sans-serif);
-  font-size: 12px;
+  font-size: 11.5px;
   outline: none;
   box-sizing: border-box;
 }
 
 .lumina-img-lightbox-divider {
   width: 1px;
-  height: 15px;
+  height: 12px;
   margin: 0 3px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .lumina-img-lightbox-dock-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.72);
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
 .lumina-img-lightbox-dock-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
 }
 
@@ -314,22 +331,24 @@
 }
 
 .lumina-img-lightbox-zoom-btn {
-  min-width: 42px;
-  height: 26px;
+  min-width: 36px;
+  height: 22px;
   padding: 0 4px;
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.85);
   font-family: var(--font-mono, monospace);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .lumina-img-lightbox-zoom-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 @media (max-width: 640px) {

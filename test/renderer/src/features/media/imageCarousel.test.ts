@@ -386,4 +386,27 @@ describe('imageWidgetExtension opt-in carousel & columns grouping', () => {
     expect(afterSecondMove[0].querySelectorAll('.cm-image-grid-tile').length).toBe(2)
     expect(afterSecondMove[1].querySelectorAll('.cm-image-grid-tile').length).toBe(2)
   })
+
+  it('deletes both opening and closing ``` together on Backspace for empty ```images and ```links fences', () => {
+    for (const lang of ['images', 'links']) {
+      const doc = ['Above', `\`\`\`${lang}`, '', '```', 'Below'].join('\n')
+      const midPos = `Above\n\`\`\`${lang}\n`.length
+      view = new EditorView({
+        parent,
+        state: EditorState.create({
+          doc,
+          selection: { anchor: midPos },
+          extensions: [imageWidgetExtension]
+        })
+      })
+
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })
+      )
+
+      expect(view.state.doc.toString()).toBe('Above\n\nBelow')
+      view.destroy()
+      view = null
+    }
+  })
 })

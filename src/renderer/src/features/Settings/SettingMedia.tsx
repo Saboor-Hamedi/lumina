@@ -4,12 +4,6 @@ import { useSettingsStore } from '../../core/store/SettingStore'
 import { resolveLinkCardSettings } from '../links/linkCardConfig'
 import Toggle from '../../components/toggle'
 import SettingSelect, { type SettingSelectOption } from './components/SettingSelect'
-import {
-  BROWSER_SEARCH_ENGINES,
-  useBrowserStore,
-  type BrowserSearchEngine
-} from '../browser'
-import { useWorkspaceStore } from '../../core/store/workspaceStore'
 
 const LINK_STYLE_OPTIONS: SettingSelectOption[] = [
   { value: 'strip', label: 'Smart Strip (Default)' },
@@ -41,21 +35,12 @@ const THUMBNAIL_POSITION_OPTIONS: SettingSelectOption[] = [
   { value: 'hidden', label: 'Hidden' }
 ]
 
-const SEARCH_ENGINE_OPTIONS: SettingSelectOption[] = BROWSER_SEARCH_ENGINES.map((engine) => ({
-  value: engine.id,
-  label: engine.label
-}))
-
 /**
  * SettingMedia Component
- * Controls rich link preview cards, YouTube borderless cinema modal,
- * and Lumina's sandboxed in-app browser. Subscribes only to media keys
- * so changes apply instantaneously without reloading unrelated panes.
+ * Controls rich link preview cards and the YouTube borderless cinema modal.
+ * Subscribes only to media keys so changes apply instantaneously without reloading unrelated panes.
  */
 export const SettingMedia: React.FC = () => {
-  const browserSearchEngine = useBrowserStore((s) => s.searchEngine)
-  const setBrowserSearchEngine = useBrowserStore((s) => s.setSearchEngine)
-  const openBrowserTab = useWorkspaceStore((s) => s.openBrowserTab)
   const {
     linkCardsEnabled,
     linkCardStyle,
@@ -65,7 +50,6 @@ export const SettingMedia: React.FC = () => {
     linkCardColumns,
     linkCardShowDescription,
     youtubeOpenInModal,
-    openLinksInApp,
     updateSetting
   } = useSettingsStore(
     useShallow((s) => ({
@@ -77,7 +61,6 @@ export const SettingMedia: React.FC = () => {
       linkCardColumns: s.settings.linkCardColumns,
       linkCardShowDescription: s.settings.linkCardShowDescription,
       youtubeOpenInModal: s.settings.youtubeOpenInModal,
-      openLinksInApp: s.settings.openLinksInApp,
       updateSetting: s.updateSetting
     }))
   )
@@ -92,8 +75,7 @@ export const SettingMedia: React.FC = () => {
         linkCardThumbnailPosition,
         linkCardColumns,
         linkCardShowDescription,
-        youtubeOpenInModal,
-        openLinksInApp
+        youtubeOpenInModal
       }),
     [
       linkCardsEnabled,
@@ -103,8 +85,7 @@ export const SettingMedia: React.FC = () => {
       linkCardThumbnailPosition,
       linkCardColumns,
       linkCardShowDescription,
-      youtubeOpenInModal,
-      openLinksInApp
+      youtubeOpenInModal
     ]
   )
 
@@ -114,7 +95,7 @@ export const SettingMedia: React.FC = () => {
         <div className="settings-pane-header-info">
           <h2 className="settings-pane-title">Media</h2>
           <p className="settings-pane-subtitle">
-            Customize rich link cards, YouTube playback, and Lumina&apos;s built-in browser.
+            Customize rich link cards and YouTube playback.
           </p>
         </div>
       </div>
@@ -226,67 +207,21 @@ export const SettingMedia: React.FC = () => {
         </div>
       </section>
 
-      {/* Playback & In-App Browser */}
+      {/* Playback */}
       <section>
-        <h3>Playback &amp; Browser</h3>
+        <h3>Playback</h3>
 
         <div className="settings-row">
           <div className="row-info">
             <div className="row-label">YouTube Borderless Player</div>
             <div className="row-hint">
-              Open YouTube video links in an in-app 16:9 cinema modal instead of the browser.
+              Open YouTube video links in an in-app 16:9 cinema modal instead of the system browser.
             </div>
           </div>
           <Toggle
             checked={linkCardCfg.youtubeOpenInModal}
             onChange={(e) => updateSetting('youtubeOpenInModal', e.target.checked)}
           />
-        </div>
-
-        <div className="settings-row">
-          <div className="row-info">
-            <div className="row-label">Open Websites in Lumina Browser</div>
-            <div className="row-hint">
-              Open links from Notes and Lumina Chat as borderless tabs inside Lumina Browser.
-            </div>
-          </div>
-          <Toggle
-            checked={linkCardCfg.openLinksInApp}
-            onChange={(e) => updateSetting('openLinksInApp', e.target.checked)}
-          />
-        </div>
-
-        <div className="settings-row">
-          <div className="row-info">
-            <div className="row-label">Lumina Browser Search Engine</div>
-            <div className="row-hint">
-              Default search engine used when typing queries in the Lumina Browser omnibox.
-            </div>
-          </div>
-          <SettingSelect
-            value={browserSearchEngine}
-            options={SEARCH_ENGINE_OPTIONS}
-            onChange={(val) => setBrowserSearchEngine(val as BrowserSearchEngine)}
-          />
-        </div>
-
-        <div className="settings-row">
-          <div className="row-info">
-            <div className="row-label">Launch Lumina Browser</div>
-            <div className="row-hint">
-              Open the multi-tab Lumina Browser workspace tab directly.
-            </div>
-          </div>
-          <button
-            type="button"
-            className="settings-action-btn"
-            onClick={() => {
-              openBrowserTab()
-              window.dispatchEvent(new CustomEvent('close-settings-modal'))
-            }}
-          >
-            Open Browser
-          </button>
         </div>
       </section>
     </div>

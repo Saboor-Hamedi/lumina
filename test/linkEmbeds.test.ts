@@ -473,7 +473,24 @@ describe('Link & YouTube URL Parser', () => {
       const insidePos = 'Intro\n```links\n'.length
       view.dispatch({ selection: { anchor: insidePos } })
       expect(host.querySelector('.lumina-link-grid-empty')).not.toBeNull()
-      expect(host.querySelector('.lumina-link-empty-btn')).not.toBeNull()
+      const input = host.querySelector('.lumina-link-empty-input') as HTMLInputElement
+      const addBtn = host.querySelector('.lumina-link-empty-btn') as HTMLButtonElement
+      expect(input).not.toBeNull()
+      expect(addBtn).not.toBeNull()
+
+      // Rejects fake/invalid URLs without modifying the document
+      for (const bad of ['not a link', 'hello', 'javascript:alert(1)', 'https://00']) {
+        input.value = bad
+        addBtn.click()
+        expect(input.classList.contains('is-invalid')).toBe(true)
+        expect(host.querySelector('.lumina-link-empty-error')?.textContent).toContain('valid URL')
+        expect(view.state.doc.toString()).toBe(doc)
+      }
+
+      // Accepts a valid URL and inserts it cleanly into the ```links block
+      input.value = 'https://example.com/docs'
+      addBtn.click()
+      expect(view.state.doc.toString()).toContain('https://example.com/docs')
     } finally {
       view.destroy()
       host.remove()

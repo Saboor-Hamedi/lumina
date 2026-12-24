@@ -17,7 +17,7 @@ import {
   Eye
 } from 'lucide-react'
 import ToolTip from '../../../components/atoms/ToolTip'
-import { openExternalUrl, openInLuminaBrowser } from '../../links'
+import { openExternalUrl, openWebModal } from '../../links'
 import { buildSiteSrcDoc } from '../services/siteBundler'
 import { LUMINA_SITE_UPDATED_EVENT, type SiteUpdatedEventDetail } from '../tools/createDemoWebsite'
 import '../css/siteBadge.css'
@@ -132,12 +132,25 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
     const [sharedLink, setSharedLink] = useState<CachedShareLink | null>(null)
     const [copiedShareUrl, setCopiedShareUrl] = useState(false)
     const [copiedFile, setCopiedFile] = useState(false)
+    const [shareMenuOpen, setShareMenuOpen] = useState(false)
+    const shareMenuRef = useRef<HTMLDivElement | null>(null)
     const [errMsg, setErrMsg] = useState<string | null>(null)
     const [loadedFiles, setLoadedFiles] = useState<Array<{ path: string; content: string }> | null>(
       null
     )
     const [activeFileIdx, setActiveFileIdx] = useState(0)
     const [visibleLineLimit, setVisibleLineLimit] = useState(LINES_PER_PAGE)
+
+    useEffect(() => {
+      if (!shareMenuOpen) return
+      const handleOutside = (ev: MouseEvent) => {
+        if (shareMenuRef.current && !shareMenuRef.current.contains(ev.target as Node)) {
+          setShareMenuOpen(false)
+        }
+      }
+      document.addEventListener('mousedown', handleOutside)
+      return () => document.removeEventListener('mousedown', handleOutside)
+    }, [shareMenuOpen])
 
     const data: SiteBadgeData = useMemo(() => {
       if (!content) return { isBuilding: isStreaming, title: 'Web Canvas' }
@@ -286,8 +299,8 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
     )
 
     /**
-     * Opens the generated website directly in Lumina's built-in borderless Browser
-     * (`openInLuminaBrowser`) — no duplicate modal header.
+     * Opens the generated website in Lumina's lightweight borderless modal
+     * (`openWebModal`) with a fallback to the system browser.
      */
     const handleRunInLuminaBrowser = useCallback(
       async (e: React.MouseEvent) => {
@@ -304,7 +317,9 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
           const url = previewUrl || (await api.getDemoSitePreviewUrl(data.slug))
           if (url) {
             setPreviewUrl(url)
-            openInLuminaBrowser(url, data.title || 'Web Canvas')
+            if (!openWebModal(url, data.title || 'Web Canvas')) {
+              openExternalUrl(url)
+            }
           }
         } catch (err: any) {
           setErrMsg(err?.message || 'Could not launch website preview.')
@@ -426,28 +441,13 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
     const statsText = useMemo(() => {
       if (wasStoppedIncomplete) return 'Stopped'
       if (isBuilding) {
-        const kb = formatSize(data.bytes)
         if (data.activeFile) {
-          return kb ? `Updating ${data.activeFile} · ${kb}` : `Writing ${data.activeFile}...`
+          return `Writing ${data.activeFile}...`
         }
-        return kb ? `Building · ${kb}` : 'Building...'
+        return 'Building...'
       }
-      const parts: string[] = []
-      if (typeof data.fileCount === 'number' && data.fileCount > 0) {
-        parts.push(`${data.fileCount} ${data.fileCount === 1 ? 'file' : 'files'}`)
-      }
-      if (typeof data.totalLines === 'number' && data.totalLines > 0) {
-        parts.push(`${data.totalLines} lines`)
-      }
-      return parts.join(' · ')
-    }, [
-      wasStoppedIncomplete,
-      isBuilding,
-      data.activeFile,
-      data.bytes,
-      data.fileCount,
-      data.totalLines
-    ])
+      return ''
+    }, [wasStoppedIncomplete, isBuilding, data.activeFile])
 
     const isExpanded = showCode || showPreview
 
@@ -486,6 +486,104 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
 
           {!isBuilding && !hasError && data.slug && (
             <div className="lumina-site-controls" onClick={(e) => e.stopPropagation()}>
+              <div className="lumina-site-share-dropdown-wrap" ref={shareMenuRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className={`lumina-site-action ${shareMenuOpen ? 'is-active' : ''}`}
+                  onClick={() => setShareMenuOpen((v) => !v)}
+                  disabled={busy === 'share'}
+                  aria-haspopup="menu"
+                  aria-expanded={shareMenuOpen}
+                  data-testid="lumina-site-share-btn"
+                >
+                  {busy === 'share' ? (
+                    <Loader2 size={10} className="is-spinning" />
+                  ) : copiedShareUrl ? (
+                    <Check size={10} />
+                  ) : (
+                    <Share2 size={10} />
+                  )}
+                  <span>Share</span>
+                  <ChevronDown size={10} />
+                </button>
+                {shareMenuOpen && (
+                  <div
+                    role="menu"
+                    className="lumina-site-share-menu"
+                    style={{
+                      position: 'absolute',
+                      top: 'calc(100% + 4px)',
+                      right: 0,
+                      minWidth: 164,
+                      padding: 4,
+                      borderRadius: 8,
+                      border: '1px solid var(--border-dim, rgba(255,255,255,0.12))',
+                      background: 'var(--bg-panel, #181b22)',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.32)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 2,
+                      zIndex: 50
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="lumina-site-action"
+                      style={{ width: '100%', justifyContent: 'flex-start', padding: '5px 8px' }}
+                      onClick={(e) => {
+                        setShareMenuOpen(false)
+                        void handleShareSite(e)
+                      }}
+                    >
+                      {copiedShareUrl ? <Check size={11} /> : <Link2 size={11} />}
+                      <span>{sharedLink ? 'Copy share link' : 'Share (24h link)'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="lumina-site-action"
+                      style={{ width: '100%', justifyContent: 'flex-start', padding: '5px 8px' }}
+                      onClick={(e) => {
+                        setShareMenuOpen(false)
+                        handleToggleCode(e)
+                      }}
+                      data-testid="lumina-site-code-btn"
+                    >
+                      <Code2 size={11} />
+                      <span>{showCode ? 'Hide code' : 'View code'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="lumina-site-action"
+                      style={{ width: '100%', justifyContent: 'flex-start', padding: '5px 8px' }}
+                      onClick={(e) => {
+                        setShareMenuOpen(false)
+                        void handleDownloadZip(e)
+                      }}
+                      disabled={busy === 'zip'}
+                    >
+                      {downloaded ? <Check size={11} /> : <Download size={11} />}
+                      <span>{downloaded ? 'ZIP saved' : 'Download ZIP'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="lumina-site-action"
+                      style={{ width: '100%', justifyContent: 'flex-start', padding: '5px 8px' }}
+                      onClick={(e) => {
+                        setShareMenuOpen(false)
+                        handleOpenFolder(e)
+                      }}
+                    >
+                      <Folder size={11} />
+                      <span>Open folder</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
                 className="lumina-site-action is-primary"
@@ -504,69 +602,8 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
                 data-testid="lumina-site-preview-btn"
               >
                 <Eye size={11} />
-                <span>{showPreview ? 'Hide Canvas' : 'Canvas'}</span>
+                <span>{showPreview ? 'Hide' : 'Show'}</span>
               </button>
-
-              <button
-                type="button"
-                className={`lumina-site-action ${showCode ? 'is-active' : ''}`}
-                onClick={handleToggleCode}
-                data-testid="lumina-site-code-btn"
-              >
-                <Code2 size={11} />
-                <span>Code</span>
-                {showCode ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
-              </button>
-
-              <ToolTip
-                text={
-                  copiedShareUrl
-                    ? 'Link copied!'
-                    : sharedLink
-                      ? 'Copy share link'
-                      : 'Publish 24h Share Link'
-                }
-                position="top"
-              >
-                <button
-                  type="button"
-                  className={`lumina-site-action is-icon ${sharedLink ? 'is-primary' : ''}`}
-                  onClick={handleShareSite}
-                  disabled={busy === 'share'}
-                  aria-label="Publish & Share Link"
-                >
-                  {busy === 'share' ? (
-                    <Loader2 size={11} className="is-spinning" />
-                  ) : copiedShareUrl ? (
-                    <Check size={11} />
-                  ) : (
-                    <Share2 size={11} />
-                  )}
-                </button>
-              </ToolTip>
-
-              <ToolTip text={downloaded ? 'ZIP Saved' : 'Download ZIP'} position="top">
-                <button
-                  type="button"
-                  className="lumina-site-action is-icon"
-                  onClick={handleDownloadZip}
-                  disabled={busy === 'zip'}
-                  aria-label="Download ZIP"
-                >
-                  {downloaded ? <Check size={11} /> : <Download size={11} />}
-                </button>
-              </ToolTip>
-
-              <ToolTip text="Open Folder" position="top">
-                <button
-                  type="button"
-                  className="lumina-site-action is-icon"
-                  onClick={handleOpenFolder}
-                  aria-label="Open Site Folder"
-                >
-                  <Folder size={11} />
-                </button>
-              </ToolTip>
             </div>
           )}
         </div>
