@@ -1,21 +1,24 @@
-# Images, Side-by-Side Columns, Albums & Media
+# Images, Side-by-Side Columns, Carousels & Media
 
-Lumina treats images and diagrams as first-class visual media built directly on clean, portable Markdown—with zero lock-in, unified Editor ↔ Sidebar sync, and smooth drag-and-drop layouts.
+Lumina treats images and diagrams as first-class visual media built directly on clean, portable Markdown—with zero lock-in, unified Editor ↔ Sidebar sync, atomic cross-state drag-and-drop, and full AI Agent & MCP organization tools.
 
-## 1. Unified Editor ↔ Sidebar `Images` Panel
+## 1. Unified Editor ↔ Sidebar `Images` Tab
 
-All workspace images live in `.lumina/assets/` and stay automatically synchronized between the editor and the **Images** section in the File Explorer sidebar:
+All workspace images live in `.lumina/assets/` and stay automatically synchronized between the editor and the **Images** tab in the 4-tab segmented File Explorer (`Notes · Canvas · PDF · Images`):
 
-- **Upload, Paste, Drag-and-Drop, or Download**: Any image pasted from clipboard, dropped from your computer, imported via the sidebar `+` button, or saved offline from a Link Card (X.com / web links) is saved to `.lumina/assets/` and appears immediately in the sidebar `Images` panel.
-- **Unified Delete**: Deleting an image from the editor, from the sidebar `Images` panel, or directly from `.lumina/assets/` on disk keeps everything in sync cleanly without leaving stale broken images, shaking, or exposing adjacent Mermaid/Link source.
-- **Click to Insert or Drag from Sidebar to Editor**: Click any row in the sidebar `Images` panel to insert it right at your current editor cursor, click the **Eye** icon to preview in the Lightbox, or drag any row directly into a note or ` ```images ` column grid (using Tauri-native pointer drag-and-drop).
+- **Upload, Paste, Drag-and-Drop, or HD Download**: Images pasted from clipboard, dropped from your computer, imported via `+`, or saved offline from Link Cards (automatically upgraded to HD originals on X.com / Pinterest) are saved straight into `.lumina/assets/` and stream live into the sidebar **Images** tab without unexpectedly interrupting your note.
+- **Drag-and-Sort Sidebar Gallery**: Reorder images in the sidebar gallery (as well as Canvases and PDFs) with smooth `@dnd-kit/sortable` drag-and-sort and live dashed drop placeholders. Order persists automatically in `app_config.json` (`imageOrder`).
+- **Separate Remove vs Confirmed Delete**:
+  - **Remove from note (`×`)**: Instantly removes the image reference from the current note while keeping the file safely in `.lumina/assets/` (no confirmation modal).
+  - **Delete permanently (Trash)**: Opens Lumina's confirmation modal (`ConfirmHost`) and deletes the file from `.lumina/assets/` while cleaning all editor references and empty ` ```images ` fences cleanly with zero shake.
+- **Click or Drag into Editor**: Click any image card in the sidebar to select it, or drag any image card directly into the editor — drop onto any paragraph (with a live glowing drop bar and smooth edge auto-scroll), onto an existing standalone image or carousel to group it, or straight into a ` ```images ` column grid.
 
 ## 2. Three Opt-In Visual Layouts (100% Portable Markdown)
 
-Consecutive pasted images stay **individual by default** — Lumina never force-groups your images or lets one section interfere with another. Whenever you want to organize a sequence, hover any image in it and choose a layout from its compact floating frosted-glass pill:
+Consecutive pasted images stay **individual by default** — Lumina never force-groups images or lets one section interfere with another. All three layouts share the same unified centered floating **Image Action Panel** (`imageToolbar.ts`) on hover:
 
 ### A. Side-by-Side Columns (` ```images [2|3|4] `)
-Type ` ```images ` (or ` ```images 2 `, ` ```images 3 `, ` ```images 4 `, ` ```gallery `) and press **Enter** (auto-closes ` ``` `), or click **Side-by-side columns** on any image sequence:
+Type ` ```images ` (or ` ```images 2 `, ` ```images 3 `, ` ```images 4 `, ` ```gallery `) and press **Enter** (auto-closes ` ``` `, paired Backspace cleans empty fences), or click **Side-by-side columns** on any image or carousel:
 
 ````markdown
 ```images 3
@@ -24,31 +27,47 @@ Type ` ```images ` (or ` ```images 2 `, ` ```images 3 `, ` ```images 4 `, ` ```g
 ![Photo 3](.lumina/assets/c.png)
 ```
 ````
-*(Also accepts bare asset paths or image URLs inside ` ```images `, and shows an interactive **+ Add images** dropzone while editing an empty block.)*
+*(Also accepts bare `.lumina/assets/...` paths or image URLs, and displays an interactive **+ Add images** dropzone while empty.)*
 
-- **Grid Features**: Equal-aspect `object-fit: contain` tiles, compact **`2 | 3 | 4`** column switcher pill, pointer drag-to-swap tiles within a grid **and** atomic cross-grid drag-and-drop between different ` ```images ` grids (`Ctrl+Z` undoes the entire move in one step), drag standalone images or sidebar images straight into any grid, and 1-click **Carousel** or **Stack** switching.
+- **Grid Features**: Equal-aspect `object-fit: contain` tiles, instant **`2 | 3 | 4`** column switcher (never flips to raw source), per-tile **`×` Remove** & **Trash Delete**, atomic pointer drag-and-drop to swap tiles within a grid, move between different ` ```images ` grids, drag any single tile out into any paragraph or directly onto another image/carousel to group it, and automatic unwrap to a standalone image when only 1 tile remains.
 
-### B. Image Albums (Opt-In Instagram-Style Carousel)
-Click **Group as carousel** on any image in a consecutive sequence to turn **only that sequence** into a swipeable album (leaving other sections untouched):
+### B. Swipeable Carousel Albums (Opt-In Grouped Sequence)
+Click **Group as carousel** (or drag any image directly onto another standalone image or carousel) to turn **only that sequence** into a swipeable album persisted in `.lumina/settings.json` (`groupedCarouselGroups`):
 
-- **Controls**: `1 / N` counter, `<` / `>` arrows, touch swipe, 2-finger trackpad horizontal swipe, pagination dots, and click-to-rename caption.
-- **Toolbar**: Compact floating frosted-glass pill with **Align Left / Center / Right** (preserved when removing slides), **Live Edge Resize** (double-click handle to reset), **`+` Add images**, **Side-by-Side Columns**, **Separate (Stack)**, **Edit Source (`<>`)** (stays open until you click **Preview** or press `Escape`), **Copy**, and **Remove Slide**.
+- **Controls**: Centered transparent `1 / N` counter (fades softly on hover), compact bottom-left/right `<` / `>` arrows, touch & 2-finger trackpad horizontal swipe, pagination dots, and click-to-rename caption.
+- **Bulk & Individual Drag**: Drag the entire carousel (`N images` badge) onto another image, another carousel (merges & deduplicates atomically), a ` ```images ` grid, or any paragraph across a long note with smooth edge auto-scroll. Removing a slide preserves the active index and keeps the remaining slides grouped.
 
-### C. Smart Link Grids (` ```links [1|2|3] `) — Matching Image UX
-Type ` ```links ` + **Enter** (auto-closes ` ``` `, paired Backspace removes empty fences cleanly, empty dropzone lets you paste a URL or drag cards in), switch between **`1 | 2 | 3`** columns via the matching compact frosted-glass pill, and drag link cards to reorder within a grid or move atomically between different ` ```links ` grids. External links open cleanly in your system browser (with YouTube videos opening in the lightweight cinema modal).
+### C. Individual Standalone Images (`![alt|width|align](url)`)
+- **Syntax**: `![Caption|480px|left](.lumina/assets/photo.png)` — `width` accepts `px` or `%` (omit for auto); `align` accepts `left`, `center` (default), or `right`.
+- **Unified Block Alignment & Live Resize**: Left, Center, and Right alignment stay on the exact same vertical line with zero 1-line jump. Dragging the edge resize handle locks the starting width smoothly and displays a centered transparent `40px` numeric width indicator (no `px` suffix; double-click handle to reset).
+- **Edit Source (`Pencil` icon)**: Opens the inline source editor and stays open until you click **Preview** or press `Escape`.
 
-### C. Stacked & Writing Beside Images (Left / Right Wrap)
-- Click **Align Left** or **Align Right** on any standalone image (`![alt|280px|left](url)`) to float it beside your text. Lumina automatically places your cursor right beside the image so you can start typing immediately, and clicking the empty space beside a floated image places the caret cleanly in the text column.
-- Click the subtle hit zone directly beneath any centered image (or press `Enter`) to write on a new line below it without flipping the image into raw source.
+### D. Smart Link Grids (` ```links [1|2|3] `)
+Matching UX for URLs: type ` ```links ` + **Enter**, switch **`1 | 2 | 3`** columns without flipping to source, and drag cards within or across ` ```links ` grids. External links open in your system browser (with YouTube videos opening in Lumina's borderless cinema modal).
 
-## 3. Borderless Image Lightbox & Reorder Grid
+## 3. AI Agent & MCP Image Organization Tools
 
-Click any image, column tile, or album slide to open the borderless floating lightbox:
+Both Lumina's built-in **AI Agent** and the **Lumina MCP Server** (`lumina --mcp`) have full autonomous permission to inspect and organize images across notes without syntax errors:
 
-- **Unified Top Pill**: `1 / N` counter, click-to-rename caption, zoom (`−` / `%` / `+`), reset (`0`), rotate 90° (`R`), copy, download, grid overview toggle, and close `×`.
-- **Navigation**: `<` / `>` arrows, `ArrowLeft` / `ArrowRight`, 2-finger trackpad swipe, and 2-finger pinch-to-zoom.
-- **All-Images Grid & Drag-to-Reorder**: Reorder images across an album, column grid, or even separated images across paragraphs without disturbing any text between them.
+| Capability | In-App AI Agent Tool | MCP Server Tool |
+|---|---|---|
+| List `.lumina/assets/` & inspect note image blocks | `listWorkspaceImages` | `lumina_list_images` |
+| Arrange into Carousel / Columns / Individual / Ungroup | `organizeImages` | `lumina_organize_images` |
 
-## 4. Full-Screen Mermaid Carousel
+- **Supported `layout` values**:
+  - `"carousel"`: Writes consecutive `![alt|width|align](url)` lines and atomically registers their sorted `url.join('|')` key in `.lumina/settings.json` → `groupedCarouselGroups` (which syncs live into open editor panes).
+  - `"columns"`: Wraps images in a clean ` ```images <1-4> ` fenced block and clears any stale carousel group key.
+  - `"individual"`: Places each image as a standalone line separated by blank lines with optional `width` (`"480px"`, `"60%"`, `"auto"`) and `align` (`"left" | "center" | "right"`).
+  - `"ungroup"`: Flattens carousels or column grids back into individual stacked images.
+- **Safety & Reliability**: Both tools auto-resolve bare filenames (e.g. `photo.png` → `.lumina/assets/photo.png`), deduplicate URLs, preserve surrounding headings/prose/frontmatter, and record 1-click Undo snapshots in the in-app agent.
+
+## 4. Borderless Image Lightbox & Reorder Grid
+
+Click any image, column tile, or carousel slide to open the borderless floating lightbox:
+
+- **Slim Top Pill (`32px`)**: Transparent `1 / N` counter, hover-reveal inline Rename, zoom (`−` / `%` / `+`), rotate 90° (`R`), copy, download, grid overview toggle, and close `×`.
+- **Uncropped Reorder Grid**: Large `220×170px` `object-fit: contain` cards with pointer drag-to-reorder across albums, grids, or separated images without disturbing prose.
+
+## 5. Full-Screen Mermaid Carousel
 
 Click any rendered Mermaid diagram to open a borderless full-screen carousel collecting all Mermaid diagrams in the current note—with zoom/reset, **Copy as Image** (transparent HD PNG), and **Open in Lumina Canvas**.

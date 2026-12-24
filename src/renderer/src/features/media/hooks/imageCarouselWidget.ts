@@ -19,6 +19,17 @@ import { requestConfirm } from '../../modals/Confirm'
 import { copyImageToClipboard } from './imageClipboard'
 import { decodeAssetPath, encodeMarkdownImageUrl } from '../utils/assetUrl'
 import { buildSlideMarkdown } from './imageFenceUtils'
+import {
+  IMAGE_TOOLBAR_ICONS,
+  createImageToolbar,
+  createImageToolbarButton,
+  createImageToolbarDivider
+} from './imageToolbar'
+import {
+  clearEditorDropIndicator,
+  resolveEditorLineDropPos,
+  updateEditorDropIndicator
+} from './editorDropIndicator'
 
 export interface CarouselSlide {
   altText: string
@@ -37,6 +48,15 @@ export interface CarouselHelpers {
   onToggleSeparate?: (view: EditorView, groupKey: string) => void
   onSwitchToColumns?: (view: EditorView, slides: CarouselSlide[]) => void
   onEditSource?: (view: EditorView, from: number, to: number) => void
+  onMutateCarouselGroup?: (
+    view: EditorView,
+    change:
+      | { from: number; to: number; insert: string }
+      | Array<{ from: number; to: number; insert: string }>,
+    oldKey: string | string[],
+    nextKey: string | null,
+    selectionAnchor?: number
+  ) => void
   getAlignment?: (groupKey: string) => 'left' | 'center' | 'right' | undefined
   setAlignment?: (groupKey: string, align: 'left' | 'center' | 'right') => void
 }
@@ -117,23 +137,19 @@ function reorderSlidesInView(
   })
 }
 
-function deleteUnusedLocalAsset(view: EditorView, rawUrl: string, isDirect: (u: string) => boolean): void {
+function deleteUnusedLocalAsset(_view: EditorView, rawUrl: string, isDirect: (u: string) => boolean): void {
   if (!rawUrl || isDirect(rawUrl)) return
-  const docText = view.state.doc.toString()
-  // Only delete the asset file if no other slide/link in this note references it
-  const escaped = rawUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const count = (docText.match(new RegExp(escaped, 'g')) || []).length
-  if (count > 1) return
   const cleanUrl = decodeAssetPath(rawUrl)
   const deleteAsset = (window as any).api?.deleteAsset
   if (typeof deleteAsset === 'function') {
     deleteAsset(cleanUrl)
       .then(() => {
+        window.dispatchEvent(new CustomEvent('lumina-asset-deleted', { detail: { path: cleanUrl } }))
         window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
       })
       .catch((err: any) => {
         if (!err?.message?.includes('ENOENT')) {
-          console.error('Failed to delete unused asset:', err)
+          console.error('Failed to delete carousel asset:', err)
         }
       })
   }
@@ -193,6 +209,16 @@ function saveFilesAndInsert(
 }
 
 const carouselHeightCache = new Map<string, number>()
+const carouselActiveIndexCache = new Map<string, number>()
+function setCarouselActiveIndex(key: string, idx: number): void {
+  if (!key) return
+  if (carouselActiveIndexCache.has(key)) carouselActiveIndexCache.delete(key)
+  carouselActiveIndexCache.set(key, idx)
+  if (carouselActiveIndexCache.size > 200) {
+    const oldest = carouselActiveIndexCache.keys().next().value
+    if (oldest !== undefined) carouselActiveIndexCache.delete(oldest)
+  }
+}
 
 export class ImageCarouselWidget extends WidgetType {
   readonly slides: CarouselSlide[]
@@ -246,7 +272,11 @@ export class ImageCarouselWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    let activeIdx = 0
+    const savedIdx = this.groupKey ? carouselActiveIndexCache.get(this.groupKey) : undefined
+    let activeIdx =
+      typeof savedIdx === 'number' && Number.isFinite(savedIdx)
+        ? Math.max(0, Math.min(savedIdx, this.slides.length - 1))
+        : 0
     const resolvedUrls = new Map<number, string>()
 
     const wrap = document.createElement('div') as HTMLDivElement & {
@@ -272,36 +302,18 @@ export class ImageCarouselWidget extends WidgetType {
     const counter = document.createElement('span')
     counter.className = 'cm-image-carousel-counter'
 
-    const counterIcon = document.createElement('span')
-    counterIcon.className = 'cm-image-carousel-counter-icon'
-    counterIcon.innerHTML = ICONS.layers
-
     const counterText = document.createElement('span')
-    counter.appendChild(counterIcon)
     counter.appendChild(counterText)
 
-    // --- Hover Toolbar ---
-    const toolbar = document.createElement('div')
-    toolbar.className = 'image-widget-toolbar'
+    // --- Floating Image Action Panel (shared module: ./imageToolbar.ts) ---
+    const toolbar = createImageToolbar()
 
-    const makeToolBtn = (icon: string, label: string, onClick: (btn: HTMLButtonElement) => void) => {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'image-widget-btn'
-      btn.setAttribute('data-lumina-tooltip', label)
-      btn.setAttribute('aria-label', label)
-      btn.innerHTML = icon
-      btn.onmousedown = (e) => {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-      btn.onclick = (e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        onClick(btn)
-      }
-      return btn
-    }
+    const makeToolBtn = (icon: string, label: string, onClick: (btn: HTMLButtonElement) => void) =>
+      createImageToolbarButton({
+        icon,
+        label,
+        onClick: (_e, btn) => onClick(btn)
+      })
 
     const srcBtn = makeToolBtn(ICONS.code, 'Edit markdown source', () => {
       const slides = getSlides()
@@ -344,11 +356,14 @@ export class ImageCarouselWidget extends WidgetType {
       // Carry over current alignment to the remaining groupKey so removing 1 slide
       // from a left/right-aligned carousel never snaps the remaining slides to center.
       const remaining = slides.filter((_, idx) => idx !== activeIdx)
+      let nextKey: string | null = null
       if (remaining.length >= 2) {
-        const nextKey = remaining.map((s) => s.url).slice().sort().join('|')
+        nextKey = remaining.map((s) => s.url).slice().sort().join('|')
         if (nextKey !== this.groupKey) {
           this.helpers.setAlignment?.(nextKey, currentAlign)
         }
+        // Stay on the nearest slide (e.g. removing #20 lands on #19, never jumps back to #1)
+        setCarouselActiveIndex(nextKey, Math.max(0, Math.min(activeIdx, remaining.length - 1)))
       }
       if (deleteAssetFile) {
         deleteUnusedLocalAsset(view, slide.url, this.helpers.isDirectImageUrl)
@@ -361,15 +376,25 @@ export class ImageCarouselWidget extends WidgetType {
       const selTouches = sel.from <= fullTo && sel.to >= from
       const nextNonEmpty = fullTo < doc.length && doc.lineAt(fullTo).text.trim().length > 0
       const to = selTouches && nextNonEmpty ? line.to : fullTo
-      view.dispatch({
-        changes: { from, to, insert: '' },
-        ...(selTouches && nextNonEmpty ? { selection: { anchor: from } } : {}),
-        scrollIntoView: false
-      })
-      scroller.scrollTop = savedScrollTop
-      requestAnimationFrame(() => {
+      if (this.helpers.onMutateCarouselGroup) {
+        this.helpers.onMutateCarouselGroup(
+          view,
+          { from, to, insert: '' },
+          this.groupKey,
+          nextKey,
+          selTouches && nextNonEmpty ? from : undefined
+        )
+      } else {
+        view.dispatch({
+          changes: { from, to, insert: '' },
+          ...(selTouches && nextNonEmpty ? { selection: { anchor: from } } : {}),
+          scrollIntoView: false
+        })
         scroller.scrollTop = savedScrollTop
-      })
+        requestAnimationFrame(() => {
+          scroller.scrollTop = savedScrollTop
+        })
+      }
     }
 
     const removeBtn = makeToolBtn(ICONS.remove, 'Remove slide from note (keeps file)', () => {
@@ -421,8 +446,7 @@ export class ImageCarouselWidget extends WidgetType {
     const btnRight = makeToolBtn(ICONS.alignRight, 'Align right', () => setAlbumAlign('right'))
     setAlbumAlign(currentAlign, false)
 
-    const divider = document.createElement('span')
-    divider.className = 'image-widget-toolbar-divider'
+    const divider = createImageToolbarDivider()
 
     const addBtn = makeToolBtn(ICONS.add, 'Add images to album', () => {
       const input = document.createElement('input')
@@ -456,6 +480,7 @@ export class ImageCarouselWidget extends WidgetType {
     toolbar.appendChild(separateBtn)
     toolbar.appendChild(srcBtn)
     toolbar.appendChild(copyBtn)
+    toolbar.appendChild(createImageToolbarDivider())
     toolbar.appendChild(removeBtn)
     toolbar.appendChild(delBtn)
 
@@ -608,8 +633,12 @@ export class ImageCarouselWidget extends WidgetType {
     }
 
     const setSlide = (idx: number) => {
-      activeIdx = (idx + this.slides.length) % this.slides.length
-      const slide = this.slides[activeIdx]
+      const liveSlides = getSlides()
+      activeIdx = (idx + liveSlides.length) % liveSlides.length
+      if (this.groupKey) {
+        setCarouselActiveIndex(this.groupKey, activeIdx)
+      }
+      const slide = liveSlides[activeIdx]
       counterText.textContent = `${activeIdx + 1} / ${this.slides.length}`
       img.alt = slide.actualAlt
       caption.textContent = slide.actualAlt || ''
@@ -663,9 +692,10 @@ export class ImageCarouselWidget extends WidgetType {
       { passive: false }
     )
 
-    // Touch swipe support
+    // Touch swipe support (touch only; mouse/pen drag moves the entire carousel group)
     let touchStartX: number | null = null
     frame.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return
       if ((e.target as HTMLElement)?.closest('button')) return
       touchStartX = e.clientX
     })
@@ -675,6 +705,298 @@ export class ImageCarouselWidget extends WidgetType {
       touchStartX = null
       if (Math.abs(dx) >= 40) {
         setSlide(dx < 0 ? activeIdx + 1 : activeIdx - 1)
+      }
+    })
+
+    // Pointer-based bulk drag of the entire grouped carousel onto another image, carousel, or ```images grid
+    // (quick click < 8px still opens Lightbox normally)
+    let carouselDragged = false
+    img.addEventListener('pointerdown', (e: PointerEvent) => {
+      if (e.button !== 0 || e.pointerType === 'touch' || view.state.readOnly) return
+      const startX = e.clientX
+      const startY = e.clientY
+      let started = false
+      let ghost: HTMLDivElement | null = null
+      let hoveredGrid: HTMLElement | null = null
+      let hoveredCard: HTMLElement | null = null
+      let hoveredCarousel: HTMLElement | null = null
+      let overEditorText = false
+
+      const clearHighlights = () => {
+        if (hoveredGrid) {
+          hoveredGrid.classList.remove('is-grid-drop-target')
+          hoveredGrid = null
+        }
+        if (hoveredCard) {
+          hoveredCard.classList.remove('is-drop-target')
+          hoveredCard = null
+        }
+        if (hoveredCarousel) {
+          hoveredCarousel.classList.remove('is-drop-target')
+          hoveredCarousel = null
+        }
+        clearEditorDropIndicator()
+      }
+
+      const onMove = (ev: PointerEvent) => {
+        if (!started && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 8) return
+        if (!started) {
+          started = true
+          carouselDragged = true
+          document.body.style.cursor = 'grabbing'
+          const liveCount = getSlides().length
+          const rect = img.getBoundingClientRect()
+          ghost = document.createElement('div')
+          ghost.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${Math.min(rect.width, 172)}px;pointer-events:none;z-index:999999;border-radius:8px;overflow:hidden;box-shadow:0 14px 36px rgba(0,0,0,0.48);border:2px solid var(--text-accent, #6366f1);opacity:0.92;`
+          const ghostImg = img.cloneNode(true) as HTMLImageElement
+          ghostImg.style.cssText = 'display:block;width:100%;height:auto;max-height:130px;object-fit:cover;'
+          const badge = document.createElement('span')
+          badge.textContent = `${liveCount} images`
+          badge.style.cssText = 'position:absolute;top:5px;right:5px;padding:2px 7px;border-radius:999px;background:var(--text-accent, #6366f1);color:#fff;font-size:10.5px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,0.35);'
+          ghost.appendChild(ghostImg)
+          ghost.appendChild(badge)
+          document.body.appendChild(ghost)
+        }
+        if (ghost) {
+          ghost.style.left = `${ev.clientX - ghost.offsetWidth / 2}px`
+          ghost.style.top = `${ev.clientY - ghost.offsetHeight / 2}px`
+        }
+        clearHighlights()
+        overEditorText = false
+        const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+        const targetGrid = hit?.closest('.cm-image-grid') as HTMLElement | null
+        if (targetGrid && view.dom.contains(targetGrid)) {
+          hoveredGrid = targetGrid
+          targetGrid.classList.add('is-grid-drop-target')
+          return
+        }
+        const targetCarousel = hit?.closest('.cm-image-carousel-wrapper') as HTMLElement | null
+        if (targetCarousel && targetCarousel !== wrap && view.dom.contains(targetCarousel)) {
+          hoveredCarousel = targetCarousel
+          targetCarousel.classList.add('is-drop-target')
+          return
+        }
+        const targetCard = hit?.closest('.cm-image-card') as HTMLElement | null
+        if (targetCard && view.dom.contains(targetCard)) {
+          hoveredCard = targetCard
+          targetCard.classList.add('is-drop-target')
+          return
+        }
+        if (!hit?.closest('.cm-image-carousel-wrapper')) {
+          const editorEl = hit?.closest('.cm-editor, .editor-scroller') as HTMLElement | null
+          if (editorEl) {
+            overEditorText = true
+            updateEditorDropIndicator(editorEl, ev.clientY, `Move ${getSlides().length} images here`)
+          }
+        }
+      }
+
+      const onUp = (ue: PointerEvent) => {
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        window.removeEventListener('pointercancel', onUp)
+        const targetGrid = hoveredGrid
+        const targetCard = hoveredCard
+        const targetCarousel = hoveredCarousel
+        const dropInEditor = overEditorText
+        clearHighlights()
+        document.body.style.cursor = ''
+        if (ghost) {
+          ghost.remove()
+          ghost = null
+        }
+        if (!started) return
+        window.setTimeout(() => {
+          carouselDragged = false
+        }, 60)
+
+        const liveSlides = getSlides()
+        if (liveSlides.length === 0) return
+        const doc = view.state.doc
+        const firstLine = doc.lineAt(Math.max(0, Math.min(liveSlides[0].from, doc.length)))
+        const lastLine = doc.lineAt(
+          Math.max(0, Math.min(liveSlides[liveSlides.length - 1].to, doc.length))
+        )
+        let delFrom = firstLine.from
+        let delTo = lastLine.to
+        if (delTo < doc.length && doc.sliceString(delTo, delTo + 1) === '\n') {
+          delTo += 1
+        } else if (delFrom > 0 && doc.sliceString(delFrom - 1, delFrom) === '\n') {
+          delFrom -= 1
+        }
+
+        const targetEl = targetGrid || targetCarousel || targetCard
+        if (targetEl) {
+          targetEl.dispatchEvent(
+            new CustomEvent('lumina-editor-bulk-image-drop', {
+              detail: {
+                sourceFrom: delFrom,
+                sourceTo: delTo,
+                sourceGroupKey: this.groupKey,
+                slides: liveSlides
+              }
+            })
+          )
+          return
+        }
+
+        if (dropInEditor) {
+          const drop = resolveEditorLineDropPos(view, ue.clientX, ue.clientY)
+          if (drop.pos >= firstLine.from && drop.pos <= lastLine.to) return
+          const blockMd = doc.sliceString(firstLine.from, lastLine.to)
+          const insertText = drop.beforeLine ? `${blockMd}\n\n` : `\n\n${blockMd}`
+          const changes =
+            drop.pos < delFrom
+              ? [
+                  { from: drop.pos, to: drop.pos, insert: insertText },
+                  { from: delFrom, to: delTo, insert: '' }
+                ]
+              : [
+                  { from: delFrom, to: delTo, insert: '' },
+                  { from: drop.pos, to: drop.pos, insert: insertText }
+                ]
+          setCarouselActiveIndex(this.groupKey, activeIdx)
+          if (this.helpers.onMutateCarouselGroup) {
+            this.helpers.onMutateCarouselGroup(view, changes, this.groupKey, this.groupKey)
+          } else {
+            view.dispatch({ changes, scrollIntoView: false })
+          }
+        }
+      }
+
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      window.addEventListener('pointercancel', onUp)
+    })
+
+    // Accept another carousel (bulk), standalone image, or column tile dropped directly onto this carousel -> merge atomically
+    wrap.addEventListener('lumina-editor-bulk-image-drop', (e: Event) => {
+      if (view.state.readOnly) return
+      const detail = (
+        e as CustomEvent<{
+          sourceFrom?: number
+          sourceTo?: number
+          sourceInsert?: string
+          sourceGroupKey?: string
+          slides?: CarouselSlide[]
+        }>
+      ).detail
+      if (
+        typeof detail?.sourceFrom !== 'number' ||
+        typeof detail?.sourceTo !== 'number' ||
+        !Array.isArray(detail.slides) ||
+        detail.slides.length === 0
+      ) {
+        return
+      }
+      const liveSlides = getSlides()
+      if (liveSlides.length === 0) return
+      const doc = view.state.doc
+      const firstLine = doc.lineAt(Math.max(0, Math.min(liveSlides[0].from, doc.length)))
+      const lastLine = doc.lineAt(
+        Math.max(0, Math.min(liveSlides[liveSlides.length - 1].to, doc.length))
+      )
+      const srcFrom = Math.max(0, Math.min(detail.sourceFrom, doc.length))
+      const srcTo = Math.max(srcFrom, Math.min(detail.sourceTo, doc.length))
+      const srcInsert = typeof detail.sourceInsert === 'string' ? detail.sourceInsert : ''
+      if (srcFrom <= lastLine.to && srcTo >= firstLine.from) return
+
+      const existingNorms = new Set(liveSlides.map((s) => decodeAssetPath(s.url)))
+      const uniqueIncoming = detail.slides.filter((s) => {
+        const norm = decodeAssetPath(s.url)
+        if (existingNorms.has(norm)) return false
+        existingNorms.add(norm)
+        return true
+      })
+      if (uniqueIncoming.length === 0) return
+
+      const inheritedWidth = liveSlides[0]?.width
+      const newLines = uniqueIncoming
+        .map((s) => {
+          const parts = [(s.actualAlt || 'Image').trim() || 'Image']
+          if (inheritedWidth && inheritedWidth !== 'auto') parts.push(inheritedWidth)
+          if (currentAlign !== 'center') parts.push(currentAlign)
+          return `![${parts.join('|')}](${s.url})`
+        })
+        .join('\n')
+
+      const nextKey = [...liveSlides, ...uniqueIncoming]
+        .map((s) => s.url)
+        .slice()
+        .sort()
+        .join('|')
+      if (nextKey !== this.groupKey) {
+        this.helpers.setAlignment?.(nextKey, currentAlign)
+      }
+      setCarouselActiveIndex(nextKey, activeIdx)
+
+      const changes =
+        srcFrom < lastLine.to
+          ? [
+              { from: srcFrom, to: srcTo, insert: srcInsert },
+              { from: lastLine.to, to: lastLine.to, insert: `\n${newLines}` }
+            ]
+          : [
+              { from: lastLine.to, to: lastLine.to, insert: `\n${newLines}` },
+              { from: srcFrom, to: srcTo, insert: srcInsert }
+            ]
+      const oldKeys = detail.sourceGroupKey
+        ? [this.groupKey, detail.sourceGroupKey]
+        : [this.groupKey]
+
+      if (this.helpers.onMutateCarouselGroup) {
+        this.helpers.onMutateCarouselGroup(view, changes, oldKeys, nextKey)
+      } else {
+        view.dispatch({ changes, scrollIntoView: false })
+      }
+    })
+
+    // Accept sidebar image dropped directly on top of this carousel -> append to group
+    wrap.addEventListener('lumina-sidebar-image-group-drop', (e: Event) => {
+      if (view.state.readOnly) return
+      const detail = (e as CustomEvent<{ relPath?: string; alt?: string }>).detail
+      if (!detail?.relPath) return
+      const liveSlides = getSlides()
+      const lastSlide = liveSlides[liveSlides.length - 1]
+      if (!lastSlide) return
+      const doc = view.state.doc
+      const lastLine = doc.lineAt(Math.min(Math.max(0, lastSlide.to), doc.length))
+      const encodedUrl = encodeMarkdownImageUrl(detail.relPath)
+      const normNew = decodeAssetPath(encodedUrl)
+      // Prevent duplicating an image that is already in this carousel
+      if (liveSlides.some((s) => decodeAssetPath(s.url) === normNew)) {
+        return
+      }
+      const newAlt = (detail.alt || 'Image').trim() || 'Image'
+      const inheritedWidth = liveSlides[0]?.width
+      const parts = [newAlt]
+      if (inheritedWidth && inheritedWidth !== 'auto') parts.push(inheritedWidth)
+      if (currentAlign !== 'center') parts.push(currentAlign)
+      const newMd = `![${parts.join('|')}](${encodedUrl})`
+      const nextKey = [...liveSlides.map((s) => s.url), encodedUrl].slice().sort().join('|')
+      if (nextKey !== this.groupKey) {
+        this.helpers.setAlignment?.(nextKey, currentAlign)
+      }
+      carouselActiveIndexCache.set(nextKey, activeIdx)
+      if (this.helpers.onMutateCarouselGroup) {
+        this.helpers.onMutateCarouselGroup(
+          view,
+          { from: lastLine.to, to: lastLine.to, insert: `\n${newMd}` },
+          this.groupKey,
+          nextKey
+        )
+      } else {
+        const scroller =
+          (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
+        const savedScrollTop = scroller.scrollTop
+        view.dispatch({
+          changes: { from: lastLine.to, to: lastLine.to, insert: `\n${newMd}` },
+          scrollIntoView: false
+        })
+        scroller.scrollTop = savedScrollTop
+        requestAnimationFrame(() => {
+          scroller.scrollTop = savedScrollTop
+        })
       }
     })
 
@@ -746,7 +1068,9 @@ export class ImageCarouselWidget extends WidgetType {
     img.addEventListener('click', (e) => {
       e.preventDefault()
       e.stopPropagation()
-      const items = this.slides.map((slide, idx) => ({
+      if (carouselDragged) return
+      const liveSlides = getSlides()
+      const items = liveSlides.map((slide, idx) => ({
         src: resolvedUrls.get(idx) || this.helpers.getCachedAssetUrl?.(slide.url) || slide.url,
         title: slide.actualAlt,
         onRename: (newTitle: string) => renameSlideInView(view, slide, newTitle),
@@ -761,7 +1085,7 @@ export class ImageCarouselWidget extends WidgetType {
       openImageLightbox(img, {
         items,
         initialIndex: activeIdx,
-        onReorder: (fromIdx, toIdx) => reorderSlidesInView(view, this.slides, fromIdx, toIdx)
+        onReorder: (fromIdx, toIdx) => reorderSlidesInView(view, getSlides(), fromIdx, toIdx)
       })
     })
 
@@ -806,7 +1130,7 @@ export class ImageCarouselWidget extends WidgetType {
       frame.style.width = `${startWidth}px`
       wrap.classList.add('resizing')
       document.body.style.cursor = 'ew-resize'
-      sizeBadge.textContent = `${startWidth}px`
+      sizeBadge.textContent = `${startWidth}`
       let rafId: number | null = null
       let hasMoved = false
       let currentWidth = startWidth
@@ -825,7 +1149,7 @@ export class ImageCarouselWidget extends WidgetType {
           frame.style.width = `${newWidth}px`
           img.style.width = '100%'
           img.style.maxWidth = '100%'
-          sizeBadge.textContent = `${newWidth}px`
+          sizeBadge.textContent = `${newWidth}`
           view.requestMeasure?.()
         })
       }
@@ -906,7 +1230,7 @@ export class ImageCarouselWidget extends WidgetType {
       })
     }
 
-    setSlide(0)
+    setSlide(activeIdx)
     return wrap
   }
 

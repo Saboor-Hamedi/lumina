@@ -18,7 +18,7 @@
   flex-direction: column;
   width: 100%;
   max-width: 100%;
-  padding: 8px 0;
+  padding: 4px 0 8px;
   margin: 0;
   line-height: normal;
   user-select: none;
@@ -68,13 +68,15 @@
 .cm-image-widget-wrapper.is-floated.align-left {
   float: left;
   clear: left;
-  margin: 4px 16px 10px 0;
+  padding: 0;
+  margin: 4px 16px 8px 0;
 }
 
 .cm-image-widget-wrapper.is-floated.align-right {
   float: right;
   clear: right;
-  margin: 4px 0 10px 16px;
+  padding: 0;
+  margin: 4px 0 8px 16px;
 }
 
 /* 
@@ -110,33 +112,36 @@
 
 /* 
  * ============ FLOATING FROSTED-GLASS ACTION PILL ============
- * Positioned cleanly inside the top-right corner of individual images,
- * carousels, and column grids — zero layout shift, zero border-radius
- * morphing, zero clipping at the top edge, and legible over any photo.
+ * Centered at the top of individual images, carousels, and column grids —
+ * always sizes to `max-content` so buttons (including Delete) never clip or
+ * overflow outside the pill, even on narrow resized images.
  */
 .image-widget-toolbar {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  left: 50%;
+  right: auto;
   bottom: auto;
-  left: auto;
-  z-index: 20;
+  transform: translate(-50%, -2px);
+  z-index: 24;
   display: inline-flex;
   align-items: center;
-  gap: 1px;
-  height: 22px;
-  width: fit-content;
-  max-width: calc(100% - 12px);
-  padding: 0 3px;
+  justify-content: center;
+  gap: 2px;
+  height: 26px;
+  min-width: 248px;
+  width: max-content;
+  max-width: none;
+  padding: 0 8px;
   border-radius: 999px;
-  background: rgba(16, 18, 24, 0.74);
-  backdrop-filter: blur(10px) saturate(135%);
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+  background: rgba(15, 17, 23, 0.84);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 140ms ease;
+  transition: opacity 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
   white-space: nowrap;
   box-sizing: border-box;
@@ -144,7 +149,8 @@
 
 .cm-image-widget-wrapper.is-source-mode .image-widget-toolbar {
   position: static;
-  margin: 6px 6px 0 auto;
+  transform: none;
+  margin: 6px auto 0;
   opacity: 1;
   pointer-events: auto;
 }
@@ -155,13 +161,18 @@
 .image-widget-toolbar:hover,
 .cm-image-widget-wrapper.is-source-mode .image-widget-toolbar {
   opacity: 1;
+  transform: translate(-50%, 0);
   pointer-events: auto;
+}
+
+.cm-image-widget-wrapper.is-source-mode .image-widget-toolbar {
+  transform: none;
 }
 
 .image-widget-toolbar-divider {
   width: 1px;
-  height: 10px;
-  margin: 0 2px;
+  height: 12px;
+  margin: 0 3px;
   background: rgba(255, 255, 255, 0.16);
   flex-shrink: 0;
 }
@@ -170,14 +181,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.84);
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, transform 100ms ease;
   padding: 0;
   flex-shrink: 0;
 }
@@ -187,25 +198,34 @@
   color: #ffffff;
 }
 
+.image-widget-btn:active {
+  transform: scale(0.92);
+}
+
 .image-widget-btn.active {
   background: var(--text-accent, #6366f1);
   color: #ffffff;
 }
 
+.image-widget-btn.delete {
+  color: rgba(252, 165, 165, 0.88);
+}
+
 .image-widget-btn.delete:hover {
-  background: rgba(239, 68, 68, 0.82);
+  background: rgba(239, 68, 68, 0.88);
   color: #ffffff;
 }
 
 .image-widget-btn svg {
-  width: 10.5px;
-  height: 10.5px;
+  width: 12px;
+  height: 12px;
 }
 
 /* Table Cell Compact Adaptations */
 .cm-atomic-table .image-widget-toolbar {
   top: 4px;
   right: 4px;
+  min-width: 0;
   height: 24px;
   padding: 0 3px;
 }
@@ -354,24 +374,33 @@
 
 .image-widget-size-badge {
   position: absolute;
-  bottom: 6px;
-  right: 8px;
-  z-index: 16;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--bg-panel, #18181b) 90%, transparent);
-  border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.14));
-  color: var(--text-main, #e2e8f0);
-  font-family: var(--font-mono, monospace);
-  font-size: 10px;
-  font-weight: 600;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.94);
+  z-index: 25;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.82), 0 1px 4px rgba(0, 0, 0, 0.6);
+  font-family: var(--font-editor, system-ui, sans-serif);
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 100ms ease;
+  user-select: none;
+  transition: opacity 110ms ease, transform 110ms ease;
 }
 
-.cm-image-widget-wrapper.resizing .image-widget-size-badge {
+.cm-image-widget-wrapper.resizing .image-widget-size-badge,
+.cm-image-carousel-wrapper.resizing .image-widget-size-badge {
   opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
 }
 
 .image-widget-error {
@@ -543,7 +572,8 @@
   background: color-mix(in srgb, var(--bg-panel, #181b22) 38%, transparent);
 }
 
-.cm-image-carousel-frame.is-drop-target {
+.cm-image-carousel-frame.is-drop-target,
+.cm-image-carousel-wrapper.is-drop-target .cm-image-carousel-frame {
   outline: 2px dashed var(--text-accent, #60a5fa);
   outline-offset: 4px;
 }
@@ -649,6 +679,34 @@
   outline-offset: 4px;
 }
 
+/* Live drop placeholder line when dragging a sidebar image onto empty/text space in the editor */
+.lumina-editor-image-drop-indicator {
+  position: fixed;
+  height: 2px;
+  background: var(--text-accent, #6366f1);
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent, #6366f1) 25%, transparent);
+  pointer-events: none;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: top 70ms ease-out;
+}
+
+.lumina-editor-image-drop-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--text-accent, #6366f1);
+  color: #ffffff;
+  font-family: var(--font-editor, system-ui, sans-serif);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  white-space: nowrap;
+}
+
 /* Subtle click-to-write-below zone beneath standalone / separated images */
 .image-widget-below-zone {
   width: 100%;
@@ -694,31 +752,40 @@
 .cm-image-carousel-frame:hover .image-widget-toolbar,
 .cm-image-carousel-frame:focus-within .image-widget-toolbar {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateX(-50%);
   pointer-events: auto;
 }
 
 .cm-image-carousel-counter {
   position: absolute;
-  top: 6px;
-  left: 6px;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
   height: 22px;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: rgba(16, 18, 24, 0.72);
-  backdrop-filter: blur(10px) saturate(135%);
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.13);
+  justify-content: center;
+  padding: 0 4px;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
   color: rgba(255, 255, 255, 0.94);
-  font-size: 10px;
-  font-weight: 600;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.82), 0 0 2px rgba(0, 0, 0, 0.58);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   z-index: 14;
   box-sizing: border-box;
+  transition: opacity 130ms ease;
+}
+
+.cm-image-carousel-frame:hover .cm-image-carousel-counter,
+.cm-image-carousel-frame:focus-within .cm-image-carousel-counter {
+  opacity: 0;
 }
 
 .cm-image-carousel-counter-icon {
@@ -726,18 +793,20 @@
   align-items: center;
   justify-content: center;
   opacity: 0.9;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
 }
 
 .cm-image-carousel-nav {
   position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 15;
+  top: auto;
+  bottom: 8px;
+  transform: none;
+  z-index: 22;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -749,14 +818,19 @@
   transition: opacity 140ms ease, background-color 140ms ease, transform 140ms ease;
 }
 
+.cm-image-carousel-nav svg {
+  width: 12px;
+  height: 12px;
+}
+
 .cm-image-carousel-frame:hover .cm-image-carousel-nav,
 .cm-image-carousel-nav:hover {
   opacity: 1;
 }
 
 .cm-image-carousel-nav:hover {
-  background: rgba(15, 17, 22, 0.8);
-  transform: translateY(-50%) scale(1.06);
+  background: rgba(15, 17, 22, 0.82);
+  transform: scale(1.06);
 }
 
 .cm-image-carousel-nav.prev {
@@ -796,8 +870,9 @@
 .cm-image-grid-toolbar {
   top: 14px;
   bottom: auto;
-  left: auto;
-  right: 6px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
 }
 
 .cm-image-grid-wrapper:hover .cm-image-grid-toolbar,

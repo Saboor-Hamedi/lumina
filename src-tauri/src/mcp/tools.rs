@@ -5,6 +5,9 @@
 
 use crate::commands::common::write_string_atomic;
 use crate::mcp::diagram_compiler::compile_lumina_draw_scene;
+use crate::mcp::image_tools::{
+    handle_list_images, handle_organize_images, list_image_tools_schema,
+};
 use crate::mcp::resources::{
     normalize_external_markdown, preserve_existing_frontmatter, read_bounded_note, truncate_chars,
     validate_vault_canvas_path, validate_vault_note_path, MAX_NOTE_BYTES,
@@ -199,6 +202,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
         }));
     }
 
+    tools.extend(list_image_tools_schema(read_only));
     tools
 }
 
@@ -730,6 +734,21 @@ pub(crate) fn handle_tool_call(
                     "Created native Lumina Draw diagram '{final_rel}' ({node_count} nodes, {edge_count} connectors)."
                 )),
                 Err(e) => tool_err(format!("Failed to write diagram: {e}")),
+            }
+        }
+
+        "lumina_list_images" => match handle_list_images(&vault_path, &args) {
+            Ok(text) => tool_ok(text),
+            Err(e) => tool_err(e),
+        },
+
+        "lumina_organize_images" => {
+            if options.read_only {
+                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+            }
+            match handle_organize_images(&vault_path, &args) {
+                Ok(text) => tool_ok(text),
+                Err(e) => tool_err(e),
             }
         }
 

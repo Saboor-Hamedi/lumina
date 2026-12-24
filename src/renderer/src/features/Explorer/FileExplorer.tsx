@@ -820,6 +820,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               target.closest('.folder-tree-main') ||
               target.closest('.folder-tree-item') ||
               target.closest('.explorer-section-header') ||
+              target.closest('.explorer-image-card') ||
+              target.closest('.explorer-images-topbar') ||
               target.closest('[data-item-index]') ||
               target.closest('[data-index]') ||
               target.closest('.header-actions') ||
@@ -838,13 +840,15 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             setSidebarFocus('root')
           }}
           onDoubleClick={(e) => {
-            if (creating) return
+            if (creating || activeExplorerTab !== 'notes') return
             const target = e.target as HTMLElement
             if (
               target.closest('.tree-item') ||
               target.closest('.folder-tree-main') ||
               target.closest('.folder-tree-item') ||
               target.closest('.explorer-section-header') ||
+              target.closest('.explorer-image-card') ||
+              target.closest('.explorer-images-topbar') ||
               target.closest('[data-item-index]') ||
               target.closest('[data-index]') ||
               target.closest('.header-actions') ||
@@ -876,13 +880,22 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               target.closest('.folder-tree-main') ||
               target.closest('.folder-tree-item') ||
               target.closest('.explorer-section-header') ||
+              target.closest('.explorer-images-section') ||
               target.closest('[data-item-index]') ||
               target.closest('[data-index]')
             )
               return
             e.preventDefault()
             e.stopPropagation()
-            setFolderContext({ folderId: '', x: e.clientX, y: e.clientY })
+            if (activeExplorerTab === 'canvases' || activeExplorerTab === 'pdfs') {
+              setFolderContext(null)
+              setSectionMenu({ sectionId: activeExplorerTab, x: e.clientX, y: e.clientY })
+              return
+            }
+            if (activeExplorerTab === 'notes') {
+              setSectionMenu(null)
+              setFolderContext({ folderId: '', x: e.clientX, y: e.clientY })
+            }
           }}
         >
           {/* Active Explorer Tab View: 100% full-height Notes / Canvas / PDF or 2-col Images Grid */}
@@ -1038,7 +1051,11 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             className="explorer-images-tab-host"
             style={activeExplorerTab === 'images' ? undefined : { display: 'none' }}
           >
-            <ImagesSection fullHeight onCountChange={setImagesCount} />
+            <ImagesSection
+              fullHeight
+              onCountChange={setImagesCount}
+              onClearRootFocus={() => setSidebarFocus(null)}
+            />
           </div>
         </div>
       </div>

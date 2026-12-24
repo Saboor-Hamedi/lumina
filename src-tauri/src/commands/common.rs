@@ -18,7 +18,7 @@ static LAST_INTERNAL_WRITE_MS: AtomicU64 = AtomicU64::new(0);
 static SETTINGS_IO_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 static MEMORY_IO_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
-pub(super) fn settings_io_lock() -> &'static Mutex<()> {
+pub(crate) fn settings_io_lock() -> &'static Mutex<()> {
     SETTINGS_IO_LOCK.get_or_init(|| Mutex::new(()))
 }
 
@@ -238,7 +238,7 @@ fn strip_json_comments(input: &str) -> String {
     out
 }
 
-pub(super) fn read_json_file(path: &Path) -> Value {
+pub(crate) fn read_json_file(path: &Path) -> Value {
     if let Ok(raw) = fs::read_to_string(path) {
         let cleaned = strip_json_comments(&raw);
         if let Ok(val) = serde_json::from_str::<Value>(&cleaned) {

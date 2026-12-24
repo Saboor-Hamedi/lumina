@@ -63,8 +63,8 @@ const Confirm: React.FC<ConfirmProps> = ({
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null)
 
   const handleConfirm = useCallback(() => {
-    onClose?.()
     onConfirm?.()
+    onClose?.()
   }, [onClose, onConfirm])
 
   useEffect(() => {

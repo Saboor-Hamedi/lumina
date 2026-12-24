@@ -170,8 +170,8 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
 
   const xStatusId = extractXStatusId(url)
   const defaultSaveTooltip = xStatusId
-    ? 'Save post images offline (keeps link)'
-    : 'Save image offline (keeps link)'
+    ? 'Download post images to Sidebar'
+    : 'Download image to Sidebar'
   const spinnerSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="display:block;flex-shrink:0;transform-origin:50% 50%;animation:spin 0.75s linear infinite"><circle cx="12" cy="12" r="9" stroke-opacity="0.22"/><circle cx="12" cy="12" r="9" stroke-dasharray="38 57" stroke-dashoffset="0"/></svg>`
   const saveOfflineBtn = createIconButton(
     'lumina-link-card-action',
@@ -204,13 +204,7 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
         if (xStatusId) {
           const count = await saveXPostImagesOffline(
             url,
-            (mdBlock) => {
-              window.dispatchEvent(
-                new CustomEvent('lumina-insert-above-link', {
-                  detail: { url, markdown: mdBlock }
-                })
-              )
-            },
+            undefined,
             (current, total) => {
               setProgress(total > 0 ? `${current}/${total}` : '…')
             }
@@ -218,9 +212,9 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
           window.dispatchEvent(
             new CustomEvent('show-toast', {
               detail: {
-                message: `Saved ${count} image${count === 1 ? '' : 's'} offline above this link`,
+                message: `Saved ${count} image${count === 1 ? '' : 's'} to Images sidebar`,
                 type: 'success',
-                duration: 2400
+                duration: 2200
               }
             })
           )
@@ -228,21 +222,14 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
           setProgress('1/1')
           await saveSingleLinkImageOffline(
             currentImageUrl,
-            titleEl.textContent || domain,
-            (mdLine) => {
-              window.dispatchEvent(
-                new CustomEvent('lumina-insert-above-link', {
-                  detail: { url, markdown: mdLine }
-                })
-              )
-            }
+            titleEl.textContent || domain
           )
           window.dispatchEvent(
             new CustomEvent('show-toast', {
               detail: {
-                message: 'Saved image offline above this link',
+                message: 'Saved image to Images sidebar',
                 type: 'success',
-                duration: 2200
+                duration: 2000
               }
             })
           )

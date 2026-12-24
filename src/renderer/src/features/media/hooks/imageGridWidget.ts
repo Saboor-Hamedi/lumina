@@ -23,6 +23,17 @@ import {
   IMAGES_FENCE_OPEN_RE,
   buildSlideMarkdown
 } from './imageFenceUtils'
+import {
+  IMAGE_TOOLBAR_ICONS,
+  createImageToolbar,
+  createImageToolbarButton,
+  createImageToolbarDivider
+} from './imageToolbar'
+import {
+  clearEditorDropIndicator,
+  resolveEditorLineDropPos,
+  updateEditorDropIndicator
+} from './editorDropIndicator'
 
 export interface ImageGridFenceInfo {
   openLine: string
@@ -146,10 +157,13 @@ function formatGridReplacement(
   nextSlides: CarouselSlide[],
   openLine?: string
 ): string {
+  if (nextSlides.length === 0) return ''
+  // If dragging images out leaves only 1 image, cleanly unwrap it to a standalone image
+  if (nextSlides.length === 1) {
+    return buildSlideMarkdown(nextSlides[0])
+  }
   if (openLine) {
-    return nextSlides.length === 0
-      ? ''
-      : `${openLine}\n${nextSlides.map((s) => buildSlideMarkdown(s)).join('\n')}\n\`\`\``
+    return `${openLine}\n${nextSlides.map((s) => buildSlideMarkdown(s)).join('\n')}\n\`\`\``
   }
   return nextSlides.map((s) => buildSlideMarkdown(s)).join(' ')
 }
@@ -233,17 +247,14 @@ function moveTileBetweenGrids(
   })
 }
 
-function deleteUnusedAsset(view: EditorView, rawUrl: string, isDirect: (u: string) => boolean): void {
+function deleteUnusedAsset(_view: EditorView, rawUrl: string, isDirect: (u: string) => boolean): void {
   if (!rawUrl || isDirect(rawUrl)) return
-  const docText = view.state.doc.toString()
-  const escaped = rawUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const count = (docText.match(new RegExp(escaped, 'g')) || []).length
-  if (count > 1) return
   const cleanUrl = decodeAssetPath(rawUrl)
   const deleteAsset = (window as any).api?.deleteAsset
   if (typeof deleteAsset === 'function') {
     deleteAsset(cleanUrl)
       .then(() => {
+        window.dispatchEvent(new CustomEvent('lumina-asset-deleted', { detail: { path: cleanUrl } }))
         window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
       })
       .catch((err: any) => {
@@ -338,28 +349,15 @@ export class ImageGridWidget extends WidgetType {
 
     wrap.addEventListener('mousedown', (e) => e.stopPropagation())
 
-    // --- Floating Hover Toolbar ---
-    const toolbar = document.createElement('div')
-    toolbar.className = 'image-widget-toolbar cm-image-grid-toolbar'
+    // --- Floating Image Action Panel (shared module: ./imageToolbar.ts) ---
+    const toolbar = createImageToolbar('cm-image-grid-toolbar')
 
-    const makeBtn = (icon: string, label: string, onClick: () => void) => {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'image-widget-btn'
-      btn.setAttribute('data-lumina-tooltip', label)
-      btn.setAttribute('aria-label', label)
-      btn.innerHTML = icon
-      btn.onmousedown = (e) => {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-      btn.onclick = (e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        onClick()
-      }
-      return btn
-    }
+    const makeBtn = (icon: string, label: string, onClick: () => void) =>
+      createImageToolbarButton({
+        icon,
+        label,
+        onClick: () => onClick()
+      })
 
     const colSwitcher = document.createElement('div')
     colSwitcher.className = 'cm-image-grid-col-switch'
@@ -409,18 +407,17 @@ export class ImageGridWidget extends WidgetType {
       colSwitcher.appendChild(cBtn)
     }
 
-    const divider = document.createElement('span')
-    divider.className = 'image-widget-toolbar-divider'
+    const divider = createImageToolbarDivider()
 
-    const carouselBtn = makeBtn(GRID_ICONS.carousel, 'Switch to carousel', () => {
+    const carouselBtn = makeBtn(IMAGE_TOOLBAR_ICONS.layers, 'Switch to carousel', () => {
       this.helpers.onSwitchToCarousel?.(view, getSlides())
     })
 
-    const stackBtn = makeBtn(GRID_ICONS.stack, 'Stack vertically', () => {
+    const stackBtn = makeBtn(IMAGE_TOOLBAR_ICONS.stack, 'Stack vertically', () => {
       this.helpers.onSwitchToStack?.(view, getSlides(), this.groupKey)
     })
 
-    const addBtn = makeBtn(GRID_ICONS.add, 'Add image to row', () => {
+    const addBtn = makeBtn(IMAGE_TOOLBAR_ICONS.add, 'Add image to row', () => {
       const input = document.createElement('input')
       input.type = 'file'
       input.accept = 'image/*'
@@ -462,7 +459,7 @@ export class ImageGridWidget extends WidgetType {
       input.click()
     })
 
-    const srcBtn = makeBtn(GRID_ICONS.code, 'Edit markdown source', () => {
+    const srcBtn = makeBtn(IMAGE_TOOLBAR_ICONS.edit, 'Edit markdown source', () => {
       const fence = getFence()
       if (fence) {
         if (this.helpers.onEditSource) {
@@ -532,17 +529,81 @@ export class ImageGridWidget extends WidgetType {
       const detail = (e as CustomEvent<{ relPath?: string; alt?: string }>)?.detail
       if (!detail?.relPath) return
       const name = detail.alt || detail.relPath.split('/').pop()?.replace(/\.[^.]+$/, '') || 'Image'
+      const encodedUrl = encodeMarkdownImageUrl(detail.relPath)
+      const normNew = decodeAssetPath(encodedUrl)
+      const cur = getSlides()
+      // Prevent duplicating an image that is already in this grid
+      if (cur.some((s) => decodeAssetPath(s.url) === normNew)) {
+        return
+      }
       const newSlide: CarouselSlide = {
         altText: name,
         actualAlt: name,
-        url: encodeMarkdownImageUrl(detail.relPath),
+        url: encodedUrl,
         from: 0,
         to: 0,
         align: 'center',
         width: 'auto'
       }
-      const cur = getSlides()
       replaceGridLine(view, wrap, cur, [...cur, newSlide], getFence())
+    })
+
+    // Support bulk carousel (or standalone image) dropped directly onto this ```images grid
+    grid.addEventListener('lumina-editor-bulk-image-drop', (e: Event) => {
+      if (view.state.readOnly) return
+      const detail = (
+        e as CustomEvent<{
+          sourceFrom?: number
+          sourceTo?: number
+          slides?: CarouselSlide[]
+        }>
+      ).detail
+      if (
+        typeof detail?.sourceFrom !== 'number' ||
+        typeof detail?.sourceTo !== 'number' ||
+        !Array.isArray(detail.slides) ||
+        detail.slides.length === 0
+      ) {
+        return
+      }
+      const doc = view.state.doc
+      const srcFrom = Math.max(0, Math.min(detail.sourceFrom, doc.length))
+      const srcTo = Math.max(srcFrom, Math.min(detail.sourceTo, doc.length))
+      const cur = getSlides()
+      const liveRange = resolveLiveGridRange(view, wrap, cur, getFence())
+      if (!liveRange) return
+      if (srcFrom <= liveRange.to && srcTo >= liveRange.from) return
+
+      const existingNorms = new Set(cur.map((s) => decodeAssetPath(s.url)))
+      const uniqueIncoming = detail.slides.filter((s) => {
+        const norm = decodeAssetPath(s.url)
+        if (existingNorms.has(norm)) return false
+        existingNorms.add(norm)
+        return true
+      })
+      if (uniqueIncoming.length === 0) return
+
+      const replacement = formatGridReplacement([...cur, ...uniqueIncoming], liveRange.openLine)
+      const changes =
+        srcFrom < liveRange.from
+          ? [
+              { from: srcFrom, to: srcTo, insert: '' },
+              { from: liveRange.from, to: liveRange.to, insert: replacement }
+            ]
+          : [
+              { from: liveRange.from, to: liveRange.to, insert: replacement },
+              { from: srcFrom, to: srcTo, insert: '' }
+            ]
+      const scroller =
+        (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
+      const savedScrollTop = scroller.scrollTop
+      view.dispatch({ changes, scrollIntoView: false })
+      view.requestMeasure?.({
+        read: () => null,
+        write: () => {
+          scroller.scrollTop = savedScrollTop
+        }
+      })
     })
 
     // Support pointer-based drop of a standalone image from elsewhere in the editor
@@ -655,6 +716,8 @@ export class ImageGridWidget extends WidgetType {
         let ghost: HTMLElement | null = null
         let hoveredTargetWrap: GridHostElement | null = null
         let hoveredTargetIdx: number | null = null
+        let hoveredGroupTarget: HTMLElement | null = null
+        let overEditorText = false
 
         const clearTargetHighlights = () => {
           view.dom
@@ -663,6 +726,11 @@ export class ImageGridWidget extends WidgetType {
           view.dom
             .querySelectorAll('.is-grid-drop-target')
             .forEach((el) => el.classList.remove('is-grid-drop-target'))
+          if (hoveredGroupTarget) {
+            hoveredGroupTarget.classList.remove('is-drop-target')
+            hoveredGroupTarget = null
+          }
+          clearEditorDropIndicator()
         }
 
         const onMove = (ev: PointerEvent) => {
@@ -684,6 +752,7 @@ export class ImageGridWidget extends WidgetType {
             ghost.style.top = `${ev.clientY - ghost.offsetHeight / 2}px`
           }
           clearTargetHighlights()
+          overEditorText = false
           const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
           const targetGridWrap = hit?.closest('.cm-image-grid-wrapper') as GridHostElement | null
           const targetTile = hit?.closest('.cm-image-grid-tile') as HTMLElement | null
@@ -721,13 +790,28 @@ export class ImageGridWidget extends WidgetType {
           } else {
             hoveredTargetWrap = null
             hoveredTargetIdx = null
+            // Check if hovering over a standalone image or carousel to group with it
+            const groupEl = hit?.closest('.cm-image-card, .cm-image-carousel-wrapper') as HTMLElement | null
+            if (groupEl && view.dom.contains(groupEl)) {
+              hoveredGroupTarget = groupEl
+              groupEl.classList.add('is-drop-target')
+              return
+            }
+            // Otherwise, if over the editor anywhere outside this grid, show live drop placeholder + smooth auto-scroll
+            const editorEl = hit?.closest('.cm-editor, .editor-scroller') as HTMLElement | null
+            if (editorEl) {
+              overEditorText = true
+              updateEditorDropIndicator(editorEl, ev.clientY, 'Drop image here')
+            }
           }
         }
 
-        const onUp = () => {
+        const onUp = (ue: PointerEvent) => {
           window.removeEventListener('pointermove', onMove)
           window.removeEventListener('pointerup', onUp)
           window.removeEventListener('pointercancel', onUp)
+          const dropGroupTarget = hoveredGroupTarget
+          const dropInEditor = overEditorText
           clearTargetHighlights()
           tile.classList.remove('is-dragging')
           document.body.style.cursor = ''
@@ -749,6 +833,61 @@ export class ImageGridWidget extends WidgetType {
               replaceGridLine(view, wrap, cur, swapped, getFence())
             } else if (hoveredTargetWrap && hoveredTargetWrap !== wrap) {
               moveTileBetweenGrids(view, wrap, idx, hoveredTargetWrap, hoveredTargetIdx)
+            } else if (dropGroupTarget) {
+              // Extract this 1 tile from the column grid and merge it onto the target image/carousel
+              // in ONE single atomic transaction (zero DOM detach or stale offset issues!).
+              const cur = getSlides()
+              const moved = cur[idx]
+              if (!moved) return
+              const liveRange = resolveLiveGridRange(view, wrap, cur, getFence())
+              if (!liveRange) return
+              const remaining = cur.filter((_, i) => i !== idx)
+              const nextGridMd = formatGridReplacement(remaining, liveRange.openLine)
+              dropGroupTarget.dispatchEvent(
+                new CustomEvent('lumina-editor-bulk-image-drop', {
+                  detail: {
+                    sourceFrom: liveRange.from,
+                    sourceTo: liveRange.to,
+                    sourceInsert: nextGridMd,
+                    slides: [moved]
+                  }
+                })
+              )
+            } else if (dropInEditor) {
+              // Pull this single image OUT of the column grid and place it cleanly at the exact paragraph drop line!
+              const cur = getSlides()
+              const moved = cur[idx]
+              if (!moved) return
+              const liveRange = resolveLiveGridRange(view, wrap, cur, getFence())
+              if (!liveRange) return
+              const drop = resolveEditorLineDropPos(view, ue.clientX, ue.clientY)
+              // Ignore dropping back inside the grid's own range
+              if (drop.pos >= liveRange.from && drop.pos <= liveRange.to) return
+
+              const remaining = cur.filter((_, i) => i !== idx)
+              const nextGridMd = formatGridReplacement(remaining, liveRange.openLine)
+              const movedMd = buildSlideMarkdown(moved)
+              const insertText = drop.beforeLine ? `${movedMd}\n\n` : `\n\n${movedMd}`
+              const changes =
+                drop.pos < liveRange.from
+                  ? [
+                      { from: drop.pos, to: drop.pos, insert: insertText },
+                      { from: liveRange.from, to: liveRange.to, insert: nextGridMd }
+                    ]
+                  : [
+                      { from: liveRange.from, to: liveRange.to, insert: nextGridMd },
+                      { from: drop.pos, to: drop.pos, insert: insertText }
+                    ]
+              const scroller =
+                (view.dom?.closest?.('.editor-scroller') as HTMLElement | null) || view.scrollDOM
+              const savedScrollTop = scroller.scrollTop
+              view.dispatch({ changes, scrollIntoView: false })
+              view.requestMeasure?.({
+                read: () => null,
+                write: () => {
+                  scroller.scrollTop = savedScrollTop
+                }
+              })
             }
           }
         }

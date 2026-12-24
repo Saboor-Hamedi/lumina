@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Copy, Eye, Image as ImageIcon, Plus, Trash2 } from 'lucide-react'
+import { Copy, Eye, Image as ImageIcon, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import {
   DndContext,
@@ -17,8 +17,10 @@ import {
   MeasuringStrategy,
   PointerSensor,
   closestCenter,
+  pointerWithin,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent
 } from '@dnd-kit/core'
@@ -36,9 +38,14 @@ import {
   reconcileWorkspaceAssets,
   resolveLocalAssetUrl
 } from '../../media/hooks/imageExtension'
+import {
+  clearEditorDropIndicator,
+  updateEditorDropIndicator
+} from '../../media/hooks/editorDropIndicator'
 import { openImageLightbox } from '../../../core/mermaid/imageLightbox'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { requestConfirm } from '../../modals/Confirm'
+import ContextMenu, { type ContextMenuOption } from '../../modals/ContextMenu'
 
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)$/i
 
@@ -116,14 +123,27 @@ ImageThumb.displayName = 'ImageThumb'
 interface SortableImageCardProps {
   item: WorkspaceImageItem
   index: number
+  isSelected: boolean
+  onSelect: (item: WorkspaceImageItem) => void
   onInsert: (item: WorkspaceImageItem) => void
   onOpenLightbox: (index: number) => void
   onCopyMarkdown: (e: React.MouseEvent, item: WorkspaceImageItem) => void
   onDeleteAsset: (e: React.MouseEvent, item: WorkspaceImageItem) => void
+  onContextMenu: (e: React.MouseEvent, item: WorkspaceImageItem, index: number) => void
 }
 
 const SortableImageCard: React.FC<SortableImageCardProps> = React.memo(
-  ({ item, index, onInsert, onOpenLightbox, onCopyMarkdown, onDeleteAsset }) => {
+  ({
+    item,
+    index,
+    isSelected,
+    onSelect,
+    onInsert,
+    onOpenLightbox,
+    onCopyMarkdown,
+    onDeleteAsset,
+    onContextMenu
+  }) => {
     const {
       attributes,
       listeners,
@@ -149,19 +169,32 @@ const SortableImageCard: React.FC<SortableImageCardProps> = React.memo(
       <div
         ref={setNodeRef}
         style={style}
-        className={`explorer-image-card ${isDragging ? 'is-placeholder' : ''}`}
+        className={`explorer-image-card ${isDragging ? 'is-placeholder' : ''} ${isSelected && !isDragging ? 'is-selected' : ''}`}
         data-lumina-tooltip={
-          isDragging ? undefined : `${item.name} · Click to insert · Drag to arrange or drop in editor`
+          isDragging ? undefined : `${item.name} · Click to insert · Drag to arrange or drop onto an image to group`
         }
         aria-label={item.name}
+        aria-selected={isSelected}
         {...attributes}
         {...listeners}
-        onClick={() => {
+        onPointerDown={(e) => {
+          e.stopPropagation()
+          listeners?.onPointerDown?.(e)
+        }}
+        onClick={(e) => {
+          e.stopPropagation()
           if (wasDraggingRef.current) {
             wasDraggingRef.current = false
             return
           }
+          onSelect(item)
           onInsert(item)
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          onSelect(item)
+          onContextMenu(e, item, index)
         }}
       >
         <div className="explorer-image-card-media">
@@ -214,6 +247,7 @@ export interface ImagesSectionProps {
   /** When true, renders full-height as the active Explorer tab with a 2-column visual thumbnail grid. */
   fullHeight?: boolean
   onCountChange?: (count: number) => void
+  onClearRootFocus?: () => void
 }
 
 const DND_MEASURING_CONFIG = {
@@ -222,12 +256,37 @@ const DND_MEASURING_CONFIG = {
   }
 }
 
-export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHeight = true, onCountChange }) => {
-  const [items, setItems] = useState<WorkspaceImageItem[]>([])
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const [activeCardWidth, setActiveCardWidth] = useState<number | null>(null)
-  const pointerPosRef = useRef<{ x: number; y: number } | null>(null)
-  const activeGridTargetRef = useRef<HTMLElement | null>(null)
+export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
+  ({ fullHeight = true, onCountChange, onClearRootFocus }) => {
+    const [items, setItems] = useState<WorkspaceImageItem[]>([])
+    const [selectedImagePath, setSelectedImagePath] = useState<string | null>(null)
+    const [activeId, setActiveId] = useState<string | null>(null)
+    const [activeCardWidth, setActiveCardWidth] = useState<number | null>(null)
+    const [contextMenu, setContextMenu] = useState<{
+      x: number
+      y: number
+      item?: WorkspaceImageItem
+      index?: number
+    } | null>(null)
+    const pointerPosRef = useRef<{ x: number; y: number } | null>(null)
+    const listRef = useRef<HTMLDivElement | null>(null)
+    const activeGridTargetRef = useRef<HTMLElement | null>(null)
+    const activeGroupTargetRef = useRef<HTMLElement | null>(null)
+
+    // Only run grid sorting collisions while the pointer is actually inside the sidebar list.
+    // Once the user drags into the Editor, return [] so the sidebar stays 100% still.
+    const sidebarCollisionDetection = useCallback<CollisionDetection>((args) => {
+      const listEl = listRef.current
+      const coords = args.pointerCoordinates
+      if (listEl && coords) {
+        const r = listEl.getBoundingClientRect()
+        if (coords.x < r.left || coords.x > r.right || coords.y < r.top || coords.y > r.bottom) {
+          return []
+        }
+      }
+      const within = pointerWithin(args)
+      return within.length > 0 ? within : closestCenter(args)
+    }, [])
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -260,25 +319,28 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
     [persistOrder]
   )
 
-  const refresh = useCallback(async () => {
-    const isTauri = Boolean(
-      (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
-    )
-    if (!isTauri) return
-    try {
-      const files = await invoke<string[]>('list_workspace_files')
-      const raw = (files || [])
-        .map(toImageItem)
-        .filter((item): item is WorkspaceImageItem => item !== null)
-      const savedOrder = useSettingsStore.getState().settings?.imageOrder
-      const next = applySavedImageOrder(raw, savedOrder)
-      setItems(next)
-      onCountChange?.(next.length)
-      reconcileWorkspaceAssets(next.map((it) => it.relPath))
-    } catch {
-      // Keep previous list on transient error
-    }
-  }, [onCountChange])
+    useEffect(() => {
+      onCountChange?.(items.length)
+    }, [items.length, onCountChange])
+
+    const refresh = useCallback(async () => {
+      const isTauri = Boolean(
+        (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+      )
+      if (!isTauri) return
+      try {
+        const files = await invoke<string[]>('list_workspace_files')
+        const raw = (files || [])
+          .map(toImageItem)
+          .filter((item): item is WorkspaceImageItem => item !== null)
+        const savedOrder = useSettingsStore.getState().settings?.imageOrder
+        const next = applySavedImageOrder(raw, savedOrder)
+        setItems(next)
+        reconcileWorkspaceAssets(next.map((it) => it.relPath))
+      } catch {
+        // Keep previous list on transient error
+      }
+    }, [])
 
   useEffect(() => {
     void refresh()
@@ -302,31 +364,49 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
     }
   }, [refresh])
 
-  // Track pointer position while dragging so dropping over the editor or a ```images grid works seamlessly
-  useEffect(() => {
-    if (!activeId) return
-    const onPointerMove = (ev: PointerEvent) => {
-      pointerPosRef.current = { x: ev.clientX, y: ev.clientY }
-      if (activeGridTargetRef.current) {
-        activeGridTargetRef.current.classList.remove('is-grid-drop-target')
-        activeGridTargetRef.current = null
+    // Track pointer position while dragging so dropping over a ```images grid, an existing editor image/carousel (to group), or empty editor shows a clear live placeholder with smooth auto-scroll
+    useEffect(() => {
+      if (!activeId) return
+
+      const clearEditorTargets = () => {
+        if (activeGridTargetRef.current) {
+          activeGridTargetRef.current.classList.remove('is-grid-drop-target')
+          activeGridTargetRef.current = null
+        }
+        if (activeGroupTargetRef.current) {
+          activeGroupTargetRef.current.classList.remove('is-drop-target')
+          activeGroupTargetRef.current = null
+        }
+        clearEditorDropIndicator()
       }
-      const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
-      const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
-      if (gridEl) {
-        activeGridTargetRef.current = gridEl
-        gridEl.classList.add('is-grid-drop-target')
+
+      const onPointerMove = (ev: PointerEvent) => {
+        pointerPosRef.current = { x: ev.clientX, y: ev.clientY }
+        clearEditorTargets()
+        const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+        const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
+        if (gridEl) {
+          activeGridTargetRef.current = gridEl
+          gridEl.classList.add('is-grid-drop-target')
+          return
+        }
+        const groupTarget = hit?.closest('.cm-image-card, .cm-image-carousel-wrapper') as HTMLElement | null
+        if (groupTarget) {
+          activeGroupTargetRef.current = groupTarget
+          groupTarget.classList.add('is-drop-target')
+          return
+        }
+        const editorEl = hit?.closest('.cm-editor, .editor-scroller') as HTMLElement | null
+        if (editorEl) {
+          updateEditorDropIndicator(editorEl, ev.clientY, 'Drop image here')
+        }
       }
-    }
-    window.addEventListener('pointermove', onPointerMove, { passive: true })
-    return () => {
-      window.removeEventListener('pointermove', onPointerMove)
-      if (activeGridTargetRef.current) {
-        activeGridTargetRef.current.classList.remove('is-grid-drop-target')
-        activeGridTargetRef.current = null
+      window.addEventListener('pointermove', onPointerMove, { passive: true })
+      return () => {
+        window.removeEventListener('pointermove', onPointerMove)
+        clearEditorTargets()
       }
-    }
-  }, [activeId])
+    }, [activeId])
 
   const handleCopyMarkdown = useCallback((e: React.MouseEvent, item: WorkspaceImageItem) => {
     e.stopPropagation()
@@ -359,9 +439,15 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
           markAssetDeleted(item.relPath)
           setItems((prev) => {
             const next = prev.filter((x) => x.relPath !== item.relPath)
-            onCountChange?.(next.length)
+            const savedOrder = useSettingsStore.getState().settings?.imageOrder
+            if (Array.isArray(savedOrder) && savedOrder.includes(item.relPath)) {
+              void useSettingsStore
+                .getState()
+                .updateSettings({ imageOrder: savedOrder.filter((p) => p !== item.relPath) })
+            }
             return next
           })
+          setSelectedImagePath((curr) => (curr === item.relPath ? null : curr))
         })
         .catch((err: unknown) => {
           const msg = err instanceof Error ? err.message : String(err || 'Failed to delete image')
@@ -453,13 +539,22 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
       setActiveCardWidth(null)
       pointerPosRef.current = null
 
-      // 1. Check if dropped into the editor or a ```images grid
+      // 1. Check if dropped into a ```images grid, onto an existing editor image/carousel (to group), or empty editor
       if (draggedItem && lastPos) {
         const hit = document.elementFromPoint(lastPos.x, lastPos.y) as HTMLElement | null
         const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
         if (gridEl) {
           gridEl.dispatchEvent(
             new CustomEvent('lumina-sidebar-image-drop', {
+              detail: { relPath: draggedItem.relPath, alt: draggedItem.alt }
+            })
+          )
+          return
+        }
+        const groupTarget = hit?.closest('.cm-image-card, .cm-image-carousel-wrapper') as HTMLElement | null
+        if (groupTarget) {
+          groupTarget.dispatchEvent(
+            new CustomEvent('lumina-sidebar-image-group-drop', {
               detail: { relPath: draggedItem.relPath, alt: draggedItem.alt }
             })
           )
@@ -511,6 +606,101 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
     [items, reorderItems]
   )
 
+  const handleSelectImage = useCallback(
+    (item: WorkspaceImageItem) => {
+      setSelectedImagePath(item.relPath)
+      onClearRootFocus?.()
+    },
+    [onClearRootFocus]
+  )
+
+  const handleCardContextMenu = useCallback(
+    (e: React.MouseEvent, item: WorkspaceImageItem, index: number) => {
+      setContextMenu({ x: e.clientX, y: e.clientY, item, index })
+    },
+    []
+  )
+
+  const handleBackgroundContextMenu = useCallback((e: React.MouseEvent) => {
+    if ((e.target as HTMLElement | null)?.closest('.explorer-image-card')) return
+    e.preventDefault()
+    e.stopPropagation()
+    setContextMenu({ x: e.clientX, y: e.clientY })
+  }, [])
+
+  const contextMenuOptions = useMemo<ContextMenuOption[]>(() => {
+    if (!contextMenu) return []
+    if (contextMenu.item) {
+      const targetItem = contextMenu.item
+      const targetIndex = contextMenu.index ?? 0
+      return [
+        {
+          id: 'img-insert',
+          label: 'Insert into Note',
+          icon: <Plus size={14} />,
+          onClick: () => handleInsertIntoEditor(targetItem)
+        },
+        {
+          id: 'img-preview',
+          label: 'Preview',
+          icon: <Eye size={14} />,
+          onClick: () => handleOpenLightbox(targetIndex)
+        },
+        {
+          id: 'img-copy-md',
+          label: 'Copy Markdown',
+          icon: <Copy size={14} />,
+          onClick: () => {
+            const md = `![${targetItem.alt}](${targetItem.relPath})`
+            void navigator.clipboard?.writeText(md).then(() => {
+              window.dispatchEvent(
+                new CustomEvent('show-toast', {
+                  detail: { message: 'Image Markdown copied', type: 'success', duration: 1500 }
+                })
+              )
+            })
+          }
+        },
+        { id: 'img-div', type: 'divider' },
+        {
+          id: 'img-delete',
+          label: 'Delete Permanently',
+          icon: <Trash2 size={14} />,
+          danger: true,
+          onClick: () => {
+            void handleDeleteAsset(
+              { stopPropagation: () => {} } as React.MouseEvent,
+              targetItem
+            )
+          }
+        }
+      ]
+    }
+    return [
+      {
+        id: 'img-import',
+        label: 'Import Images…',
+        icon: <Upload size={14} />,
+        onClick: () => {
+          void handleImportImages({ stopPropagation: () => {} } as React.MouseEvent)
+        }
+      },
+      {
+        id: 'img-refresh',
+        label: 'Refresh Images',
+        icon: <RefreshCw size={14} />,
+        onClick: () => void refresh()
+      }
+    ]
+  }, [
+    contextMenu,
+    handleInsertIntoEditor,
+    handleOpenLightbox,
+    handleDeleteAsset,
+    handleImportImages,
+    refresh
+  ])
+
   const itemIds = useMemo(() => items.map((it) => it.relPath), [items])
   const activeItem = useMemo(
     () => (activeId ? items.find((it) => it.relPath === activeId) || null : null),
@@ -518,7 +708,15 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
   )
 
   return (
-    <div className={`explorer-images-section ${fullHeight ? 'is-full-height' : ''}`}>
+    <div
+      className={`explorer-images-section ${fullHeight ? 'is-full-height' : ''}`}
+      onContextMenu={handleBackgroundContextMenu}
+      onClick={(e) => {
+        if (!(e.target as HTMLElement | null)?.closest('.explorer-image-card')) {
+          setSelectedImagePath(null)
+        }
+      }}
+    >
       <div className="explorer-images-topbar">
         <span className="explorer-images-topbar-count">
           {items.length} {items.length === 1 ? 'image' : 'images'}
@@ -536,14 +734,14 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
         </button>
       </div>
 
-      <div className="explorer-images-list">
+      <div className="explorer-images-list" ref={listRef}>
         {items.length === 0 ? (
           <div className="explorer-section-empty">No saved images yet</div>
         ) : (
           <DndContext
             sensors={sensors}
             measuring={DND_MEASURING_CONFIG}
-            collisionDetection={closestCenter}
+            collisionDetection={sidebarCollisionDetection}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}
             onDragCancel={handleDragCancel}
@@ -555,10 +753,13 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
                     key={item.relPath}
                     item={item}
                     index={idx}
+                    isSelected={selectedImagePath === item.relPath}
+                    onSelect={handleSelectImage}
                     onInsert={handleInsertIntoEditor}
                     onOpenLightbox={handleOpenLightbox}
                     onCopyMarkdown={handleCopyMarkdown}
                     onDeleteAsset={handleDeleteAsset}
+                    onContextMenu={handleCardContextMenu}
                   />
                 ))}
               </div>
@@ -567,10 +768,7 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
               createPortal(
                 <DragOverlay
                   zIndex={9999}
-                  dropAnimation={{
-                    duration: 180,
-                    easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-                  }}
+                  dropAnimation={null}
                   style={{ pointerEvents: 'none' }}
                 >
                   {activeItem ? (
@@ -589,6 +787,14 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(({ fullHei
           </DndContext>
         )}
       </div>
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          options={contextMenuOptions}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
     </div>
   )
 })

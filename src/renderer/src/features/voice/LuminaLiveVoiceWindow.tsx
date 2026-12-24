@@ -107,7 +107,8 @@ export const LuminaLiveVoiceWindow: React.FC = () => {
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.code === 'Space') {
+      const noMods = !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+      if (e.key === 'Escape' || (e.code === 'Space' && noMods)) {
         e.preventDefault()
         hideWindow()
       }

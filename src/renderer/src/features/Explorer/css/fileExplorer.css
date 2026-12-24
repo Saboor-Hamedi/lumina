@@ -1385,7 +1385,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 10px 6px;
+  padding: 0 8px 4px;
   flex-shrink: 0;
 }
 
@@ -1422,7 +1422,7 @@
   min-height: 0;
   max-height: none;
   overflow-y: auto;
-  padding: 0 8px 14px;
+  padding: 0 8px 8px;
   display: flex;
   flex-direction: column;
   scrollbar-width: thin;
@@ -1456,11 +1456,11 @@
   background: color-mix(in srgb, var(--text-muted) 48%, transparent);
 }
 
-/* Crisp 2-column visual thumbnail gallery */
+/* Crisp responsive visual thumbnail gallery (2 cols at default width, adapts cleanly if resized) */
 .explorer-images-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 7px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -1469,7 +1469,7 @@
   position: relative;
   border-radius: 7px;
   overflow: hidden;
-  cursor: grab;
+  cursor: default;
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;
@@ -1481,6 +1481,11 @@
 
 .explorer-image-card:hover {
   border-color: color-mix(in srgb, var(--border-strong, var(--border-dim)) 95%, transparent);
+}
+
+.explorer-image-card.is-selected {
+  border-color: var(--text-accent, #6366f1);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent, #6366f1) 45%, transparent);
 }
 
 .explorer-image-card.is-placeholder {
@@ -1521,6 +1526,16 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  background: color-mix(in srgb, var(--bg-app, #111318) 85%, transparent);
+}
+
+.explorer-image-card-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  pointer-events: none;
 }
 
 .explorer-image-card-media .explorer-image-thumb {
@@ -1529,7 +1544,14 @@
   border-radius: 0;
   border: none;
   object-fit: cover;
+  object-position: center;
   display: block;
+  image-rendering: auto;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.explorer-image-card:hover .explorer-image-card-media .explorer-image-thumb {
+  transform: scale(1.025);
 }
 
 .explorer-image-card-media .explorer-image-thumb-fallback {

@@ -23,6 +23,17 @@ import { assetResponseToUrl, decodeAssetPath, encodeMarkdownImageUrl } from '../
 import { ImageCarouselWidget, type CarouselSlide } from './imageCarouselWidget'
 import { ImageGridWidget } from './imageGridWidget'
 import {
+  IMAGE_TOOLBAR_ICONS,
+  createImageToolbar,
+  createImageToolbarButton,
+  createImageToolbarDivider
+} from './imageToolbar'
+import {
+  clearEditorDropIndicator,
+  resolveEditorLineDropPos,
+  updateEditorDropIndicator
+} from './editorDropIndicator'
+import {
   ANY_FENCE_OPEN_RE,
   IMAGES_FENCE_CLOSE_RE,
   IMAGES_FENCE_OPEN_RE,
@@ -440,9 +451,8 @@ export class ImageWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const isFloated = this.align === 'left' || this.align === 'right'
-    const isInline = !this.isStandaloneLine || isFloated
-    const isBlockWidget = this.isStandaloneLine && !isFloated
+    const isInline = !this.isStandaloneLine
+    const isBlockWidget = this.isStandaloneLine
 
     const wrap = document.createElement(isBlockWidget ? 'div' : 'span') as HTMLElement & {
       __imageWidget?: ImageWidget
@@ -450,7 +460,6 @@ export class ImageWidget extends WidgetType {
     wrap.className = [
       'cm-image-widget-wrapper',
       `align-${this.align}`,
-      isFloated ? 'is-floated' : '',
       isInline ? 'is-inline' : ''
     ]
       .filter(Boolean)
@@ -462,12 +471,193 @@ export class ImageWidget extends WidgetType {
     card.className = 'cm-image-card'
     card.setAttribute('contenteditable', 'false')
 
-    // Only stop mousedown on the card itself for floated images so clicking empty space
-    // beside a left/right aligned image places the caret there naturally.
-    if (!isFloated) {
-      wrap.addEventListener('mousedown', (e) => e.stopPropagation())
-    }
+    wrap.addEventListener('mousedown', (e) => e.stopPropagation())
     card.addEventListener('mousedown', (e) => e.stopPropagation())
+
+    // Accept bulk carousel, standalone image, or column tile dragged onto this standalone image -> merge into one grouped carousel atomically
+    card.addEventListener('lumina-editor-bulk-image-drop', (e: Event) => {
+      if (view.state.readOnly || this.onUpdate) return
+      const detail = (
+        e as CustomEvent<{
+          sourceFrom?: number
+          sourceTo?: number
+          sourceInsert?: string
+          sourceGroupKey?: string
+          slides?: CarouselSlide[]
+        }>
+      ).detail
+      if (
+        typeof detail?.sourceFrom !== 'number' ||
+        typeof detail?.sourceTo !== 'number' ||
+        !Array.isArray(detail.slides) ||
+        detail.slides.length === 0
+      ) {
+        return
+      }
+      const found = locateImageMatch()
+      if (!found) return
+      const doc = view.state.doc
+      const targetLine = doc.lineAt(found.from)
+      const srcFrom = Math.max(0, Math.min(detail.sourceFrom, doc.length))
+      const srcTo = Math.max(srcFrom, Math.min(detail.sourceTo, doc.length))
+      const srcInsert = typeof detail.sourceInsert === 'string' ? detail.sourceInsert : ''
+      // Ignore overlapping or self-drop
+      if (srcFrom <= targetLine.to && srcTo >= targetLine.from) return
+
+      const existingSlides = parseImageOnlyLine(targetLine.from, targetLine.text) || [
+        {
+          altText: found.altText,
+          actualAlt: this.actualAlt,
+          url: found.url,
+          from: found.from,
+          to: found.from + found.len,
+          align: this.align,
+          width: this.width
+        }
+      ]
+      const existingNorms = new Set(existingSlides.map((s) => normalizeAssetKey(s.url)))
+      const uniqueIncoming = detail.slides.filter((s) => {
+        const norm = normalizeAssetKey(s.url)
+        if (existingNorms.has(norm)) return false
+        existingNorms.add(norm)
+        return true
+      })
+      if (uniqueIncoming.length === 0) return
+
+      const targetAlign: 'left' | 'center' | 'right' =
+        this.align === 'left' || this.align === 'right' ? this.align : 'center'
+      const renderedW = Math.round(img.getBoundingClientRect().width || body.offsetWidth || 0)
+      const preservedWidth =
+        this.width !== 'auto'
+          ? this.width
+          : renderedW >= 100
+            ? `${renderedW}px`
+            : 'auto'
+
+      const formatSlideMd = (alt: string, url: string) => {
+        const parts = [alt]
+        if (preservedWidth && preservedWidth !== 'auto') parts.push(preservedWidth)
+        if (targetAlign !== 'center') parts.push(targetAlign)
+        return `![${parts.join('|')}](${url})`
+      }
+
+      const mergedSlides = [...existingSlides, ...uniqueIncoming]
+      const mergedMd = mergedSlides.map((s) => formatSlideMd(s.actualAlt, s.url)).join('\n')
+      const nextGroupKey = buildGroupKey(mergedSlides)
+      saveCarouselAlignment(nextGroupKey, targetAlign)
+
+      const changes =
+        srcFrom < targetLine.from
+          ? [
+              { from: srcFrom, to: srcTo, insert: srcInsert },
+              { from: targetLine.from, to: targetLine.to, insert: mergedMd }
+            ]
+          : [
+              { from: targetLine.from, to: targetLine.to, insert: mergedMd },
+              { from: srcFrom, to: srcTo, insert: srcInsert }
+            ]
+
+      const effects: StateEffect<unknown>[] = [ensureGroupedCarouselGroupEffect.of(nextGroupKey)]
+      if (detail.sourceGroupKey) {
+        effects.unshift(clearGroupedCarouselGroupEffect.of(detail.sourceGroupKey))
+      }
+
+      const scroller = getEditorScroller(view)
+      const savedScrollTop = scroller.scrollTop
+      view.dispatch({
+        changes,
+        effects,
+        scrollIntoView: false
+      })
+      lockScrollDuringMeasure(view, scroller, savedScrollTop)
+    })
+
+    // Accept sidebar image dropped directly on top of this standalone image -> group into a carousel
+    // Preserves the target image's exact alignment (left/center/right) and rendered width so it never jumps or grows.
+    card.addEventListener('lumina-sidebar-image-group-drop', (e: Event) => {
+      if (view.state.readOnly || this.onUpdate) return
+      const detail = (e as CustomEvent<{ relPath?: string; alt?: string }>).detail
+      if (!detail?.relPath) return
+      const found = locateImageMatch()
+      if (!found) return
+      const doc = view.state.doc
+      const targetLine = doc.lineAt(found.from)
+      const encodedUrl = encodeMarkdownImageUrl(detail.relPath)
+      const newAlt = (detail.alt || 'Image').trim() || 'Image'
+
+      const existingSlides = parseImageOnlyLine(targetLine.from, targetLine.text) || [
+        {
+          altText: found.altText,
+          actualAlt: this.actualAlt,
+          url: found.url,
+          from: found.from,
+          to: found.from + found.len,
+          align: this.align,
+          width: this.width
+        }
+      ]
+
+      // Prevent duplicating an image that is already present here
+      const normNew = normalizeAssetKey(encodedUrl)
+      if (existingSlides.some((s) => normalizeAssetKey(s.url) === normNew)) {
+        return
+      }
+
+      const targetAlign: 'left' | 'center' | 'right' =
+        this.align === 'left' || this.align === 'right' ? this.align : 'center'
+      const renderedW = Math.round(img.getBoundingClientRect().width || body.offsetWidth || 0)
+      const preservedWidth =
+        this.width !== 'auto'
+          ? this.width
+          : renderedW >= 100
+            ? `${renderedW}px`
+            : 'auto'
+
+      const formatSlideMd = (alt: string, url: string) => {
+        const parts = [alt]
+        if (preservedWidth && preservedWidth !== 'auto') parts.push(preservedWidth)
+        if (targetAlign !== 'center') parts.push(targetAlign)
+        return `![${parts.join('|')}](${url})`
+      }
+
+      const updatedExistingMd = existingSlides
+        .map((s) => formatSlideMd(s.actualAlt, s.url))
+        .join('\n')
+      const newMd = formatSlideMd(newAlt, encodedUrl)
+
+      // Isolate from directly adjacent ungrouped images above/below with a blank line
+      const prevLineIsImg =
+        targetLine.number > 1 && Boolean(parseImageOnlyLine(doc.line(targetLine.number - 1).from, doc.line(targetLine.number - 1).text))
+      const nextLineIsImg =
+        targetLine.number < doc.lines && Boolean(parseImageOnlyLine(doc.line(targetLine.number + 1).from, doc.line(targetLine.number + 1).text))
+      const leadSep = prevLineIsImg ? '\n' : ''
+      const trailSep = nextLineIsImg ? '\n' : ''
+
+      const newSlide: CarouselSlide = {
+        altText: newAlt,
+        actualAlt: newAlt,
+        url: encodedUrl,
+        from: targetLine.from + leadSep.length + updatedExistingMd.length + 1,
+        to: targetLine.from + leadSep.length + updatedExistingMd.length + 1 + newMd.length,
+        align: targetAlign,
+        width: preservedWidth
+      }
+      const nextGroupKey = buildGroupKey([...existingSlides, newSlide])
+      saveCarouselAlignment(nextGroupKey, targetAlign)
+
+      const scroller = getEditorScroller(view)
+      const savedScrollTop = scroller.scrollTop
+      view.dispatch({
+        changes: {
+          from: targetLine.from,
+          to: targetLine.to,
+          insert: `${leadSep}${updatedExistingMd}\n${newMd}${trailSep}`
+        },
+        effects: [ensureGroupedCarouselGroupEffect.of(nextGroupKey)],
+        scrollIntoView: false
+      })
+      lockScrollDuringMeasure(view, scroller, savedScrollTop)
+    })
 
     const locateImageMatch = (): { altText: string; url: string; from: number; len: number } | null => {
       let pos: number | null = null
@@ -573,60 +763,71 @@ export class ImageWidget extends WidgetType {
         return
       }
 
-      const isNowFloated = finalAlign === 'left' || finalAlign === 'right'
       const line = view.state.doc.lineAt(actualPos)
+      const hasTextBefore =
+        actualPos > line.from &&
+        view.state.doc.sliceString(line.from, actualPos).trim().length > 0
       const hasTextAfter =
         line.to > actualPos + currentLen &&
         view.state.doc.sliceString(actualPos + currentLen, line.to).trim().length > 0
-      const suffix = isNowFloated && newAlign !== undefined && !hasTextAfter ? ' ' : ''
-      const insertStr = `${newText}${suffix}`
+      const replaceFrom = !hasTextBefore ? line.from : actualPos
+      const replaceTo = !hasTextAfter ? line.to : actualPos + currentLen
 
+      const scroller = getEditorScroller(view)
+      const savedScrollTop = scroller.scrollTop
       view.dispatch({
-        changes: { from: actualPos, to: actualPos + currentLen, insert: insertStr },
-        ...(isNowFloated && newAlign !== undefined
-          ? { selection: { anchor: actualPos + insertStr.length } }
-          : {})
+        changes: { from: replaceFrom, to: replaceTo, insert: newText },
+        scrollIntoView: false
       })
-      if (isNowFloated && newAlign !== undefined) {
-        view.focus()
-      }
+      lockScrollDuringMeasure(view, scroller, savedScrollTop)
     }
 
-    // Floating Hover Toolbar (matches CodeWrapper compact aesthetic)
-    const toolbar = document.createElement('span')
-    toolbar.className = 'image-widget-toolbar'
+    // Floating Image Action Panel (shared module: ./imageToolbar.ts)
+    const toolbar = createImageToolbar()
 
-    const btnLeft = this.createBtn(icons.left, 'Align left', () =>
-      updateImage(undefined, 'left')
-    )
-    if (this.align === 'left') btnLeft.classList.add('active')
+    const btnLeft = createImageToolbarButton({
+      icon: IMAGE_TOOLBAR_ICONS.alignLeft,
+      label: 'Align left',
+      active: this.align === 'left',
+      onClick: () => updateImage(undefined, 'left')
+    })
 
-    const btnCenter = this.createBtn(icons.center, 'Center', () =>
-      updateImage(undefined, 'center')
-    )
-    if (this.align === 'center') btnCenter.classList.add('active')
+    const btnCenter = createImageToolbarButton({
+      icon: IMAGE_TOOLBAR_ICONS.alignCenter,
+      label: 'Center',
+      active: this.align === 'center',
+      onClick: () => updateImage(undefined, 'center')
+    })
 
-    const btnRight = this.createBtn(icons.right, 'Align right', () =>
-      updateImage(undefined, 'right')
-    )
-    if (this.align === 'right') btnRight.classList.add('active')
+    const btnRight = createImageToolbarButton({
+      icon: IMAGE_TOOLBAR_ICONS.alignRight,
+      label: 'Align right',
+      active: this.align === 'right',
+      onClick: () => updateImage(undefined, 'right')
+    })
 
-    const divider = document.createElement('span')
-    divider.className = 'image-widget-toolbar-divider'
+    const divider = createImageToolbarDivider()
 
     let isSourceMode = false
-    const btnSource = this.createBtn(icons.code, 'Edit name / link')
+    const btnSource = createImageToolbarButton({
+      icon: IMAGE_TOOLBAR_ICONS.edit,
+      label: 'Edit name / link'
+    })
 
-    const btnCopy = this.createBtn(icons.copy, 'Copy image', () => {
-      const origHtml = btnCopy.innerHTML
-      copyImageToClipboard(this.url, () => {
-        btnCopy.innerHTML = icons.check
-        btnCopy.style.color = '#4ade80'
-        setTimeout(() => {
-          btnCopy.innerHTML = origHtml
-          btnCopy.style.color = ''
-        }, 2000)
-      })
+    const btnCopy = createImageToolbarButton({
+      icon: IMAGE_TOOLBAR_ICONS.copy,
+      label: 'Copy image',
+      onClick: (_e, btn) => {
+        const origHtml = btn.innerHTML
+        copyImageToClipboard(this.url, () => {
+          btn.innerHTML = IMAGE_TOOLBAR_ICONS.check
+          btn.style.color = '#4ade80'
+          setTimeout(() => {
+            btn.innerHTML = origHtml
+            btn.style.color = ''
+          }, 2000)
+        })
+      }
     })
 
     const removeImageFromNote = () => {
@@ -664,45 +865,47 @@ export class ImageWidget extends WidgetType {
       }
     }
 
-    const btnRemove = this.createBtn(icons.remove, 'Remove from note (keeps file)', (e) => {
-      e.preventDefault()
-      e.stopPropagation()
-      removeImageFromNote()
+    const btnRemove = createImageToolbarButton({
+      icon: IMAGE_TOOLBAR_ICONS.remove,
+      label: 'Remove from note (keeps file)',
+      onClick: () => removeImageFromNote()
     })
 
     const isLocalAsset = Boolean(this.url && !isDirectImageUrl(this.url))
     const btnDelete = isLocalAsset
-      ? this.createBtn(icons.trash, 'Delete image permanently', async (e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          if (view.state.readOnly) return
-          const label = this.actualAlt || decodeAssetPath(this.url).split('/').pop() || 'this image'
-          const confirmed = await requestConfirm({
-            title: 'Delete image permanently?',
-            message: `This will permanently delete "${label}" from your workspace assets and remove it from this note.`,
-            confirmText: 'Delete',
-            cancelText: 'Cancel',
-            danger: true
-          })
-          if (!confirmed) return
-          const cleanUrl = decodeAssetPath(this.url)
-          if ((window as any).api?.deleteAsset) {
-            ;(window as any).api
-              .deleteAsset(cleanUrl)
-              .then(() => {
-                markAssetDeleted(cleanUrl)
-                window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
-              })
-              .catch((err: any) => {
-                if (!err?.message?.includes('ENOENT')) {
-                  console.error('Failed to delete asset:', err)
-                }
-              })
+      ? createImageToolbarButton({
+          icon: IMAGE_TOOLBAR_ICONS.trash,
+          label: 'Delete image permanently',
+          danger: true,
+          onClick: async () => {
+            if (view.state.readOnly) return
+            const label = this.actualAlt || decodeAssetPath(this.url).split('/').pop() || 'this image'
+            const confirmed = await requestConfirm({
+              title: 'Delete image permanently?',
+              message: `This will permanently delete "${label}" from your workspace assets and remove it from this note.`,
+              confirmText: 'Delete',
+              cancelText: 'Cancel',
+              danger: true
+            })
+            if (!confirmed) return
+            const cleanUrl = decodeAssetPath(this.url)
+            if ((window as any).api?.deleteAsset) {
+              ;(window as any).api
+                .deleteAsset(cleanUrl)
+                .then(() => {
+                  markAssetDeleted(cleanUrl)
+                  window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+                })
+                .catch((err: any) => {
+                  if (!err?.message?.includes('ENOENT')) {
+                    console.error('Failed to delete asset:', err)
+                  }
+                })
+            }
+            removeImageFromNote()
           }
-          removeImageFromNote()
         })
       : null
-    if (btnDelete) btnDelete.classList.add('delete')
 
     toolbar.appendChild(btnLeft)
     toolbar.appendChild(btnCenter)
@@ -772,6 +975,7 @@ export class ImageWidget extends WidgetType {
     }
     toolbar.appendChild(btnSource)
     toolbar.appendChild(btnCopy)
+    toolbar.appendChild(createImageToolbarDivider())
     toolbar.appendChild(btnRemove)
     if (btnDelete) toolbar.appendChild(btnDelete)
     card.appendChild(toolbar)
@@ -940,6 +1144,8 @@ export class ImageWidget extends WidgetType {
       let ghost: HTMLElement | null = null
       let hoveredGrid: HTMLElement | null = null
       let hoveredCard: HTMLElement | null = null
+      let hoveredCarousel: HTMLElement | null = null
+      let overEditorText = false
 
       const clearHighlights = () => {
         if (hoveredGrid) {
@@ -950,6 +1156,11 @@ export class ImageWidget extends WidgetType {
           hoveredCard.classList.remove('is-drop-target')
           hoveredCard = null
         }
+        if (hoveredCarousel) {
+          hoveredCarousel.classList.remove('is-drop-target')
+          hoveredCarousel = null
+        }
+        clearEditorDropIndicator()
       }
 
       const onMove = (ev: PointerEvent) => {
@@ -968,6 +1179,7 @@ export class ImageWidget extends WidgetType {
           ghost.style.top = `${ev.clientY - ghost.offsetHeight / 2}px`
         }
         clearHighlights()
+        overEditorText = false
         const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
         const targetGrid = hit?.closest('.cm-image-grid') as HTMLElement | null
         if (targetGrid && view.dom.contains(targetGrid)) {
@@ -975,19 +1187,35 @@ export class ImageWidget extends WidgetType {
           targetGrid.classList.add('is-grid-drop-target')
           return
         }
+        const targetCarousel = hit?.closest('.cm-image-carousel-wrapper') as HTMLElement | null
+        if (targetCarousel && view.dom.contains(targetCarousel)) {
+          hoveredCarousel = targetCarousel
+          targetCarousel.classList.add('is-drop-target')
+          return
+        }
         const targetCard = hit?.closest('.cm-image-card') as HTMLElement | null
         if (targetCard && targetCard !== card && view.dom.contains(targetCard)) {
           hoveredCard = targetCard
           targetCard.classList.add('is-drop-target')
+          return
+        }
+        if (!hit?.closest('.cm-image-card')) {
+          const editorEl = hit?.closest('.cm-editor, .editor-scroller') as HTMLElement | null
+          if (editorEl) {
+            overEditorText = true
+            updateEditorDropIndicator(editorEl, ev.clientY, 'Drop image here')
+          }
         }
       }
 
-      const onUp = () => {
+      const onUp = (ue: PointerEvent) => {
         window.removeEventListener('pointermove', onMove)
         window.removeEventListener('pointerup', onUp)
         window.removeEventListener('pointercancel', onUp)
         const targetGrid = hoveredGrid
         const targetCard = hoveredCard
+        const targetCarousel = hoveredCarousel
+        const dropInEditor = overEditorText
         clearHighlights()
         document.body.style.cursor = ''
         if (ghost) {
@@ -1013,39 +1241,107 @@ export class ImageWidget extends WidgetType {
           return
         }
 
-        if (targetCard) {
-          const targetWrap = targetCard.closest('.cm-image-widget-wrapper') as
-            | (HTMLElement & { __imageWidget?: ImageWidget })
-            | null
-          if (!targetWrap) return
-          let targetDomPos: number | null = null
-          try {
-            targetDomPos = view.posAtDOM(targetWrap)
-          } catch {
-            targetDomPos = targetWrap.__imageWidget?.pos ?? null
-          }
-          if (targetDomPos === null) return
+        if (targetCarousel) {
           const doc = view.state.doc
-          const targetLine = doc.lineAt(Math.min(Math.max(0, targetDomPos), doc.length))
-          const m = targetLine.text.match(/!\[([^\]]*)\]\(([^)]+)\)/)
-          if (!m) return
-          const targetFrom = targetLine.from + (m.index || 0)
-          const targetTo = targetFrom + m[0].length
-          if (srcFrom === targetFrom || srcTo > doc.length || targetTo > doc.length) return
+          const srcLine = doc.lineAt(srcFrom)
+          const isFullLine = srcLine.text.trim() === doc.sliceString(srcFrom, srcTo).trim()
+          let delFrom = isFullLine ? srcLine.from : srcFrom
+          let delTo = isFullLine ? srcLine.to : srcTo
+          if (isFullLine) {
+            if (delTo < doc.length && doc.sliceString(delTo, delTo + 1) === '\n') {
+              delTo += 1
+            } else if (delFrom > 0 && doc.sliceString(delFrom - 1, delFrom) === '\n') {
+              delFrom -= 1
+            }
+          }
+          targetCarousel.dispatchEvent(
+            new CustomEvent('lumina-editor-bulk-image-drop', {
+              detail: {
+                sourceFrom: delFrom,
+                sourceTo: delTo,
+                slides: [
+                  {
+                    altText: found.altText,
+                    actualAlt: this.actualAlt,
+                    url: found.url,
+                    from: srcFrom,
+                    to: srcTo,
+                    align: this.align,
+                    width: this.width
+                  }
+                ]
+              }
+            })
+          )
+          return
+        }
+
+        if (targetCard) {
+          // Dragging an individual image onto another individual image GROUPS them into a carousel
+          // (instead of swapping/replacing each other).
+          const doc = view.state.doc
+          const srcLine = doc.lineAt(srcFrom)
+          const isFullLine = srcLine.text.trim() === doc.sliceString(srcFrom, srcTo).trim()
+          let delFrom = isFullLine ? srcLine.from : srcFrom
+          let delTo = isFullLine ? srcLine.to : srcTo
+          if (isFullLine) {
+            if (delTo < doc.length && doc.sliceString(delTo, delTo + 1) === '\n') {
+              delTo += 1
+            } else if (delFrom > 0 && doc.sliceString(delFrom - 1, delFrom) === '\n') {
+              delFrom -= 1
+            }
+          }
+          targetCard.dispatchEvent(
+            new CustomEvent('lumina-editor-bulk-image-drop', {
+              detail: {
+                sourceFrom: delFrom,
+                sourceTo: delTo,
+                slides: [
+                  {
+                    altText: found.altText,
+                    actualAlt: this.actualAlt,
+                    url: found.url,
+                    from: srcFrom,
+                    to: srcTo,
+                    align: this.align,
+                    width: this.width
+                  }
+                ]
+              }
+            })
+          )
+          return
+        }
+
+        if (dropInEditor) {
+          const doc = view.state.doc
+          const srcLine = doc.lineAt(srcFrom)
+          const drop = resolveEditorLineDropPos(view, ue.clientX, ue.clientY)
+          if (drop.pos >= srcLine.from && drop.pos <= srcLine.to) return
           const srcText = doc.sliceString(srcFrom, srcTo)
-          const targetText = doc.sliceString(targetFrom, targetTo)
-          const scroller = getEditorScroller(view)
-          const savedScrollTop = scroller.scrollTop
+          const isFullLine = srcLine.text.trim() === srcText.trim()
+          let delFrom = isFullLine ? srcLine.from : srcFrom
+          let delTo = isFullLine ? srcLine.to : srcTo
+          if (isFullLine) {
+            if (delTo < doc.length && doc.sliceString(delTo, delTo + 1) === '\n') {
+              delTo += 1
+            } else if (delFrom > 0 && doc.sliceString(delFrom - 1, delFrom) === '\n') {
+              delFrom -= 1
+            }
+          }
+          const insertText = drop.beforeLine ? `${srcText}\n\n` : `\n\n${srcText}`
           const changes =
-            srcFrom < targetFrom
+            drop.pos < delFrom
               ? [
-                  { from: srcFrom, to: srcTo, insert: targetText },
-                  { from: targetFrom, to: targetTo, insert: srcText }
+                  { from: drop.pos, to: drop.pos, insert: insertText },
+                  { from: delFrom, to: delTo, insert: '' }
                 ]
               : [
-                  { from: targetFrom, to: targetTo, insert: srcText },
-                  { from: srcFrom, to: srcTo, insert: targetText }
+                  { from: delFrom, to: delTo, insert: '' },
+                  { from: drop.pos, to: drop.pos, insert: insertText }
                 ]
+          const scroller = getEditorScroller(view)
+          const savedScrollTop = scroller.scrollTop
           view.dispatch({ changes, scrollIntoView: false })
           lockScrollDuringMeasure(view, scroller, savedScrollTop)
         }
@@ -1300,7 +1596,7 @@ export class ImageWidget extends WidgetType {
       document.body.style.cursor = 'ew-resize'
 
       const align = wrap.__imageWidget?.align || 'center'
-      sizeBadge.textContent = `${startWidth}px`
+      sizeBadge.textContent = `${startWidth}`
       let animationFrame: number | null = null
       let hasMoved = false
       let currentWidth = startWidth
@@ -1324,7 +1620,7 @@ export class ImageWidget extends WidgetType {
           card.style.width = `${newWidth}px`
           img.style.maxHeight = 'none'
           img.style.height = 'auto'
-          sizeBadge.textContent = `${newWidth}px`
+          sizeBadge.textContent = `${newWidth}`
           if (view?.requestMeasure) view.requestMeasure()
         })
       }
@@ -1369,8 +1665,8 @@ export class ImageWidget extends WidgetType {
       wrap.appendChild(caption)
     }
 
-    // Subtle click-to-write-below hit zone for standalone images (lets users easily type under each separated image)
-    if (this.isStandaloneLine && this.align === 'center') {
+    // Subtle click-to-write-below hit zone for standalone images (identical across Left, Center, Right)
+    if (this.isStandaloneLine) {
       const belowZone = document.createElement('div')
       belowZone.className = 'image-widget-below-zone'
       belowZone.setAttribute('data-lumina-tooltip', 'Click to write below this image')
@@ -1460,6 +1756,7 @@ function saveGroupedCarouselGroups(groups: Set<string>): void {
 const toggleCarouselGroupEffect = StateEffect.define<string>()
 const ensureGroupedCarouselGroupEffect = StateEffect.define<string>()
 const clearGroupedCarouselGroupEffect = StateEffect.define<string>()
+const syncGroupedCarouselGroupsEffect = StateEffect.define<string[]>()
 const openImageSourceEffect = StateEffect.define<{ from: number; to: number }>()
 const closeImageSourceEffect = StateEffect.define<null>()
 
@@ -1682,6 +1979,14 @@ const groupedCarouselGroupsField = StateField.define<Set<string>>({
           next.delete(effect.value)
           changed = true
         }
+      } else if (effect.is(syncGroupedCarouselGroupsEffect)) {
+        const incoming = new Set(effect.value.filter((k) => typeof k === 'string'))
+        if (
+          incoming.size !== next.size ||
+          Array.from(incoming).some((k) => !next.has(k))
+        ) {
+          return incoming
+        }
       }
     }
     if (changed) saveGroupedCarouselGroups(next)
@@ -1777,7 +2082,33 @@ const CAROUSEL_HELPERS = {
   getAlignment: loadCarouselAlignment,
   setAlignment: saveCarouselAlignment,
   onSwitchToColumns: switchGroupToColumns,
-  onEditSource: openImageGroupSource
+  onEditSource: openImageGroupSource,
+  onMutateCarouselGroup: (
+    view: EditorView,
+    change:
+      | { from: number; to: number; insert: string }
+      | Array<{ from: number; to: number; insert: string }>,
+    oldKey: string | string[],
+    nextKey: string | null,
+    selectionAnchor?: number
+  ) => {
+    const scroller = getEditorScroller(view)
+    const savedScrollTop = scroller.scrollTop
+    const oldKeys = Array.isArray(oldKey) ? oldKey : [oldKey]
+    const effects: StateEffect<unknown>[] = oldKeys
+      .filter(Boolean)
+      .map((k) => clearGroupedCarouselGroupEffect.of(k))
+    if (nextKey) {
+      effects.push(ensureGroupedCarouselGroupEffect.of(nextKey))
+    }
+    view.dispatch({
+      changes: change,
+      ...(selectionAnchor !== undefined ? { selection: { anchor: selectionAnchor } } : {}),
+      effects,
+      scrollIntoView: false
+    })
+    lockScrollDuringMeasure(view, scroller, savedScrollTop)
+  }
 }
 
 function buildDecorations(state: EditorState): DecorationSet {
@@ -1843,7 +2174,8 @@ function buildDecorations(state: EditorState): DecorationSet {
         const blockFrom = line.from
         const blockTo = endLine.to
         const cursorInside = selection.from < blockTo && selection.to > blockFrom
-        const inSource = isGroupInSourceMode(blockFrom, blockTo) || cursorInside
+        const inExplicitSource = isGroupInSourceMode(blockFrom, blockTo)
+        const inSource = fenceSlides.length === 0 ? inExplicitSource || cursorInside : inExplicitSource
         const groupKey = `fence:${blockFrom}:${buildGroupKey(fenceSlides)}`
         const fenceInfo = {
           openLine: text.trim(),
@@ -1943,18 +2275,20 @@ function buildDecorations(state: EditorState): DecorationSet {
     }
 
     // Group 2+ images on the same line OR across consecutive image-only lines
-    // (skipping blank lines between them, regardless of |left/|right/|center) into one album.
+    // into one album. Check tightly adjacent lines first so a newly grouped pair
+    // (e.g. drag-to-group) is never swallowed by ungrouped images separated by blank lines.
     const firstLineSlides = parseImageOnlyLine(line.from, text)
     if (firstLineSlides) {
       const group: CarouselSlide[] = [...firstLineSlides]
       let cursorLine = i + 1
       let lastSlideLine = i
+
+      // Pass 1: tightly adjacent image-only lines (no blank lines between them)
       while (cursorLine <= totalLines) {
-        const nextLine = state.doc.line(cursorLine)
-        if (nextLine.text.trim() === '') {
-          cursorLine++
-          continue
+        if (group.length >= 2 && grouped?.has(buildGroupKey(group))) {
+          break
         }
+        const nextLine = state.doc.line(cursorLine)
         const nextSlides = parseImageOnlyLine(nextLine.from, nextLine.text)
         if (nextSlides) {
           group.push(...nextSlides)
@@ -1962,6 +2296,40 @@ function buildDecorations(state: EditorState): DecorationSet {
           cursorLine++
         } else {
           break
+        }
+      }
+
+      // Pass 2: if not already an opted-in tight carousel, look past blank lines
+      // UNLESS the images after the blank line form their own opted-in tight carousel
+      if (!(group.length >= 2 && grouped?.has(buildGroupKey(group)))) {
+        while (cursorLine <= totalLines) {
+          if (group.length >= 2 && grouped?.has(buildGroupKey(group))) {
+            break
+          }
+          const nextLine = state.doc.line(cursorLine)
+          if (nextLine.text.trim() === '') {
+            cursorLine++
+            continue
+          }
+          const nextSlides = parseImageOnlyLine(nextLine.from, nextLine.text)
+          if (!nextSlides) break
+          // Peek ahead: if `cursorLine` starts its own opted-in tight carousel, stop before it
+          const peekGroup: CarouselSlide[] = [...nextSlides]
+          let peekLine = cursorLine + 1
+          while (peekLine <= totalLines) {
+            const pLine = state.doc.line(peekLine)
+            const pSlides = parseImageOnlyLine(pLine.from, pLine.text)
+            if (!pSlides) break
+            peekGroup.push(...pSlides)
+            peekLine++
+            if (grouped?.has(buildGroupKey(peekGroup))) break
+          }
+          if (peekGroup.length >= 2 && grouped?.has(buildGroupKey(peekGroup))) {
+            break
+          }
+          group.push(...nextSlides)
+          lastSlideLine = cursorLine
+          cursorLine++
         }
       }
 
@@ -1994,7 +2362,7 @@ function buildDecorations(state: EditorState): DecorationSet {
           continue
         }
 
-        if (isOptedInCarousel && !cursorInside) {
+        if (isOptedInCarousel) {
           widgets.push(
             Decoration.replace({
               widget: makeCarouselWidget(),
@@ -2022,7 +2390,7 @@ function buildDecorations(state: EditorState): DecorationSet {
             isStandaloneLine,
             groupKey
           )
-          if (widget.align === 'center' && isStandaloneLine) {
+          if (isStandaloneLine) {
             widgets.push(
               Decoration.replace({
                 widget,
@@ -2031,7 +2399,6 @@ function buildDecorations(state: EditorState): DecorationSet {
               }).range(slide.from, slide.to)
             )
           } else {
-            // Preserve inline/floated alignment for left/right images when separated
             widgets.push(
               Decoration.replace({ widget, inclusive: false }).range(slide.from, slide.to)
             )
@@ -2054,7 +2421,7 @@ function buildDecorations(state: EditorState): DecorationSet {
       const isStandaloneLine = text.trim() === match[0]
       const widget = new ImageWidget(match[1], match[2], matchFrom, match[0].length, null, isStandaloneLine)
 
-      if (widget.align === 'center' && isStandaloneLine) {
+      if (isStandaloneLine) {
         widgets.push(
           Decoration.replace({
             widget,
@@ -2063,7 +2430,6 @@ function buildDecorations(state: EditorState): DecorationSet {
           }).range(matchFrom, matchTo)
         )
       } else {
-        // Inline/floated widget preserves `.cm-line` so users can type directly to the left/right
         widgets.push(
           Decoration.replace({
             widget,
@@ -2102,6 +2468,7 @@ const imageDecorationsField = StateField.define<DecorationSet>({
           e.is(toggleCarouselGroupEffect) ||
           e.is(ensureGroupedCarouselGroupEffect) ||
           e.is(clearGroupedCarouselGroupEffect) ||
+          e.is(syncGroupedCarouselGroupsEffect) ||
           e.is(openImageSourceEffect) ||
           e.is(closeImageSourceEffect)
       )
@@ -2214,9 +2581,58 @@ function findDeletedAssetRanges(
 ): ImageDeletionRange[] {
   const rawRanges: ImageDeletionRange[] = []
   const regex = /!\[([^\]]*)\]\(([^)]+)\)/g
-  for (let lineNum = 1; lineNum <= doc.lines; lineNum++) {
+  let lineNum = 1
+  while (lineNum <= doc.lines) {
     const line = doc.line(lineNum)
-    if (!lineHasImageSyntax(line.text)) continue
+
+    // Handle ```images / ```gallery fences cleanly (including bare asset paths and empty-fence cleanup)
+    if (parseImageFenceHeader(line.text).isOpen) {
+      let endLineNum = -1
+      for (let k = lineNum + 1; k <= doc.lines; k++) {
+        if (IMAGES_FENCE_CLOSE_RE.test(doc.line(k).text.trim())) {
+          endLineNum = k
+          break
+        }
+      }
+      if (endLineNum !== -1) {
+        const innerRanges: ImageDeletionRange[] = []
+        let remainingSlides = 0
+        for (let k = lineNum + 1; k < endLineNum; k++) {
+          const inner = doc.line(k)
+          const parsed = parseImageFenceLine(inner.from, inner.text)
+          if (!parsed || parsed.length === 0) continue
+          const matchedSlides = parsed.filter((s) => matcher(normalizeAssetKey(s.url)))
+          remainingSlides += parsed.length - matchedSlides.length
+          if (matchedSlides.length === 0) continue
+          if (matchedSlides.length === parsed.length) {
+            innerRanges.push({ from: inner.from, to: inner.to, isStandalone: true })
+          } else {
+            for (const s of matchedSlides) {
+              innerRanges.push({ from: s.from, to: s.to, isStandalone: false })
+            }
+          }
+        }
+        if (innerRanges.length > 0) {
+          if (remainingSlides === 0) {
+            // Every image in this ```images block was deleted — remove the whole fence cleanly
+            rawRanges.push({
+              from: line.from,
+              to: doc.line(endLineNum).to,
+              isStandalone: true
+            })
+          } else {
+            rawRanges.push(...innerRanges)
+          }
+        }
+        lineNum = endLineNum + 1
+        continue
+      }
+    }
+
+    if (!lineHasImageSyntax(line.text)) {
+      lineNum++
+      continue
+    }
     regex.lastIndex = 0
     let m: RegExpExecArray | null = null
     while ((m = regex.exec(line.text)) !== null) {
@@ -2229,6 +2645,7 @@ function findDeletedAssetRanges(
         rawRanges.push({ from: matchFrom, to: matchTo, isStandalone: false })
       }
     }
+    lineNum++
   }
   return rawRanges
 }
@@ -2392,15 +2809,37 @@ const assetDeletedSyncPlugin = ViewPlugin.fromClass(
           const coordsPos = view.posAtCoords({ x: detail.clientX, y: detail.clientY })
           if (coordsPos !== null) {
             insertPos = coordsPos
+          } else {
+            // Dropped in blank area below the last line (or empty note) -> append at end of doc
+            const contentRect = view.contentDOM.getBoundingClientRect()
+            insertPos = detail.clientY >= contentRect.bottom ? doc.length : 0
           }
         }
         insertPos = Math.max(0, Math.min(insertPos, doc.length))
-        const line = doc.lineAt(insertPos)
+        let line = doc.lineAt(insertPos)
+        // If cursor sits inside a ```images fence, step cleanly below its closing fence
+        // so clicking a sidebar image inserts underneath without disturbing the grouped block.
+        for (let ln = line.number; ln >= Math.max(1, line.number - 40); ln--) {
+          const t = doc.line(ln).text.trim()
+          if (IMAGES_FENCE_OPEN_RE.test(t)) {
+            for (let k = ln + 1; k <= doc.lines; k++) {
+              if (IMAGES_FENCE_CLOSE_RE.test(doc.line(k).text.trim())) {
+                if (line.number <= k) {
+                  line = doc.line(k)
+                  insertPos = line.to
+                }
+                break
+              }
+            }
+            break
+          }
+          if (ln < line.number && IMAGES_FENCE_CLOSE_RE.test(t)) break
+        }
         const scroller = getEditorScroller(view)
         const savedScrollTop = scroller.scrollTop
         const needsLeadingNewline = line.text.trim().length > 0 && insertPos > line.from
         const needsTrailingNewline = insertPos < line.to && doc.sliceString(insertPos, line.to).trim().length > 0
-        const snippet = `${needsLeadingNewline ? '\n' : ''}${md}${needsTrailingNewline ? '\n' : ''}`
+        const snippet = `${needsLeadingNewline ? '\n' : ''}${md}\n${needsTrailingNewline ? '\n' : ''}`
         view.dispatch({
           changes: { from: insertPos, to: insertPos, insert: snippet },
           selection: { anchor: insertPos + snippet.length },
@@ -2416,12 +2855,35 @@ const assetDeletedSyncPlugin = ViewPlugin.fromClass(
         window.addEventListener('lumina-insert-image', this.onInsertImage)
       }
       view.contentDOM.addEventListener('keydown', this.onKeyDown)
+
+      // Hydrate grouped carousel keys if SettingStore finishes loading after EditorState.create(),
+      // and keep split editor panes in sync when groups change.
+      let lastGroupsRef = useSettingsStore.getState().settings.groupedCarouselGroups
+      this.unsubscribeGroups = useSettingsStore.subscribe((state) => {
+        const nextGroups = state.settings.groupedCarouselGroups
+        if (nextGroups === lastGroupsRef) return
+        lastGroupsRef = nextGroups
+        const arr = Array.isArray(nextGroups) ? nextGroups : []
+        const current = view.state.field(groupedCarouselGroupsField, false)
+        if (
+          !current ||
+          current.size !== arr.length ||
+          arr.some((k) => !current.has(k))
+        ) {
+          view.dispatch({
+            effects: syncGroupedCarouselGroupsEffect.of(arr),
+            scrollIntoView: false
+          })
+        }
+      })
     }
 
     private readonly onKeyDown: (e: KeyboardEvent) => void
     private readonly onInsertImage: (e: Event) => void
+    private readonly unsubscribeGroups: () => void
 
     destroy() {
+      this.unsubscribeGroups?.()
       if (typeof window !== 'undefined') {
         window.removeEventListener(ASSET_DELETED_EVENT, this.onAssetDeleted)
         window.removeEventListener(ASSETS_RECONCILE_EVENT, this.onAssetsReconcile)

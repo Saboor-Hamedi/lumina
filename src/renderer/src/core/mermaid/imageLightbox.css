@@ -56,11 +56,11 @@
   display: inline-flex;
   align-items: center;
   height: 20px;
-  padding: 0 7px;
+  padding: 0 5px;
   margin-right: 2px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.8);
+  border-radius: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 10.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -422,10 +422,10 @@
 .lumina-img-lightbox-grid-body {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  grid-auto-rows: 104px;
-  gap: 12px;
-  padding: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-auto-rows: 170px;
+  gap: 14px;
+  padding: 18px;
   overflow-y: auto;
   box-sizing: border-box;
 }
@@ -469,13 +469,13 @@
 .lumina-img-lightbox-grid-item {
   position: relative;
   padding: 0;
-  border: 2px solid transparent;
-  border-radius: 7px;
+  border: 2px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
   overflow: visible;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(8, 10, 14, 0.78);
   cursor: grab;
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 120ms ease, opacity 120ms ease;
-  opacity: 0.86;
+  opacity: 1;
 }
 
 .lumina-img-lightbox-grid-item img {
@@ -544,13 +544,16 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: rgba(8, 10, 14, 0.88);
+  image-rendering: auto;
 }
 
 .lumina-img-lightbox-grid-item img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  image-rendering: auto;
   pointer-events: none;
 }

@@ -30,9 +30,60 @@ function guessImageExt(imgUrl: string): string {
   return 'jpg'
 }
 
+/**
+ * Upgrades known CDN image URLs (X/Twitter, Pinterest, etc.) to full original HD resolution.
+ */
+function upgradeToHdImageUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl)
+    const host = parsed.hostname.toLowerCase()
+
+    // X / Twitter CDN: force `name=orig` for full original HD resolution
+    if (host === 'pbs.twimg.com' && parsed.pathname.includes('/media/')) {
+      parsed.searchParams.set('name', 'orig')
+      if (!parsed.searchParams.has('format')) {
+        const extMatch = parsed.pathname.match(/\.(jpg|jpeg|png|webp)$/i)
+        if (extMatch) {
+          parsed.pathname = parsed.pathname.replace(/\.(jpg|jpeg|png|webp)$/i, '')
+          parsed.searchParams.set('format', extMatch[1].toLowerCase() === 'jpeg' ? 'jpg' : extMatch[1].toLowerCase())
+        }
+      }
+      return parsed.toString()
+    }
+
+    // Pinterest CDN: upgrade thumbnail sizes (236x / 474x / 564x / 736x) to `originals`
+    if (host === 'i.pinimg.com' && /^\/(?:236x|474x|564x|736x)\//.test(parsed.pathname)) {
+      parsed.pathname = parsed.pathname.replace(/^\/(?:236x|474x|564x|736x)\//, '/originals/')
+      return parsed.toString()
+    }
+  } catch {
+    // Keep original URL if parsing fails
+  }
+  return rawUrl
+}
+
+async function downloadWithHdFallback(rawUrl: string, filename: string): Promise<string> {
+  const hdUrl = upgradeToHdImageUrl(rawUrl)
+  if (hdUrl !== rawUrl) {
+    try {
+      const rel = await invoke<string>('download_remote_image_asset', {
+        url: hdUrl,
+        name: filename
+      })
+      if (rel) return rel
+    } catch {
+      // Fall back to original URL if HD variant isn't available
+    }
+  }
+  return invoke<string>('download_remote_image_asset', {
+    url: rawUrl,
+    name: filename
+  })
+}
+
 export async function saveXPostImagesOffline(
   tweetUrl: string,
-  onInsertAboveUrl: (markdownImagesBlock: string) => void,
+  onInsertAboveUrl?: (markdownImagesBlock: string) => void,
   onProgress?: (current: number, total: number) => void
 ): Promise<number> {
   const statusId = extractXStatusId(tweetUrl)
@@ -50,12 +101,12 @@ export async function saveXPostImagesOffline(
     const rawUrl = imageUrls[i]
     const ext = guessImageExt(rawUrl)
     const filename = `x-${statusId}-${i + 1}.${ext}`
-    const relPath = await invoke<string>('download_remote_image_asset', {
-      url: rawUrl,
-      name: filename
-    })
+    const relPath = await downloadWithHdFallback(rawUrl, filename)
     if (relPath) {
       savedPaths.push(relPath)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+      }
     }
   }
 
@@ -63,22 +114,21 @@ export async function saveXPostImagesOffline(
     throw new Error('Failed to download images from this post.')
   }
 
-  const mdLines = savedPaths.map((p, idx) => `![X image ${idx + 1}](${p})`).join('\n')
-  onInsertAboveUrl(mdLines)
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+  if (onInsertAboveUrl) {
+    const mdLines = savedPaths.map((p, idx) => `![X image ${idx + 1}](${p})`).join('\n')
+    onInsertAboveUrl(mdLines)
   }
   return savedPaths.length
 }
 
 /**
  * Downloads a single remote HTTPS image (e.g. Pinterest pin or any link thumbnail)
- * into `.lumina/assets/` and inserts it directly above the source link offline.
+ * into `.lumina/assets/` (Sidebar Images panel).
  */
 export async function saveSingleLinkImageOffline(
   imageUrl: string,
   altText: string,
-  onInsertAboveUrl: (markdownImageLine: string) => void
+  onInsertAboveUrl?: (markdownImageLine: string) => void
 ): Promise<string> {
   if (!imageUrl || !imageUrl.startsWith('https://')) {
     throw new Error('No downloadable HTTPS image found for this link.')
@@ -90,15 +140,14 @@ export async function saveSingleLinkImageOffline(
     .replace(/^-+|-+$/g, '')
     .slice(0, 32) || 'link-image'
   const filename = `${slug}-${Date.now()}.${ext}`
-  const relPath = await invoke<string>('download_remote_image_asset', {
-    url: imageUrl,
-    name: filename
-  })
+  const relPath = await downloadWithHdFallback(imageUrl, filename)
   if (!relPath) {
     throw new Error('Failed to save image offline.')
   }
-  const cleanAlt = (altText || 'Saved image').replace(/[[\]]/g, '').trim()
-  onInsertAboveUrl(`![${cleanAlt}](${relPath})`)
+  if (onInsertAboveUrl) {
+    const cleanAlt = (altText || 'Saved image').replace(/[[\]]/g, '').trim()
+    onInsertAboveUrl(`![${cleanAlt}](${relPath})`)
+  }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
   }

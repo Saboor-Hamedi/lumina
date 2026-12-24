@@ -468,8 +468,9 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
       )
       if (inEditable) return
 
-      if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        // Space always stops active Live Voice mode immediately, regardless of focus
+      if (e.code === 'Space' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        // Bare Space only stops an ALREADY-ACTIVE Live Voice session or ALREADY-VISIBLE Spotlight.
+        // Opening Spotlight is strictly handled by the user's configured `spotlight` shortcut (e.g. Ctrl + Space).
         if (isActive && activeEngine) {
           e.preventDefault()
           e.stopPropagation()
@@ -477,18 +478,16 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
           return
         }
 
-        // Global Spacebar from main window: stop Spotlight if visible, or open it if closed
-        if (!standalone) {
+        if (!standalone && spotlightVisibleGlobal) {
           e.preventDefault()
+          e.stopPropagation()
           const isTauri = Boolean(
             (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
           )
           if (isTauri) {
             void import('@tauri-apps/api/core')
-              .then(({ invoke }) => invoke('handle_live_voice_space'))
-              .catch(() => toggleLuminaLiveVoice())
-          } else {
-            toggleLuminaLiveVoice()
+              .then(({ invoke }) => invoke('hide_live_voice_window'))
+              .catch(() => {})
           }
         }
       } else if (e.key === 'Escape' && isActive && activeEngine) {

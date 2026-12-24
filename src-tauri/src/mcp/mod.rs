@@ -9,6 +9,7 @@
 
 pub mod diagram_compiler;
 pub mod host_apps;
+pub mod image_tools;
 pub mod resources;
 pub mod server;
 pub mod tools;

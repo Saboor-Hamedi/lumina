@@ -29,6 +29,7 @@ import {
 } from './createDemoWebsite'
 import { draftEmailTool } from './draftEmail'
 import { updatePlanTool } from './updatePlan'
+import { listWorkspaceImagesTool, organizeImagesTool } from './organizeImages'
 import {
   confirmWorkspaceChange,
   type WorkspaceChangeAction
@@ -51,7 +52,9 @@ export {
   readSiteFilesTool,
   patchSiteFileTool,
   draftEmailTool,
-  updatePlanTool
+  updatePlanTool,
+  listWorkspaceImagesTool,
+  organizeImagesTool
 }
 
 function formatWriteTarget(args: Record<string, any> = {}): string {
@@ -109,6 +112,8 @@ export const getAITools = (blockReadFile?: boolean, allowOpenFile: boolean = fal
     patchSiteFile: withWritePermission(patchSiteFileTool, 'update'),
     createDemoWebsite: withWritePermission(createDemoWebsiteTool, 'create'),
     draftEmail: draftEmailTool,
+    listWorkspaceImages: listWorkspaceImagesTool,
+    organizeImages: organizeImagesTool,
     ...getLocalAccessTools(),
     readFile: getReadFileTool(blockReadFile),
     checkFile: checkFileTool,
@@ -155,6 +160,8 @@ export const getMemoryTools = (): Record<string, any> => {
     patchSiteFile: withWritePermission(patchSiteFileTool, 'update'),
     createDemoWebsite: withWritePermission(createDemoWebsiteTool, 'create'),
     draftEmail: draftEmailTool,
+    listWorkspaceImages: listWorkspaceImagesTool,
+    organizeImages: organizeImagesTool,
     ...getLocalAccessTools(),
     saveMemory: saveMemoryTool,
     updateMemory: updateMemoryTool,
