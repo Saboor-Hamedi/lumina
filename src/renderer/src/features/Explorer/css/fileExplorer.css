@@ -1782,3 +1782,20 @@
   top: 1.5px;
   background: color-mix(in srgb, var(--text-accent, #60a5fa) 65%, transparent);
 }
+
+.explorer-media-kind-badge {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  z-index: 2;
+}

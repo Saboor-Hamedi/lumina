@@ -69,9 +69,20 @@ fn copy_file_if_changed(src: &Path, dst: &Path) {
     if let Some(parent) = dst.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    // Best-effort copy: if an external MCP client currently holds the binary open on Windows,
-    // keep the existing standalone binary untouched.
-    let _ = fs::copy(src, dst);
+    // On Windows, a running MCP client holds `lumina-mcp.exe` open so direct `fs::copy` fails
+    // with sharing violation. Renaming a running executable IS allowed on Windows, so rename
+    // the old binary aside first, copy the fresh binary into place, and best-effort clean up
+    // the stale `.old` binary on the next sync.
+    if fs::copy(src, dst).is_err() {
+        let backup = dst.with_extension("old.exe");
+        let _ = fs::remove_file(&backup);
+        if fs::rename(dst, &backup).is_ok() {
+            let _ = fs::copy(src, dst);
+        }
+    } else {
+        let backup = dst.with_extension("old.exe");
+        let _ = fs::remove_file(&backup);
+    }
 }
 
 /// Sync a standalone copy of the Lumina binary to `~/.lumina/bin/lumina-mcp(.exe)`

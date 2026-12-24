@@ -16,6 +16,12 @@ export const ANY_FENCE_OPEN_RE = /^`{3,}\s*[\w-]*(?:\s+\d+)?\s*$/
 const BARE_IMAGE_LINE_RE =
   /^(?:(?:https?:\/\/\S+)|(?:\.?\/?(?:\.lumina\/)?assets\/\S+))$/i
 const BARE_IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)(?:[?#].*)?$/i
+export const VIDEO_URL_EXT_RE = /\.(?:mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i
+const AUDIO_URL_EXT_RE = /\.(?:ogg|mp3|wav|m4a|aac|opus|flac)(?:[?#].*)?$/i
+
+export function isVideoMediaUrl(url: string): boolean {
+  return VIDEO_URL_EXT_RE.test((url || '').trim())
+}
 
 export function lineHasImageSyntax(text: string): boolean {
   return (
@@ -75,9 +81,11 @@ export function parseImageOnlyLine(lineFrom: number, text: string): CarouselSlid
   let m: RegExpExecArray | null = null
   while ((m = regex.exec(text)) !== null) {
     if (text.slice(lastEnd, m.index).trim() !== '') return null
+    const url = m[2]
+    if (VIDEO_URL_EXT_RE.test(url.trim()) || AUDIO_URL_EXT_RE.test(url.trim())) return null
     const from = lineFrom + m.index
     const to = from + m[0].length
-    slides.push(parseSingleImageMatch(m[1], m[2], from, to))
+    slides.push(parseSingleImageMatch(m[1], url, from, to))
     lastEnd = m.index + m[0].length
   }
   if (slides.length === 0 || text.slice(lastEnd).trim() !== '') return null

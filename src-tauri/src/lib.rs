@@ -345,6 +345,7 @@ pub fn run() {
             mcp_install_host_app,
             mcp_uninstall_host_app,
             mcp_open_host_app_dir,
+            create_gif_from_assets,
             openrouter_oauth_login,
             openrouter_oauth_cancel
         ])

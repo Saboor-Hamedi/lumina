@@ -47,7 +47,9 @@ import { useSettingsStore } from '../../../core/store/SettingStore'
 import { requestConfirm } from '../../modals/Confirm'
 import ContextMenu, { type ContextMenuOption } from '../../modals/ContextMenu'
 
-const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)$/i
+const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp|mp4|webm|mov|m4v|ogv)$/i
+const VIDEO_EXT_RE = /\.(?:mp4|webm|mov|m4v|ogv)$/i
+const VOICE_WEBM_RE = /(?:^|\/)(?:voice|audio|telegram)[^/]*\.webm$/i
 
 interface WorkspaceImageItem {
   relPath: string
@@ -57,7 +59,7 @@ interface WorkspaceImageItem {
 
 function toImageItem(rawPath: string): WorkspaceImageItem | null {
   const norm = rawPath.replace(/\\/g, '/').replace(/^\.\//, '')
-  if (!IMAGE_EXT_RE.test(norm)) return null
+  if (!IMAGE_EXT_RE.test(norm) || VOICE_WEBM_RE.test(norm)) return null
   if (!norm.startsWith('.lumina/assets/') && !norm.startsWith('assets/')) return null
   const name = norm.split('/').pop() || norm
   const alt = name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Image'
@@ -106,16 +108,44 @@ const ImageThumb: React.FC<{ relPath: string }> = React.memo(({ relPath }) => {
     )
   }
 
+  const isVideo = VIDEO_EXT_RE.test(relPath)
+  const isGif = /\.gif$/i.test(relPath)
+
+  if (isVideo) {
+    return (
+      <>
+        <video
+          src={src}
+          muted
+          preload="metadata"
+          playsInline
+          draggable={false}
+          className="explorer-image-thumb"
+        />
+        <span className="explorer-media-kind-badge" aria-hidden="true">
+          ▶
+        </span>
+      </>
+    )
+  }
+
   return (
-    <img
-      src={src}
-      alt=""
-      loading="eager"
-      decoding="async"
-      draggable={false}
-      onDragStart={(e) => e.preventDefault()}
-      className="explorer-image-thumb"
-    />
+    <>
+      <img
+        src={src}
+        alt=""
+        loading="eager"
+        decoding="async"
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
+        className="explorer-image-thumb"
+      />
+      {isGif && (
+        <span className="explorer-media-kind-badge" aria-hidden="true">
+          GIF
+        </span>
+      )}
+    </>
   )
 })
 ImageThumb.displayName = 'ImageThumb'
@@ -383,22 +413,46 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
       const onPointerMove = (ev: PointerEvent) => {
         pointerPosRef.current = { x: ev.clientX, y: ev.clientY }
         clearEditorTargets()
+        const isDraggingVideo = VIDEO_EXT_RE.test(activeId)
         const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
-        const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
-        if (gridEl) {
-          activeGridTargetRef.current = gridEl
-          gridEl.classList.add('is-grid-drop-target')
-          return
-        }
-        const groupTarget = hit?.closest('.cm-image-card, .cm-image-carousel-wrapper') as HTMLElement | null
-        if (groupTarget) {
-          activeGroupTargetRef.current = groupTarget
-          groupTarget.classList.add('is-drop-target')
-          return
+        if (isDraggingVideo) {
+          const vGridEl = hit?.closest('.cm-video-grid') as HTMLElement | null
+          if (vGridEl) {
+            activeGridTargetRef.current = vGridEl
+            vGridEl.classList.add('is-grid-drop-target')
+            return
+          }
+          const vGroupTarget = hit?.closest(
+            '.cm-video-card:not(.cm-video-carousel-card), .cm-video-carousel-wrapper'
+          ) as HTMLElement | null
+          if (vGroupTarget) {
+            activeGroupTargetRef.current = vGroupTarget
+            vGroupTarget.classList.add('is-drop-target')
+            return
+          }
+        } else {
+          const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
+          if (gridEl) {
+            activeGridTargetRef.current = gridEl
+            gridEl.classList.add('is-grid-drop-target')
+            return
+          }
+          const groupTarget = hit?.closest('.cm-image-card, .cm-image-carousel-wrapper') as HTMLElement | null
+          if (groupTarget) {
+            activeGroupTargetRef.current = groupTarget
+            groupTarget.classList.add('is-drop-target')
+            return
+          }
         }
         const editorEl = hit?.closest('.cm-editor, .editor-scroller') as HTMLElement | null
         if (editorEl) {
-          updateEditorDropIndicator(editorEl, ev.clientY, 'Drop image here')
+          const isDraggingGif = /\.gif$/i.test(activeId)
+          const dropLabel = isDraggingVideo
+            ? 'Drop video here'
+            : isDraggingGif
+              ? 'Drop GIF here'
+              : 'Drop image here'
+          updateEditorDropIndicator(editorEl, ev.clientY, dropLabel)
         }
       }
       window.addEventListener('pointermove', onPointerMove, { passive: true })
@@ -539,27 +593,63 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
       setActiveCardWidth(null)
       pointerPosRef.current = null
 
-      // 1. Check if dropped into a ```images grid, onto an existing editor image/carousel (to group), or empty editor
+      // 1. Check if dropped into a ```images / ```videos grid, onto an existing card/carousel (to group), or empty editor
       if (draggedItem && lastPos) {
         const hit = document.elementFromPoint(lastPos.x, lastPos.y) as HTMLElement | null
-        const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
-        if (gridEl) {
-          gridEl.dispatchEvent(
-            new CustomEvent('lumina-sidebar-image-drop', {
-              detail: { relPath: draggedItem.relPath, alt: draggedItem.alt }
-            })
-          )
-          return
+        const isDraggingVideo = VIDEO_EXT_RE.test(draggedItem.relPath)
+
+        if (isDraggingVideo) {
+          const vGridEl = hit?.closest('.cm-video-grid') as HTMLElement | null
+          if (vGridEl) {
+            window.dispatchEvent(
+              new CustomEvent('lumina-sidebar-video-group-drop', {
+                detail: {
+                  targetKind: 'grid',
+                  targetEl: vGridEl,
+                  relPath: draggedItem.relPath,
+                  alt: draggedItem.alt
+                }
+              })
+            )
+            return
+          }
+          const vGroupTarget = hit?.closest(
+            '.cm-video-card:not(.cm-video-carousel-card), .cm-video-carousel-wrapper'
+          ) as HTMLElement | null
+          if (vGroupTarget) {
+            window.dispatchEvent(
+              new CustomEvent('lumina-sidebar-video-group-drop', {
+                detail: {
+                  targetKind: 'video',
+                  targetEl: vGroupTarget,
+                  relPath: draggedItem.relPath,
+                  alt: draggedItem.alt
+                }
+              })
+            )
+            return
+          }
+        } else {
+          const gridEl = hit?.closest('.cm-image-grid') as HTMLElement | null
+          if (gridEl) {
+            gridEl.dispatchEvent(
+              new CustomEvent('lumina-sidebar-image-drop', {
+                detail: { relPath: draggedItem.relPath, alt: draggedItem.alt }
+              })
+            )
+            return
+          }
+          const groupTarget = hit?.closest('.cm-image-card, .cm-image-carousel-wrapper') as HTMLElement | null
+          if (groupTarget) {
+            groupTarget.dispatchEvent(
+              new CustomEvent('lumina-sidebar-image-group-drop', {
+                detail: { relPath: draggedItem.relPath, alt: draggedItem.alt }
+              })
+            )
+            return
+          }
         }
-        const groupTarget = hit?.closest('.cm-image-card, .cm-image-carousel-wrapper') as HTMLElement | null
-        if (groupTarget) {
-          groupTarget.dispatchEvent(
-            new CustomEvent('lumina-sidebar-image-group-drop', {
-              detail: { relPath: draggedItem.relPath, alt: draggedItem.alt }
-            })
-          )
-          return
-        }
+
         const editorHit = hit?.closest('.cm-editor, .editor-scroller')
         if (editorHit) {
           handleInsertIntoEditor(draggedItem, lastPos.x, lastPos.y)

@@ -243,14 +243,21 @@ const McpSettingsPanelInner: React.FC = () => {
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Read-Only Mode</div>
+              <div className="row-label">
+                Allow Write Access
+                <span className="mcp-tag" style={{ marginLeft: 8 }}>
+                  {config.localServer.readOnly ? 'Read-Only' : 'Read & Write'}
+                </span>
+              </div>
               <div className="row-hint">
-                Connected apps can read and search your notes, but cannot edit or create files.
+                {config.localServer.readOnly
+                  ? 'Currently Read-Only: connected apps can only view notes and images. Turn ON to let them edit notes, organize images, and save GIFs/videos.'
+                  : 'Full Read & Write enabled: connected apps can edit notes, organize images, create GIFs, and save videos directly into your workspace.'}
               </div>
             </div>
             <Toggle
-              checked={config.localServer.readOnly}
-              onChange={(e) => void setLocalServerReadOnly(e.target.checked)}
+              checked={!config.localServer.readOnly}
+              onChange={(e) => void setLocalServerReadOnly(!e.target.checked)}
             />
           </div>
 

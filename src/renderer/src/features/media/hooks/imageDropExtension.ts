@@ -26,16 +26,21 @@ export const imageDropExtension = (): Extension =>
 
     drop(event, view) {
       const files = Array.from(event.dataTransfer?.files || [])
-      const imageFiles = files.filter((f) => f.type.startsWith('image/'))
+      const mediaFiles = files.filter(
+        (f) =>
+          f.type.startsWith('image/') ||
+          f.type.startsWith('video/') ||
+          /\.(?:png|jpe?g|webp|gif|svg|avif|bmp|mp4|webm|mov|m4v|ogv)$/i.test(f.name)
+      )
 
-      if (imageFiles.length > 0) {
+      if (mediaFiles.length > 0) {
         event.preventDefault()
         event.stopPropagation()
 
         const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
         if (pos == null) return true
 
-        imageFiles.forEach(async (file) => {
+        mediaFiles.forEach(async (file) => {
           try {
             const arrayBuffer = await file.arrayBuffer()
             const uint8Array = new Uint8Array(arrayBuffer)
@@ -43,7 +48,8 @@ export const imageDropExtension = (): Extension =>
 
             if (relativePath) {
               const encodedPath = encodeMarkdownImageUrl(relativePath)
-              const markdownToInsert = `\n![${file.name}](${encodedPath})\n`
+              const cleanAlt = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || file.name
+              const markdownToInsert = `\n![${cleanAlt}](${encodedPath})\n`
               const currentDocLen = view.state.doc.length
               const safePos = Math.max(0, Math.min(pos, currentDocLen))
               const safeAnchor = Math.min(safePos + markdownToInsert.length, currentDocLen + markdownToInsert.length)
@@ -54,7 +60,7 @@ export const imageDropExtension = (): Extension =>
               })
             }
           } catch (error) {
-            console.error('Failed to save dropped image:', error)
+            console.error('Failed to save dropped media:', error)
           }
         })
 

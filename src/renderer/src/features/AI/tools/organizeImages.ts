@@ -19,6 +19,7 @@ import {
   IMAGES_FENCE_CLOSE_RE,
   buildGroupKey,
   buildSlideMarkdown,
+  isVideoMediaUrl,
   parseImageFenceHeader,
   parseImageFenceLine,
   parseImageOnlyLine
@@ -26,7 +27,7 @@ import {
 import type { CarouselSlide } from '../../media/hooks/imageCarouselWidget'
 import { encodeMarkdownImageUrl } from '../../media/utils/assetUrl'
 
-const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)$/i
+const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|gif|svg|avif|bmp|mp4|webm|mov|m4v|ogv)$/i
 
 interface ParsedImageBlock {
   kind: 'columns' | 'carousel' | 'individual'
@@ -267,6 +268,45 @@ function collapseExcessBlankLines(input: string): string {
   return out.join('\n').trimEnd() + '\n'
 }
 
+/** Shared DRY helper: streams updated note Markdown into the live editor, records 1-click Undo, and persists. */
+async function commitMediaNoteUpdate(
+  target: any,
+  vs: any,
+  currentCode: string,
+  newCode: string
+): Promise<void> {
+  const isCurrentlySelected = vs.selectedNote?.id === target.id
+  try {
+    const { streamCodeToEditor } = await import('../services/editorStreamer')
+    await streamCodeToEditor({
+      targetId: target.id,
+      oldCode: currentCode,
+      newCode,
+      scrollToBottom: false,
+      isCurrentlySelected
+    })
+  } catch {
+    window.dispatchEvent(
+      new CustomEvent('ai-saved-snippet', {
+        detail: { id: target.id, code: newCode, title: target.title, scrollToBottom: false }
+      })
+    )
+  }
+
+  recordAIFileSnapshot({
+    action: 'update',
+    targetPath: [target.folderId, target.title].filter(Boolean).join('/'),
+    noteId: target.id,
+    previousNote: target
+  })
+
+  const saveAction = vs.saveNote || vs.saveSnippet
+  const updated = saveAction ? await saveAction({ ...target, code: newCode }) : null
+  if (isCurrentlySelected && vs.setSelectedNote) {
+    vs.setSelectedNote(updated || { ...target, code: newCode })
+  }
+}
+
 export const listWorkspaceImagesTool = aiSdk.tool({
   description:
     'List saved images in the workspace (.lumina/assets/) and inspect existing image blocks (carousel, ```images columns, or individual) inside the active or specified note. Call this before organizing images so you always use real, verified asset paths.',
@@ -492,6 +532,16 @@ export const organizeImagesTool = aiSdk.tool({
       }
     }
 
+    if (
+      (layout === 'carousel' || layout === 'columns') &&
+      targetSlides.some((s) => isVideoMediaUrl(s.url))
+    ) {
+      return {
+        success: false,
+        error: 'Videos (.mp4/.webm/.mov) render as standalone inline players — use layout "individual" for videos.'
+      }
+    }
+
     const formattedBlock =
       layout === 'columns'
         ? `\`\`\`images ${cols}\n${targetSlides
@@ -577,36 +627,7 @@ export const organizeImagesTool = aiSdk.tool({
     await useSettingsStore.getState().updateSetting('groupedCarouselGroups', Array.from(nextGroups))
 
     // 2. Stream into live editor & persist note with undo snapshot
-    const isCurrentlySelected = vs.selectedNote?.id === target.id
-    try {
-      const { streamCodeToEditor } = await import('../services/editorStreamer')
-      await streamCodeToEditor({
-        targetId: target.id,
-        oldCode: currentCode,
-        newCode,
-        scrollToBottom: false,
-        isCurrentlySelected
-      })
-    } catch {
-      window.dispatchEvent(
-        new CustomEvent('ai-saved-snippet', {
-          detail: { id: target.id, code: newCode, title: target.title, scrollToBottom: false }
-        })
-      )
-    }
-
-    recordAIFileSnapshot({
-      action: 'update',
-      targetPath: [target.folderId, target.title].filter(Boolean).join('/'),
-      noteId: target.id,
-      previousNote: target
-    })
-
-    const saveAction = vs.saveNote || vs.saveSnippet
-    const updated = saveAction ? await saveAction({ ...target, code: newCode }) : null
-    if (isCurrentlySelected && vs.setSelectedNote) {
-      vs.setSelectedNote(updated || { ...target, code: newCode })
-    }
+    await commitMediaNoteUpdate(target, vs, currentCode, newCode)
 
     const layoutLabel =
       layout === 'carousel'
@@ -626,6 +647,159 @@ export const organizeImagesTool = aiSdk.tool({
       summary: `🖼️ Organized ${targetSlides.length} image(s) in [[${target.title}]] into ${layoutLabel}`,
       instruction_to_ai:
         'Image layout updated and synced live in the editor. Summarize the layout briefly for the user.'
+    }
+  }
+})
+
+interface CreateGifInput {
+  outputName: string
+  images?: string[]
+  title?: string
+  embedInNote?: boolean
+  delayMs?: number
+  maxWidth?: number
+  loopCount?: number
+  width?: string
+  align?: 'left' | 'center' | 'right'
+}
+
+export const createGifTool = aiSdk.tool({
+  description:
+    'Create an animated looping GIF natively from workspace images (.lumina/assets/) or from images already inside a note, save it to .lumina/assets/<name>.gif, and optionally embed it into the note.',
+  inputSchema: aiSdk.jsonSchema<CreateGifInput>({
+    type: 'object',
+    properties: {
+      outputName: {
+        type: 'string',
+        description: 'Output filename (e.g. "product-demo" or "product-demo.gif").'
+      },
+      images: {
+        type: 'array',
+        items: { type: 'string' },
+        description:
+          'Ordered list of workspace image paths. If omitted, automatically uses all images inside the target note.'
+      },
+      title: {
+        type: 'string',
+        description: 'Optional note title (default: "current") to source images from and/or embed the GIF into.'
+      },
+      embedInNote: {
+        type: 'boolean',
+        description: 'Whether to embed the created GIF into the note (default: true).'
+      },
+      delayMs: {
+        type: 'number',
+        description: 'Milliseconds per frame (default: 900, range: 50-5000).'
+      },
+      maxWidth: {
+        type: 'number',
+        description: 'Max GIF width in pixels (default: 720, range: 160-1280).'
+      },
+      loopCount: {
+        type: 'number',
+        description: 'Loop count (0 = infinite loop, default: 0).'
+      },
+      width: {
+        type: 'string',
+        description: 'Optional display width in Markdown (e.g. "560px").'
+      },
+      align: {
+        type: 'string',
+        enum: ['left', 'center', 'right'],
+        description: 'Optional alignment in Markdown (default: "center").'
+      }
+    },
+    required: ['outputName']
+  }),
+  execute: async ({
+    outputName,
+    images,
+    title,
+    embedInNote = true,
+    delayMs = 900,
+    maxWidth = 720,
+    loopCount = 0,
+    width,
+    align
+  }: CreateGifInput): Promise<AIToolExecutionResult> => {
+    const target = await resolveTargetNote(title || 'current')
+    const vaultImages = await fetchWorkspaceImagePaths()
+    let sourceImages: string[] = Array.isArray(images)
+      ? images.map((raw) => resolveImageUrl(raw, vaultImages) || raw).filter(Boolean)
+      : []
+
+    const { useWorkspaceStore } = await import('../../../core/store/workspaceStore')
+    const vs = (useWorkspaceStore as any).getState()
+    const currentCode: string = target
+      ? (vs.drafts && typeof vs.drafts[target.id] === 'string' ? vs.drafts[target.id] : target.code) || ''
+      : ''
+
+    if (sourceImages.length === 0 && target) {
+      const blocks = parseNoteImageBlocks(currentCode, new Set())
+      const seen = new Set<string>()
+      for (const b of blocks) {
+        for (const s of b.slides) {
+          if (!seen.has(s.url)) {
+            seen.add(s.url)
+            sourceImages.push(s.url)
+          }
+        }
+      }
+    }
+
+    if (sourceImages.length < 2) {
+      return {
+        success: false,
+        error: 'Creating a GIF requires at least 2 images. Call listWorkspaceImages first.'
+      }
+    }
+
+    try {
+      const created = await invoke<{
+        relPath: string
+        frameCount: number
+        width: number
+        height: number
+        bytes: number
+      }>('create_gif_from_assets', {
+        images: sourceImages,
+        outputName,
+        delayMs,
+        maxWidth,
+        loopCount
+      })
+
+      window.dispatchEvent(new CustomEvent('lumina-assets-updated'))
+
+      const alt = outputName.replace(/\.gif$/i, '').replace(/[-_]+/g, ' ').trim() || 'Animation'
+      const metaParts = [alt]
+      const normW = normalizeWidth(width)
+      if (normW !== 'auto') metaParts.push(normW)
+      const normA = normalizeAlign(align)
+      if (normA !== 'center') metaParts.push(normA)
+      const embedMd = `![${metaParts.join('|')}](${encodeMarkdownImageUrl(created.relPath)})`
+
+      if (embedInNote && target) {
+        const sep = currentCode.trim() === '' ? '' : '\n\n'
+        const newCode = `${currentCode.trimEnd()}${sep}${embedMd}\n`
+        await commitMediaNoteUpdate(target, vs, currentCode, newCode)
+      }
+
+      const kb = (created.bytes / 1024).toFixed(1)
+      return {
+        success: true,
+        relPath: created.relPath,
+        frameCount: created.frameCount,
+        width: created.width,
+        height: created.height,
+        markdown: embedMd,
+        summary: `🎞️ Created animated GIF \`${created.relPath}\` (${created.frameCount} frames, ${created.width}×${created.height}px, ${kb} KB)`
+      }
+    } catch (err: any) {
+      return {
+        success: false,
+        error: `Failed to create GIF: ${err?.message || String(err)}`
+      }
     }
   }
 })

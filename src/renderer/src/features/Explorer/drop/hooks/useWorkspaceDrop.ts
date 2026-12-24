@@ -3,8 +3,13 @@ import { useSettingsStore } from '../../../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../../../core/store/workspaceStore'
 import { enqueueManyPdfs, isPdfSnippetOrPath, resolvePdfRelativePath } from '../../../media/pdf'
 import { encodeMarkdownImageUrl } from '../../../media/utils/assetUrl'
+import {
+  clearEditorDropIndicator,
+  updateEditorDropIndicator
+} from '../../../media/hooks/editorDropIndicator'
 
-const IMAGE_PATH_REGEX = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i
+const IMAGE_PATH_REGEX = /\.(png|jpe?g|gif|webp|bmp|avif|svg|mp4|webm|mov|m4v|ogv)$/i
+const VIDEO_PATH_REGEX = /\.(mp4|webm|mov|m4v|ogv)$/i
 const PDF_PATH_REGEX = /\.pdf$/i
 const CANVAS_PATH_REGEX = /\.(canvas|excalidraw)$/i
 
@@ -172,11 +177,12 @@ export function useWorkspaceDrop(): {
               const paths: string[] = Array.isArray(payload?.paths)
                 ? payload.paths.filter((p: unknown): p is string => typeof p === 'string' && p.length > 0)
                 : []
-              const { el } = resolveElementAtTauriPos(payload?.position)
+              const { el, clientY } = resolveElementAtTauriPos(payload?.position)
               const hoveredSection = resolveExplorerSectionAtElement(el)
               const count = paths.length > 0 ? paths.length : 1
 
               if (hoveredSection) {
+                clearEditorDropIndicator()
                 // Keep Editor/Canvas/Graph completely clean when hovering a sidebar section;
                 // show a section-scoped allowed or blocked overlay inside that section only.
                 const verdict = evaluateSectionDrop(paths, hoveredSection)
@@ -197,11 +203,33 @@ export function useWorkspaceDrop(): {
                 const overCanvas = isElementInsideCanvas(el)
 
                 if (allImagesOverEditor || allPdfsOverWorkspace || overCanvas) {
-                  // Do not cover Canvas/Editor/Graph with a full-pane placeholder for inline images, PDFs, or canvas drops
+                  // Do not cover Canvas/Editor/Graph with a full-pane placeholder for inline images/videos, PDFs, or canvas drops
                   setDropState((prev) =>
                     prev.isOver ? { isOver: false, isExternal: false, title: '', count: 1 } : prev
                   )
+                  if (allImagesOverEditor) {
+                    const editorEl = el?.closest?.('.cm-editor, .editor-scroller') as HTMLElement | null
+                    if (editorEl) {
+                      const hasVideo = paths.some((p) => VIDEO_PATH_REGEX.test(p))
+                      const allGifs = paths.every((p) => /\.gif$/i.test(p))
+                      const dropLabel = hasVideo
+                        ? paths.length > 1
+                          ? `Drop ${paths.length} videos here`
+                          : 'Drop video here'
+                        : allGifs
+                          ? paths.length > 1
+                            ? `Drop ${paths.length} GIFs here`
+                            : 'Drop GIF here'
+                          : paths.length > 1
+                            ? `Drop ${paths.length} images here`
+                            : 'Drop image here'
+                      updateEditorDropIndicator(editorEl, clientY, dropLabel)
+                    }
+                  } else {
+                    clearEditorDropIndicator()
+                  }
                 } else {
+                  clearEditorDropIndicator()
                   const hasFolder = paths.some(isLikelyFolderPath)
                   const title = hasFolder ? 'Folder' : 'Files'
                   setDropState((prev) =>
@@ -212,6 +240,7 @@ export function useWorkspaceDrop(): {
                 }
               }
             } else if (type === 'leave') {
+              clearEditorDropIndicator()
               document.documentElement.classList.remove('is-dragging-active')
               dragCounterRef.current = 0
               dispatchSectionDropState({ sectionId: null, allowed: true, label: '', count: 0 })
@@ -219,6 +248,7 @@ export function useWorkspaceDrop(): {
                 prev.isOver ? { isOver: false, isExternal: false, title: '', count: 1 } : prev
               )
             } else if (type === 'drop') {
+              clearEditorDropIndicator()
               document.documentElement.classList.remove('is-dragging-active')
               dragCounterRef.current = 0
               dispatchSectionDropState({ sectionId: null, allowed: true, label: '', count: 0 })
@@ -243,8 +273,10 @@ export function useWorkspaceDrop(): {
                     const fileName = imgPath.split(/[\\/]/).pop() || 'image.png'
                     const relPath = await (window as any).api.saveImageFromPath(imgPath, fileName)
                     if (relPath) {
+                      const cleanAlt =
+                        fileName.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || fileName
                       savedImages.push({
-                        alt: fileName,
+                        alt: cleanAlt,
                         url: encodeMarkdownImageUrl(relPath)
                       })
                     }
@@ -428,7 +460,14 @@ export function useWorkspaceDrop(): {
     const target = e.target as Element | null
     if (!isElementInsideMarkdownEditor(target)) return false
     const items = Array.from(e.dataTransfer?.items || [])
-    return items.length > 0 && items.every((it) => it.kind === 'file' && it.type.startsWith('image/'))
+    return (
+      items.length > 0 &&
+      items.every(
+        (it) =>
+          it.kind === 'file' &&
+          (it.type.startsWith('image/') || it.type.startsWith('video/') || it.type === '')
+      )
+    )
   }
 
   const onDragEnter = useCallback((e: ReactDragEvent) => {

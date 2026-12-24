@@ -8,6 +8,9 @@ use crate::mcp::diagram_compiler::compile_lumina_draw_scene;
 use crate::mcp::image_tools::{
     handle_list_images, handle_organize_images, list_image_tools_schema,
 };
+use crate::mcp::media_tools::{
+    handle_create_gif, handle_read_image, handle_save_media, list_media_tools_schema,
+};
 use crate::mcp::resources::{
     normalize_external_markdown, preserve_existing_frontmatter, read_bounded_note, truncate_chars,
     validate_vault_canvas_path, validate_vault_note_path, MAX_NOTE_BYTES,
@@ -203,6 +206,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
     }
 
     tools.extend(list_image_tools_schema(read_only));
+    tools.extend(list_media_tools_schema(read_only));
     tools
 }
 
@@ -747,6 +751,28 @@ pub(crate) fn handle_tool_call(
                 return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
             }
             match handle_organize_images(&vault_path, &args) {
+                Ok(text) => tool_ok(text),
+                Err(e) => tool_err(e),
+            }
+        }
+
+        "lumina_read_image" => handle_read_image(&vault_path, &args),
+
+        "lumina_create_gif" => {
+            if options.read_only {
+                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+            }
+            match handle_create_gif(&vault_path, &args) {
+                Ok(text) => tool_ok(text),
+                Err(e) => tool_err(e),
+            }
+        }
+
+        "lumina_save_media" => {
+            if options.read_only {
+                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+            }
+            match handle_save_media(&vault_path, &args) {
                 Ok(text) => tool_ok(text),
                 Err(e) => tool_err(e),
             }

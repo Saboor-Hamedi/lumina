@@ -126,7 +126,32 @@ export function resolveEditorLineDropPos(
   clientY: number
 ): { pos: number; beforeLine: boolean } {
   const doc = view.state.doc
-  const coordsPos = view.posAtCoords({ x: clientX, y: clientY })
+  const contentRect = view.contentDOM.getBoundingClientRect()
+  const clampedX =
+    contentRect.width > 16
+      ? Math.max(contentRect.left + 8, Math.min(clientX, contentRect.right - 8))
+      : clientX
+
+  // First check actual document content bounds (not `.cm-content` bottom padding!)
+  // so dropping in the empty area below the last line always appends cleanly at the bottom.
+  try {
+    const firstBlock = view.lineBlockAt(0)
+    const lastBlock = view.lineBlockAt(doc.length)
+    const firstTop = view.documentTop + firstBlock.top
+    const lastBottom = view.documentTop + lastBlock.bottom
+    if (clientY >= lastBottom - 2) {
+      return { pos: doc.length, beforeLine: false }
+    }
+    if (clientY <= firstTop + 2) {
+      return { pos: 0, beforeLine: true }
+    }
+  } catch {
+    // Fall through to posAtCoords
+  }
+
+  const coordsPos =
+    view.posAtCoords({ x: clientX, y: clientY }) ??
+    view.posAtCoords({ x: clampedX, y: clientY })
   if (coordsPos !== null) {
     const line = doc.lineAt(Math.max(0, Math.min(coordsPos, doc.length)))
     try {
@@ -138,9 +163,8 @@ export function resolveEditorLineDropPos(
       return { pos: line.to, beforeLine: false }
     }
   }
-  const contentRect = view.contentDOM.getBoundingClientRect()
-  if (clientY >= contentRect.bottom) {
-    return { pos: doc.length, beforeLine: false }
-  }
-  return { pos: 0, beforeLine: true }
+
+  return clientY >= contentRect.top + contentRect.height / 2
+    ? { pos: doc.length, beforeLine: false }
+    : { pos: 0, beforeLine: true }
 }

@@ -45,14 +45,26 @@ Click **Group as carousel** (or drag any image directly onto another standalone 
 ### D. Smart Link Grids (` ```links [1|2|3] `)
 Matching UX for URLs: type ` ```links ` + **Enter**, switch **`1 | 2 | 3`** columns without flipping to source, and drag cards within or across ` ```links ` grids. External links open in your system browser (with YouTube videos opening in Lumina's borderless cinema modal).
 
-## 3. AI Agent & MCP Image Organization Tools
+## 3. Animated GIFs & Inline Marketing Videos
 
-Both Lumina's built-in **AI Agent** and the **Lumina MCP Server** (`lumina --mcp`) have full autonomous permission to inspect and organize images across notes without syntax errors:
+Lumina natively renders animated **`.gif`** images and lightweight inline **`.mp4` / `.webm` / `.mov` / `.m4v`** videos right inside your Markdown notes using portable Markdown syntax:
+
+- **Inline Video Syntax**: `![Product 3D Showcase|640px|center](.lumina/assets/hero.mp4)`
+- **Silent HD GIF-Style Loop Mode**: Add `|loop` (`![Hero 3D|600px|loop](.lumina/assets/hero.mp4)`) or click the **Loop** button in the floating Action Panel so short MP4/WebM animations autoplay and loop silently like a crisp HD GIF (click to pause/play).
+- **Same Unified UX**: Shares the floating **Image Action Panel** (`imageToolbar.ts` — Align Left/Center/Right, Loop toggle, Edit Source `Pencil`, instant `×` Remove vs confirmed Trash Delete), smooth right-edge resize with centered `40px` numeric readout, and a click-below hit zone so typing prose underneath a video is effortless.
+- **GIF Badge & Sidebar Sync**: Animated `.gif` images and `.mp4`/`.webm` videos appear in the sidebar **Images** tab with subtle `GIF` / `▶` badges and drag directly into notes.
+
+## 4. AI Agent & MCP Image, GIF & Video Tools
+
+Both Lumina's built-in **AI Agent** and the **Lumina MCP Server** (`lumina --mcp`) have full autonomous permission to inspect, organize, generate GIFs, and save/embed videos without syntax errors:
 
 | Capability | In-App AI Agent Tool | MCP Server Tool |
 |---|---|---|
-| List `.lumina/assets/` & inspect note image blocks | `listWorkspaceImages` | `lumina_list_images` |
+| List `.lumina/assets/` media & inspect note blocks | `listWorkspaceImages` | `lumina_list_images` |
+| Visually inspect an image from `.lumina/assets/` | — | `lumina_read_image` |
 | Arrange into Carousel / Columns / Individual / Ungroup | `organizeImages` | `lumina_organize_images` |
+| Build a looping `.gif` natively from workspace images | `createGif` | `lumina_create_gif` |
+| Save generated `.mp4`/`.webm`/`.gif`/images & embed | — | `lumina_save_media` |
 
 - **Supported `layout` values**:
   - `"carousel"`: Writes consecutive `![alt|width|align](url)` lines and atomically registers their sorted `url.join('|')` key in `.lumina/settings.json` → `groupedCarouselGroups` (which syncs live into open editor panes).

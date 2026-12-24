@@ -249,6 +249,7 @@ export interface Settings {
   // Persisted image carousel groups & alignments (app_config.json)
   separatedCarouselGroups?: string[]
   groupedCarouselGroups?: string[]
+  groupedVideoCarouselGroups?: string[]
   carouselAlignments?: Record<string, 'left' | 'center' | 'right'>
   explorerImagesCollapsed?: boolean
   explorerActiveTab?: 'notes' | 'canvases' | 'pdfs' | 'images'

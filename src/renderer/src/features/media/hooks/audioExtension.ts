@@ -15,7 +15,12 @@ import {
 import { getCachedAssetUrl, resolveLocalAssetUrl } from './imageExtension'
 import '../css/audioExtension.css'
 
-const AUDIO_EXT_RE = /\.(ogg|mp3|wav|m4a|aac|opus|flac|webm)$/i
+const AUDIO_EXT_RE = /\.(ogg|mp3|wav|m4a|aac|opus|flac)$/i
+const VOICE_WEBM_RE = /(?:^|\/)(?:voice|audio|telegram)[^/]*\.webm$/i
+function isAudioAssetPath(rawPath: string): boolean {
+  const clean = (rawPath || '').split('?')[0].split('#')[0].trim()
+  return AUDIO_EXT_RE.test(clean) || VOICE_WEBM_RE.test(clean)
+}
 const AUDIO_LINE_RE = /(!?\[([^\]]*)\]\(([^)\n]+)\))|(!\[\[([^\]|]+)(?:\|[^\]]*)?\]\])/g
 
 /** Produces a clean human label: strips `telegram-` prefix, URL encoding, and file extension. */
@@ -197,7 +202,7 @@ function buildAudioDecorations(view: EditorView): DecorationSet {
       let m: RegExpExecArray | null
       while ((m = AUDIO_LINE_RE.exec(line.text)) !== null) {
         const rawPath = (m[3] || m[5] || '').trim()
-        if (!AUDIO_EXT_RE.test(rawPath.split('?')[0])) continue
+        if (!isAudioAssetPath(rawPath)) continue
 
         const matchFrom = line.from + m.index
         const matchTo = matchFrom + m[0].length

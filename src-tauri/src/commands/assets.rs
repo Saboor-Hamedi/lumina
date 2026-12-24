@@ -365,7 +365,7 @@ pub async fn pick_import_files_dialog(window: tauri::WebviewWindow) -> Result<Ve
             parent_hwnd,
             "Import Files into Lumina".to_string(),
             true,
-            "Notes, PDFs & Images".to_string(),
+            "Notes, PDFs, Images & Videos".to_string(),
             vec![
                 "md".to_string(),
                 "markdown".to_string(),
@@ -380,6 +380,11 @@ pub async fn pick_import_files_dialog(window: tauri::WebviewWindow) -> Result<Ve
                 "bmp".to_string(),
                 "avif".to_string(),
                 "svg".to_string(),
+                "mp4".to_string(),
+                "webm".to_string(),
+                "mov".to_string(),
+                "m4v".to_string(),
+                "ogv".to_string(),
             ],
         )
     })
@@ -450,13 +455,25 @@ pub async fn save_image_from_path(
             .to_lowercase();
         if !matches!(
             ext.as_str(),
-            "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "avif" | "svg"
+            "png"
+                | "jpg"
+                | "jpeg"
+                | "gif"
+                | "webp"
+                | "bmp"
+                | "avif"
+                | "svg"
+                | "mp4"
+                | "webm"
+                | "mov"
+                | "m4v"
+                | "ogv"
         ) {
             return Ok(None);
         }
         let meta = fs::metadata(src).map_err(|e| e.to_string())?;
-        if meta.len() > 50 * 1024 * 1024 {
-            return Err("Image exceeds 50 MB limit".to_string());
+        if meta.len() > 100 * 1024 * 1024 {
+            return Err("Media file exceeds 100 MB limit".to_string());
         }
 
         let ws_path = resolve_workspace_path();

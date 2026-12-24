@@ -801,7 +801,8 @@ export class ImageGridWidget extends WidgetType {
             const editorEl = hit?.closest('.cm-editor, .editor-scroller') as HTMLElement | null
             if (editorEl) {
               overEditorText = true
-              updateEditorDropIndicator(editorEl, ev.clientY, 'Drop image here')
+              const isGif = /\.gif(?:[?#].*)?$/i.test(slide.url)
+              updateEditorDropIndicator(editorEl, ev.clientY, isGif ? 'Drop GIF here' : 'Drop image here')
             }
           }
         }

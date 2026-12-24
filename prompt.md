@@ -1,28 +1,30 @@
-short: do you see lumina workspace ?
+go to my lumina album create a GIF there a good one
 
-Yes, I can see your Lumina workspace: 286 notes in 41 folders, with read and write access.
+I'll look in Lumina for your album first.
 
-Okay to my album, create GIF
+I found your album, but I haven't made the GIF yet. I can read the note's text, but not the image files it points to, and Lumina is connected as read-only, so I can't add anything to it either.
 
-I can see your album, but I can't open the image files themselves, because the Lumina connection only gives me the note's text.
+Attach the images here and I'll make the GIF. I'd start with Collection 1, since it has six frames to Collection 2's two. They're in the .lumina/assets folder inside your Lumina workspace (it may be hidden):
 
-Attach the images here and I'll make the GIF. You have two sets:
+x-2135479489224462703-1.jpg through -6.jpg
 
-Collection 1: 6 images (2135479489224462703)
-Collection 2: 2 images (2135815835088515143)
+Unless you want something else, I'll play them in order as a smooth looping crossfade, cropped or padded so nothing jumps between frames.
 
-Send whichever you want animated. By default I'll show each image for 1 second and loop it.
+Then save the GIF into .lumina/assets and paste this under Collection 1 in album.md:
 
-you create a GIF there
+markdown
+![collection 1 gif|285px|left](.lumina/assets/collection-1.gif)
 
-Checking whether the tools can write a GIF file.
+You saved nothing
 
-I can't create it directly in Lumina. The connection only lets me read and write note text, so I can't open your images or save a GIF file into the workspace.
+That's right, nothing has been saved. I haven't made a GIF, and your album is unchanged. Lumina only lets me read notes here, so I can't write anything into it.
 
-Here's what works:
+Attach the six Collection 1 images in this chat and I'll build the GIF and give it to you as a download. You'd then put it in .lumina/assets as collection-1.gif and paste the line above into your album.
 
-Attach the images here (they're in .lumina/assets).
-I'll make the GIF and send it to you.
-Save it into .lumina/assets, tell me the filename, and I'll add it to your album note.
+Go create
 
-For Collection 1, attach the six files named x-2135479489224462703-1.jpg to -6.jpg.
+I can't make it yet, because none of the pictures have reached this chat. I only have their filenames.
+
+Tap the + or paperclip button, pick the six x-2135479489224462703 images from .lumina/assets, and send them. No message needed: I'll make the crossfade GIF as soon as they arrive.
+
+If you can't get to those files right now, I can make an original animated GIF instead, such as an "Album" title card. It wouldn't use your photos.

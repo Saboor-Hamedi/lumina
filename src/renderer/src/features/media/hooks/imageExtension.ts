@@ -41,6 +41,7 @@ import {
   buildSlideMarkdown,
   findEmptyClosingFenceLine,
   findEmptyOpeningFenceLine,
+  isVideoMediaUrl,
   lineHasImageSyntax,
   parseImageFenceHeader,
   parseImageFenceLine,
@@ -291,7 +292,12 @@ const IMAGE_MIME_BY_EXT: Record<string, string> = {
   webp: 'image/webp',
   svg: 'image/svg+xml',
   bmp: 'image/bmp',
-  avif: 'image/avif'
+  avif: 'image/avif',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+  m4v: 'video/x-m4v',
+  ogv: 'video/ogg'
 }
 
 function inferImageMime(url: string): string {
@@ -784,6 +790,12 @@ export class ImageWidget extends WidgetType {
 
     // Floating Image Action Panel (shared module: ./imageToolbar.ts)
     const toolbar = createImageToolbar()
+    if (/\.gif(?:[?#].*)?$/i.test(this.url)) {
+      const gifBadge = document.createElement('span')
+      gifBadge.className = 'cm-image-gif-badge'
+      gifBadge.textContent = 'GIF'
+      card.appendChild(gifBadge)
+    }
 
     const btnLeft = createImageToolbarButton({
       icon: IMAGE_TOOLBAR_ICONS.alignLeft,
@@ -1203,7 +1215,8 @@ export class ImageWidget extends WidgetType {
           const editorEl = hit?.closest('.cm-editor, .editor-scroller') as HTMLElement | null
           if (editorEl) {
             overEditorText = true
-            updateEditorDropIndicator(editorEl, ev.clientY, 'Drop image here')
+            const isGif = /\.gif(?:[?#].*)?$/i.test(this.url)
+            updateEditorDropIndicator(editorEl, ev.clientY, isGif ? 'Drop GIF here' : 'Drop image here')
           }
         }
       }
@@ -2412,6 +2425,7 @@ function buildDecorations(state: EditorState): DecorationSet {
     const regex = /!\[([^\]]*)\]\(([^)]+)\)/g
     let match: RegExpExecArray | null = null
     while ((match = regex.exec(text)) !== null) {
+      if (isVideoMediaUrl(match[2])) continue
       const matchFrom = line.from + match.index
       const matchTo = matchFrom + match[0].length
 

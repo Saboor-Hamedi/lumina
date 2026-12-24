@@ -10,6 +10,7 @@
 pub mod diagram_compiler;
 pub mod host_apps;
 pub mod image_tools;
+pub mod media_tools;
 pub mod resources;
 pub mod server;
 pub mod tools;
@@ -106,4 +107,43 @@ pub async fn mcp_uninstall_host_app(app_id: String) -> Result<McpHostAppStatus, 
 #[tauri::command]
 pub async fn mcp_open_host_app_dir(app_id: String) -> Result<bool, String> {
     run_blocking(move || server::open_host_app_dir(&app_id)).await
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedGifResult {
+    pub rel_path: String,
+    pub frame_count: usize,
+    pub width: u16,
+    pub height: u16,
+    pub bytes: usize,
+}
+
+#[tauri::command]
+pub async fn create_gif_from_assets(
+    images: Vec<String>,
+    output_name: String,
+    delay_ms: Option<u32>,
+    max_width: Option<u32>,
+    loop_count: Option<u16>,
+) -> Result<CreatedGifResult, String> {
+    run_blocking(move || {
+        let vault = resolve_workspace_path();
+        let (rel_path, frame_count, width, height, bytes) = media_tools::build_gif_from_assets(
+            &vault,
+            &images,
+            &output_name,
+            delay_ms.unwrap_or(900),
+            max_width.unwrap_or(720),
+            loop_count.unwrap_or(0),
+        )?;
+        Ok(CreatedGifResult {
+            rel_path,
+            frame_count,
+            width,
+            height,
+            bytes,
+        })
+    })
+    .await
 }

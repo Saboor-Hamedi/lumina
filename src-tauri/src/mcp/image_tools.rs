@@ -14,7 +14,9 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp"];
+const IMAGE_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp", "mp4", "webm", "mov", "m4v", "ogv",
+];
 
 #[derive(Debug, Clone)]
 struct ImageSpec {
@@ -861,6 +863,29 @@ pub(crate) fn handle_organize_images(vault_path: &Path, args: &Value) -> Result<
         "Organized {} image(s) in '{rel_note}' as {layout_desc}.",
         target_images.len()
     ))
+}
+
+/// Public-within-crate wrappers for sibling `media_tools`.
+pub(crate) fn collect_vault_images_pub(vault_path: &Path) -> Vec<(String, u64)> {
+    collect_vault_images(vault_path)
+}
+
+pub(crate) fn resolve_existing_note_pub(vault_path: &Path, query: &str) -> Result<(PathBuf, String), String> {
+    resolve_existing_note(vault_path, query)
+}
+
+pub(crate) fn parse_note_image_urls(content: &str) -> Vec<String> {
+    let blocks = parse_note_image_blocks(content, &HashSet::new());
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for b in blocks {
+        for im in b.images {
+            if seen.insert(im.url.clone()) {
+                out.push(im.url);
+            }
+        }
+    }
+    out
 }
 
 fn collapse_excess_blank_lines(input: &str) -> String {
