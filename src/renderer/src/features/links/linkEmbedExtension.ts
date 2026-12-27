@@ -383,30 +383,30 @@ function buildLinkEmbedDecorations(
             )
           }
         } else if (inSource) {
-          if (!sourceRange?.silent) {
-            builder.add(line.from, line.from, exitSourcePillDeco)
-            for (let k = l; k <= endLineNum; k++) {
-              const srcLine = doc.line(k)
-              builder.add(srcLine.from, srcLine.from, sourceLineDeco)
-            }
-            // Keep the live LinkWrapper preview visible right below the source box
-            builder.add(
-              endLine.to,
-              endLine.to,
-              Decoration.widget({
-                widget: new LinkWrapperWidget(
-                  items,
-                  cols,
-                  line.from,
-                  endLine.to,
-                  (view) => view.dispatch({ effects: closeLinkSourceEffect.of(null) }),
-                  (view, idx, f, t) => deleteLinkBlockOrItem(view, idx, f, t, items.length)
-                ),
-                block: true,
-                side: 1
-              })
-            )
+          // Always keep the Source header, wrapper background (`sourceLineDeco`), and live preview
+          // intact for fenced ```links blocks (even when `sourceRange.silent` was set by typing ```links).
+          builder.add(line.from, line.from, exitSourcePillDeco)
+          for (let k = l; k <= endLineNum; k++) {
+            const srcLine = doc.line(k)
+            builder.add(srcLine.from, srcLine.from, sourceLineDeco)
           }
+          // Keep the live LinkWrapper preview visible right below the source box
+          builder.add(
+            endLine.to,
+            endLine.to,
+            Decoration.widget({
+              widget: new LinkWrapperWidget(
+                items,
+                cols,
+                line.from,
+                endLine.to,
+                (view) => view.dispatch({ effects: closeLinkSourceEffect.of(null) }),
+                (view, idx, f, t) => deleteLinkBlockOrItem(view, idx, f, t, items.length)
+              ),
+              block: true,
+              side: 1
+            })
+          )
         } else {
           builder.add(
             line.from,

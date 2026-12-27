@@ -232,11 +232,13 @@ export class VideoCarouselWidget extends WidgetType {
       renderActiveSlide(true)
     }
 
-    // Inline click-to-rename active slide caption
+    // Inline click-to-rename active slide caption (stop mousedown/pointerdown so CodeMirror never steals focus)
+    capWrap.addEventListener('mousedown', (e) => e.stopPropagation())
+    capWrap.addEventListener('pointerdown', (e) => e.stopPropagation())
     capWrap.onclick = (e) => {
       e.preventDefault()
       e.stopPropagation()
-      if (capWrap.querySelector('input')) return
+      if (view.state.readOnly || capWrap.querySelector('input')) return
       const slide = this.slides[activeIndex]
       if (!slide) return
       const input = document.createElement('input')
@@ -249,7 +251,10 @@ export class VideoCarouselWidget extends WidgetType {
       input.focus()
       input.select()
 
+      let committed = false
       const commit = (save: boolean) => {
+        if (committed) return
+        committed = true
         const nextVal = input.value.trim()
         if (save && nextVal !== slide.caption && slide.to <= view.state.doc.length) {
           view.dispatch({
@@ -262,8 +267,12 @@ export class VideoCarouselWidget extends WidgetType {
           })
         } else {
           capWrap.textContent = slide.caption || 'Add caption...'
+          capWrap.classList.toggle('is-empty', !slide.caption)
         }
       }
+      input.addEventListener('mousedown', (me) => me.stopPropagation())
+      input.addEventListener('pointerdown', (pe) => pe.stopPropagation())
+      input.addEventListener('click', (ce) => ce.stopPropagation())
       input.addEventListener('keydown', (ke) => {
         ke.stopPropagation()
         if (ke.key === 'Enter') {

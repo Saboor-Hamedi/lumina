@@ -1,0 +1,615 @@
+/**
+ * Project Structure Standard: features/Explorer/css/imagesSection.css
+ * Option A — Apple Photos / Eagle-inspired visual Album Cards + Drill-In Sidebar Gallery.
+ * Clean, calm, zero-clutter layout built for 50 to 100k+ images.
+ */
+
+.explorer-images-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.explorer-images-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.explorer-images-icon-btn:hover,
+.explorer-images-icon-btn.is-active {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+  color: var(--text-main);
+}
+
+/* --- Drill-In Album Header (`← Back  Album Name`) --- */
+.explorer-album-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 6px 2px 3px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
+}
+
+.explorer-album-back-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 7%, transparent);
+}
+
+.explorer-album-back-btn.is-album-drop-target {
+  background: color-mix(in srgb, var(--text-accent) 22%, transparent);
+  color: var(--text-accent);
+  box-shadow: 0 0 0 1.5px var(--text-accent);
+}
+
+.explorer-album-back-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-album-back-count {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* --- Expandable Slim Search Bar (hidden until search icon clicked) --- */
+.explorer-images-search-row {
+  padding: 0 4px 6px;
+  flex-shrink: 0;
+}
+
+.explorer-images-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.explorer-images-search-icon {
+  position: absolute;
+  left: 8px;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.explorer-images-search-input {
+  width: 100%;
+  height: 26px;
+  padding: 0 24px 0 25px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--border-dim) 70%, transparent);
+  background: color-mix(in srgb, var(--bg-app) 60%, transparent);
+  color: var(--text-main);
+  font-size: 11px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 120ms ease;
+}
+
+.explorer-images-search-input::placeholder {
+  color: var(--text-faint);
+}
+
+.explorer-images-search-input:focus {
+  border-color: var(--text-accent);
+}
+
+.explorer-images-search-clear {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.explorer-images-search-clear:hover {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--text-main) 10%, transparent);
+}
+
+/* --- Visual Album Cards Grid (Apple Photos / Eagle style) --- */
+.explorer-albums-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 0 10px;
+}
+
+.explorer-albums-divider {
+  height: 1px;
+  margin: 0 2px 10px;
+  background: color-mix(in srgb, var(--border-dim) 50%, transparent);
+}
+
+.explorer-album-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.explorer-album-card:hover .explorer-album-collage {
+  border-color: color-mix(in srgb, var(--text-main) 18%, transparent);
+}
+
+.explorer-album-card.is-album-drop-target {
+  transform: scale(1.015);
+}
+
+.explorer-album-card.is-album-drop-target .explorer-album-collage {
+  border-color: var(--text-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 42%, transparent);
+}
+
+.explorer-album-collage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border-dim) 65%, transparent);
+  background: color-mix(in srgb, var(--bg-app) 55%, var(--bg-panel, #16181f));
+  display: grid;
+  gap: 1.5px;
+  box-sizing: border-box;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.explorer-album-collage.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.explorer-album-collage.is-single {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+.explorer-album-collage.is-pair {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+}
+
+.explorer-album-collage.is-collage {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.explorer-album-collage-cell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text-main) 4%, transparent);
+}
+
+.explorer-album-collage-cell .explorer-image-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.explorer-album-collage-cell .explorer-media-kind-badge {
+  display: none;
+}
+
+.explorer-album-empty-icon {
+  color: var(--text-faint);
+  opacity: 0.7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.explorer-album-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 2px;
+  min-height: 16px;
+}
+
+.explorer-album-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-album-count {
+  font-size: 10px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.explorer-album-rename-input {
+  width: 100%;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  border: 1px solid var(--text-accent);
+  background: var(--bg-app);
+  color: var(--text-main);
+  font-size: 11px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+/* --- 3-Column High-Density Grid Mode --- */
+.explorer-images-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.explorer-images-grid.cols-3 .explorer-image-card-media {
+  aspect-ratio: 1 / 1;
+}
+
+/* Centered glass Play button on sidebar video thumbnails */
+.explorer-video-play-pill {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  padding: 0 0 0 2px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(12, 14, 20, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.explorer-video-play-pill:hover {
+  background: var(--text-accent, #6366f1);
+  border-color: var(--text-accent, #6366f1);
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.explorer-images-grid.cols-3 .explorer-image-card-actions {
+  gap: 2px;
+  padding: 2px;
+}
+
+.explorer-images-grid.cols-3 .explorer-image-card-btn {
+  width: 16px;
+  height: 16px;
+}
+
+/* --- Progressive Window Sentinel --- */
+.explorer-images-load-more {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 0 6px;
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+/* --- Apple Photos-style Corner Selection Circle --- */
+.explorer-image-select-check {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 4;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.78);
+  background: rgba(10, 12, 18, 0.45);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 120ms ease, transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.explorer-image-card:hover .explorer-image-select-check,
+.explorer-image-card.is-multiselect-mode .explorer-image-select-check,
+.explorer-image-select-check.is-checked {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.explorer-image-select-check:hover {
+  background: rgba(10, 12, 18, 0.72);
+  border-color: #ffffff;
+}
+
+.explorer-image-select-check.is-checked {
+  background: var(--text-accent, #6366f1);
+  border-color: var(--text-accent, #6366f1);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* --- Stacked Multi-Drag Overlay Badge --- */
+.explorer-image-drag-overlay.is-multi-drag .explorer-image-card-media {
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.45),
+    4px 4px 0 -1px var(--bg-panel, #1e222d),
+    4px 4px 0 0 rgba(255, 255, 255, 0.16),
+    8px 8px 0 -2px var(--bg-panel, #1e222d),
+    8px 8px 0 -1px rgba(255, 255, 255, 0.1);
+}
+
+.explorer-image-drag-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--text-accent, #6366f1);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+/* Keep list width tight with zero extra scrollbar gutter padding */
+.explorer-images-section {
+  position: relative;
+}
+
+.explorer-images-list {
+  padding: 2px 4px 48px !important;
+}
+
+/* --- Multi-Select Floating Bulk Action Bar & Move-to-Album Popover --- */
+.explorer-images-bulk-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  margin: 0;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--bg-panel, #181b22) 94%, var(--text-accent) 6%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+.explorer-images-bulk-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.explorer-images-bulk-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-accent) 24%, transparent);
+  color: var(--text-accent);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.explorer-images-bulk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.explorer-images-bulk-link:hover {
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+}
+
+.explorer-images-bulk-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.explorer-images-bulk-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 23px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+  color: var(--text-main);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.explorer-images-bulk-btn.is-primary {
+  background: color-mix(in srgb, var(--text-accent) 22%, transparent);
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.explorer-images-bulk-btn:hover,
+.explorer-images-bulk-btn.is-active {
+  background: color-mix(in srgb, var(--text-accent) 28%, transparent);
+  color: var(--text-accent);
+}
+
+.explorer-images-bulk-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.explorer-bulk-album-popover {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+  padding: 6px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--border-dim) 70%, transparent);
+  background: color-mix(in srgb, var(--bg-panel, #181b22) 96%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.explorer-bulk-popover-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-bulk-popover-item-count {
+  font-size: 10px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.explorer-bulk-popover-title {
+  padding: 3px 6px 5px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-faint);
+  letter-spacing: 0.02em;
+}
+
+.explorer-bulk-popover-list {
+  max-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.explorer-bulk-popover-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.explorer-bulk-popover-item:hover {
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
+}
+
+.explorer-bulk-popover-item.is-accent {
+  color: var(--text-accent);
+  font-weight: 500;
+}
+
+.explorer-bulk-popover-divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: color-mix(in srgb, var(--border-dim) 55%, transparent);
+}
+
+.explorer-bulk-popover-create {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+}
+
+.explorer-bulk-popover-create-btn {
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: var(--text-accent, #6366f1);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}

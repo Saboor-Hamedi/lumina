@@ -1385,7 +1385,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px 4px;
+  padding: 0 4px 5px;
   flex-shrink: 0;
 }
 
@@ -1422,7 +1422,7 @@
   min-height: 0;
   max-height: none;
   overflow-y: auto;
-  padding: 0 8px 8px;
+  padding: 2px 4px 48px;
   display: flex;
   flex-direction: column;
   scrollbar-width: thin;
@@ -1459,8 +1459,9 @@
 /* Crisp responsive visual thumbnail gallery (2 cols at default width, adapts cleanly if resized) */
 .explorer-images-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 6px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -1474,18 +1475,19 @@
   -webkit-user-select: none;
   -webkit-user-drag: none;
   touch-action: none;
+  box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--border-dim, rgba(255, 255, 255, 0.1)) 75%, transparent);
   background: color-mix(in srgb, var(--bg-panel, #181b22) 55%, transparent);
   transition: border-color 140ms ease, transform 120ms ease, opacity 120ms ease;
 }
 
 .explorer-image-card:hover {
-  border-color: color-mix(in srgb, var(--border-strong, var(--border-dim)) 95%, transparent);
+  border-color: color-mix(in srgb, var(--border-strong, var(--border-dim)) 85%, transparent);
 }
 
 .explorer-image-card.is-selected {
   border-color: var(--text-accent, #6366f1);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent, #6366f1) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-accent, #6366f1) 45%, transparent);
 }
 
 .explorer-image-card.is-placeholder {
@@ -1526,7 +1528,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: color-mix(in srgb, var(--bg-app, #111318) 85%, transparent);
+  background: color-mix(in srgb, var(--bg-app, #111318) 90%, transparent);
 }
 
 .explorer-image-card-media::after {
@@ -1534,24 +1536,22 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   pointer-events: none;
 }
 
 .explorer-image-card-media .explorer-image-thumb {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border-radius: 0;
   border: none;
-  object-fit: cover;
+  object-fit: contain;
   object-position: center;
   display: block;
+  background: transparent;
   image-rendering: auto;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.explorer-image-card:hover .explorer-image-card-media .explorer-image-thumb {
-  transform: scale(1.025);
 }
 
 .explorer-image-card-media .explorer-image-thumb-fallback {

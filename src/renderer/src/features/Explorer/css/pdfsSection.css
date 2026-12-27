@@ -1,0 +1,162 @@
+/**
+ * Project Structure Standard: features/Explorer/css/pdfsSection.css
+ * Visual PDF thumbnail cards (3:4 portrait page-1 preview) + folder gallery styles.
+ * Complements features/Explorer/css/imagesSection.css.
+ */
+
+.explorer-pdfs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.explorer-pdfs-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.explorer-pdf-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  box-sizing: border-box;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+
+.explorer-pdf-card.is-placeholder {
+  border-radius: 8px;
+  border: 1.5px dashed color-mix(in srgb, var(--text-accent, #6366f1) 62%, transparent);
+  background: color-mix(in srgb, var(--text-accent, #6366f1) 8%, transparent);
+}
+
+.explorer-pdf-card.is-placeholder > * {
+  opacity: 0;
+}
+
+.explorer-pdf-card-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1.16;
+  border-radius: 7px;
+  overflow: hidden;
+  contain: layout paint style;
+  border: 1px solid color-mix(in srgb, var(--border-dim, rgba(255, 255, 255, 0.1)) 75%, transparent);
+  background: #ffffff;
+  box-sizing: border-box;
+  transition: border-color 140ms ease;
+}
+
+.explorer-pdfs-grid.cols-3 .explorer-pdf-card-media {
+  aspect-ratio: 1 / 1.08;
+}
+
+.explorer-pdf-card:hover .explorer-pdf-card-media {
+  border-color: color-mix(in srgb, var(--border-strong, var(--border-dim)) 82%, transparent);
+}
+
+.explorer-pdf-card.is-open .explorer-pdf-card-media {
+  border-color: color-mix(in srgb, var(--text-accent, #6366f1) 70%, transparent);
+}
+
+.explorer-pdf-card.is-selected .explorer-pdf-card-media {
+  border-color: var(--text-accent, #6366f1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-accent, #6366f1) 50%, transparent);
+}
+
+.explorer-pdf-card:hover .explorer-image-select-check,
+.explorer-pdf-card.is-multiselect-mode .explorer-image-select-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.explorer-pdf-card:hover .explorer-image-card-actions,
+.explorer-pdf-card:focus-within .explorer-image-card-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.explorer-pdf-thumb-stage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #ffffff;
+  contain: strict;
+}
+
+/* Fill 100% width with FitH and trim Chromium's built-in gray PDF viewer gutter
+   so ONLY crisp, zoomed-in Page 1 fills the card edge-to-edge (zero left/right empty space, never shows Page 2). */
+.explorer-pdf-thumb-iframe {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  width: calc(250% + 48px);
+  height: calc(250% + 48px);
+  border: none;
+  pointer-events: none;
+  transform: scale(0.425);
+  transform-origin: top left;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.explorer-pdfs-grid.cols-3 .explorer-pdf-thumb-iframe {
+  top: -8px;
+  left: -8px;
+  width: calc(345% + 54px);
+  height: calc(345% + 54px);
+  transform: scale(0.31);
+}
+
+.explorer-pdf-thumb-iframe.is-compact {
+  top: -6px;
+  left: -6px;
+  width: calc(430% + 56px);
+  height: calc(430% + 56px);
+  transform: scale(0.25);
+}
+
+.explorer-pdf-thumb-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: color-mix(in srgb, var(--bg-panel, #181b22) 85%, transparent);
+  color: var(--text-faint);
+}
+
+.explorer-pdf-badge-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ef4444;
+  opacity: 0.85;
+}
+
+.explorer-pdf-card-title {
+  padding: 0 2px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.explorer-pdf-card.is-open .explorer-pdf-card-title {
+  color: var(--text-accent);
+  font-weight: 600;
+}

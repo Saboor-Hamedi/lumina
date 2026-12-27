@@ -1,0 +1,383 @@
+/**
+ * Project Structure Standard: features/Editor/css/themesAndMetaLayout.css
+ * Multi-theme writing atmosphere, caret physics, and top/bottom meta header layout.
+ * Imported in cascade order by features/Editor/Editor.css.
+ */
+/* ==========================================================================
+   Multi-Theme Writing Atmosphere & Caret Physics
+   Enhances writing tactile feel without altering DOM layout, selection flow,
+   or AI streaming tokens
+   ========================================================================== */
+
+/* Universal Harmonic Selection */
+.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: color-mix(in srgb, var(--text-accent) 18%, transparent) !important;
+}
+
+.cm-selectionMatch {
+  background-color: color-mix(in srgb, var(--text-accent) 22%, transparent) !important;
+  border-radius: 2px;
+}
+
+/* Parchment Manuscript Atmosphere & Crisp Ink-Black Light Theme Contrast */
+[data-theme='light'] .markdown-editor .cm-content,
+[data-theme='light'] .markdown-editor .cm-line,
+[data-theme='light'] .editor-title-input {
+  color: #000000;
+}
+
+[data-theme='parchment'] .markdown-editor .cm-content,
+[data-theme='parchment'] .markdown-editor .cm-line,
+[data-theme='parchment'] .editor-title-input {
+  color: #120d07;
+}
+
+[data-theme='parchment'] .cm-cursor {
+  border-left-color: var(--caret-color, #9c4310) !important;
+}
+
+[data-theme='parchment'] .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(156, 67, 16, 0.16) !important;
+}
+
+[data-theme='parchment'] .cm-selectionMatch {
+  background-color: rgba(156, 67, 16, 0.22) !important;
+  border-radius: 2px;
+}
+
+[data-theme='parchment'] .cm-scroller::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, #c4b796);
+}
+
+[data-theme='parchment'] .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: #b5a681;
+}
+
+/* Celestial Cosmic Starlight Atmosphere */
+[data-theme='celestial'] .cm-cursor {
+  border-left-color: var(--caret-color, #facc15) !important;
+}
+
+[data-theme='celestial'] .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(250, 204, 21, 0.16) !important;
+}
+
+[data-theme='celestial'] .cm-selectionMatch {
+  background-color: rgba(250, 204, 21, 0.24) !important;
+  border-radius: 2px;
+}
+
+[data-theme='celestial'] .cm-scroller::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, #2d3754);
+}
+
+[data-theme='celestial'] .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: #3e4a74;
+}
+
+/* Cyberpunk Neon Atmosphere */
+[data-theme='cyberpunk'] .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(56, 189, 248, 0.2) !important;
+}
+
+/* Tokyo Night Atmospheric Glow */
+[data-theme='tokyoNight'] .cm-cursor {
+  border-left-color: var(--caret-color, #7aa2f7) !important;
+}
+[data-theme='tokyoNight'] .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(122, 162, 247, 0.2) !important;
+}
+[data-theme='tokyoNight'] .cm-scroller::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, #3b4261);
+}
+[data-theme='tokyoNight'] .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: #545c7e;
+}
+
+/* Dracula Gothic Neon Depth */
+[data-theme='dracula'] .cm-cursor {
+  border-left-color: var(--caret-color, #bd93f9) !important;
+}
+[data-theme='dracula'] .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(189, 147, 249, 0.22) !important;
+}
+[data-theme='dracula'] .cm-scroller::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, #44475a);
+}
+[data-theme='dracula'] .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: #6272a4;
+}
+
+/* Nord Arctic Frost Depth */
+[data-theme='nord'] .cm-cursor {
+  border-left-color: var(--caret-color, #88c0d0) !important;
+}
+[data-theme='nord'] .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(136, 192, 208, 0.18) !important;
+}
+[data-theme='nord'] .cm-scroller::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, #434c5e);
+}
+[data-theme='nord'] .cm-scroller::-webkit-scrollbar-thumb:hover {
+  background: #4c566a;
+}
+
+/* Catppuccin & Gruvbox Atmospheric Depth */
+[data-theme='catppuccin'] .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(245, 194, 231, 0.18) !important;
+}
+[data-theme='gruvbox'] .markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground {
+  background-color: rgba(250, 189, 47, 0.16) !important;
+}
+
+/* ==========================================================================
+   Editor Top Tools (Progress Tracker & More Option 3-Dots)
+   ========================================================================== */
+.editor-top-tools-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 2px 0 4px 0;
+  width: 100%;
+  height: 24px;
+  box-sizing: border-box;
+}
+
+/* Top meta bar sits cleanly above .editor-scroller so text & Mermaid never overlap it */
+.markdown-editor.meta-pos-top .editor-scroller {
+  padding-top: 4px !important;
+}
+
+/* Offset creation timer when meta bar sits at top */
+.markdown-editor.meta-pos-top .editor-created-at-banner {
+  top: 34px !important;
+}
+
+/* Bottom meta bar sits cleanly below .editor-scroller so text & Mermaid never overlap it */
+.markdown-editor.meta-pos-bottom .editor-scroller {
+  padding-bottom: 4px !important;
+}
+
+/* ==========================================================================
+   Editor Meta Action Bar (Ultra-compact 25px, non-overlapping top/bottom dock)
+   ========================================================================== */
+.meta-floating-container {
+  position: relative;
+  left: auto;
+  top: auto;
+  bottom: auto;
+  transform: none;
+  flex-shrink: 0;
+  width: 100%;
+  z-index: 250;
+  isolation: isolate;
+  background: var(--bg-editor, var(--bg-app));
+  pointer-events: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  transition: opacity 0.15s ease;
+}
+
+.meta-floating-bottom {
+  padding: 2px 8px 4px;
+}
+
+.meta-floating-top {
+  padding: 4px 8px 2px;
+}
+
+.meta-floating-container .editor-metadata-bar {
+  pointer-events: auto;
+  margin: 0 !important;
+  padding: 1px 6px !important;
+  height: 25px !important;
+  box-sizing: border-box;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--border-dim) 42%, transparent);
+  border-radius: var(--radius-xs, 4px);
+  box-shadow: none;
+  opacity: 0.78;
+  transition: opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto !important;
+}
+
+.meta-floating-container .editor-metadata-bar:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--text-main) 3%, transparent);
+  border-color: var(--border-dim);
+}
+
+.meta-floating-container .meta-action-bar {
+  width: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 2px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.meta-floating-container .meta-header-actions {
+  width: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+}
+
+/* Razor-straight alignment across all action buttons in meta header */
+.meta-header-actions .meta-action-btn,
+.meta-header-actions .voice-trigger-btn,
+.meta-header-actions button {
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  line-height: 22px !important;
+  font-size: 11px !important;
+  padding: 0 7px !important;
+  margin: 0 !important;
+  border-radius: 3px !important;
+  border: 1px solid transparent !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  white-space: nowrap !important;
+  gap: 3px !important;
+  flex-shrink: 0 !important;
+}
+
+.meta-header-actions .meta-action-btn:hover,
+.meta-header-actions .voice-trigger-btn:hover,
+.meta-header-actions button:hover {
+  background: var(--bg-hover) !important;
+  border-color: var(--border-color, var(--border-dim)) !important;
+}
+
+.meta-header-actions .meta-action-btn svg,
+.meta-header-actions .voice-trigger-btn svg,
+.meta-header-actions button svg {
+  width: 12px !important;
+  height: 12px !important;
+  flex-shrink: 0 !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+}
+/* Micro-divider between action buttons and Options trigger */
+.meta-action-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--border-dim, rgba(255, 255, 255, 0.1));
+  margin: 0 1px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Meta Menu Dropdown (Smart directional menu dropdown)
+   ========================================================================== */
+.meta-menu-dropdown {
+  position: absolute !important;
+  min-width: 205px !important;
+  max-width: 270px !important;
+  background: var(--surface-3, var(--bg-panel, #18181c)) !important;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16)) !important;
+  border-radius: var(--radius-md, 6px) !important;
+  padding: 4px !important;
+  box-shadow: var(--elev-popover) !important;
+  filter: none !important;
+  z-index: 1000 !important;
+  pointer-events: auto !important;
+  opacity: 1 !important;
+}
+
+@keyframes metaMenuFade {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* ==========================================================================
+   Meta Graph Popover Animation (Item 2)
+   ========================================================================== */
+@keyframes metaGraphPopoverFadeBottom {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+@keyframes metaGraphPopoverFadeTop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+.meta-graph-popover {
+  animation: metaGraphPopoverFadeBottom 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+  transform-origin: bottom center;
+}
+
+.meta-graph-popover.pos-top {
+  animation: metaGraphPopoverFadeTop 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: top center;
+}
+
+/* ==========================================================================
+   Drive Push Indicator & Keyframes
+   ========================================================================== */
+@keyframes drivePushSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes drivePushPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.95); }
+}
+
+.drive-push-icon-rotating {
+  animation: drivePushSpin 1s linear infinite, drivePushPulse 1.2s ease-in-out infinite;
+}
+
+.meta-action-btn.is-just-pushed {
+  color: #22c55e !important;
+  cursor: default !important;
+}
+
+.meta-action-btn.is-push-error {
+  color: #ef4444 !important;
+}
+
+.meta-action-btn.is-pushing {
+  color: var(--text-accent, #a78bfa) !important;
+}
+
+.meta-action-btn.is-dirty-pending {
+  color: var(--text-main, #f8fafc) !important;
+  font-weight: 500 !important;
+}

@@ -18,7 +18,7 @@ import { openImageLightbox } from '../../../core/mermaid'
 import { requestConfirm } from '../../modals/Confirm'
 import { copyImageToClipboard } from './imageClipboard'
 import { decodeAssetPath, encodeMarkdownImageUrl } from '../utils/assetUrl'
-import { buildSlideMarkdown } from './imageFenceUtils'
+import { buildGroupKey, buildSlideMarkdown } from './imageFenceUtils'
 import {
   IMAGE_TOOLBAR_ICONS,
   createImageToolbar,
@@ -118,23 +118,41 @@ function reorderSlidesInView(
   view: EditorView,
   slides: CarouselSlide[],
   fromIdx: number,
-  toIdx: number
-): void {
+  toIdx: number,
+  helpers?: CarouselHelpers,
+  oldGroupKey?: string
+): CarouselSlide[] | null {
   if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= slides.length || toIdx >= slides.length) {
-    return
+    return null
   }
   const reordered = slides.slice()
   const [moved] = reordered.splice(fromIdx, 1)
   reordered.splice(toIdx, 0, moved)
   const doc = view.state.doc
-  const firstLine = doc.lineAt(slides[0].from)
-  const lastLine = doc.lineAt(slides[slides.length - 1].to)
+  const firstLine = doc.lineAt(Math.min(Math.max(0, slides[0].from), doc.length))
+  const lastLine = doc.lineAt(Math.min(Math.max(0, slides[slides.length - 1].to), doc.length))
   const replacement = reordered
     .map((s) => buildSlideMarkdown(s, s.actualAlt))
     .join('\n')
-  view.dispatch({
-    changes: { from: firstLine.from, to: lastLine.to, insert: replacement }
-  })
+  const nextGroupKey = buildGroupKey(reordered)
+  if (oldGroupKey && helpers?.getAlignment && helpers?.setAlignment) {
+    const prevAlign = helpers.getAlignment(oldGroupKey)
+    if (prevAlign) helpers.setAlignment(nextGroupKey, prevAlign)
+  }
+  if (helpers?.onMutateCarouselGroup) {
+    helpers.onMutateCarouselGroup(
+      view,
+      { from: firstLine.from, to: lastLine.to, insert: replacement },
+      oldGroupKey || buildGroupKey(slides),
+      nextGroupKey
+    )
+  } else {
+    view.dispatch({
+      changes: { from: firstLine.from, to: lastLine.to, insert: replacement },
+      scrollIntoView: false
+    })
+  }
+  return reordered
 }
 
 function deleteUnusedLocalAsset(_view: EditorView, rawUrl: string, isDirect: (u: string) => boolean): void {
@@ -1082,10 +1100,26 @@ export class ImageCarouselWidget extends WidgetType {
               return url
             }
       }))
+      let activeSlidesRef = liveSlides.slice()
+      let activeGroupKeyRef = this.groupKey || buildGroupKey(liveSlides)
       openImageLightbox(img, {
         items,
         initialIndex: activeIdx,
-        onReorder: (fromIdx, toIdx) => reorderSlidesInView(view, getSlides(), fromIdx, toIdx)
+        onReorder: (fromIdx, toIdx) => {
+          const next = reorderSlidesInView(
+            view,
+            activeSlidesRef,
+            fromIdx,
+            toIdx,
+            this.helpers,
+            activeGroupKeyRef
+          )
+          if (next) {
+            activeSlidesRef = next
+            activeGroupKeyRef = buildGroupKey(next)
+            wrap.__carouselSlides = next
+          }
+        }
       })
     })
 

@@ -580,15 +580,17 @@ class VideoWidget extends WidgetType {
       window.addEventListener('pointerup', onUp)
     })
 
-    // Click-to-rename inline caption
+    // Click-to-rename inline caption (stop mousedown/pointerdown so CodeMirror never steals focus)
     const capWrap = document.createElement('div')
     capWrap.className = `cm-video-caption${this.meta.caption ? '' : ' is-empty'}`
     capWrap.textContent = this.meta.caption || 'Add caption...'
     capWrap.setAttribute('data-lumina-tooltip', 'Click to rename')
+    capWrap.addEventListener('mousedown', (e) => e.stopPropagation())
+    capWrap.addEventListener('pointerdown', (e) => e.stopPropagation())
     capWrap.addEventListener('click', (e) => {
       e.preventDefault()
       e.stopPropagation()
-      if (capWrap.querySelector('input')) return
+      if (view.state.readOnly || capWrap.querySelector('input')) return
       const input = document.createElement('input')
       input.type = 'text'
       input.className = 'cm-video-caption-input'
@@ -599,11 +601,21 @@ class VideoWidget extends WidgetType {
       input.focus()
       input.select()
 
+      let committed = false
       const commit = (save: boolean) => {
+        if (committed) return
+        committed = true
         const nextVal = input.value.trim()
-        if (save && nextVal !== this.meta.caption) updateMeta({ caption: nextVal })
-        else capWrap.textContent = this.meta.caption || 'Add caption...'
+        if (save && nextVal !== this.meta.caption) {
+          updateMeta({ caption: nextVal })
+        } else {
+          capWrap.textContent = this.meta.caption || 'Add caption...'
+          capWrap.classList.toggle('is-empty', !this.meta.caption)
+        }
       }
+      input.addEventListener('mousedown', (me) => me.stopPropagation())
+      input.addEventListener('pointerdown', (pe) => pe.stopPropagation())
+      input.addEventListener('click', (ce) => ce.stopPropagation())
       input.addEventListener('keydown', (ke) => {
         ke.stopPropagation()
         if (ke.key === 'Enter') {

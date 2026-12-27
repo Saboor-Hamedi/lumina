@@ -1,0 +1,396 @@
+/**
+ * Project Structure Standard: features/Editor/css/wikiHoverAndWidgets.css
+ * Wikilink hover preview cards, autocomplete tooltips, and Mermaid widget styles.
+ * Imported in cascade order by features/Editor/Editor.css.
+ */
+.cm-wiki-hover {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 5px !important;
+  width: 510px;
+  max-width: calc(100vw - 48px);
+  min-width: 290px;
+  z-index: 999999 !important;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 380px;
+  box-shadow: var(--elev-dialog) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  user-select: text;
+  animation: tooltipFadeIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cm-tooltip {
+  z-index: 99999 !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+
+.wiki-hover-header {
+  padding: 8px 12px !important;
+  border-bottom: 1px solid var(--border-color) !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--bg-panel) 45%, var(--bg-surface)) !important;
+}
+
+.wiki-hover-title-h1 {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-accent);
+  margin-top: 10px;
+  margin-bottom: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.wiki-hover-meta {
+  font-size: 10px;
+  color: var(--text-faint);
+  opacity: 0.7;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.wiki-hover-content-wrap {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: auto;
+  min-height: 80px;
+  max-height: 320px;
+  padding: 10px 14px !important;
+  background: var(--bg-surface);
+}
+
+.wiki-hover-content-wrap::-webkit-scrollbar {
+  width: 5px;
+}
+
+.wiki-hover-content-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.wiki-hover-content-wrap::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb, var(--border-strong));
+  border-radius: 3px;
+}
+
+.wiki-hover-content-wrap::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+.wiki-hover-content {
+  font-size: 13px;
+  color: var(--text-main);
+  line-height: 1.6;
+  white-space: normal;
+  word-wrap: break-word;
+  font-family: var(--font-editor);
+}
+
+.wiki-hover-content h1,
+.wiki-hover-content h2,
+.wiki-hover-content h3 {
+  color: var(--text-main);
+  font-weight: 700;
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+}
+
+.wiki-hover-content p {
+  margin-bottom: 1em;
+}
+
+.wiki-hover-content ul,
+.wiki-hover-content ol {
+  padding-left: 20px;
+  margin-bottom: 1em;
+}
+
+.wiki-hover-content table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 12px 0;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.12));
+}
+
+.wiki-hover-content th,
+.wiki-hover-content td {
+  padding: 8px 10px;
+  border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.12));
+  text-align: left;
+  font-size: 13px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.wiki-hover-content th {
+  background: var(--bg-card, rgba(255, 255, 255, 0.08));
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.wiki-hover-content tr:nth-child(even) td {
+  background: var(--bg-input);
+}
+
+.wiki-hover-content blockquote {
+  margin: 12px 0;
+  padding: 8px 14px;
+  border-left: 3px solid var(--text-accent);
+  background: var(--bg-input);
+  border-radius: 0 6px 6px 0;
+  color: var(--text-muted);
+}
+
+.wiki-hover-footer {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border-dim);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10px;
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+.wiki-hover-timestamp {
+  font-weight: 600;
+  opacity: 0.5;
+}
+
+.cm-wiki-hover.rename-modal-style.not-found-modal {
+  background: var(--bg-surface) !important;
+  border-radius: 5px !important;
+  padding: 12px 18px !important;
+  width: auto !important;
+  min-width: 230px !important;
+  max-width: 390px !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: var(--elev-dialog) !important;
+  position: absolute !important;
+  z-index: 10000 !important;
+  pointer-events: auto !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+}
+
+.cm-wiki-hover.rename-modal-style.not-found-modal::after {
+  display: none !important;
+}
+
+.not-found-rename-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  transition: opacity 0.14s ease;
+}
+
+.not-found-rename-box:hover {
+  opacity: 0.85;
+}
+
+.not-found-rename-title {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  font-family: var(--font-editor, 'Inter'), sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  outline: none;
+  padding: 2px 0 4px 0;
+  text-align: center;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.not-found-rename-subtitle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-color, var(--text-accent));
+  font-size: 11.5px;
+  font-weight: 500;
+  margin-top: 2px;
+  opacity: 0.92;
+}
+
+.cm-wiki-hover.error {
+  padding: 12px;
+  color: var(--warning);
+  font-size: 11px;
+  text-align: center;
+}
+
+.cm-tooltip-autocomplete {
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 5px !important;
+  box-shadow: var(--elev-dialog) !important;
+  min-width: 210px !important;
+  max-width: 330px !important;
+  padding: 4px !important;
+  animation: tooltipFadeIn 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden !important;
+}
+
+.cm-tooltip-autocomplete ul {
+  max-height: 250px !important;
+}
+
+.cm-tooltip-autocomplete ul li {
+  padding: 5px 10px !important;
+  border-radius: 4px !important;
+  font-size: 12.5px !important;
+  color: var(--text-muted) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.cm-tooltip-autocomplete ul li[aria-selected] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent-color) 15%, transparent) 0%,
+    color-mix(in srgb, var(--accent-color) 4%, transparent) 75%,
+    transparent 100%
+  ) !important;
+  color: var(--accent-color) !important;
+}
+
+.cm-completionLabel {
+  font-weight: 500 !important;
+}
+
+.cm-completionDetail {
+  font-size: 10px !important;
+  opacity: 0.5 !important;
+  font-style: italic !important;
+  margin-left: auto !important;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cm-tooltip-autocomplete ul li .cm-completionIcon {
+  display: none !important;
+}
+.cm-inline-line {
+  display: inline !important;
+}
+
+.cm-center-container {
+  text-align: center;
+}
+
+/* --- Mermaid Widget Styles --- */
+.cm-mermaid-widget {
+  display: block;
+  text-align: center;
+  min-height: 80px;
+}
+
+.cm-mermaid-widget .mermaid-scroll-wrap {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.cm-mermaid-widget .mermaid-content {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 auto;
+  text-align: initial;
+}
+
+.cm-mermaid-widget svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.cm-mermaid-widget .mermaid-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-faint);
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  animation: mermaid-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.cm-mermaid-widget .mermaid-loading svg {
+  width: 18px;
+  height: 18px;
+  animation: mermaid-spin 1.5s linear infinite;
+  color: var(--text-accent);
+}
+
+@keyframes mermaid-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes mermaid-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.cm-mermaid-widget .mermaid-error {
+  color: var(--text-error, #ff5555);
+  padding: 16px;
+  background: rgba(255, 85, 85, 0.05);
+  border: 1px solid rgba(255, 85, 85, 0.2);
+  border-radius: 8px;
+  font-family: var(--font-editor, monospace);
+  font-size: 13px;
+  white-space: pre-wrap;
+  width: 100%;
+}
+
+.virtuoso-scroller-no-scrollbar::-webkit-scrollbar { display: none; }

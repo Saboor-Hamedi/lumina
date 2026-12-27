@@ -61,7 +61,67 @@ pub async fn save_workspace_image(
     .await
 }
 
-/// Downloads a Telegram Bot API file straight to `.lumina/assets/` via native `curl`
+fn validate_downloaded_media_file(path: &Path, filename: &str) -> Result<(), String> {
+    let meta = fs::metadata(path).map_err(|e| format!("Failed to inspect downloaded file: {e}"))?;
+    if meta.len() == 0 {
+        let _ = fs::remove_file(path);
+        return Err("Download failed: server returned an empty file.".to_string());
+    }
+    if meta.len() > 150 * 1024 * 1024 {
+        let _ = fs::remove_file(path);
+        return Err("Download rejected: file exceeds the 150 MB safety limit.".to_string());
+    }
+
+    let mut file = fs::File::open(path).map_err(|e| format!("Failed to open downloaded file: {e}"))?;
+    let mut header = [0u8; 32];
+    let n = std::io::Read::read(&mut file, &mut header).unwrap_or(0);
+    let head = &header[..n];
+    let head_lower = String::from_utf8_lossy(head).trim_start().to_ascii_lowercase();
+
+    // Reject HTML/JSON error pages that some CDNs serve with HTTP 200
+    let ext = Path::new(filename)
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+
+    if ext != "svg"
+        && (head_lower.starts_with("<!doctype")
+            || head_lower.starts_with("<html")
+            || head_lower.starts_with("<head")
+            || head_lower.starts_with("{\"error"))
+    {
+        let _ = fs::remove_file(path);
+        return Err(
+            "Server returned a webpage instead of a media file (link may require login or be unavailable)."
+                .to_string(),
+        );
+    }
+
+    // Verify binary container signatures for common video & image formats
+    let valid_sig = match ext.as_str() {
+        "mp4" | "mov" | "m4v" => n >= 12 && (&head[4..8] == b"ftyp" || &head[4..8] == b"moov" || &head[4..8] == b"mdat"),
+        "webm" => n >= 4 && head[0..4] == [0x1A, 0x45, 0xDF, 0xA3],
+        "ogv" => n >= 4 && &head[0..4] == b"OggS",
+        "png" => n >= 8 && head[0..8] == [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+        "jpg" | "jpeg" => n >= 3 && head[0..3] == [0xFF, 0xD8, 0xFF],
+        "gif" => n >= 4 && (&head[0..4] == b"GIF8"),
+        "webp" => n >= 12 && &head[0..4] == b"RIFF" && &head[8..12] == b"WEBP",
+        _ => true,
+    };
+
+    if !valid_sig {
+        let _ = fs::remove_file(path);
+        return Err(format!(
+            "Downloaded file is not a valid {} media file.",
+            ext.to_uppercase()
+        ));
+    }
+    Ok(())
+}
+
+/// Downloads a remote media file straight to `.lumina/assets/` via native `curl`
+/// with browser User-Agent, CDN Referer headers, 150 MB cap, and magic-byte verification.
 fn download_url_to_workspace_asset(trimmed: &str, name: &str) -> Result<String, String> {
     let ws_path = resolve_workspace_path();
     let target_dir = safe_join_workspace(&ws_path, WORKSPACE_ASSETS_DIR)?;
@@ -76,6 +136,7 @@ fn download_url_to_workspace_asset(trimmed: &str, name: &str) -> Result<String, 
     let rel_path = format!("{WORKSPACE_ASSETS_DIR}/{final_name}");
     let full_path = safe_join_workspace(&ws_path, &rel_path)?;
 
+    let lower_url = trimmed.to_ascii_lowercase();
     let mut cmd = std::process::Command::new("curl");
     cmd.args([
         "-fsSL",
@@ -83,15 +144,22 @@ fn download_url_to_workspace_asset(trimmed: &str, name: &str) -> Result<String, 
         "--connect-timeout",
         "15",
         "--max-time",
-        "60",
+        "180",
+        "--max-filesize",
+        "157286400",
         "--retry",
-        "3",
+        "2",
         "--retry-delay",
         "1",
-        "-o",
-    ])
-    .arg(&full_path)
-    .arg(trimmed);
+        "-A",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    ]);
+    if lower_url.contains("pinimg.com") {
+        cmd.args(["-H", "Referer: https://www.pinterest.com/"]);
+    } else if lower_url.contains("twimg.com") {
+        cmd.args(["-H", "Referer: https://x.com/"]);
+    }
+    cmd.arg("-o").arg(&full_path).arg(trimmed);
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
@@ -106,6 +174,7 @@ fn download_url_to_workspace_asset(trimmed: &str, name: &str) -> Result<String, 
             stderr.trim().chars().take(160).collect::<String>()
         ));
     }
+    validate_downloaded_media_file(&full_path, &final_name)?;
     mark_internal_workspace_write();
     Ok(rel_path)
 }

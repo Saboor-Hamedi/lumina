@@ -26,7 +26,12 @@ import {
   openMediaPeekModal,
   openYouTubeModal
 } from './mediaModal'
-import { extractXStatusId, saveSingleLinkImageOffline, saveXPostImagesOffline } from './saveXImages'
+import {
+  extractXStatusId,
+  isDirectVideoUrl,
+  isPinterestUrl,
+  saveLinkMediaOffline
+} from './saveXImages'
 import { createLinkWrapperElement } from './LinkWrapper'
 
 function resolveWidgetHeight(): number {
@@ -169,9 +174,13 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
   retryBtn.style.display = cached?.failed ? '' : 'none'
 
   const xStatusId = extractXStatusId(url)
-  const defaultSaveTooltip = xStatusId
-    ? 'Download post images to Sidebar'
-    : 'Download image to Sidebar'
+  const isPinterest = isPinterestUrl(url)
+  const isDirectVideo = isDirectVideoUrl(url)
+  const defaultSaveTooltip = isDirectVideo
+    ? 'Download video to Sidebar'
+    : xStatusId || isPinterest
+      ? 'Download video / images to Sidebar'
+      : 'Download image to Sidebar'
   const spinnerSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="display:block;flex-shrink:0;transform-origin:50% 50%;animation:spin 0.75s linear infinite"><circle cx="12" cy="12" r="9" stroke-opacity="0.22"/><circle cx="12" cy="12" r="9" stroke-dasharray="38 57" stroke-dashoffset="0"/></svg>`
   const saveOfflineBtn = createIconButton(
     'lumina-link-card-action',
@@ -189,8 +198,6 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
       saveOfflineBtn.style.gap = '4px'
       saveOfflineBtn.style.fontSize = '10px'
       saveOfflineBtn.style.fontVariantNumeric = 'tabular-nums'
-      // Mount the spinner SVG and label span ONCE so updating progress text never
-      // recreates the SVG or resets its rotation animation (zero wobble).
       saveOfflineBtn.innerHTML = spinnerSvg
       const progressText = document.createElement('span')
       progressText.style.lineHeight = '1'
@@ -201,46 +208,37 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
         saveOfflineBtn.setAttribute('data-lumina-tooltip', `Downloading ${label}…`)
       }
       try {
-        if (xStatusId) {
-          const count = await saveXPostImagesOffline(
-            url,
-            undefined,
-            (current, total) => {
-              setProgress(total > 0 ? `${current}/${total}` : '…')
-            }
-          )
-          window.dispatchEvent(
-            new CustomEvent('show-toast', {
-              detail: {
-                message: `Saved ${count} image${count === 1 ? '' : 's'} to Images sidebar`,
-                type: 'success',
-                duration: 2200
-              }
-            })
-          )
-        } else if (currentImageUrl) {
-          setProgress('1/1')
-          await saveSingleLinkImageOffline(
-            currentImageUrl,
-            titleEl.textContent || domain
-          )
-          window.dispatchEvent(
-            new CustomEvent('show-toast', {
-              detail: {
-                message: 'Saved image to Images sidebar',
-                type: 'success',
-                duration: 2000
-              }
-            })
-          )
+        const res = await saveLinkMediaOffline(
+          url,
+          currentImageUrl,
+          titleEl.textContent || domain,
+          (current, total) => {
+            setProgress(total > 0 ? `${current}/${total}` : '…')
+          }
+        )
+        const parts: string[] = []
+        if (res.videosCount > 0) {
+          parts.push(`${res.videosCount} video${res.videosCount === 1 ? '' : 's'}`)
         }
+        if (res.imagesCount > 0) {
+          parts.push(`${res.imagesCount} image${res.imagesCount === 1 ? '' : 's'}`)
+        }
+        window.dispatchEvent(
+          new CustomEvent('show-toast', {
+            detail: {
+              message: `Saved ${parts.join(' & ')} to Sidebar`,
+              type: 'success',
+              duration: 2400
+            }
+          })
+        )
       } catch (err) {
         const errMsg =
           typeof err === 'string' && err.trim()
             ? err
             : err instanceof Error && err.message
               ? err.message
-              : 'Could not save image offline'
+              : 'Could not download media offline'
         window.dispatchEvent(
           new CustomEvent('show-toast', {
             detail: {
@@ -273,7 +271,10 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
     e.preventDefault()
     e.stopPropagation()
   })
-  saveOfflineBtn.style.display = xStatusId || (currentImageUrl && currentImageUrl.startsWith('https://')) ? '' : 'none'
+  saveOfflineBtn.style.display =
+    xStatusId || isPinterest || isDirectVideo || (currentImageUrl && currentImageUrl.startsWith('https://'))
+      ? ''
+      : 'none'
   actions.appendChild(saveOfflineBtn)
 
   actions.appendChild(retryBtn)

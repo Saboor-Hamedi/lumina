@@ -427,9 +427,10 @@ struct XPostData {
     author: Option<String>,
     text: Option<String>,
     image_urls: Vec<String>,
+    video_urls: Vec<String>,
 }
 
-/// Fetches public X.com post metadata & all attached full-res image URLs via free `api.fxtwitter.com`
+/// Fetches public X.com post metadata & all attached full-res image + video URLs via free `api.fxtwitter.com`
 /// (with `api.vxtwitter.com` fallback). Zero API key required.
 fn try_fetch_x_post(user: &str, status_id: &str) -> Option<XPostData> {
     let fx_url = format!("https://api.fxtwitter.com/{user}/status/{status_id}");
@@ -457,6 +458,7 @@ fn try_fetch_x_post(user: &str, status_id: &str) -> Option<XPostData> {
                     .and_then(Value::as_str)
                     .and_then(|s| clean_text(s, 320));
                 let mut image_urls: Vec<String> = Vec::new();
+                let mut video_urls: Vec<String> = Vec::new();
                 if let Some(photos) = tweet
                     .get("media")
                     .and_then(|m| m.get("photos"))
@@ -470,11 +472,34 @@ fn try_fetch_x_post(user: &str, status_id: &str) -> Option<XPostData> {
                         }
                     }
                 }
-                if author.is_some() || text.is_some() || !image_urls.is_empty() {
+                if let Some(videos) = tweet
+                    .get("media")
+                    .and_then(|m| m.get("videos"))
+                    .and_then(Value::as_array)
+                {
+                    for v in videos {
+                        if let Some(u) = v.get("url").and_then(Value::as_str) {
+                            if let Some(clean_u) = resolve_relative_url(u, None) {
+                                if !video_urls.contains(&clean_u) {
+                                    video_urls.push(clean_u);
+                                }
+                            }
+                        }
+                        if image_urls.is_empty() {
+                            if let Some(thumb) = v.get("thumbnail_url").and_then(Value::as_str) {
+                                if let Some(clean_t) = resolve_relative_url(thumb, None) {
+                                    image_urls.push(clean_t);
+                                }
+                            }
+                        }
+                    }
+                }
+                if author.is_some() || text.is_some() || !image_urls.is_empty() || !video_urls.is_empty() {
                     return Some(XPostData {
                         author,
                         text,
                         image_urls,
+                        video_urls,
                     });
                 }
             }
@@ -493,28 +518,217 @@ fn try_fetch_x_post(user: &str, status_id: &str) -> Option<XPostData> {
                 .and_then(Value::as_str)
                 .and_then(|s| clean_text(s, 320));
             let mut image_urls: Vec<String> = Vec::new();
+            let mut video_urls: Vec<String> = Vec::new();
             if let Some(media) = json.get("media_extended").and_then(Value::as_array) {
                 for m in media {
-                    if m.get("type").and_then(Value::as_str) == Some("image") {
+                    let kind = m.get("type").and_then(Value::as_str).unwrap_or("");
+                    if kind == "image" {
                         if let Some(u) = m.get("url").and_then(Value::as_str) {
                             if let Some(clean_u) = resolve_relative_url(u, None) {
                                 image_urls.push(clean_u);
                             }
                         }
+                    } else if kind == "video" || kind == "gif" {
+                        if let Some(u) = m.get("url").and_then(Value::as_str) {
+                            if let Some(clean_u) = resolve_relative_url(u, None) {
+                                if !video_urls.contains(&clean_u) {
+                                    video_urls.push(clean_u);
+                                }
+                            }
+                        }
+                        if image_urls.is_empty() {
+                            if let Some(thumb) = m.get("thumbnail_url").and_then(Value::as_str) {
+                                if let Some(clean_t) = resolve_relative_url(thumb, None) {
+                                    image_urls.push(clean_t);
+                                }
+                            }
+                        }
                     }
                 }
             }
-            if author.is_some() || text.is_some() || !image_urls.is_empty() {
+            if author.is_some() || text.is_some() || !image_urls.is_empty() || !video_urls.is_empty() {
                 return Some(XPostData {
                     author,
                     text,
                     image_urls,
+                    video_urls,
                 });
             }
         }
     }
 
     None
+}
+
+#[derive(Debug, Serialize)]
+pub struct PostMediaResult {
+    pub images: Vec<String>,
+    pub videos: Vec<String>,
+}
+
+fn is_direct_video_file_url(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    let without_query = lower.split('?').next().unwrap_or(&lower);
+    let clean = without_query.split('#').next().unwrap_or(without_query);
+    clean.ends_with(".mp4")
+        || clean.ends_with(".webm")
+        || clean.ends_with(".mov")
+        || clean.ends_with(".m4v")
+        || clean.ends_with(".ogv")
+}
+
+/// Extracts direct HTTPS `.mp4` / `.webm` video URLs from HTML (Pinterest `v*.pinimg.com/videos/...mp4`
+/// plus HLS `.m3u8` -> `mc/720p/...mp4` derivation, OpenGraph `og:video`, `twitter:player:stream`).
+fn extract_html_video_urls(html: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    let mut push_unique = |raw: &str| {
+        let unescaped = raw
+            .replace("\\u002F", "/")
+            .replace("\\u002f", "/")
+            .replace("\\/", "/")
+            .replace("&amp;", "&");
+        if let Some(clean) = resolve_relative_url(&unescaped, None) {
+            if is_direct_video_file_url(&clean) && !found.contains(&clean) {
+                found.push(clean);
+            }
+        }
+    };
+
+    // 1. OpenGraph / Twitter meta video tags
+    if let Some(meta_vid) = extract_meta_content(
+        html,
+        &["og:video:secure_url", "og:video", "twitter:player:stream"],
+        500,
+    ) {
+        push_unique(&meta_vid);
+    }
+
+    // 2. Scan embedded JSON / HTML for direct HTTPS `.mp4` / `.webm` URLs AND Pinterest HLS `.m3u8`
+    let normalized = html
+        .replace("\\u002F", "/")
+        .replace("\\u002f", "/")
+        .replace("\\/", "/")
+        .replace("&amp;", "&");
+    let mut hls_candidates: Vec<String> = Vec::new();
+    let mut scan = normalized.as_str();
+    while let Some(pos) = scan.find("https://") {
+        let rest = &scan[pos..];
+        let end = rest
+            .find(|c: char| matches!(c, '"' | '\'' | '<' | '>' | ' ' | '\n' | '\r' | '\t' | ')' | ']'))
+            .unwrap_or(rest.len());
+        let candidate = &rest[..end];
+        if candidate.len() <= 500 {
+            if is_direct_video_file_url(candidate) {
+                push_unique(candidate);
+            } else {
+                let low = candidate.to_ascii_lowercase();
+                if low.contains("pinimg.com/videos/") && low.ends_with(".m3u8") {
+                    if !hls_candidates.contains(&candidate.to_string()) {
+                        hls_candidates.push(candidate.to_string());
+                    }
+                }
+            }
+        }
+        let step = (pos + end).min(scan.len());
+        if step <= pos {
+            break;
+        }
+        scan = &scan[step..];
+    }
+
+    // 3. Derive direct Pinterest MP4 fallback URLs from HLS `.m3u8` when Pinterest only exposes HLS in HTML
+    for hls in hls_candidates {
+        if let Some(idx) = hls.find("/videos/iht/hls/") {
+            let prefix = &hls[..idx];
+            let tail = &hls[idx + "/videos/iht/hls/".len()..];
+            if let Some(stem) = tail.strip_suffix(".m3u8") {
+                push_unique(&format!("{prefix}/videos/mc/720p/{stem}.mp4"));
+                push_unique(&format!("{prefix}/videos/mc/expMp4/{stem}.mp4"));
+            }
+        }
+    }
+
+    // Prefer highest-resolution MP4 first
+    found.sort_by_key(|u| {
+        let l = u.to_ascii_lowercase();
+        if l.contains("1080p") {
+            0
+        } else if l.contains("720p") {
+            1
+        } else if l.contains("expmp4") || l.contains("mc/720") {
+            2
+        } else {
+            3
+        }
+    });
+    found
+}
+
+#[tauri::command]
+pub async fn fetch_post_media(url: String) -> Result<PostMediaResult, String> {
+    let trimmed = url.trim().to_string();
+    if !is_valid_fetchable_url(&trimmed) {
+        return Err("Unsupported or invalid URL.".to_string());
+    }
+
+    // 1. Direct video file URL (.mp4 / .webm / .mov / .m4v)
+    if is_direct_video_file_url(&trimmed) {
+        return Ok(PostMediaResult {
+            images: Vec::new(),
+            videos: vec![trimmed],
+        });
+    }
+
+    // 2. X / Twitter status post (returns both videos and photos)
+    if let Some((user, status_id)) = parse_x_status_url(&trimmed) {
+        return run_blocking(move || {
+            let post = try_fetch_x_post(&user, &status_id)
+                .ok_or_else(|| "Could not fetch this X.com post (it may be private or deleted).".to_string())?;
+            let images = if !post.video_urls.is_empty() && post.image_urls.len() <= 1 {
+                // If this is a pure video post, don't duplicate its poster thumbnail as an extra image
+                Vec::new()
+            } else {
+                post.image_urls
+            };
+            if images.is_empty() && post.video_urls.is_empty() {
+                return Err("No downloadable images or videos found in this post.".to_string());
+            }
+            Ok(PostMediaResult {
+                images,
+                videos: post.video_urls,
+            })
+        })
+        .await;
+    }
+
+    // 3. Pinterest / general public webpages (extracts direct MP4/WebM videos, falls back to og:image)
+    run_blocking(move || {
+        let ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+        let html = curl_fetch(&trimmed, ua, "8")
+            .map_err(|_| "Could not load page to inspect media.".to_string())?;
+        let mut videos = extract_html_video_urls(&html);
+        // Keep up to 3 ranked quality/variant candidates so frontend can fall back if one 404s
+        if videos.len() > 3 {
+            videos.truncate(3);
+        }
+        let mut images: Vec<String> = Vec::new();
+        if videos.is_empty() {
+            if let Some(og_img) = extract_meta_content(
+                &html,
+                &["og:image:secure_url", "og:image", "twitter:image"],
+                500,
+            ) {
+                if let Some(clean_img) = resolve_relative_url(&og_img, origin_of(&trimmed).as_deref()) {
+                    images.push(clean_img);
+                }
+            }
+        }
+        if videos.is_empty() && images.is_empty() {
+            return Err("No downloadable video or image found on this link.".to_string());
+        }
+        Ok(PostMediaResult { images, videos })
+    })
+    .await
 }
 
 #[tauri::command]

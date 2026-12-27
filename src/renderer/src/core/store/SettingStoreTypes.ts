@@ -84,6 +84,18 @@ export interface Settings {
   sortDirection: string
   noteOrder: string[] | null
   imageOrder?: string[] | null
+  /** Virtual image folders/collections mapping folder name -> asset relative paths (never breaks Markdown links). */
+  imageFolders?: Record<string, string[]>
+  /** Custom display names for sidebar images & videos (relPath -> display name, never breaks Markdown links). */
+  assetNames?: Record<string, string>
+  /** Sidebar image grid column density (2 = comfortable, 3 = compact). */
+  imageGridColumns?: 2 | 3
+  /** Virtual PDF folders/collections mapping folder name -> PDF relative paths. */
+  pdfFolders?: Record<string, string[]>
+  /** Custom sidebar PDF drag-and-sort order. */
+  pdfOrder?: string[] | null
+  /** Sidebar PDF grid column density (2 = comfortable, 3 = compact). */
+  pdfGridColumns?: 2 | 3
   inlineMetadata: boolean
   inlineTitle: boolean
   // Link & YouTube Preview Cards

@@ -38,6 +38,7 @@ import { useFileTree } from './hooks/FileTree'
 import {
   ExplorerSectionMenu,
   ImagesSection,
+  PdfsSection,
   getSnippetSection,
   persistCollapsedSections,
   readInitialCollapsedSections,
@@ -125,6 +126,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
       (state.activeTabId && state.activeTabId !== GRAPH_TAB_ID ? state.activeTabId : null)
   )
   const saveSnippet = useWorkspaceStore((state: any) => state.saveNote)
+  const deleteNote = useWorkspaceStore((state: any) => state.deleteNote)
   const loadWorkspace = useWorkspaceStore((state: any) => state.loadWorkspace)
   const isLoading = useWorkspaceStore((state: any) => state.isLoading)
 
@@ -300,6 +302,11 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
     const active = allSnippets.find((s: any) => s.id === selectedSnippetId)
     return active ? getSnippetSection(active) : null
   }, [allSnippets, selectedSnippetId])
+
+  const pdfSnippets = useMemo(
+    () => allSnippets.filter((s: any) => getSnippetSection(s) === 'pdfs'),
+    [allSnippets]
+  )
 
   // Flattens partitioned sections (Notes, Canvases, PDFs) into a single 1D array for O(1) virtualization
   const flatTree = useFileTree({
@@ -821,6 +828,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               target.closest('.folder-tree-item') ||
               target.closest('.explorer-section-header') ||
               target.closest('.explorer-image-card') ||
+              target.closest('.explorer-pdf-card') ||
+              target.closest('.explorer-album-card') ||
               target.closest('.explorer-images-topbar') ||
               target.closest('[data-item-index]') ||
               target.closest('[data-index]') ||
@@ -848,6 +857,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               target.closest('.folder-tree-item') ||
               target.closest('.explorer-section-header') ||
               target.closest('.explorer-image-card') ||
+              target.closest('.explorer-pdf-card') ||
+              target.closest('.explorer-album-card') ||
               target.closest('.explorer-images-topbar') ||
               target.closest('[data-item-index]') ||
               target.closest('[data-index]') ||
@@ -898,52 +909,42 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             }
           }}
         >
-          {/* Active Explorer Tab View: 100% full-height Notes / Canvas / PDF or 2-col Images Grid */}
+          {/* Active Explorer Tab View: Notes / Canvas list or full-height visual PDF / Images galleries */}
           <div
             className="start-section"
-            style={activeExplorerTab === 'images' ? { display: 'none' } : undefined}
+            style={
+              activeExplorerTab === 'images' || activeExplorerTab === 'pdfs'
+                ? { display: 'none' }
+                : undefined
+            }
             onClick={handleBackgroundClick}
           >
-            {activeExplorerTab !== 'images' && (
+            {activeExplorerTab !== 'images' && activeExplorerTab !== 'pdfs' && (
               <div className="explorer-images-topbar">
                 <span className="explorer-images-topbar-count">
                   {activeExplorerTab === 'notes'
                     ? `${sectionCounts.notes} ${sectionCounts.notes === 1 ? 'note' : 'notes'}`
-                    : activeExplorerTab === 'canvases'
-                      ? `${sectionCounts.canvases} ${sectionCounts.canvases === 1 ? 'canvas' : 'canvases'}`
-                      : `${sectionCounts.pdfs} ${sectionCounts.pdfs === 1 ? 'PDF' : 'PDFs'}`}
+                    : `${sectionCounts.canvases} ${sectionCounts.canvases === 1 ? 'canvas' : 'canvases'}`}
                 </span>
                 <button
                   type="button"
                   className="explorer-images-import-btn"
                   data-lumina-tooltip={
-                    activeExplorerTab === 'notes'
-                      ? 'Create new note'
-                      : activeExplorerTab === 'canvases'
-                        ? 'Create new canvas'
-                        : 'Import PDF files'
+                    activeExplorerTab === 'notes' ? 'Create new note' : 'Create new canvas'
                   }
-                  aria-label={
-                    activeExplorerTab === 'notes'
-                      ? 'New note'
-                      : activeExplorerTab === 'canvases'
-                        ? 'New canvas'
-                        : 'Import PDF'
-                  }
+                  aria-label={activeExplorerTab === 'notes' ? 'New note' : 'New canvas'}
                   onClick={(e) => {
                     e.stopPropagation()
                     if (activeExplorerTab === 'notes') {
                       setCreating({ type: 'file', parentId: '' })
-                    } else if (activeExplorerTab === 'canvases') {
-                      window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
                     } else {
-                      void handleImportExternalFiles()
+                      window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
                     }
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <Plus size={11} strokeWidth={2.2} />
-                  <span>{activeExplorerTab === 'pdfs' ? 'Import' : 'New'}</span>
+                  <span>New</span>
                 </button>
               </div>
             )}
@@ -959,7 +960,11 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             >
               <React.Profiler id="ExplorerVirtuosoList" onRender={handleExplorerProfiler}>
                 <ExplorerVirtuosoList
-                  activeTab={activeExplorerTab === 'images' ? 'notes' : activeExplorerTab}
+                  activeTab={
+                    activeExplorerTab === 'images' || activeExplorerTab === 'pdfs'
+                      ? 'notes'
+                      : activeExplorerTab
+                  }
                   virtuosoRef={virtuosoRef}
                   flatTree={flatTree}
                   isLoading={isLoading}
@@ -1046,6 +1051,23 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                 onImportFiles={handleImportExternalFiles}
               />
             </DndContext>
+          </div>
+          <div
+            className="explorer-images-tab-host"
+            style={activeExplorerTab === 'pdfs' ? undefined : { display: 'none' }}
+          >
+            <PdfsSection
+              pdfSnippets={pdfSnippets}
+              selectedSnippetId={selectedSnippetId}
+              onSelectPdf={(snippet) => handleSelect(snippet)}
+              onDeletePdf={async (snippet) => {
+                if (typeof deleteNote === 'function') {
+                  await deleteNote(snippet.id)
+                }
+              }}
+              onImportPdfs={handleImportExternalFiles}
+              onClearRootFocus={() => setSidebarFocus(null)}
+            />
           </div>
           <div
             className="explorer-images-tab-host"

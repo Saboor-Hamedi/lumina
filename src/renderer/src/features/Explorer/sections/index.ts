@@ -8,6 +8,7 @@ export { NotesSectionHeader } from './NotesSectionHeader'
 export { CanvasesSectionHeader } from './CanvasesSectionHeader'
 export { PdfsSectionHeader } from './PdfsSectionHeader'
 export { ImagesSection } from './ImagesSection'
+export { PdfsSection } from './PdfsSection'
 export {
   type ExplorerSectionId,
   type ExplorerSectionHeaderProps,

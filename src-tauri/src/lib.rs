@@ -297,6 +297,7 @@ pub fn run() {
             install_app_update,
             fetch_link_metadata,
             fetch_x_post_images,
+            fetch_post_media,
             save_demo_site,
             write_demo_site_file,
             get_demo_site_preview_url,

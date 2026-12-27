@@ -134,7 +134,7 @@ export function openImageLightbox(
   let onReorder = options?.onReorder
 
   if (options?.items && options.items.length > 0) {
-    items = options.items.filter((it) => Boolean(it.src)).map((it) => ({ ...it }))
+    items = options.items.filter((it) => Boolean(it.src || it.resolveSrc)).map((it) => ({ ...it }))
     activeIndex = Math.max(0, Math.min(options.initialIndex ?? 0, items.length - 1))
   } else if (typeof imgSource === 'string') {
     if (!imgSource) return
@@ -413,9 +413,26 @@ export function openImageLightbox(
                 gridBody.scrollTop += 12
               }
 
-              const hit = document
+              let hit = document
                 .elementFromPoint(me.clientX, me.clientY)
                 ?.closest?.('.lumina-img-lightbox-grid-item') as HTMLElement | null
+              // If pointer sits in the gap between tiles, snap to the nearest tile so drops always land cleanly
+              if (!hit) {
+                const tiles = Array.from(
+                  gridBody.querySelectorAll<HTMLElement>('.lumina-img-lightbox-grid-item')
+                )
+                let bestDist = Infinity
+                for (const candidate of tiles) {
+                  const r = candidate.getBoundingClientRect()
+                  const cx = r.left + r.width / 2
+                  const cy = r.top + r.height / 2
+                  const d = Math.hypot(me.clientX - cx, me.clientY - cy)
+                  if (d < bestDist) {
+                    bestDist = d
+                    hit = candidate
+                  }
+                }
+              }
               clearDropIndicators()
               if (hit && gridBody.contains(hit)) {
                 const targetIdx = Number(hit.dataset.idx)

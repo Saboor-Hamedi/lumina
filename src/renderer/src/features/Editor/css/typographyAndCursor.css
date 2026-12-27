@@ -1,0 +1,375 @@
+/**
+ * Project Structure Standard: features/Editor/css/typographyAndCursor.css
+ * Editor typography, headings, inline code, tags, selection, tables, and cursor styles.
+ * Imported in cascade order by features/Editor/Editor.css.
+ */
+
+.markdown-editor,
+.atomic-cm-editor,
+.cm-scroller {
+  touch-action: pan-x pan-y;
+}
+
+.cm-editor {
+  font-size: var(--font-size-editor, 12px) !important;
+  font-variant-ligatures: normal !important;
+  font-feature-settings: "liga" 1, "calt" 1, "zero" 1 !important;
+  text-rendering: optimizeLegibility !important;
+}
+
+.cm-content {
+  font-family: var(--font-editor, 'Inter', system-ui, sans-serif) !important;
+  font-size: var(--font-size-editor, 12px) !important;
+  line-height: var(--line-height-editor, 1.6) !important;
+  padding: 0 0 0 0 !important;
+  color: var(--text-main) !important;
+  max-width: none !important;
+  width: 100% !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+/* Maintain exact font size and editor font family for inline code elements */
+.cm-atomic-inline-code,
+.cm-line .cm-atomic-inline-code,
+.cm-inline-code,
+.cm-line code {
+  font-size: inherit !important;
+  font-family: var(--font-editor, inherit) !important;
+}
+
+/* Typography Hierarchy - Clean, unified line metrics with editorial breathing room */
+.cm-line.cm-atomic-h1,
+.cm-line:has(.cm-heading1) {
+  font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif) !important;
+  font-size: calc(var(--font-size-editor, 16px) * 1.625) !important;
+  font-weight: 700 !important;
+  line-height: 1.28 !important;
+  letter-spacing: -0.03em !important;
+  padding-top: 10px !important;
+  padding-bottom: 4px !important;
+  color: var(--text-main) !important;
+}
+
+.cm-line.cm-atomic-h2,
+.cm-line:has(.cm-heading2) {
+  font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif) !important;
+  font-size: calc(var(--font-size-editor, 16px) * 1.28) !important;
+  font-weight: 650 !important;
+  line-height: 1.34 !important;
+  letter-spacing: -0.022em !important;
+  padding-top: 12px !important;
+  padding-bottom: 2px !important;
+  color: var(--text-main) !important;
+}
+
+.cm-line.cm-atomic-h3,
+.cm-line:has(.cm-heading3) {
+  font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif) !important;
+  font-size: calc(var(--font-size-editor, 16px) * 1.06) !important;
+  font-weight: 600 !important;
+  line-height: 1.38 !important;
+  letter-spacing: -0.012em !important;
+  padding-top: 8px !important;
+  padding-bottom: 1px !important;
+  color: var(--text-main) !important;
+}
+
+.cm-line.cm-atomic-h4,
+.cm-line:has(.cm-heading4) {
+  font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif) !important;
+  font-size: calc(var(--font-size-editor, 12px) * 0.9375) !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  color: var(--text-main) !important;
+}
+
+.cm-line.cm-atomic-h5,
+.cm-line.cm-atomic-h6,
+.cm-line:has(.cm-heading5),
+.cm-line:has(.cm-heading6) {
+  font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif) !important;
+  font-size: calc(var(--font-size-editor, 12px) * 0.875) !important;
+  font-weight: 550 !important;
+  line-height: 1.5 !important;
+  color: var(--text-main) !important;
+}
+
+/* Reset all inline heading mark spans so they inherit line geometry and keep baseline 1:1 */
+.cm-heading,
+.cm-heading1,
+.cm-heading2,
+.cm-heading3,
+.cm-heading4,
+.cm-heading5,
+.cm-heading6,
+.lumina-heading-text {
+  font-size: inherit !important;
+  line-height: inherit !important;
+  font-weight: inherit !important;
+  font-family: inherit !important;
+  display: inline !important;
+  vertical-align: baseline !important;
+}
+
+/* Standard line padding and whitespace consistency */
+.cm-line {
+  line-height: var(--line-height-editor, 1.6) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* Consistent height for blank lines / empty whitespace lines */
+.cm-line:empty,
+.cm-line:has(> br:only-child) {
+  min-height: 1.6em !important;
+  line-height: var(--line-height-editor, 1.6) !important;
+}
+
+/* Inline Tag and Mention Styles - Connected, unified flat pills */
+.cm-inline-tag,
+.cm-inline-mention {
+  display: inline !important;
+  color: var(--text-accent) !important;
+  background: rgba(var(--text-accent-rgb, 139, 92, 246), 0.08) !important;
+  border-radius: 3px !important;
+  padding: 1px 5px !important;
+  margin: 0 !important;
+  font-weight: 450 !important;
+  opacity: 0.85;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  white-space: nowrap !important;
+  box-decoration-break: clone !important;
+  -webkit-box-decoration-break: clone !important;
+  transition: opacity 0.15s ease, background 0.15s ease !important;
+  vertical-align: baseline !important;
+}
+
+.cm-inline-tag:hover,
+.cm-inline-mention:hover {
+  opacity: 1 !important;
+  background: rgba(var(--text-accent-rgb, 139, 92, 246), 0.18) !important;
+  text-decoration: none !important;
+}
+
+/* Search Highlight Style */
+.cm-search-highlight {
+  background-color: var(--text-accent) !important;
+  color: white !important;
+  padding: 2px 0 !important;
+  border-radius: 2px !important;
+  font-weight: 600 !important;
+}
+
+/* Global Selection Style for CM6: High visibility for "Robust" feel covering widgets & images */
+.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer,
+.markdown-editor .cm-editor .cm-scroller .cm-lumina-selectionLayer {
+  z-index: 10 !important;
+  pointer-events: none !important;
+}
+.markdown-editor .cm-editor .cm-scroller .cm-cursorLayer {
+  z-index: 11 !important;
+  pointer-events: none !important;
+}
+.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer:not(.cm-lumina-selectionLayer) {
+  display: none !important;
+}
+.markdown-editor .cm-editor .cm-scroller .cm-selectionLayer .cm-selectionBackground,
+.markdown-editor .cm-editor .cm-scroller .cm-lumina-selectionLayer .cm-selectionBackground {
+  background-color: color-mix(in srgb, var(--text-accent) 18%, transparent) !important;
+  border-radius: 0 !important;
+  transition: none !important;
+}
+/* Prevent native browser ::selection from doubling over CodeMirror's .cm-selectionLayer (fixes 2-background overlap on h1, h2, callouts, etc.) */
+.cm-content::selection,
+.cm-content *::selection,
+.cm-content ::selection {
+  background: transparent !important;
+  color: inherit !important;
+  text-shadow: none !important;
+}
+
+/* Ensure Mermaid diagrams and Images visually reflect Ctrl+A / range selection */
+.cm-line.cm-selectedLine .cm-mermaid-widget,
+.cm-line.cm-selectedLine .cm-image-container,
+.cm-mermaid-widget:has(::selection),
+.cm-mermaid-widget::selection,
+.cm-image-container::selection,
+.cm-image-container img::selection {
+  background-color: color-mix(in srgb, var(--text-accent) 18%, transparent) !important;
+  outline: 1px solid var(--text-accent);
+  outline-offset: 1px;
+}
+
+.cm-mermaid-widget {
+  user-select: text !important;
+}
+
+.cm-mermaid-widget *::selection {
+  background: color-mix(in srgb, var(--text-accent) 18%, transparent) !important;
+}
+
+.markdown-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  background: var(--bg-editor, var(--bg-app)) !important;
+  --atomic-editor-selection-bg: rgba(64, 186, 250, 0.35) !important;
+
+  /* Enforce Atomic Editor Theme Colors */
+  --atomic-editor-accent: var(--text-accent);
+  --atomic-editor-link: var(--text-accent);
+  --atomic-editor-link-hover: var(--text-accent-hover);
+  --atomic-editor-fg: var(--text-main);
+  --atomic-editor-fg-muted: var(--text-muted);
+  --atomic-editor-border: var(--border-dim);
+  --atomic-editor-bg-surface: var(--bg-panel);
+  --atomic-editor-accent-bright: var(--caret-color, var(--text-accent));
+}
+
+/* Override cursor color and width from app caret settings; cap height so inline image/diagram widgets never stretch the caret */
+.markdown-editor .cm-cursor,
+.cm-cursor {
+  max-height: calc(var(--font-size-editor, 16px) * 2.5) !important;
+}
+
+/* --- Table Stability: Fill container 100% without right-side gaps --- */
+.cm-atomic-table {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  border-radius: 4px !important;
+}
+
+.cm-table-scroll-container {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 420px;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
+  overscroll-behavior-x: contain !important;
+  box-sizing: border-box !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.cm-table-scroll-container::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+.cm-atomic-table table {
+  width: max-content !important;
+  min-width: 100% !important;
+  table-layout: auto !important;
+  display: table !important;
+  box-sizing: border-box !important;
+}
+
+.cm-atomic-table th,
+.cm-atomic-table td {
+  min-width: 110px !important;
+}
+
+.cm-atomic-table th:last-child,
+.cm-atomic-table td:last-child {
+  border-right: none !important;
+}
+
+.cm-atomic-wiki-link,
+.cm-atomic-wikilink-wrap {
+  display: inline !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: break-word !important;
+  padding-right: 0 !important;
+  margin-right: 0 !important;
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}
+
+/* Suppress all external link icons on wikilinks and markdown links */
+.markdown-editor .cm-atomic-link::after,
+.markdown-editor .cm-atomic-wiki-link::after,
+.cm-atomic-link::after,
+.cm-atomic-wiki-link::after,
+.cm-atomic-link-icon {
+  display: none !important;
+  content: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+.cm-selectionLayer,
+.cm-cursorLayer {
+  pointer-events: none !important;
+}
+.markdown-editor .cm-cursor,
+.markdown-editor .cm-dropCursor,
+.cm-cursor,
+.cm-dropCursor {
+  border-left-color: var(--caret-color, var(--text-accent)) !important;
+  border-left-width: var(--caret-width, 2px) !important;
+  pointer-events: none !important;
+}
+
+/* Block cursor - scales with line height and title font metrics */
+[data-caret-style="block"] .cm-cursor,
+.markdown-editor.cursor-block .cm-cursor {
+  border-left-color: transparent !important;
+  background: var(--caret-color, var(--text-accent)) !important;
+  width: 0.58em !important;
+  opacity: 0.65 !important;
+  border-radius: 2px !important;
+  box-sizing: border-box !important;
+}
+
+/* Hide standalone cursor block while selecting a text range so it doesn't clash with the selection box */
+.markdown-editor:has(.cm-selectionBackground) .cm-cursorLayer,
+.cm-editor:has(.cm-selectionBackground) .cm-cursorLayer {
+  opacity: 0 !important;
+}
+.markdown-editor:has(.cm-selectionBackground) .cm-cursor,
+.cm-editor:has(.cm-selectionBackground) .cm-cursor {
+  display: none !important;
+}
+
+/* Sharp cursor */
+[data-caret-style="sharp"] .cm-cursor,
+.markdown-editor.cursor-sharp .cm-cursor {
+  background: transparent;
+  width: auto;
+  opacity: 1;
+  border-radius: 0 !important;
+  transition: none !important;
+}
+
+/* Smooth cursor */
+[data-caret-style="smooth"] .cm-cursor,
+.markdown-editor.cursor-smooth .cm-cursor {
+  background: transparent;
+  width: auto;
+  opacity: 1;
+  border-radius: 0 !important;
+  transition: border-left-color 0.15s ease, border-left-width 0.15s ease !important;
+}
+
+.tabbar-outer-wrapper {
+  border-top-left-radius: 0;
+  overflow: hidden;
+  padding: 0;
+}
