@@ -1,6 +1,12 @@
 /**
  * searchRanker.ts
  *
+ * Project Structure Standard:
+ *   features/<Feature>/utils/ — Feature-scoped TypeScript utilities & helpers (.ts)
+ *   features/<Feature>/css/   — Feature-scoped stylesheets (.css)
+ *   core/utils/               — Strictly cross-feature shared utilities only
+ *   Rule: Keep every file under 700 lines; split into focused sibling modules if larger.
+ *
  * Shared relevance-ranking, keyword extraction, and fuzzy scoring engine
  * used across FileExplorer (sidebar search), CommandPalette (Ctrl+P), and Breadcrumbs.
  * Supports multi-word queries, keyword relevance, Fuse.js fuzzy matches,

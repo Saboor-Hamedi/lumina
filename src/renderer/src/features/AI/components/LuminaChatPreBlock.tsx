@@ -13,6 +13,7 @@ import {
 import hljs from '../../../core/code/hljsCore'
 import { LuminaFolderTree, isAsciiTree } from './luminaFolderTree'
 import { LuminaSiteBadge } from './LuminaSiteBadge'
+import { useIsMarkdownStreaming } from './LuminaMessageContent'
 import ToolTip from '../../../components/atoms/ToolTip'
 import {
   renderMermaidToElement,
@@ -39,6 +40,7 @@ const LINKS_CHAT_LANG_RE = /^(?:links?|links?-grid)(?:[-_\s]+(\d+))?$/i
 let chatMermaidCounter = 0
 
 const ChatMermaidBlock: React.FC<{ code: string }> = React.memo(({ code }) => {
+  const isStreaming = useIsMarkdownStreaming()
   const [showSource, setShowSource] = useState(false)
   const [copiedImage, setCopiedImage] = useState(false)
   const [copiedCode, setCopiedCode] = useState(false)
@@ -54,7 +56,7 @@ const ChatMermaidBlock: React.FC<{ code: string }> = React.memo(({ code }) => {
   }, [])
 
   useEffect(() => {
-    if (showSource) return
+    if (showSource || isStreaming) return
     const contentEl = contentRef.current
     if (!contentEl || !code.trim()) return
 
@@ -65,7 +67,7 @@ const ChatMermaidBlock: React.FC<{ code: string }> = React.memo(({ code }) => {
     }, 180)
 
     return () => window.clearTimeout(timer)
-  }, [code, showSource, themeTick])
+  }, [code, showSource, themeTick, isStreaming])
 
   useEffect(() => {
     if (showSource) return
@@ -275,6 +277,7 @@ const LARGE_CODE_LINE_LIMIT = 220
 const COLLAPSE_LINE_THRESHOLD = 60
 
 export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children, ...props }) => {
+  const isStreaming = useIsMarkdownStreaming()
   const [copied, setCopied] = useState<boolean>(false)
   const [userExpanded, setUserExpanded] = useState<boolean | null>(null)
   const [runningHtml, setRunningHtml] = useState<boolean>(false)
@@ -367,8 +370,9 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
 
   const highlightedHtml = useMemo(() => {
     if (isMermaid || isTree || isDelete || parsedChatLinks || parsedDemoSite || isCollapsed) return ''
-    // Skip expensive synchronous hljs tokenization on huge code blocks so Lumina stays silky smooth
-    if (isLargeCode) {
+    // Skip expensive synchronous hljs tokenization during active streaming or on huge code blocks
+    // so the main thread never freezes while typing or scrolling.
+    if (isStreaming || isLargeCode) {
       return escapeCodeHtml(codeString)
     }
     try {
@@ -382,7 +386,7 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
     } catch {
       return escapeCodeHtml(codeString)
     }
-  }, [codeString, lang, isMermaid, isTree, isDelete, parsedChatLinks, parsedDemoSite, isCollapsed, isLargeCode])
+  }, [codeString, lang, isMermaid, isTree, isDelete, parsedChatLinks, parsedDemoSite, isCollapsed, isLargeCode, isStreaming])
 
   const handleRunHtmlInBrowser = async (e: React.MouseEvent) => {
     e.stopPropagation()

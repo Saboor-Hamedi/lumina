@@ -45,14 +45,15 @@ Click **Group as carousel** (or drag any image directly onto another standalone 
 ### D. Smart Link Grids (` ```links [1|2|3] `)
 Matching UX for URLs: type ` ```links ` + **Enter**, switch **`1 | 2 | 3`** columns without flipping to source, and drag cards within or across ` ```links ` grids. External links open in your system browser (with YouTube videos opening in Lumina's borderless cinema modal).
 
-## 3. Animated GIFs & Inline Marketing Videos
+## 3. Animated GIFs & Inline Videos (Standalone, Carousels & Columns)
 
-Lumina natively renders animated **`.gif`** images and lightweight inline **`.mp4` / `.webm` / `.mov` / `.m4v`** videos right inside your Markdown notes using portable Markdown syntax:
+Lumina natively renders animated **`.gif`** images and lightweight inline **`.mp4` / `.webm` / `.mov` / `.m4v` / `.ogv`** videos with **full 1-to-1 parity** with Images and Links, cleanly separated in `features/media/videos/`:
 
-- **Inline Video Syntax**: `![Product 3D Showcase|640px|center](.lumina/assets/hero.mp4)`
-- **Silent HD GIF-Style Loop Mode**: Add `|loop` (`![Hero 3D|600px|loop](.lumina/assets/hero.mp4)`) or click the **Loop** button in the floating Action Panel so short MP4/WebM animations autoplay and loop silently like a crisp HD GIF (click to pause/play).
-- **Same Unified UX**: Shares the floating **Image Action Panel** (`imageToolbar.ts` — Align Left/Center/Right, Loop toggle, Edit Source `Pencil`, instant `×` Remove vs confirmed Trash Delete), smooth right-edge resize with centered `40px` numeric readout, and a click-below hit zone so typing prose underneath a video is effortless.
-- **GIF Badge & Sidebar Sync**: Animated `.gif` images and `.mp4`/`.webm` videos appear in the sidebar **Images** tab with subtle `GIF` / `▶` badges and drag directly into notes.
+- **Standalone Video**: `![Product 3D Showcase|640px|center](.lumina/assets/hero.mp4)` — natural aspect framing (zero black bars on portrait/square/landscape videos), centered frosted Play button + duration pill at rest, and a minimal hover-only frosted playback bar (Play/Pause, drag-to-scrub, live timer, Mute/Unmute, Fullscreen). Typing anywhere above/below never interrupts playback.
+- **Silent HD GIF-Style Loop Mode**: Add `|loop` (`![Hero 3D|600px|loop](.lumina/assets/hero.mp4)`) or click **Loop** in the floating Action Panel so short MP4/WebM clips autoplay and loop silently like crisp HD GIFs.
+- **Swipeable Video Carousels**: Drag one video directly onto another video (or from the sidebar Images tab onto a video) to highlight the dashed drop outline and atomically group them into a swipeable **Video Carousel** (`groupedVideoCarouselGroups`) with a fixed zero-shake `360px` stage, pre-warmed slide URLs, smooth opacity crossfade, `1 / N` counter, `<` / `>` arrows, 2-finger trackpad swipe, and bulk drag.
+- **Side-by-Side Video Columns (` ```videos [2|3|4] `)**: Type ` ```videos ` + **Enter** (auto-closes ` ``` `, paired Backspace cleanup) or click **Side-by-side columns** on any video group/carousel. Includes instant **`2 | 3 | 4`** column switching, per-tile playback/Fullscreen/`×` Remove/Trash Delete, drag-to-reorder tiles, cross-grid DnD, and auto-unwrap when 1 tile remains.
+- **GIF Polish & Drag-and-Drop**: Animated `.gif` images display a subtle hover-fade `GIF` badge, drag-and-drop shows accurate `"Drop GIF here"` / `"Drop video here"` / `"Drop image here"` labels, and OS video drops (up to 100 MB) insert inline directly at your cursor without triggering a full-editor overlay.
 
 ## 4. AI Agent & MCP Image, GIF & Video Tools
 

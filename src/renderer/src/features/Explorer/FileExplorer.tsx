@@ -25,7 +25,7 @@ import { DndContext, MeasuringStrategy, pointerWithin, rectIntersection } from '
 import { FileText, Image as ImageIcon, LayoutDashboard, BookOpen, Plus } from 'lucide-react'
 import { useWorkspaceStore, GRAPH_TAB_ID } from '../../core/store/workspaceStore'
 import { useSettingsStore } from '../../core/store/SettingStore'
-import { useResizable } from '../../core/utils/useResizable'
+import { useResizable } from './utils/useResizable'
 import { useKeyboardShortcuts } from '../../core/shortcuts'
 import { summarizeNotes } from '../AI/services/summarizeNotes'
 

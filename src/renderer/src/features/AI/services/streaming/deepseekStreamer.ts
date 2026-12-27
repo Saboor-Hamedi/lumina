@@ -177,15 +177,7 @@ export const runDeepSeekStream = async ({
     ),
     toolChoice: 'auto',
     stopWhen: sdk.stepCountIs ? sdk.stepCountIs(30) : ({ steps }: any) => steps.length >= 30,
-    maxSteps: 30,
-    // Skip artificial word-by-word smoothing during Live Voice so TTS starts immediately
-    experimental_transform:
-      !luminaLiveVoice.state.isActive && sdk.smoothStream
-        ? sdk.smoothStream({
-            chunking: 'word',
-            delayInMs: 15
-          })
-        : undefined
+    maxSteps: 30
   })
 
   const timeline: any[] = initialTimeline ? [...initialTimeline] : []
@@ -284,15 +276,18 @@ export const runDeepSeekStream = async ({
     }
   }
 
-  let rafId: number | null = null
+  const STREAM_FLUSH_INTERVAL_MS = 65
+  let flushTimer: ReturnType<typeof setTimeout> | null = null
+  let lastFlushAt = 0
   let pendingDisplayUpdate = false
 
   const flushDisplay = () => {
-    if (rafId) {
-      cancelAnimationFrame(rafId)
-      rafId = null
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer)
+      flushTimer = null
     }
     pendingDisplayUpdate = false
+    lastFlushAt = performance.now()
     const content = buildRealtimeDisplay({ timeline })
     onContentUpdate(content)
   }
@@ -302,12 +297,14 @@ export const runDeepSeekStream = async ({
       flushDisplay()
       return
     }
-    if (!pendingDisplayUpdate) {
-      pendingDisplayUpdate = true
-      rafId = requestAnimationFrame(() => {
-        flushDisplay()
-      })
-    }
+    if (pendingDisplayUpdate) return
+    pendingDisplayUpdate = true
+    const elapsed = performance.now() - lastFlushAt
+    const delay = Math.max(0, STREAM_FLUSH_INTERVAL_MS - elapsed)
+    flushTimer = setTimeout(() => {
+      flushTimer = null
+      flushDisplay()
+    }, delay)
   }
 
   onThinkingStatusUpdate('Thinking...')

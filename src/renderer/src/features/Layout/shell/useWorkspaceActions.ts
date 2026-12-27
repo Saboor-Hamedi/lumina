@@ -3,7 +3,7 @@ import { openSidebarView } from '../../Navigation/sidebarViewStore'
 import { createUntitledSnippet } from '../../Breadcrumbs/utils/breadcrumbUtils'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { useSettingsStore } from '../../../core/store/SettingStore'
-import { populateStarterWorkspace } from '../../../core/utils/starterWorkspace'
+import { populateStarterWorkspace } from '../utils/starterWorkspace'
 import type { ToastType } from '../../../core/notification'
 
 export function isCanvasNote(note: any): boolean {

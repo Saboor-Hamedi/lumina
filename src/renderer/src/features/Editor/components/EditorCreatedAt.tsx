@@ -14,7 +14,7 @@
  */
 
 import React, { useState, useEffect, useRef, memo } from 'react'
-import { useNoteCreatedAt } from '../../../core/utils/noteCreatedAt'
+import { useNoteCreatedAt } from '../utils/noteCreatedAt'
 import type { Snippet } from '../../../core/editor/types'
 
 export interface EditorCreatedAtProps {

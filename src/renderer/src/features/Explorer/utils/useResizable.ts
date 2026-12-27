@@ -1,3 +1,11 @@
+/**
+ * useResizable.ts
+ *
+ * Project Structure Standard:
+ *   features/<Feature>/utils/ — Feature-scoped TypeScript utilities & helpers (.ts)
+ *   features/<Feature>/css/   — Feature-scoped stylesheets (.css)
+ *   Rule: Keep every file under 700 lines.
+ */
 import {
   useState,
   useRef,
@@ -7,7 +15,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject
 } from 'react'
-import { useSettingsStore } from '../store/SettingStore'
+import { useSettingsStore } from '../../../core/store/SettingStore'
 
 export interface ModalSize {
   width: number

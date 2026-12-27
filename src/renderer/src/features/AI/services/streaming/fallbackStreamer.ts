@@ -155,24 +155,31 @@ export const runFallbackProviderStream = async ({
     }
   })
 
-  let rafId: number | null = null
+  const STREAM_FLUSH_INTERVAL_MS = 65
+  let flushTimer: ReturnType<typeof setTimeout> | null = null
+  let lastFlushAt = 0
   let pendingUpdate = false
 
   const flush = () => {
-    if (rafId) {
-      cancelAnimationFrame(rafId)
-      rafId = null
+    if (flushTimer !== null) {
+      clearTimeout(flushTimer)
+      flushTimer = null
     }
     pendingUpdate = false
+    lastFlushAt = performance.now()
     onContentUpdate(buildCombinedDisplay(fullContent))
     onThinkingStatusUpdate(fullContent.trim().length > 30 ? '' : 'Writing...')
   }
 
   const scheduleUpdate = () => {
-    if (!pendingUpdate) {
-      pendingUpdate = true
-      rafId = requestAnimationFrame(flush)
-    }
+    if (pendingUpdate) return
+    pendingUpdate = true
+    const elapsed = performance.now() - lastFlushAt
+    const delay = Math.max(0, STREAM_FLUSH_INTERVAL_MS - elapsed)
+    flushTimer = setTimeout(() => {
+      flushTimer = null
+      flush()
+    }, delay)
   }
 
   for await (const chunk of stream) {

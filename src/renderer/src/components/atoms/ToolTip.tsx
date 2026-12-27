@@ -42,6 +42,8 @@ import React, {
   MouseEvent
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useSettingsStore } from '../../core/store/SettingStore'
+import { resolveTooltipShortcut } from '../../core/shortcuts/defaultShortcuts'
 import './ToolTip.css'
 
 /**
@@ -62,6 +64,8 @@ export type ToolTipContent =
 export interface ToolTipProps {
   /** Text, JSX content, or lazy function returning content */
   text?: ToolTipContent
+  /** Optional shortcut ID from DEFAULT_SHORTCUTS to dynamically render the active keybinding */
+  shortcutId?: string
   /** Single child element that triggers the tooltip on hover */
   children: ReactElement<any>
   /** Preferred placement relative to the trigger element */
@@ -91,6 +95,7 @@ interface TooltipCoordinates {
 
 export const ToolTip: React.FC<ToolTipProps> = ({
   text,
+  shortcutId,
   children,
   position = 'top',
   delay = 150,
@@ -103,6 +108,8 @@ export const ToolTip: React.FC<ToolTipProps> = ({
   const childRef = useRef<HTMLElement | null>(null)
   const tooltipRef = useRef<HTMLDivElement | null>(null)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Subscribe to customShortcuts only while tooltip is visible so idle tooltips never re-render
+  const customShortcuts = useSettingsStore((s) => (isVisible ? s.settings.customShortcuts : undefined))
 
   // Resolve lazy or raw content only when needed
   const rawText = useMemo(() => {
@@ -113,7 +120,7 @@ export const ToolTip: React.FC<ToolTipProps> = ({
     return text
   }, [text, isVisible, disabled])
 
-  // Format string tooltips (handles "(Shortcut)" badge extraction cleanly)
+  // Format string tooltips (dynamically resolves "(Shortcut)" or `shortcutId` against live customShortcuts)
   const formattedContent = useMemo(() => {
     if (!rawText) return null
     if (React.isValidElement(rawText)) return rawText
@@ -121,26 +128,26 @@ export const ToolTip: React.FC<ToolTipProps> = ({
 
     const MAX_TOOLTIP_CHARS = 120
     const match = rawText.match(/^(.*?)(?:\s*\(([^)]+)\))?$/)
-    if (match && match[2]) {
-      const labelText =
-        match[1].length > MAX_TOOLTIP_CHARS
-          ? match[1].slice(0, MAX_TOOLTIP_CHARS - 1).trim() + '…'
-          : match[1]
+    const baseLabel = match && match[2] ? match[1] : rawText
+    const rawKbd = match && match[2] ? match[2] : null
+    const resolvedKbd = resolveTooltipShortcut(rawKbd, baseLabel, customShortcuts, shortcutId)
+
+    const displayLabel =
+      baseLabel.length > MAX_TOOLTIP_CHARS
+        ? baseLabel.slice(0, MAX_TOOLTIP_CHARS - 1).trim() + '…'
+        : baseLabel
+
+    if (resolvedKbd) {
       return (
         <span className="tooltip-content-wrap">
-          <span className="tooltip-label">{labelText}</span>
-          <kbd className="tooltip-kbd">{match[2]}</kbd>
+          <span className="tooltip-label">{displayLabel}</span>
+          <kbd className="tooltip-kbd">{resolvedKbd}</kbd>
         </span>
       )
     }
 
-    const displayText =
-      rawText.length > MAX_TOOLTIP_CHARS
-        ? rawText.slice(0, MAX_TOOLTIP_CHARS - 1).trim() + '…'
-        : rawText
-
-    return <span className="tooltip-label">{displayText}</span>
-  }, [rawText])
+    return <span className="tooltip-label">{displayLabel}</span>
+  }, [rawText, customShortcuts, shortcutId])
 
   /**
    * Calculates anchor coordinates and boundary-safe positioning on hover.

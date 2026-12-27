@@ -259,6 +259,91 @@ export function getActiveShortcut(id: string, customShortcuts?: ShortcutMap): st
   return DEFAULT_SHORTCUTS.find((s) => s.id === id)?.defaultKey ?? ''
 }
 
+/**
+ * Formats a canonical shortcut string (e.g. "Ctrl + Shift + P") for compact tooltip display,
+ * adapting modifier symbols on macOS while keeping Windows/Linux crisp ("Ctrl+Shift+P").
+ */
+export function formatShortcutForTooltip(shortcutStr: string): string {
+  if (!shortcutStr) return ''
+  const isMac =
+    typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
+  const parts = shortcutStr
+    .split('+')
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (isMac) {
+    return parts
+      .map((p) => {
+        const lower = p.toLowerCase()
+        if (lower === 'ctrl' || lower === 'control' || lower === 'cmd' || lower === 'command') return '⌘'
+        if (lower === 'alt' || lower === 'option') return '⌥'
+        if (lower === 'shift') return '⇧'
+        return p
+      })
+      .join('')
+  }
+  return parts.join('+')
+}
+
+function normalizeTooltipShortcutCandidate(raw: string): string {
+  if (!raw) return ''
+  const expanded = raw
+    .replace(/⌘/g, 'Ctrl+')
+    .replace(/⌥/g, 'Alt+')
+    .replace(/⇧/g, 'Shift+')
+    .replace(/⌃/g, 'Ctrl+')
+  return normalizeShortcutString(expanded)
+}
+
+/**
+ * Dynamically resolves a tooltip's shortcut badge against the user's live `customShortcuts`.
+ * Supports either an explicit `shortcutId` OR automatic matching against `DEFAULT_SHORTCUTS`
+ * so remapping any shortcut in Settings immediately updates every tooltip across the app.
+ */
+export function resolveTooltipShortcut(
+  rawKbd: string | null | undefined,
+  label?: string,
+  customShortcuts?: ShortcutMap,
+  shortcutId?: string
+): string | null {
+  if (shortcutId) {
+    const active = getActiveShortcut(shortcutId, customShortcuts)
+    return active ? formatShortcutForTooltip(active) : rawKbd || null
+  }
+  if (!rawKbd) return null
+  if (!customShortcuts || Object.keys(customShortcuts).length === 0) {
+    return rawKbd
+  }
+
+  const normalizedRaw = normalizeTooltipShortcutCandidate(rawKbd)
+  if (!normalizedRaw) return rawKbd
+
+  const matches = DEFAULT_SHORTCUTS.filter(
+    (def) => normalizeShortcutString(def.defaultKey) === normalizedRaw
+  )
+
+  let matched = matches.length === 1 ? matches[0] : undefined
+  if (!matched && matches.length > 1 && label) {
+    const labelWords = label.toLowerCase().split(/\W+/).filter((w) => w.length > 2)
+    matched = matches.reduce((best, curr) => {
+      const currScore = labelWords.filter((w) => curr.label.toLowerCase().includes(w)).length
+      const bestScore = labelWords.filter((w) => best.label.toLowerCase().includes(w)).length
+      return currScore > bestScore ? curr : best
+    }, matches[0])
+  }
+
+  if (!matched && label) {
+    const cleanLabel = label.trim().toLowerCase()
+    matched = DEFAULT_SHORTCUTS.find((def) => def.label.toLowerCase() === cleanLabel)
+  }
+
+  if (!matched) return rawKbd
+
+  const customKey = customShortcuts[matched.id]
+  if (!customKey) return rawKbd
+  return formatShortcutForTooltip(customKey)
+}
+
 export function buildShortcutGroups(customShortcuts?: ShortcutMap): ShortcutGroup[] {
   const categories: ShortcutGroup['title'][] = ['General', 'File', 'Navigation', 'Editor', 'Formatting', 'Canvas']
 

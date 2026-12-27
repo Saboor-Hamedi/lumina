@@ -4,7 +4,7 @@ import {
   populateStarterWorkspace,
   populateStarterVault,
   type StarterNotePayload
-} from '../../../../../src/renderer/src/core/utils/starterWorkspace'
+} from '../../../../../src/renderer/src/features/Layout/utils/starterWorkspace'
 
 describe('STARTER_NOTES', () => {
   it('contains at least one starter note', () => {

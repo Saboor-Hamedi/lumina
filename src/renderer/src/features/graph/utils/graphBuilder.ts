@@ -1,4 +1,13 @@
-import { normalizeWikilinkTarget } from '../i18n'
+/**
+ * graphBuilder.ts
+ *
+ * Project Structure Standard:
+ *   features/<Feature>/utils/ — Feature-scoped TypeScript utilities & helpers (.ts)
+ *   features/<Feature>/css/   — Feature-scoped stylesheets (.css)
+ *   core/utils/               — Strictly cross-feature shared utilities only
+ *   Rule: Keep every file under 700 lines; split into focused sibling modules if larger.
+ */
+import { normalizeWikilinkTarget } from '../../../core/i18n'
 
 export type GraphNodeGroup = 'note' | 'ghost' | 'tag' | 'mention'
 

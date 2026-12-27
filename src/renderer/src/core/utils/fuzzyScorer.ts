@@ -1,6 +1,12 @@
 /**
  * fuzzyScorer.ts
  *
+ * Project Structure Standard:
+ *   features/<Feature>/utils/ — Feature-scoped TypeScript utilities & helpers (.ts)
+ *   features/<Feature>/css/   — Feature-scoped stylesheets (.css)
+ *   core/utils/               — Strictly cross-feature shared utilities only
+ *   Rule: Keep every file under 700 lines; split into focused sibling modules if larger.
+ *
  * VS Code-grade in-memory fuzzy subsequence scoring and character range extraction.
  *
  * Based on the VS Code scoring architecture (`vs/base/common/filters.ts`):

@@ -2,25 +2,30 @@
  * Lumina Chat Code Blocks, Inline Code & Syntax Containers
  */
 
-.chat-inline-code {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 0 2px;
-  font-size: 12px;
-  font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', monospace);
+.chat-inline-code,
+.chat-bubble :not(pre) > code {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  font-size: inherit !important;
+  font-family: var(--font-editor, inherit) !important;
   font-variant-ligatures: normal;
   font-feature-settings: "liga" 1, "calt" 1;
   text-rendering: optimizeLegibility;
-  color: var(--text-accent, #40bafa);
+  color: var(--text-accent, #40bafa) !important;
   font-weight: 500;
   word-break: break-word;
 }
 
 [data-theme='light'] .chat-inline-code,
-[data-theme='porcelain'] .chat-inline-code {
+[data-theme='porcelain'] .chat-inline-code,
+[data-theme='light'] .chat-bubble :not(pre) > code,
+[data-theme='porcelain'] .chat-bubble :not(pre) > code {
   background: transparent !important;
   border: none !important;
+  box-shadow: none !important;
   color: var(--text-accent) !important;
 }
 

@@ -1,17 +1,16 @@
 import React, { useState } from 'react'
 import { Settings as SettingsIcon, RefreshCw, Play, Sparkles } from 'lucide-react'
 import { ThinkingIndicator } from './LuminaThinkingIndicator'
+import { useAIStore } from '../tools/lumina'
 import {
   createLuminaProCheckout,
   getStoredAuthEmail,
   toUserFriendlyProError
 } from '../../../core/luminaProClient'
-import type { ChatMessage } from '../types/ai.types'
 
 export interface ChatFooterStatusProps {
-  chatMessages: ChatMessage[]
+  hasAssistantLastMessage: boolean
   isChatLoading: boolean
-  activeThinkingStatus?: string | null
   chatError?: string | null
   onRetry?: () => void
   onContinue?: () => void
@@ -59,12 +58,11 @@ const ACTION_BTN_STYLE: React.CSSProperties = {
  * compact inline paragraph with clear action buttons on error.
  */
 export const ChatFooterStatus: React.FC<ChatFooterStatusProps> = React.memo(
-  ({ chatMessages, isChatLoading, activeThinkingStatus, chatError, onRetry, onContinue }) => {
+  ({ hasAssistantLastMessage, isChatLoading, chatError, onRetry, onContinue }) => {
     const [openingCheckout, setOpeningCheckout] = useState(false)
 
-    const lastMessage = chatMessages[chatMessages.length - 1]
-    const hasAssistantMessage = lastMessage && lastMessage.role === 'assistant'
-    const showTyping = isChatLoading && !hasAssistantMessage
+    const showTyping = isChatLoading && !hasAssistantLastMessage
+    const activeThinkingStatus = useAIStore((s) => (showTyping ? s.activeThinkingStatus : null))
 
     if (!showTyping && !chatError) return null
 

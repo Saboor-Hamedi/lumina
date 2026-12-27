@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatNoteCreatedAt } from '../../../../../src/renderer/src/core/utils/noteCreatedAt'
+import { formatNoteCreatedAt } from '../../../../../src/renderer/src/features/Editor/utils/noteCreatedAt'
 
 const MINUTE = 60_000
 const HOUR = 3_600_000

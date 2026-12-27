@@ -21,12 +21,23 @@ export interface ChatMessageRowProps {
   index: number
   isLast: boolean
   isChatLoading: boolean
-  activeThinkingStatus?: string | null
   userMentionRegex: RegExp
   handleCopy: (content: string) => void
   handleRating: (index: number, rating: 'up' | 'down') => void
   handleEditUserMessage?: (msgId: string | undefined, index: number, newContent: string) => void
 }
+
+/**
+ * Isolated subscriber for live streaming status so only the actively generating
+ * last row re-renders when `activeThinkingStatus` updates.
+ */
+const ActiveStreamingStatus: React.FC<{ isGenerating?: boolean; fallbackLabel: string }> = React.memo(
+  ({ isGenerating = false, fallbackLabel }) => {
+    const status = useAIStore((s) => s.activeThinkingStatus)
+    return <ThinkingIndicator isGenerating={isGenerating} label={status || fallbackLabel} />
+  }
+)
+ActiveStreamingStatus.displayName = 'ActiveStreamingStatus'
 
 /**
  * ChatMessageRow renders an individual message row (user or assistant)
@@ -38,15 +49,13 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
     index,
     isLast,
     isChatLoading,
-    activeThinkingStatus: propThinkingStatus,
     userMentionRegex,
     handleCopy,
     handleRating,
     handleEditUserMessage
   }) => {
-    const storeThinkingStatus = useAIStore((s) => s.activeThinkingStatus)
-    const activeThinkingStatus = propThinkingStatus ?? storeThinkingStatus
     const [isEditingUser, setIsEditingUser] = useState(false)
+    const isRowStreaming = isLast && isChatLoading
 
     return (
       <div
@@ -207,31 +216,27 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
               !msg.imageUrl &&
               isLast &&
               (isChatLoading || msg.isGenerating) ? (
-              <ThinkingIndicator
+              <ActiveStreamingStatus
                 isGenerating={msg.isGenerating}
-                label={
-                  activeThinkingStatus ||
-                  (msg.isGenerating ? 'Generating image...' : 'Thinking...')
-                }
+                fallbackLabel={msg.isGenerating ? 'Generating image...' : 'Thinking...'}
               />
             ) : (
               <>
                 <MessageContent
                   content={msg.content}
-                  isStreaming={isLast && isChatLoading}
+                  isStreaming={isRowStreaming}
                   imageUrl={msg.imageUrl}
                   imagePrompt={msg.imagePrompt}
                   onCopy={handleCopy}
                   onSkipThinking={() => useAIStore.getState().skipThinking?.()}
                 />
-                {isLast && isChatLoading && (
-                  <div style={{ marginTop: '8px' }}>
-                    <ThinkingIndicator
-                      label={
-                        activeThinkingStatus ||
-                        (msg.content?.includes('<lumina-activity>')
+                {isRowStreaming && (
+                  <div className="chat-streaming-status-slot">
+                    <ActiveStreamingStatus
+                      fallbackLabel={
+                        msg.content?.includes('<lumina-activity>')
                           ? 'Finalizing workspace changes...'
-                          : 'Thinking...')
+                          : 'Writing...'
                       }
                     />
                   </div>
@@ -246,7 +251,7 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
               onStartEdit={() => setIsEditingUser(true)}
             />
           )}
-          {msg.role === 'assistant' && !(isLast && isChatLoading) && (
+          {msg.role === 'assistant' && !isRowStreaming && (
             <ChatActions
               msg={msg}
               index={index}
@@ -259,6 +264,8 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
     )
   },
   (prevProps, nextProps) => {
+    const prevStreaming = prevProps.isLast && prevProps.isChatLoading
+    const nextStreaming = nextProps.isLast && nextProps.isChatLoading
     return (
       prevProps.msg.content === nextProps.msg.content &&
       prevProps.msg.role === nextProps.msg.role &&
@@ -268,8 +275,7 @@ export const ChatMessageRow: React.FC<ChatMessageRowProps> = React.memo(
       prevProps.msg.timestamp === nextProps.msg.timestamp &&
       prevProps.msg.sources?.join('|') === nextProps.msg.sources?.join('|') &&
       prevProps.isLast === nextProps.isLast &&
-      prevProps.isChatLoading === nextProps.isChatLoading &&
-      prevProps.activeThinkingStatus === nextProps.activeThinkingStatus &&
+      prevStreaming === nextStreaming &&
       prevProps.userMentionRegex === nextProps.userMentionRegex
     )
   }

@@ -55,18 +55,18 @@
   width: 100% !important;
   box-sizing: border-box !important;
   margin: 4px 0 8px;
-  border-radius: 6px;
-  background: transparent;
-  border: 1px solid transparent;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg-panel, rgba(255, 255, 255, 0.02)) 45%, transparent);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.06));
   overflow: hidden;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
 .chat-thinking-container.open {
   width: 100% !important;
   box-sizing: border-box !important;
-  background: var(--bg-surface, rgba(255, 255, 255, 0.02));
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
+  background: color-mix(in srgb, var(--bg-panel, rgba(255, 255, 255, 0.03)) 65%, transparent);
+  border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.08));
 }
 
 .chat-thinking-header {
@@ -185,10 +185,11 @@
   box-sizing: border-box !important;
   padding: 8px 12px 10px;
   border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04));
-  max-height: 280px;
+  max-height: 260px;
   overflow-y: auto;
+  overflow-anchor: none;
   background: transparent;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 .chat-thinking-content {

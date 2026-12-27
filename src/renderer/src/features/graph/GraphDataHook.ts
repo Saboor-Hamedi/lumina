@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { buildGraphData, buildSemanticLinks } from '../../core/utils/graphBuilder'
+import { buildGraphData, buildSemanticLinks } from './utils/graphBuilder'
 import {
   computeAdjacency,
   computeNHopNeighborhood,

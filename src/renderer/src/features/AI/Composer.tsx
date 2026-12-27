@@ -505,12 +505,13 @@ export const Composer: React.FC<ComposerProps> = ({
             onClick={handleTextareaClick}
             onScroll={handleTextareaScroll}
             placeholder={
-              isSidebar
-                ? "Ask AI... ('@', '/')"
-                : "Ask Lumina AI... ('@' note, '/' cmd)"
+              isLoading
+                ? 'Generating… draft your next message here'
+                : isSidebar
+                  ? "Ask AI... ('@' note, '/' mode)"
+                  : "Ask Lumina AI... ('@' note, '/' command)"
             }
             rows={isSidebar ? 3 : 1}
-            disabled={isLoading}
             spellCheck="false"
             autoComplete="off"
             autoCorrect="off"

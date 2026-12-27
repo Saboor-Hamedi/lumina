@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { createContext, useContext, useMemo } from 'react'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ChatPreBlock, ChatLinkGridBlock } from './LuminaChatPreBlock'
@@ -23,6 +23,61 @@ import {
 } from '../services/chatMarkdownParser'
 
 export { processMarkdownContent, parseMessageSections, parseMessageBlocks }
+
+const StreamingMarkdownContext = createContext<boolean>(false)
+export const useIsMarkdownStreaming = (): boolean => useContext(StreamingMarkdownContext)
+
+/**
+ * Splits streaming Markdown into stable, completed top-level chunks and one active
+ * trailing chunk so previously streamed paragraphs, lists, and fenced code blocks
+ * remain memoized and never re-parse or re-highlight while new tokens arrive.
+ */
+function splitStreamingMarkdownChunks(markdown: string): string[] {
+  if (!markdown) return []
+  const lines = markdown.split('\n')
+  const chunks: string[] = []
+  let current: string[] = []
+  let inFence = false
+  let fenceChar = ''
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const trimmed = line.trimStart()
+    const fenceMatch = trimmed.match(/^(`{3,}|~{3,})/)
+    if (fenceMatch) {
+      const markerChar = fenceMatch[1][0]
+      if (!inFence) {
+        inFence = true
+        fenceChar = markerChar
+      } else if (markerChar === fenceChar) {
+        inFence = false
+        fenceChar = ''
+      }
+      current.push(line)
+      continue
+    }
+
+    if (!inFence && trimmed === '' && current.length > 0) {
+      // Split on blank line outside fenced blocks (keep tables/lists intact only while contiguous)
+      const prevLine = current[current.length - 1]?.trimStart() || ''
+      const nextLine = lines[i + 1]?.trimStart() || ''
+      const isTableContinuation = prevLine.startsWith('|') && nextLine.startsWith('|')
+      if (!isTableContinuation) {
+        chunks.push(current.join('\n'))
+        current = []
+        continue
+      }
+    }
+
+    current.push(line)
+  }
+
+  if (current.length > 0) {
+    chunks.push(current.join('\n'))
+  }
+
+  return chunks
+}
 
 export interface MessageContentProps {
   content?: string
@@ -91,7 +146,7 @@ const luminaUrlTransform = (url: string): string => {
   return defaultUrlTransform(url)
 }
 
-const MarkdownBlock: React.FC<{ content: string; components: any }> = React.memo(
+const MarkdownChunk: React.FC<{ content: string; components: any }> = React.memo(
   ({ content, components }) => {
     const processed = useMemo(() => processMarkdownContent(content), [content])
     return (
@@ -105,6 +160,34 @@ const MarkdownBlock: React.FC<{ content: string; components: any }> = React.memo
     )
   }
 )
+MarkdownChunk.displayName = 'MarkdownChunk'
+
+const MarkdownBlock: React.FC<{ content: string; components: any; isStreaming?: boolean }> = React.memo(
+  ({ content, components, isStreaming = false }) => {
+    const chunks = useMemo(
+      () => (isStreaming ? splitStreamingMarkdownChunks(content) : [content]),
+      [content, isStreaming]
+    )
+
+    if (!isStreaming || chunks.length <= 1) {
+      return <MarkdownChunk content={content} components={components} />
+    }
+
+    return (
+      <>
+        {chunks.map((chunk, idx) => (
+          <StreamingMarkdownContext.Provider
+            key={idx}
+            value={idx === chunks.length - 1}
+          >
+            <MarkdownChunk content={chunk} components={components} />
+          </StreamingMarkdownContext.Provider>
+        ))}
+      </>
+    )
+  }
+)
+MarkdownBlock.displayName = 'MarkdownBlock'
 
 /**
  * MessageContent orchestrates multi-modal rendering of an AI message:
@@ -212,7 +295,7 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
     )
 
     return (
-      <>
+      <StreamingMarkdownContext.Provider value={isStreaming}>
         {blocks.map((block, idx) => {
           if (block.type === 'memory') {
             return (
@@ -302,6 +385,7 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
               key={`md-${idx}`}
               content={block.content}
               components={markdownComponents}
+              isStreaming={isStreaming && idx === blocks.length - 1}
             />
           )
         })}
@@ -313,7 +397,7 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
             <MemoryBadge content={memoryContent} />
           </div>
         )}
-      </>
+      </StreamingMarkdownContext.Provider>
     )
   },
   (prevProps, nextProps) => {

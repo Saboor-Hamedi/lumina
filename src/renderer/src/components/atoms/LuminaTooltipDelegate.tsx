@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useSettingsStore } from '../../core/store/SettingStore'
+import { resolveTooltipShortcut } from '../../core/shortcuts/defaultShortcuts'
 import './ToolTip.css'
 
 /**
@@ -15,6 +17,7 @@ let lastDismissAt = 0
 
 interface ActiveTip {
   text: string
+  shortcutId?: string
   rect: DOMRect
 }
 
@@ -75,7 +78,8 @@ export const LuminaTooltipDelegate: React.FC = () => {
         if (targetRef.current !== el || !el.isConnected) return
         const freshText = el.getAttribute('data-lumina-tooltip')?.trim()
         if (!freshText) return
-        setTip({ text: freshText, rect: el.getBoundingClientRect() })
+        const shortcutId = el.getAttribute('data-lumina-shortcut-id')?.trim() || undefined
+        setTip({ text: freshText, shortcutId, rect: el.getBoundingClientRect() })
       }, delay)
     }
 
@@ -127,7 +131,9 @@ export const LuminaTooltipDelegate: React.FC = () => {
   }, [tip])
 
   if (!tip || typeof document === 'undefined') return null
-  const { label, kbd } = splitLabelAndShortcut(tip.text)
+  const { label, kbd: rawKbd } = splitLabelAndShortcut(tip.text)
+  const customShortcuts = useSettingsStore.getState().settings.customShortcuts
+  const kbd = resolveTooltipShortcut(rawKbd, label, customShortcuts, tip.shortcutId)
 
   return createPortal(
     <div
@@ -149,8 +155,8 @@ export const LuminaTooltipDelegate: React.FC = () => {
           className="tooltip-arrow"
           style={
             coords.flipped
-              ? { top: -4, left: coords.arrowLeft - 3.5, borderRight: 'none', borderBottom: 'none' }
-              : { bottom: -4, left: coords.arrowLeft - 3.5, borderLeft: 'none', borderTop: 'none' }
+              ? { top: -3.5, left: coords.arrowLeft - 3.5 }
+              : { bottom: -3.5, left: coords.arrowLeft - 3.5 }
           }
         />
       )}

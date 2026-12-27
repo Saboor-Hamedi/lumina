@@ -106,7 +106,7 @@ export const ThinkingBlock: React.FC<ThinkingBlockProps> = React.memo(
               className="chat-skip-thinking-btn"
               onMouseDown={(e) => e.stopPropagation()}
               onClick={handleSkipClick}
-              title="Skip reasoning and proceed to response"
+              data-lumina-tooltip="Skip reasoning and proceed to response"
               aria-label="Skip thinking"
             >
               <FastForward size={11} />

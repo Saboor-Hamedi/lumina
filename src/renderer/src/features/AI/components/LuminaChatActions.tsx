@@ -417,38 +417,45 @@ export const ChatActions: React.FC<ChatActionsProps> = ({
       )}
       <div className="chat-response-footer">
         <div className="chat-action-buttons">
-        <button
-          onClick={handleCopyClick}
-          title={copied ? 'Copied!' : 'Copy Response'}
-          style={copied ? { color: '#4ade80' } : {}}
-        >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-        </button>
-        <button
-          className={msg.rating === 'up' ? 'active' : ''}
-          onClick={() => onRate(index, 'up')}
-          title="Helpful"
-        >
-          <ThumbsUp size={13} />
-        </button>
-        <button
-          className={msg.rating === 'down' ? 'active' : ''}
-          onClick={() => onRate(index, 'down')}
-          title="Not Helpful"
-        >
-          <ThumbsDown size={13} />
-        </button>
-      </div>
-      <div className="chat-response-meta">
-        {timeStr && (
-          <span
-            className="chat-response-time"
-            title={msg.timestamp ? new Date(msg.timestamp).toLocaleString() : ''}
+          <button
+            type="button"
+            className="chat-action-copy-btn"
+            onClick={handleCopyClick}
+            data-lumina-tooltip={copied ? 'Copied' : 'Copy'}
+            aria-label={copied ? 'Copied' : 'Copy response'}
+            style={copied ? { color: '#4ade80' } : undefined}
           >
-            {timeStr}
-          </span>
-        )}
-      </div>
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
+          <button
+            type="button"
+            className={msg.rating === 'up' ? 'active' : ''}
+            onClick={() => onRate(index, 'up')}
+            data-lumina-tooltip="Helpful"
+            aria-label="Helpful"
+          >
+            <ThumbsUp size={12} />
+          </button>
+          <button
+            type="button"
+            className={msg.rating === 'down' ? 'active' : ''}
+            onClick={() => onRate(index, 'down')}
+            data-lumina-tooltip="Not helpful"
+            aria-label="Not helpful"
+          >
+            <ThumbsDown size={12} />
+          </button>
+        </div>
+        <div className="chat-response-meta">
+          {timeStr && (
+            <span
+              className="chat-response-time"
+              data-lumina-tooltip={msg.timestamp ? new Date(msg.timestamp).toLocaleString() : undefined}
+            >
+              {timeStr}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   )
