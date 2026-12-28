@@ -66,18 +66,20 @@
   grid-template-columns: 18px 1fr;
   align-items: center !important;
   gap: 7px !important;
-  padding: 5px 8px !important;
+  padding: 7px 10px !important;
   border-radius: 5px !important;
-  font-size: 11px !important;
-  font-weight: 450;
+  font-size: 12px !important;
+  font-weight: 500;
   color: var(--text-main) !important;
   background: transparent;
   cursor: pointer;
   transition: background-color 110ms ease, color 110ms ease;
 }
 
-.cm-table-actions-dropdown .dropdown-item:hover {
+.cm-table-actions-dropdown .dropdown-item:hover,
+.cm-table-actions-dropdown .dropdown-item:focus-visible {
   background: var(--bg-hover, color-mix(in srgb, var(--text-main) 8%, transparent)) !important;
+  color: var(--text-main) !important;
 }
 
 .cm-table-actions-dropdown .menu-icon-left {
@@ -91,12 +93,14 @@
   transition: color 110ms ease;
 }
 
-.cm-table-actions-dropdown .dropdown-item:hover .menu-icon-left {
-  color: var(--text-accent);
+.cm-table-actions-dropdown .dropdown-item:hover .menu-icon-left,
+.cm-table-actions-dropdown .dropdown-item:focus-visible .menu-icon-left {
+  color: var(--text-main);
 }
 
 .cm-table-actions-dropdown .menu-label {
   min-width: 0;
+  color: inherit;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -175,13 +179,13 @@
 }
 
 .cm-table-rename-save-btn {
-  background: var(--text-accent);
-  border: 1px solid transparent;
-  color: #fff;
+  background: color-mix(in srgb, var(--text-accent) 16%, var(--bg-panel));
+  border: 1px solid color-mix(in srgb, var(--text-accent) 35%, transparent);
+  color: var(--text-main);
 }
 
 .cm-table-rename-save-btn:hover {
-  opacity: 0.9;
+  background: color-mix(in srgb, var(--text-accent) 24%, var(--bg-panel));
 }
 
 /* ── Search Popover ── */

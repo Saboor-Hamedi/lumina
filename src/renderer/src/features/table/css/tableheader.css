@@ -180,8 +180,8 @@
 }
 
 .cm-atomic-table th {
-  background: rgba(255, 255, 255, 0.025) !important;
-  color: var(--text-muted, #94a3b8) !important;
+  background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel)) !important;
+  color: var(--text-main) !important;
   border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12)) !important;
   border-radius: 0 !important;
   position: relative;
@@ -233,15 +233,15 @@
 }
 
 .cm-atomic-table th .cm-atomic-table-cell-source {
-  font-size: 11px !important;
-  font-weight: 650 !important;
-  letter-spacing: 0.05em !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
   text-transform: none !important;
-  color: var(--text-muted, #94a3b8) !important;
+  color: var(--text-main) !important;
 }
 
 .cm-atomic-table th:hover {
-  background: color-mix(in srgb, var(--text-main) 4%, transparent) !important;
+  background: color-mix(in srgb, var(--text-main) 9%, var(--bg-panel)) !important;
 }
 
 .cm-atomic-table th:hover .cm-atomic-table-cell-source {

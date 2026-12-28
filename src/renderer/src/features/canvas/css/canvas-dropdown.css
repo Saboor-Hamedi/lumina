@@ -172,15 +172,16 @@
   box-sizing: border-box;
 }
 
-.studio-dropdown-item:hover {
+.studio-dropdown-item:hover,
+.studio-dropdown-item:focus-visible {
   background: color-mix(in srgb, var(--text-accent, #38bdf8) 14%, transparent);
-  color: #ffffff;
+  color: var(--text-main);
 }
 
 .studio-dropdown-item.active {
   background: color-mix(in srgb, var(--text-accent, #38bdf8) 20%, transparent);
   border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 35%, transparent);
-  color: var(--text-accent, #38bdf8);
+  color: var(--text-main);
   font-weight: 600;
 }
 

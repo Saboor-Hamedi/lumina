@@ -9,12 +9,4 @@
   transition: none !important;
 }
 
-/* Feedback sits on the existing divider. No floating resize knobs. */
-.cm-atomic-table .cm-table-resize-column-active {
-  box-shadow: inset -1px 0 var(--text-accent, #818cf8);
-}
-
-.cm-atomic-table tr.cm-table-resize-row-active > td,
-.cm-atomic-table tr.cm-table-resize-row-active > th {
-  box-shadow: inset 0 -1px var(--text-accent, #818cf8);
-}
+/* The resize cursor indicates the divider without painting entire rows or columns. */

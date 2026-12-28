@@ -135,14 +135,6 @@ export function setupTableColResizing(
   const table = wrap?.querySelector('table')
   if (!table) return () => {}
 
-  let highlighted: HTMLElement[] = []
-  let highlightTarget: HTMLElement | null = null
-  const clearHighlight = () => {
-    highlighted.forEach((el) => el.classList.remove('cm-table-resize-column-active', 'cm-table-resize-row-active'))
-    highlighted = []
-    highlightTarget = null
-  }
-
   let resizeType: 'column' | 'row' | null = null
   let resizeIndex = -1
   let startCoordinate = 0
@@ -155,29 +147,28 @@ export function setupTableColResizing(
   let latestCoordinate: number | null = null
 
   const getResizeTarget = (event: MouseEvent): ResizeTarget | null => {
-    const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>('tr:not(.cm-table-empty-row)'))
-    for (const row of rows) {
-      const rr = row.getBoundingClientRect()
-      if (event.clientY < rr.top - RESIZE_ZONE || event.clientY > rr.bottom + RESIZE_ZONE) continue
-      const cells = Array.from(row.querySelectorAll<HTMLTableCellElement>('th, td'))
-      // Stop at cells.length - 1: the last cell's RIGHT edge is the
-      // outer table wall (fixed frame) — it must never be a resize grip.
-      for (let i = 0; i < cells.length - 1; i++) {
-        const rect = cells[i].getBoundingClientRect()
-        if (Math.abs(event.clientX - rect.right) <= RESIZE_ZONE) {
-          return { type: 'column', index: i, size: rect.width, cell: cells[i] }
-        }
-      }
+    const target = event.target
+    if (!(target instanceof Element)) return null
+    const cell = target.closest<HTMLTableCellElement>('th, td')
+    if (!cell || cell.closest('table') !== table) return null
+    const row = cell.parentElement as HTMLTableRowElement
+    if (row.classList.contains('cm-table-empty-row')) return null
+    const rect = cell.getBoundingClientRect()
+    // Resolve the shared divider from either side without scanning the table.
+    const leftCell = cell.previousElementSibling as HTMLTableCellElement | null
+    const divider = Math.abs(event.clientX - rect.right) <= RESIZE_ZONE && cell.nextElementSibling
+      ? cell
+      : leftCell && Math.abs(event.clientX - rect.left) <= RESIZE_ZONE ? leftCell : null
+    if (divider) {
+      return { type: 'column', index: divider.cellIndex, size: divider.getBoundingClientRect().width, cell: divider }
     }
-    for (const row of rows) {
-      const rect = row.getBoundingClientRect()
-      if (
-        Math.abs(event.clientY - rect.bottom) <= RESIZE_ZONE &&
-        event.clientX >= rect.left - RESIZE_ZONE &&
-        event.clientX <= rect.right + RESIZE_ZONE
-      ) {
-        return { type: 'row', row, size: rect.height }
-      }
+    const rowRect = row.getBoundingClientRect()
+    if (Math.abs(event.clientY - rowRect.bottom) <= RESIZE_ZONE) {
+      return { type: 'row', row, size: rowRect.height }
+    }
+    const previousRow = row.previousElementSibling as HTMLTableRowElement | null
+    if (previousRow && Math.abs(event.clientY - rowRect.top) <= RESIZE_ZONE) {
+      return { type: 'row', row: previousRow, size: previousRow.getBoundingClientRect().height }
     }
     return null
   }
@@ -188,16 +179,6 @@ export function setupTableColResizing(
     if (!(eventTarget instanceof Element)) return
     const target = eventTarget.closest('.cm-table-scroll-container') ? getResizeTarget(event) : null
     wrap.style.cursor = target ? (target.type === 'column' ? 'col-resize' : 'row-resize') : ''
-    const next = target?.cell ?? target?.row ?? null
-    if (next === highlightTarget) return
-    clearHighlight()
-    highlightTarget = next
-    if (next && target) {
-      highlighted = target.type === 'column' && target.index !== undefined
-        ? Array.from(table.querySelectorAll<HTMLElement>(`tr > :nth-child(${target.index + 1})`))
-        : [next]
-      highlighted.forEach((el) => el.classList.add(`cm-table-resize-${target.type}-active`))
-    }
   }
 
   const onMouseDown = (event: MouseEvent): void => {
@@ -322,12 +303,14 @@ export function setupTableColResizing(
     document.body.classList.remove('is-global-resizing')
     document.body.style.cursor = ''
     wrap.style.cursor = ''
-    clearHighlight()
   }
 
   wrap.addEventListener('mousemove', onMouseMove)
   wrap.addEventListener('mousedown', onMouseDown)
-  wrap.addEventListener('mouseleave', clearHighlight)
+  const onMouseLeave = () => {
+    if (!resizeType) wrap.style.cursor = ''
+  }
+  wrap.addEventListener('mouseleave', onMouseLeave)
   window.addEventListener('mousemove', onDrag)
   window.addEventListener('mouseup', onMouseUp)
   window.addEventListener('blur', onMouseUp)
@@ -339,8 +322,7 @@ export function setupTableColResizing(
     window.removeEventListener('mouseup', onMouseUp)
     window.removeEventListener('blur', onMouseUp)
     if (rafId) cancelAnimationFrame(rafId)
-    wrap.removeEventListener('mouseleave', clearHighlight)
-    clearHighlight()
+    wrap.removeEventListener('mouseleave', onMouseLeave)
     if (resizeType) {
       wrap.classList.remove('is-resizing-table')
       document.body.classList.remove('is-global-resizing')

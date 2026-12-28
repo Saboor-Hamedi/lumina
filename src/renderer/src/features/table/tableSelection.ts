@@ -25,54 +25,38 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
   let startCell: HTMLTableCellElement | null = null
   let endCell: HTMLTableCellElement | null = null
   let hasSelection = false // track if we currently have a grid selection
+  let selectedCells = new Set<HTMLTableCellElement>()
+  const table = wrap.querySelector('table')
 
   function getCoords(cell: HTMLTableCellElement): { r: number; c: number } {
-    const isHeader = cell.tagName === 'TH'
-    const tr = cell.closest('tr') as HTMLTableRowElement | null
-    if (!tr) return { r: -1, c: -1 }
-    const tbody = tr?.closest('tbody')
-
-    let r = -1
-    if (isHeader) {
-      r = -1
-    } else if (tbody) {
-      r = Array.from(tbody.querySelectorAll<HTMLTableRowElement>('tr')).indexOf(tr)
-    }
-    const c = Array.from(tr.querySelectorAll<HTMLTableCellElement>('th, td')).indexOf(cell)
-    return { r, c }
+    const row = cell.parentElement as HTMLTableRowElement | null
+    if (!row || cell.closest('table') !== table) return { r: -1, c: -1 }
+    return { r: row.parentElement?.tagName === 'THEAD' ? -1 : row.sectionRowIndex, c: cell.cellIndex }
   }
 
   function getCellAt(r: number, c: number): HTMLTableCellElement | null {
-    if (r === -1) {
-      const ths = wrap.querySelectorAll<HTMLTableCellElement>('thead th')
-      return ths[c] ?? null
-    } else {
-      const trs = wrap.querySelectorAll<HTMLTableRowElement>('tbody tr')
-      if (trs[r]) {
-        const tds = trs[r].querySelectorAll<HTMLTableCellElement>('td')
-        return tds[c] ?? null
-      }
-    }
-    return null
+    const row = r === -1 ? table?.tHead?.rows[0] : table?.tBodies[0]?.rows[r]
+    return row?.cells[c] ?? null
   }
 
   function clearSelectionVisuals() {
-    wrap.querySelectorAll<HTMLElement>('.cm-table-cell-selected').forEach((el) => {
-      el.classList.remove('cm-table-cell-selected')
-    })
-    const overlay = wrap.querySelector<HTMLElement>('.cm-table-selection-overlay')
-    if (overlay) overlay.style.display = 'none'
+    selectedCells.forEach((cell) => cell.classList.remove('cm-table-cell-selected'))
+    selectedCells.clear()
     hasSelection = false
   }
 
   function renderSelection() {
-    clearSelectionVisuals()
-
-    if (!startCell || !endCell) return
+    if (!startCell || !endCell) {
+      clearSelectionVisuals()
+      return
+    }
 
     const start = getCoords(startCell)
     const end = getCoords(endCell)
-    if (start.c === -1 || end.c === -1) return
+    if (start.c === -1 || end.c === -1) {
+      clearSelectionVisuals()
+      return
+    }
 
     const minR = Math.min(start.r, end.r)
     const maxR = Math.max(start.r, end.r)
@@ -80,57 +64,28 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     const maxC = Math.max(start.c, end.c)
 
     // If it's just one cell and mouse is dragging, wait until dragging across multiple cells
-    if (isDragging && minR === maxR && minC === maxC) return
+    if (isDragging && minR === maxR && minC === maxC) {
+      clearSelectionVisuals()
+      return
+    }
 
     hasSelection = true
+    const nextCells = new Set<HTMLTableCellElement>()
 
     for (let r = minR; r <= maxR; r++) {
       for (let c = minC; c <= maxC; c++) {
         const cell = getCellAt(r, c)
         if (cell) {
-          cell.classList.add('cm-table-cell-selected')
+          nextCells.add(cell)
+          if (!selectedCells.has(cell)) cell.classList.add('cm-table-cell-selected')
         }
       }
     }
 
-    // Find the top-left and bottom-right cells
-    const tlCell = getCellAt(minR, minC)
-    const brCell = getCellAt(maxR, maxC)
-
-    if (tlCell && brCell) {
-      const scrollContainer = wrap.querySelector<HTMLElement>('.cm-table-scroll-container') || wrap
-      let overlay = scrollContainer.querySelector<HTMLDivElement>('.cm-table-selection-overlay')
-      if (!overlay) {
-        overlay = document.createElement('div')
-        overlay.className = 'cm-table-selection-overlay'
-        overlay.style.pointerEvents = 'none' // GUARANTEE clicks pass through to the cells!
-
-        // Ensure container is relative so the absolute overlay positions correctly
-        const computed = window.getComputedStyle(scrollContainer)
-        if (computed.position === 'static') {
-          scrollContainer.style.position = 'relative'
-        }
-        scrollContainer.appendChild(overlay)
-      }
-
-      const containerRect = scrollContainer.getBoundingClientRect()
-      const tlRect = tlCell.getBoundingClientRect()
-      const brRect = brCell.getBoundingClientRect()
-
-      // Calculate coordinates relative to the scroll container
-      // Add scroll offsets of the container so the overlay scrolls with the table
-      const topOffset = tlRect.top - containerRect.top + scrollContainer.scrollTop
-      const leftOffset = tlRect.left - containerRect.left + scrollContainer.scrollLeft
-      const width = brRect.right - tlRect.left
-      const height = brRect.bottom - tlRect.top
-
-      // Apply to overlay
-      overlay.style.top = `${topOffset}px`
-      overlay.style.left = `${leftOffset}px`
-      overlay.style.width = `${width}px`
-      overlay.style.height = `${height}px`
-      overlay.style.display = 'block'
-    }
+    selectedCells.forEach((cell) => {
+      if (!nextCells.has(cell)) cell.classList.remove('cm-table-cell-selected')
+    })
+    selectedCells = nextCells
   }
 
   // Use capture phase on document to guarantee we see the mousedown before any child
@@ -197,7 +152,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
   }
 
   const handleWindowMousemove = (e: MouseEvent) => {
-    if (!startCell) return
+    if (!isDragging || !startCell) return
 
     if ((e.buttons & 1) !== 1) {
       isDragging = false
@@ -215,17 +170,10 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     const cell = target.closest('th, td') as HTMLTableCellElement | null
     const currentWrap = target.closest('.cm-atomic-table')
 
-    if (!cell || cell === endCell || !currentWrap) {
+    if (!cell || cell === endCell || currentWrap !== wrap || !wrap.contains(cell)) {
       if (!autoscrollRaf) autoscrollRaf = requestAnimationFrame(checkAutoscroll)
       return
     }
-    if (currentWrap !== wrap && !wrap.contains(cell)) {
-      if (!cell.closest('.cm-atomic-table')) {
-        if (!autoscrollRaf) autoscrollRaf = requestAnimationFrame(checkAutoscroll)
-        return
-      }
-    }
-
     endCell = cell
 
     wrap.classList.add('cm-table-selecting')

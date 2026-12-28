@@ -219,7 +219,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: bottom;
-  color: var(--text-accent) !important;
+  color: color-mix(in srgb, var(--text-accent) 65%, var(--text-main)) !important;
   text-decoration: none;
   border-bottom: 1px solid color-mix(in srgb, var(--text-accent) 45%, transparent);
   padding: 0 2px;
@@ -228,8 +228,11 @@
 }
 
 .cm-atomic-table td a:hover,
-.cm-atomic-table th a:hover {
+.cm-atomic-table th a:hover,
+.cm-atomic-table td a:focus-visible,
+.cm-atomic-table th a:focus-visible {
   background: color-mix(in srgb, var(--text-accent) 10%, transparent);
+  color: var(--text-main) !important;
   border-bottom-color: var(--text-accent);
 }
 
@@ -389,8 +392,8 @@
 }
 
 .cm-table-rename-cancel-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-main, #ffffff);
+  background: var(--bg-hover);
+  color: var(--text-main);
 }
 
 .cm-table-rename-save-btn {
@@ -399,14 +402,14 @@
   font-weight: 600;
   border-radius: 2px !important;
   border: none;
-  background: var(--accent-primary, #6366f1);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--text-accent) 16%, var(--bg-panel));
+  color: var(--text-main);
   cursor: pointer;
   transition: opacity 0.15s ease;
 }
 
 .cm-table-rename-save-btn:hover {
-  opacity: 0.9;
+  background: color-mix(in srgb, var(--text-accent) 24%, var(--bg-panel));
 }
 
 .cm-table-actions-container {
@@ -429,9 +432,19 @@
   outline: none;
 }
 
-.cm-table-actions-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
+.cm-table-actions-btn:hover,
+.cm-table-actions-btn:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.cm-table-actions-btn:focus-visible,
+.cm-table-actions-dropdown .dropdown-item:focus-visible,
+.cm-table-rename-save-btn:focus-visible,
+.cm-table-rename-cancel-btn:focus-visible,
+.cm-table-empty-add-btn:focus-visible {
+  outline: 2px solid var(--text-accent);
+  outline-offset: 2px;
 }
 
 .cm-table-actions-dropdown {
@@ -467,9 +480,10 @@
   box-sizing: border-box !important;
 }
 
-.cm-table-actions-dropdown .dropdown-item:hover {
+.cm-table-actions-dropdown .dropdown-item:hover,
+.cm-table-actions-dropdown .dropdown-item:focus-visible {
   background: var(--bg-hover, rgba(255, 255, 255, 0.08)) !important;
-  color: #ffffff !important;
+  color: var(--text-main) !important;
 }
 
 .cm-table-actions-dropdown .dropdown-divider {
@@ -683,12 +697,11 @@
   gap: 4px;
 }
 
-.cm-table-empty-add-btn:hover {
-  background: var(--text-accent, #6366f1);
-  color: #ffffff;
+.cm-table-empty-add-btn:hover,
+.cm-table-empty-add-btn:focus-visible {
+  background: color-mix(in srgb, var(--text-accent) 14%, var(--bg-panel));
+  color: var(--text-main);
   border-color: var(--text-accent, #6366f1);
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35);
-  transform: translateY(-1px);
 }
 
 .cm-table-empty-add-btn:active {
@@ -711,28 +724,27 @@
   animation: tableRowEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* 
- * Grid Selection Layer 
- * 
- * We render the selection using two different DOM elements:
- * 1) A highlight overlay div that draws the blue semi-transparent box
- * 2) CSS classes on the cells themselves to override border colors for the "active" cell
- */
-
-/* 1) Cell borders when they are part of a selection */
+/* Grid selection is painted on the cells, without a second border layer. */
 .cm-atomic-table th.cm-table-cell-selected,
 .cm-atomic-table td.cm-table-cell-selected {
-  position: relative;
+  background: color-mix(in srgb, var(--text-accent, #6366f1) 13%, var(--bg-panel)) !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
-/* The actual "active" cell (where the cursor is) */
+/* Editing uses the caret as its focus indicator. */
 .cm-atomic-table th:focus-within,
 .cm-atomic-table td:focus-within,
 .cm-atomic-table th.cm-table-cell-active,
 .cm-atomic-table td.cm-table-cell-active {
-  box-shadow: inset 0 0 0 0.5px var(--text-accent, #6366f1) !important;
-  background-color: color-mix(in srgb, var(--text-accent, #6366f1) 4%, transparent) !important;
-  z-index: 2;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+.cm-atomic-table .cm-atomic-table-cell-source:focus {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
 /* Italicized Muted Placeholder / Hint Text inside cells */
@@ -742,20 +754,6 @@
   color: var(--text-muted, #94a3b8) !important;
   font-style: italic !important;
   opacity: 0.85;
-}
-
-/* 2) When selected via table Grid Selection logic (clicking and dragging) */
-.cm-table-selection-overlay {
-  position: absolute;
-  background-color: color-mix(in srgb, var(--text-accent, #6366f1) 10%, transparent) !important;
-  border: none !important;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-accent, #6366f1) 65%, transparent);
-  pointer-events: none; /* Let clicks pass through to the cells beneath */
-  z-index: 5;
-  border-radius: 0 !important;
-  box-sizing: border-box;
-  transition: none;
-  display: none;
 }
 
 /* Prevent cm-activeLine from adding left border/box-shadow on tables */
@@ -787,12 +785,7 @@
 
 /* Zebra Striping for alternating rows */
 .cm-atomic-table tbody tr:nth-child(even) td {
-  background: rgba(255, 255, 255, 0.015) !important;
-}
-
-/* Row hover effect for better readability (overrides zebra striping on hover) */
-.cm-atomic-table tbody tr:hover td {
-  background: color-mix(in srgb, var(--text-accent, #6366f1) 6%, transparent) !important;
+  background: color-mix(in srgb, var(--text-main) 3%, transparent) !important;
 }
 
 /* --- INLINE MARKDOWN STYLES --- */

@@ -539,7 +539,10 @@ export class TableWidget extends WidgetType {
 
     setupTableFormattingToolbar()
     setupTableSelection(wrap, view)
-    if (!view.state.readOnly) setupTableColResizing(wrap, (model) => dispatchModel(view, wrap, model))
+    if (!view.state.readOnly) {
+      ;(wrap as HTMLElement & { __cleanupResize?: () => void }).__cleanupResize =
+        setupTableColResizing(wrap, (model) => dispatchModel(view, wrap, model))
+    }
 
     return wrap
   }
@@ -761,6 +764,10 @@ export class TableWidget extends WidgetType {
   }
   destroy(dom: HTMLElement): void {
     const wrap = dom as any
+    if (typeof wrap.__cleanupResize === 'function') {
+      wrap.__cleanupResize()
+      wrap.__cleanupResize = undefined
+    }
     if (typeof wrap?.__cleanupSelection === 'function') {
       wrap.__cleanupSelection()
       wrap.__cleanupSelection = undefined
