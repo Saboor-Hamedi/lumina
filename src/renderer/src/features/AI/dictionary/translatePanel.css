@@ -55,7 +55,7 @@
 
 .lumina-sel-btn:hover {
   background: color-mix(in srgb, var(--text-accent) 16%, transparent);
-  color: var(--text-accent);
+  color: var(--text-main);
 }
 
 .lumina-sel-sep {
@@ -74,6 +74,8 @@
 .lumina-tr-float {
   position: fixed;
   z-index: 9999;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
 }
 
 @keyframes lumina-tr-in {

@@ -1,7 +1,7 @@
-import { dispatchModel, placeCaretAtEnd } from './tableShared'
-import { readModelFromDom as readParsedModel } from './tableModel'
+import { placeCaretAtEnd, flushPendingTableDispatch } from './tableShared'
 import type { EditorView } from '@codemirror/view'
-import type { CellAlignment, TableModel } from './tableModel'
+import { undo, redo } from '@codemirror/commands'
+import { pasteTableGrid, copyTableRange, updateSelectedTableCells } from './tableGrid'
 
 type GridSelection = { minR: number; maxR: number; minC: number; maxC: number }
 type TableSelectionWrapper = HTMLElement & {
@@ -12,12 +12,6 @@ type TableSelectionWrapper = HTMLElement & {
   __getGridSelection?: () => GridSelection | null
   __selectAll?: () => void
   __cleanupSelection?: () => void
-}
-
-function readModelFromDom(wrap: HTMLElement): TableModel & { alignments: CellAlignment[] } {
-  const model = readParsedModel(wrap)
-  model.alignments ??= Array(model.header.length).fill('')
-  return model as TableModel & { alignments: CellAlignment[] }
 }
 
 export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorView): () => void {
@@ -231,7 +225,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
   const handleWindowMousedown = (e: MouseEvent) => {
     const target = e.target
     if (!(target instanceof Element)) return
-    if (target.closest('.cm-atomic-table-menu')) return
+    if (target.closest('.cm-atomic-table-menu, .cm-atomic-table-submenu-instance, .cm-atomic-table-menu-backdrop')) return
     if (!wrap.contains(target)) {
       clearSelectionVisuals()
       startCell = null
@@ -264,74 +258,26 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     if (selected.length === 0) return
 
     // Intercept Ctrl+C / Cmd+C because the native 'copy' event won't fire if the browser selection is empty
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+    if ((e.ctrlKey || e.metaKey) && ['c', 'x'].includes(e.key.toLowerCase())) {
       e.preventDefault()
-
-      if (!startCell || !endCell) return
-      const start = getCoords(startCell)
-      const end = getCoords(endCell)
-      const minR = Math.min(start.r, end.r)
-      const maxR = Math.max(start.r, end.r)
-      const minC = Math.min(start.c, end.c)
-      const maxC = Math.max(start.c, end.c)
-
-      let markdown = []
-
-      if (minR === -1) {
-        let headerText = []
-        for (let c = minC; c <= maxC; c++) {
-          const cell = getCellAt(-1, c)
-          const source = cell?.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
-          headerText.push((source ? source.textContent : '').replace(/\|/g, '\\|'))
-        }
-        markdown.push('| ' + headerText.join(' | ') + ' |')
-
-        let dividerText = []
-        for (let c = minC; c <= maxC; c++) dividerText.push('---')
-        markdown.push('| ' + dividerText.join(' | ') + ' |')
+      const range = wrap.__getGridSelection?.()
+      if (range) {
+        const cut = e.key.toLowerCase() === 'x' && !view.state.readOnly
+        void copyTableRange(wrap, range).then((copied) => {
+          if (copied && cut && wrap.isConnected) updateSelectedTableCells(view, wrap, range, () => '')
+        })
       }
-
-      const bodyStart = Math.max(0, minR)
-      for (let r = bodyStart; r <= maxR; r++) {
-        let rowText = []
-        for (let c = minC; c <= maxC; c++) {
-          const cell = getCellAt(r, c)
-          const source = cell?.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
-          rowText.push((source ? source.textContent : '').replace(/\|/g, '\\|'))
-        }
-        markdown.push('| ' + rowText.join(' | ') + ' |')
-      }
-
-      navigator.clipboard.writeText(markdown.join('\n'))
       return
     }
 
     if (e.key === 'Backspace' || e.key === 'Delete') {
       e.preventDefault()
       if (!startCell || !endCell) return
-      const start = getCoords(startCell)
-      const end = getCoords(endCell)
-      const minR = Math.min(start.r, end.r)
-      const maxR = Math.max(start.r, end.r)
-      const minC = Math.min(start.c, end.c)
-      const maxC = Math.max(start.c, end.c)
-
-      // Backspace/Delete clears selected cells. Structural row/column deletion
-      // remains available through the table menu, so keyboard editing is safe.
-      selected.forEach((cell) => {
-        cell.dataset.raw = ''
-        const source = cell.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
-        if (source) source.textContent = ''
-      })
+      const range = wrap.__getGridSelection?.()
+      if (range) updateSelectedTableCells(view, wrap, range, () => '')
       clearSelectionVisuals()
       startCell = null
       endCell = null
-      const clearedModel = readModelFromDom(wrap)
-      dispatchModel(view, wrap, clearedModel, {
-        isHeader: minR === -1,
-        rowIdx: Math.max(0, minR),
-        colIdx: Math.max(0, minC)
-      })
       return
     }
 
@@ -394,6 +340,18 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
   const handleGridShortcut = (e: KeyboardEvent) => {
     const target = e.target
     if (!(target instanceof Element)) return
+    if (!target.closest('.cm-atomic-table-cell-source') && !view.state.readOnly && (e.ctrlKey || e.metaKey) &&
+      (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+      e.preventDefault()
+      e.stopPropagation()
+      flushPendingTableDispatch()
+      clearSelectionVisuals()
+      startCell = null
+      endCell = null
+      if (e.key.toLowerCase() === 'y' || e.shiftKey) redo(view)
+      else undo(view)
+      return
+    }
     const source = target.closest('.cm-atomic-table-cell-source')
     if (!source) return
     const cell = source.closest<HTMLTableCellElement>('th, td')
@@ -420,6 +378,8 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     revealCell(next)
   }
   wrap.addEventListener('keydown', handleGridShortcut, true)
+  const handlePaste = (event: ClipboardEvent) => { pasteTableGrid(view, wrap, event) }
+  wrap.addEventListener('paste', handlePaste, true)
   wrap.addEventListener('keydown', handleWrapKeydown)
 
   wrap.tabIndex = -1
@@ -482,6 +442,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     window.removeEventListener('mousedown', handleWindowMousedown)
     wrap.removeEventListener('keydown', handleWrapKeydown)
     wrap.removeEventListener('keydown', handleGridShortcut, true)
+    wrap.removeEventListener('paste', handlePaste, true)
     if (autoscrollRaf) {
       cancelAnimationFrame(autoscrollRaf)
       autoscrollRaf = null

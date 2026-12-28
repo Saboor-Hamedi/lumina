@@ -821,6 +821,7 @@ export function cellColIndex(cell: Element | null): number {
 }
 
 let pendingTableDispatch: { frame: number; view: EditorView; cell: HTMLElement } | null = null
+let lastTableTypingCell: HTMLElement | null = null
 
 export function flushPendingTableDispatch() {
   if (pendingTableDispatch) {
@@ -857,6 +858,8 @@ export function dispatchModel(
   }
 
   const next = serializeTable(nextModel)
+  if (view.state.sliceDoc(range.from, range.to) === next) return
+  lastTableTypingCell = null
   view.dispatch({
     changes: { from: range.from, to: range.to, insert: next },
     // Keep CM6 selection anchored inside the table while the widget DOM
@@ -921,7 +924,10 @@ export function dispatchModelFromDom(
   }
 
   if (pendingTableDispatch) {
-    cancelAnimationFrame(pendingTableDispatch.frame)
+    if (pendingTableDispatch.view !== view ||
+      pendingTableDispatch.cell.closest('.cm-atomic-table') !== cell.closest('.cm-atomic-table')) {
+      flushPendingTableDispatch()
+    } else cancelAnimationFrame(pendingTableDispatch.frame)
   }
 
   const frame = requestAnimationFrame(() => {
@@ -955,6 +961,8 @@ function dispatchModelFromDomDirect(view: EditorView, cell: HTMLElement): void {
     endNext--
   }
 
+  const newCellEdit = lastTableTypingCell !== cell
+  lastTableTypingCell = cell
   view.dispatch({
     changes: {
       from: range.from + start,
@@ -966,7 +974,7 @@ function dispatchModelFromDomDirect(view: EditorView, cell: HTMLElement): void {
     // gracefully. Because we are now dispatching fine-grained diffs,
     // CM6 will naturally break history groups on word boundaries/spaces
     // just like standard typing!
-    annotations: Transaction.userEvent.of('input.type')
+    annotations: [Transaction.userEvent.of('input.type'), ...(newCellEdit ? [isolateHistory.of('before')] : [])]
   })
 }
 export function moveCellFocus(

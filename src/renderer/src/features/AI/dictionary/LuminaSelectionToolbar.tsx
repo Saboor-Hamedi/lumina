@@ -235,7 +235,7 @@ export const LuminaSelectionToolbar: React.FC<LuminaSelectionToolbarProps> = ({
           <div
             ref={modalRef}
             className="lumina-tr-float"
-            style={{ left: `${translateModal.x}px`, top: `${translateModal.y}px` }}
+            style={{ left: `${translateModal.x}px`, top: `${translateModal.y}px`, maxHeight: `calc(100vh - ${translateModal.y + 12}px)` }}
           >
             <LuminaTranslatePanel
               sourceText={translateModal.text}

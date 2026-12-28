@@ -1,10 +1,11 @@
-import { dispatchModel } from './tableShared'
+import { dispatchModel, flushPendingTableDispatch } from './tableShared'
 import { readModelFromDom as readParsedModel } from './tableModel'
 import { icons } from './tableIcons'
 import { copyTableAs, exportTableAsCSV, duplicateTable } from './tableActions'
 import { applyColumnSort } from './tableSort'
 import { redistributeColumnWidths } from './tableResize'
 import { TABLE_CONFIG } from './tableConfig'
+import { updateSelectedTableCells, showTableReplaceDialog } from './tableGrid'
 import type { EditorView } from '@codemirror/view'
 import type { CellAlignment, TableModel } from './tableModel'
 
@@ -59,6 +60,7 @@ export function cellColIndex(cell: Element | null): number {
 export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: number): void {
   const wrap = cell.closest('.cm-atomic-table') as TableWrap | null
   if (!wrap) return
+  flushPendingTableDispatch()
   const isHeader = cell.tagName === 'TH'
   const row = cellRowIndex(cell)
   const col = cellColIndex(cell)
@@ -71,7 +73,11 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
   const totalRows = currentModel.rows.length
   const totalCols = currentModel.header.length
 
-  const selection = wrap.__getGridSelection ? wrap.__getGridSelection() : null
+  let selection = wrap.__getGridSelection ? wrap.__getGridSelection() : null
+  if (selection && (row < selection.minR || row > selection.maxR || col < selection.minC || col > selection.maxC)) {
+    wrap.__clearSelectionVisuals?.()
+    selection = null
+  }
   let targetRow = row
   let rowDeleteCount = 1
 
@@ -467,9 +473,25 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
   // the floating table toolbar & auto-wrap shortcuts; keep the cell menu focused on table actions.
   const items = []
 
-  items.push(createSubmenu('Row', icons.row, rowSubmenu))
-  items.push(createSubmenu('Column', icons.column, colSubmenu))
-  items.push(createSubmenu('More Options', icons.duplicate, exportSubmenu))
+  const cellRange = selection ?? { minR: row, maxR: row, minC: targetCol, maxC: targetCol }
+  const formatCells = (mark: string) => updateSelectedTableCells(view, wrap, cellRange, (value) => {
+    if (!value) return value
+    return value.startsWith(mark) && value.endsWith(mark) && value.length >= mark.length * 2
+      ? value : `${mark}${value}${mark}`
+  })
+  items.push(createSubmenu('Selected cells', icons.format, [
+    createItem('Bold', icons.bold, () => formatCells('**')),
+    createItem('Italic', icons.italic, () => formatCells('_')),
+    createItem('Highlight', icons.highlight, () => formatCells('==')),
+    createSeparator(),
+    createItem('Replace text…', icons.search, () => showTableReplaceDialog(view, wrap, cellRange)),
+    createItem('Clear cell contents', icons.eraser, () => updateSelectedTableCells(view, wrap, cellRange, () => ''))
+  ]))
+  items.push(createSeparator())
+
+  items.push(createSubmenu('Rows', icons.row, rowSubmenu))
+  items.push(createSubmenu('Columns', icons.column, colSubmenu))
+  items.push(createSubmenu('Copy and export', icons.duplicate, exportSubmenu))
   items.push(createSeparator())
 
   items.push(
@@ -544,87 +566,6 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
     )
   )
 
-  // "Delete" only appears when there is an active cell selection.
-  // It deletes the selected rows and columns structurally, but the
-  // table widget itself stays in the document.
-  if (selection) {
-    items.push(
-      createItem(
-        'Delete',
-        icons.delete,
-        () => {
-          const m = readModelFromDom(wrap)
-          const { minC: selMinC, maxC: selMaxC, minR: selMinR, maxR: selMaxR } = selection
-
-          const totalCols = m.header.length
-          const totalRows = m.rows.length   // only data rows, not placeholder rows
-
-          const allColsSelected = selMinC === 0 && selMaxC >= totalCols - 1
-          // Header (r=-1) included means the full vertical span is selected
-          const headerIncluded = selMinR === -1
-          // All data rows included when maxR covers the last real row index
-          const allRowsSelected = headerIncluded && selMaxR >= totalRows - 1
-
-          // ── Full-table clear ──────────────────────────────────────
-          // When every row and column is selected, clear all cell
-          // content but preserve the column structure (count, widths,
-          // alignments). Set rows to [] so the empty-table placeholder
-          // appears — same behaviour as deleting all rows via the Row menu.
-          if (allColsSelected && allRowsSelected) {
-            const colCount = m.header.length
-            m.header = Array(colCount).fill('')
-            // columnWidths and alignments are unchanged
-            m.rows = []
-            m.rowHeights = []
-            if (wrap.__clearSelectionVisuals) wrap.__clearSelectionVisuals()
-            dispatchModel(view, wrap, m, { isHeader: true, rowIdx: 0, colIdx: 0 })
-            return
-          }
-
-
-          // ── Partial column deletion ───────────────────────────────
-          const delColCount = selMaxC - selMinC + 1
-          if (delColCount < totalCols) {
-            m.header.splice(selMinC, delColCount)
-            m.alignments.splice(selMinC, delColCount)
-            if (m.columnWidths?.length) {
-              m.columnWidths.splice(selMinC, delColCount)
-              m.columnWidths = redistributeColumnWidths(m.columnWidths, wrap)
-            }
-            for (const r of m.rows) {
-              if (r.length > selMinC) r.splice(selMinC, delColCount)
-            }
-          }
-
-          // ── Partial row deletion ──────────────────────────────────
-          // minR=-1 means header is the top of the selection.
-          // Body row range: from max(selMinR, 0) to selMaxR.
-          const rowStart = Math.max(selMinR, 0)   // first body row index
-          if (rowStart <= selMaxR && selMaxR >= 0) {
-            const delRowCount = selMaxR - rowStart + 1
-            if (delRowCount >= totalRows) {
-              // All body rows selected — keep 1 empty row
-              m.rows = [m.header.map(() => '')]
-              if (m.rowHeights?.length) m.rowHeights = [28]
-            } else {
-              m.rows.splice(rowStart, delRowCount)
-              if (m.rowHeights?.length) m.rowHeights.splice(rowStart, delRowCount)
-            }
-          }
-
-          // Clear header content if header was in the selection
-          if (headerIncluded) {
-            m.header = m.header.map(() => '')
-          }
-
-          if (wrap.__clearSelectionVisuals) wrap.__clearSelectionVisuals()
-          dispatchModel(view, wrap, m, { isHeader: true, rowIdx: 0, colIdx: 0 })
-        },
-        { danger: true }
-      )
-    )
-  }
-
   // ── Build DOM Elements ───────────────────────────────────────────────────
   const checkIconSVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`
 
@@ -646,8 +587,11 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
   menu.setAttribute('role', 'menu')
 
   const dismiss = () => {
+    const active = document.activeElement
+    const restoreFocus = active instanceof Element && Boolean(active.closest('.cm-atomic-table-menu-instance, .cm-atomic-table-submenu-instance'))
     cleanupExistingMenus()
     document.removeEventListener('keydown', onDocKey, true)
+    if (restoreFocus && wrap.isConnected) wrap.focus({ preventScroll: true })
   }
 
   const onDocKey = (e: KeyboardEvent) => {
@@ -655,7 +599,32 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       e.preventDefault()
       e.stopPropagation()
       dismiss()
+      return
     }
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
+    const active = document.activeElement
+    const parent = active instanceof Element ? active.closest('.cm-atomic-table-menu-instance, .cm-atomic-table-submenu-instance') : null
+    if (!parent) return
+    if (e.key === 'ArrowRight' && active instanceof HTMLElement && active.getAttribute('aria-haspopup') === 'menu') {
+      e.preventDefault(); e.stopPropagation(); active.click()
+      document.querySelector<HTMLElement>('.cm-atomic-table-submenu-instance.open .menu-item:not(.disabled)')?.focus()
+      return
+    }
+    if (e.key === 'ArrowLeft' && parent.classList.contains('cm-atomic-table-submenu-instance')) {
+      e.preventDefault(); e.stopPropagation()
+      const trigger = menu.querySelector<HTMLElement>('[aria-expanded="true"]')
+      closeSubmenus()
+      trigger?.focus()
+      return
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') return
+    const entries = Array.from(parent.querySelectorAll<HTMLElement>(':scope > .menu-item:not(.disabled)'))
+    if (!entries.length) return
+    e.preventDefault(); e.stopPropagation()
+    const index = entries.indexOf(active as HTMLElement)
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? entries.length - 1
+      : (index + (e.key === 'ArrowDown' ? 1 : -1) + entries.length) % entries.length
+    entries[next].focus()
   }
 
   backdrop.addEventListener('mousedown', (e: MouseEvent) => {
@@ -702,6 +671,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       el.style.display = 'none'
       el.classList.remove('open')
     })
+    menu.querySelectorAll('[aria-haspopup="menu"]').forEach((el) => el.setAttribute('aria-expanded', 'false'))
     activeSubmenuEl = null
   }
 
@@ -804,6 +774,8 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       }
 
       if (item.type === 'submenu') {
+        btn.setAttribute('aria-haspopup', 'menu')
+        btn.setAttribute('aria-expanded', 'false')
         const chevron = document.createElement('span')
         chevron.className = 'menu-submenu-arrow'
         chevron.style.display = 'flex'
@@ -824,6 +796,8 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
             activeSubmenuTimer = null
           }
           if (activeSubmenuEl === submenuEl) return
+          menu.querySelectorAll('[aria-haspopup="menu"]').forEach((el) => el.setAttribute('aria-expanded', 'false'))
+          btn.setAttribute('aria-expanded', 'true')
 
           // Close other open submenus
           document.querySelectorAll<HTMLElement>('.cm-atomic-table-submenu-instance').forEach((el) => {
@@ -890,6 +864,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
           activeSubmenuTimer = setTimeout(() => {
             submenuEl.style.display = 'none'
             submenuEl.classList.remove('open')
+            btn.setAttribute('aria-expanded', 'false')
             if (activeSubmenuEl === submenuEl) activeSubmenuEl = null
           }, TABLE_CONFIG.interactionDelayMs.submenuClose)
         })
@@ -897,6 +872,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
         btn.addEventListener('click', (e) => {
           e.stopPropagation()
           openThisSubmenu()
+          if (e.detail === 0) submenuEl.querySelector<HTMLElement>('.menu-item:not(.disabled)')?.focus()
         })
       } else {
         btn.appendChild(rightWrap)
@@ -942,6 +918,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
   }
 
   document.addEventListener('keydown', onDocKey, true)
+  menu.querySelector<HTMLElement>('.menu-item:not(.disabled)')?.focus({ preventScroll: true })
 }
 
 function cleanupExistingMenus() {

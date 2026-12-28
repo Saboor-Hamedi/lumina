@@ -40,11 +40,63 @@
   display: block;
 }
 
+.cm-atomic-table-menu-instance, .cm-atomic-table-submenu-instance {
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+
 /* Danger hover state matching Editor context menu */
 .cm-atomic-table-menu-instance .menu-item.danger:hover,
-.cm-atomic-table-submenu-instance .menu-item.danger:hover {
+.cm-atomic-table-submenu-instance .menu-item.danger:hover,
+.cm-atomic-table-menu-instance .menu-item.danger:focus-visible,
+.cm-atomic-table-submenu-instance .menu-item.danger:focus-visible {
   background: rgba(239, 68, 68, 0.12) !important;
   color: #ef4444 !important;
+}
+
+.cm-atomic-table-menu-instance .menu-item,
+.cm-atomic-table-submenu-instance .menu-item {
+  min-height: 27px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.cm-table-replace-dialog {
+  width: min(340px, calc(100vw - 32px));
+  padding: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  color: var(--text-main);
+  box-shadow: var(--elev-popover);
+}
+
+.cm-table-replace-dialog::backdrop { background: rgba(0, 0, 0, 0.28); }
+.cm-table-replace-dialog form, .cm-table-replace-dialog label { display: grid; gap: 8px; }
+.cm-table-replace-dialog form { gap: 14px; }
+.cm-table-replace-dialog h3 { margin: 0; font-size: 15px; }
+.cm-table-replace-dialog label { font-size: 12px; }
+.cm-table-replace-dialog input, .cm-table-replace-dialog button {
+  padding: 6px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--bg-app);
+  color: var(--text-main);
+  font: inherit;
+}
+.cm-table-replace-dialog form > div { display: flex; justify-content: flex-end; gap: 8px; }
+.cm-table-replace-dialog button:hover { background: var(--bg-hover); }
+.cm-table-paste-notice {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 100002;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
 }
 
 .cm-atomic-table tr.cm-table-delete-preview > td,

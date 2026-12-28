@@ -1,5 +1,5 @@
 import './css/table.css'
-import { toggleCellInlineMark } from './tableCell'
+import { toggleCellInlineMark, getSelectionCharOffsets, setSelectionCharOffsets } from './tableCell'
 
 const WRAP_CLASSES: Record<string, string> = {
   '**': 'cm-atomic-strong-wrap',
@@ -47,6 +47,14 @@ export function setupTableFormattingToolbar() {
   toolbar.id = 'table-formatting-toolbar'
   toolbar.className = 'table-formatting-toolbar'
   toolbar.style.display = 'none'
+  let savedSelection: { source: HTMLElement; start: number; end: number } | null = null
+  const restoreSelection = () => {
+    if (!savedSelection?.source.isConnected) return null
+    const { source, start, end } = savedSelection
+    source.focus({ preventScroll: true })
+    setSelectionCharOffsets(source, start, end)
+    return source
+  }
 
   const positionToolbar = (rect: DOMRect) => {
     const height = toolbar.offsetHeight
@@ -82,6 +90,7 @@ export function setupTableFormattingToolbar() {
     const btn = document.createElement('button')
     btn.innerHTML = icon
     btn.setAttribute('data-tooltip', label)
+    btn.setAttribute('aria-label', label)
     btn.setAttribute('data-tag', tag)
     btn.type = 'button'
     btn.addEventListener('mousedown', (e: MouseEvent) => {
@@ -98,9 +107,76 @@ export function setupTableFormattingToolbar() {
         }
       }
     })
+    btn.addEventListener('click', (event) => {
+      if (event.detail !== 0) return
+      const source = restoreSelection()
+      if (source) toggleCellInlineMark(source, tag, tag)
+    })
     toolbar.appendChild(btn)
     buttons[tag] = btn
   })
+
+  const link = document.createElement('button')
+  link.type = 'button'
+  link.setAttribute('aria-label', 'Add link')
+  link.setAttribute('data-tooltip', 'Add link')
+  link.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2"/></svg>'
+  link.addEventListener('mousedown', (event) => event.preventDefault())
+  link.addEventListener('click', () => {
+    if (!getSourceFromSelection()) restoreSelection()
+    const source = getSourceFromSelection()
+    const offsets = source && getSelectionCharOffsets(source)
+    if (!source || !offsets || offsets.start === offsets.end) return
+    const dialog = document.createElement('dialog')
+    dialog.className = 'cm-table-replace-dialog'
+    const form = document.createElement('form')
+    const title = document.createElement('h3')
+    title.textContent = 'Add link'
+    const label = document.createElement('label')
+    label.textContent = 'Link address'
+    const input = document.createElement('input')
+    input.type = 'text'
+    input.placeholder = 'https://example.com'
+    input.required = true
+    label.appendChild(input)
+    const actions = document.createElement('div')
+    const cancel = document.createElement('button')
+    cancel.type = 'button'
+    cancel.textContent = 'Cancel'
+    cancel.onclick = () => dialog.close()
+    const submit = document.createElement('button')
+    submit.type = 'submit'
+    submit.textContent = 'Add link'
+    actions.append(cancel, submit)
+    form.append(title, label, actions)
+    let address: string | null = null
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const raw = input.value.trim()
+      try {
+        const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`)
+        if (!['https:', 'http:', 'mailto:'].includes(url.protocol)) throw new Error('Unsupported address')
+        address = url.href.replace(/\(/g, '%28').replace(/\)/g, '%29')
+        dialog.close()
+      } catch {
+        input.setCustomValidity('Enter a valid web or email link.')
+        input.reportValidity()
+      }
+    })
+    input.addEventListener('input', () => input.setCustomValidity(''))
+    dialog.addEventListener('close', () => {
+      dialog.remove()
+      if (!source.isConnected) return
+      source.focus({ preventScroll: true })
+      setSelectionCharOffsets(source, offsets.start, offsets.end)
+      if (address) toggleCellInlineMark(source, '[', `](${address})`)
+    }, { once: true })
+    dialog.appendChild(form)
+    document.body.appendChild(dialog)
+    dialog.showModal()
+    input.focus()
+  })
+  toolbar.appendChild(link)
 
   document.body.appendChild(toolbar)
 
@@ -119,6 +195,7 @@ export function setupTableFormattingToolbar() {
   })
 
   document.addEventListener('selectionchange', () => {
+    if (toolbar.contains(document.activeElement)) return
     const sel = window.getSelection()
     if (!sel || sel.isCollapsed) {
       toolbar.style.display = 'none'
@@ -134,6 +211,8 @@ export function setupTableFormattingToolbar() {
     }
 
     const rect = range.getBoundingClientRect()
+    const offsets = getSelectionCharOffsets(source)
+    if (offsets) savedSelection = { source, ...offsets }
     syncButtonStates(source)
 
     toolbar.style.display = 'flex'
