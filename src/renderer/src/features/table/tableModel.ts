@@ -12,6 +12,7 @@ export interface TableModel {
   caption?: string
   columnWidths?: number[]
   rowHeights?: number[]
+  headerHeight?: number
 }
 
 export interface TableCellPosition {
@@ -136,6 +137,7 @@ export function parseTable(
   let caption = ''
   let columnWidths: number[] = []
   let rowHeights: number[] = []
+  let headerHeight: number | undefined
   const startLine = state.doc.lineAt(tableNode.from)
   for (
     let lineNumber = startLine.number - 1;
@@ -153,6 +155,8 @@ export function parseTable(
         .map((value) => Number(value.trim()))
         .filter(Number.isFinite)
     const heightMatch = prevLine.match(/^<!--\s*table-heights:\s*([\d, ]+)\s*-->$/i)
+    const headerHeightMatch = prevLine.match(/^<!--\s*table-header-height:\s*(\d+)\s*-->$/i)
+    if (headerHeightMatch) headerHeight = Math.max(TABLE_CONFIG.minRowHeight, Number(headerHeightMatch[1]))
     if (heightMatch)
       rowHeights = heightMatch[1]
         .split(',')
@@ -172,7 +176,7 @@ export function parseTable(
     while (rows[r].length < header.length) rows[r].push('')
   }
 
-  return { header, rows, alignments, caption, columnWidths, rowHeights }
+  return { header, rows, alignments, caption, columnWidths, rowHeights, headerHeight }
 }
 // Escape cell content so it can't break the row's GFM structure: an
 // unescaped `|` would split the cell into two columns, and a stray
@@ -210,6 +214,7 @@ export function serializeTable(model: TableModel): string {
       `<!-- table-heights: ${model.rowHeights.map((height) => Math.round(height)).join(', ')} -->`
     )
   }
+  if (model.headerHeight) lines.push(`<!-- table-header-height: ${Math.round(model.headerHeight)} -->`)
 
   lines.push('| ' + model.header.map(escapeCell).join(' | ') + ' |')
 
@@ -340,7 +345,8 @@ export function readModelFromDom(wrap: HTMLElement): TableModel {
     }
   }
 
-  return { header, rows, alignments, caption, columnWidths, rowHeights }
+  const headerHeight = Number(wrap.dataset.headerHeight) || undefined
+  return { header, rows, alignments, caption, columnWidths, rowHeights, headerHeight }
 }
 // A cell's raw markdown lives in `dataset.raw` — the source of truth
 // that `readModelFromDom` reads when serializing the table back to

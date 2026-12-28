@@ -8,10 +8,11 @@
  * ============================================================================
  */
 
-import React, { useMemo, useRef, useCallback } from 'react'
+import React, { useMemo, useRef, useCallback, useEffect } from 'react'
 import { LuminaDrawWorkspace } from '../lumina-draw'
 import { normalizeCanvasContentToLuminaDraw } from '../lumina-draw/engine/legacyCanvasAdapter'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
+import { clearCanvasPreview, publishCanvasPreview } from './canvasLivePreview'
 
 export interface CanvasTabPaneProps {
   snippet: {
@@ -46,6 +47,19 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
   const inFlightSavesRef = useRef<number>(0)
   const latestQueuedJsonRef = useRef<string | null>(null)
   const isFlushingQueueRef = useRef<boolean>(false)
+
+  const handlePreview = useCallback((content: string) => {
+    const id = snippetRef.current.id
+    if (content === lastSavedJsonRef.current && !isFlushingQueueRef.current) {
+      clearCanvasPreview(id)
+    } else {
+      publishCanvasPreview(id, content)
+    }
+  }, [])
+  useEffect(() => {
+    const id = snippet.id
+    return () => clearCanvasPreview(id)
+  }, [snippet.id])
 
   if (prevSnippetIdRef.current !== snippet.id) {
     prevSnippetIdRef.current = snippet.id
@@ -133,6 +147,7 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
             code: payloadToWrite,
             timestamp: Date.now()
           })
+          clearCanvasPreview(activeCur.id, payloadToWrite)
         }
         useWorkspaceStore.getState().setDirty?.(snippetRef.current.id, false)
       } catch (err) {
@@ -164,6 +179,7 @@ export const CanvasTabPane: React.FC<CanvasTabPaneProps> = React.memo(({
         externalSceneVersion={externalSceneVersion}
         externalContent={externalContent}
         onSaveContent={handleSaveContent}
+        onPreviewContent={handlePreview}
       />
     </div>
   )

@@ -9,7 +9,7 @@ import {
   type ViewUpdate
 } from '@codemirror/view'
 import { StateField, StateEffect, Facet, Prec, Transaction, type EditorState, type Range as StateRange } from '@codemirror/state'
-import { undo, redo } from '@codemirror/commands'
+import { undo, redo, isolateHistory } from '@codemirror/commands'
 import type { SyntaxNode } from '@lezer/common'
 import { treeGrowthEffect, treeProgressPlugin } from './tableParserProgress'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
@@ -25,9 +25,7 @@ import './css/tabletoolbar.css'
 import './css/tablemenu.css'
 import { openCellMenu } from './tableMenu'
 import { setupTableSelection } from './tableSelection'
-import { setupTableDragAndDrop } from './tableDragDrop'
 import { setupTableColResizing } from './tableResize'
-import { setupTableInsertion } from './tableInsert'
 import { createTableHeaderDOM } from './tableHeader'
 import { createTableFooterDOM, updateTableFooterCount } from './tableFooter'
 
@@ -90,7 +88,8 @@ function tableStartFrom(doc: TableDocument, startLine: TableLineInfo): number {
       text.match(/^<!--\s*table:\s*(.*?)\s*-->$/i) ||
       text.match(/^Table:\s*(.+)$/i) ||
       text.match(/^<!--\s*table-widths:\s*[\d, ]+\s*-->$/i) ||
-      text.match(/^<!--\s*table-heights:\s*[\d, ]+\s*-->$/i)
+      text.match(/^<!--\s*table-heights:\s*[\d, ]+\s*-->$/i) ||
+      text.match(/^<!--\s*table-header-height:\s*\d+\s*-->$/i)
     ) {
       from = doc.line(lineNumber).from
     } else if (from !== startLine.from) {
@@ -101,6 +100,11 @@ function tableStartFrom(doc: TableDocument, startLine: TableLineInfo): number {
 }
 
 function applyTableGeometry(table: HTMLTableElement, model: TableModel): void {
+  const header = table.querySelector<HTMLElement>('thead tr')
+  if (header) {
+    if (model.headerHeight) header.style.height = `${model.headerHeight}px`
+    else header.style.removeProperty('height')
+  }
   if (model.columnWidths?.length) {
     const widths = getColumnWidths(model)
     const totalWidth = widths.reduce((sum, width) => sum + width, 0)
@@ -310,7 +314,8 @@ function tableModelSignature(model: TableModel): string {
     ...(model.header || []),
     ...(model.rows || []).flat(),
     ...(model.columnWidths || []).map((w) => Math.round(w)),
-    ...(model.rowHeights || []).map((h) => Math.round(h))
+    ...(model.rowHeights || []).map((h) => Math.round(h)),
+    model.headerHeight || ''
   ].join('\u0001')
 }
 
@@ -361,6 +366,7 @@ export class TableWidget extends WidgetType {
       wrap.dataset.columnWidths = this.model.columnWidths.join(',')
     }
     if (this.model.rowHeights?.length) wrap.dataset.rowHeights = this.model.rowHeights.join(',')
+    if (this.model.headerHeight) wrap.dataset.headerHeight = String(this.model.headerHeight)
 
     wrap.addEventListener('keydown', (event) => {
       if (view.state.readOnly) return
@@ -533,9 +539,7 @@ export class TableWidget extends WidgetType {
 
     setupTableFormattingToolbar()
     setupTableSelection(wrap, view)
-    setupTableDragAndDrop(wrap, view)
-    setupTableColResizing(wrap, (model) => dispatchModel(view, wrap, model))
-    setupTableInsertion(wrap, view)
+    if (!view.state.readOnly) setupTableColResizing(wrap, (model) => dispatchModel(view, wrap, model))
 
     return wrap
   }
@@ -746,9 +750,12 @@ export class TableWidget extends WidgetType {
     } else {
       delete dom.dataset.rowHeights
     }
+    if (this.model.headerHeight) dom.dataset.headerHeight = String(this.model.headerHeight)
+    else delete dom.dataset.headerHeight
 
     applyTableGeometry(table, this.model)
     updateTableFooterCount(dom, this.model)
+    dom.dispatchEvent(new Event('table-model-updated'))
 
     return true
   }
@@ -840,7 +847,7 @@ export function dispatchModel(
     // Keep CM6 selection anchored inside the table while the widget DOM
     // rebuilds — without this the cursor snaps to pos 0.
     selection: { anchor: range.from },
-    annotations: Transaction.userEvent.of('input')
+    annotations: [Transaction.userEvent.of('input.table'), isolateHistory.of('full')]
   })
 
   // Re-focus the cell if one was active or explicitly requested

@@ -2,10 +2,6 @@ import { readModelFromDom } from './tableModel'
 import { TABLE_CONFIG } from './tableConfig'
 import type { TableModel } from './tableModel'
 
-type ResizeGrip = HTMLDivElement & {
-  _cell?: HTMLTableCellElement
-  _row?: HTMLTableRowElement
-}
 type ResizeTarget = {
   type: 'column' | 'row'
   index?: number
@@ -139,11 +135,13 @@ export function setupTableColResizing(
   const table = wrap?.querySelector('table')
   if (!table) return () => {}
 
-  const columnGrip = document.createElement('div') as ResizeGrip
-  columnGrip.className = 'cm-table-resize-grip cm-table-column-resize-grip'
-  const rowGrip = document.createElement('div') as ResizeGrip
-  rowGrip.className = 'cm-table-resize-grip cm-table-row-resize-grip'
-  wrap.append(columnGrip, rowGrip)
+  let highlighted: HTMLElement[] = []
+  let highlightTarget: HTMLElement | null = null
+  const clearHighlight = () => {
+    highlighted.forEach((el) => el.classList.remove('cm-table-resize-column-active', 'cm-table-resize-row-active'))
+    highlighted = []
+    highlightTarget = null
+  }
 
   let resizeType: 'column' | 'row' | null = null
   let resizeIndex = -1
@@ -171,14 +169,12 @@ export function setupTableColResizing(
         }
       }
     }
-    const bodyRows = Array.from(
-      table.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.cm-table-empty-row)')
-    )
-    for (const row of bodyRows) {
+    for (const row of rows) {
       const rect = row.getBoundingClientRect()
       if (
         Math.abs(event.clientY - rect.bottom) <= RESIZE_ZONE &&
-        event.clientX >= rect.left - RESIZE_ZONE
+        event.clientX >= rect.left - RESIZE_ZONE &&
+        event.clientX <= rect.right + RESIZE_ZONE
       ) {
         return { type: 'row', row, size: rect.height }
       }
@@ -190,53 +186,31 @@ export function setupTableColResizing(
     if (resizeType) return
     const eventTarget = event.target
     if (!(eventTarget instanceof Element)) return
-    if (eventTarget.closest('.cm-table-resize-grip')) {
-      wrap.style.cursor = eventTarget.closest('.cm-table-column-resize-grip')
-        ? 'col-resize'
-        : 'row-resize'
-      return
-    }
-    const target = getResizeTarget(event)
+    const target = eventTarget.closest('.cm-table-scroll-container') ? getResizeTarget(event) : null
     wrap.style.cursor = target ? (target.type === 'column' ? 'col-resize' : 'row-resize') : ''
-
-    columnGrip.classList.toggle('visible', target?.type === 'column')
-    rowGrip.classList.toggle('visible', target?.type === 'row')
-
-    if (target?.type === 'column') {
-      const targetIndex = target.index ?? -1
-      const cell = target.cell || table.querySelector<HTMLTableCellElement>(`thead th:nth-child(${targetIndex + 1})`)
-      if (!cell) return
-      const rect = cell.getBoundingClientRect()
-      const wrapRect = wrap.getBoundingClientRect()
-      columnGrip.style.left = `${rect.right - wrapRect.left - 1}px`
-      columnGrip.style.top = `${rect.top - wrapRect.top + rect.height / 2 - 9}px`
-      columnGrip.dataset.index = String(target.index)
-      columnGrip._cell = cell
-    } else if (target?.type === 'row' && target.row) {
-      const rect = target.row.getBoundingClientRect()
-      const wrapRect = wrap.getBoundingClientRect()
-      rowGrip.style.left = `${rect.left - wrapRect.left + rect.width / 2 - 9}px`
-      rowGrip.style.top = `${rect.bottom - wrapRect.top - 1}px`
-      rowGrip._row = target.row
+    const next = target?.cell ?? target?.row ?? null
+    if (next === highlightTarget) return
+    clearHighlight()
+    highlightTarget = next
+    if (next && target) {
+      highlighted = target.type === 'column' && target.index !== undefined
+        ? Array.from(table.querySelectorAll<HTMLElement>(`tr > :nth-child(${target.index + 1})`))
+        : [next]
+      highlighted.forEach((el) => el.classList.add(`cm-table-resize-${target.type}-active`))
     }
   }
 
   const onMouseDown = (event: MouseEvent): void => {
     const eventTarget = event.target
     if (!(eventTarget instanceof Element)) return
-    const grip = eventTarget.closest('.cm-table-resize-grip')
-    const target: ResizeTarget | null = grip?.classList.contains('cm-table-column-resize-grip')
-      ? { type: 'column', index: parseInt(columnGrip.dataset.index ?? '-1', 10), size: 0 }
-      : grip?.classList.contains('cm-table-row-resize-grip')
-        ? rowGrip._row ? { type: 'row', row: rowGrip._row, size: 0 } : null
-        : getResizeTarget(event)
+    if (event.button !== 0 || !eventTarget.closest('.cm-table-scroll-container')) return
+    const target = getResizeTarget(event)
     if (!target) return
 
     if (target.type === 'column') {
       const targetIndex = target.index ?? -1
       const cell =
         target.cell ||
-        columnGrip._cell ||
         table.querySelector<HTMLTableCellElement>(`thead th:nth-child(${targetIndex + 1})`)
       if (!cell) return
       target.size = cell.getBoundingClientRect().width
@@ -269,8 +243,10 @@ export function setupTableColResizing(
   }
 
   let rafId: number | null = null
+  let hasAppliedDrag = false
   const applyPendingDrag = () => {
     if (!resizeType || latestCoordinate == null) return
+    hasAppliedDrag = true
     const delta = latestCoordinate - startCoordinate
 
     if (resizeType === 'column') {
@@ -278,13 +254,6 @@ export function setupTableColResizing(
       latestWidths = widths
       applyWidths(table, widths)
 
-      const cell = columnGrip._cell || table.querySelector(`thead th:nth-child(${resizeIndex + 1})`)
-      if (cell) {
-        const rect = cell.getBoundingClientRect()
-        const wrapRect = wrap.getBoundingClientRect()
-        columnGrip.style.left = `${rect.right - wrapRect.left - 1}px`
-        columnGrip.style.top = `${rect.top - wrapRect.top + rect.height / 2 - 9}px`
-      }
     } else if (activeRow) {
       const nextSize = Math.max(MIN_ROW_HEIGHT, startSize + delta)
       activeRow.style.height = `${nextSize}px`
@@ -292,10 +261,6 @@ export function setupTableColResizing(
         if (cell instanceof HTMLElement) cell.style.height = `${nextSize}px`
       }
 
-      const rect = activeRow.getBoundingClientRect()
-      const wrapRect = wrap.getBoundingClientRect()
-      rowGrip.style.left = `${rect.left - wrapRect.left + rect.width / 2 - 9}px`
-      rowGrip.style.top = `${rect.bottom - wrapRect.top - 1}px`
     }
   }
 
@@ -316,9 +281,10 @@ export function setupTableColResizing(
       cancelAnimationFrame(rafId)
       rafId = null
     }
-    applyPendingDrag()
+    const moved = latestCoordinate !== startCoordinate
+    if (moved || hasAppliedDrag) applyPendingDrag()
 
-    if (resizeType === 'column' && latestWidths) {
+    if (moved && resizeType === 'column' && latestWidths) {
       // Persist the FINAL vector — not a re-measurement from the DOM.
       // Re-measuring via getBoundingClientRect() can return fractional
       // widths that disagree with `latestWidths` after CSS rounding,
@@ -328,13 +294,21 @@ export function setupTableColResizing(
       const model = readModelFromDom(wrap)
       model.columnWidths = integerWidths
       onCommit?.(model)
-    } else if (resizeType === 'row' && activeRow) {
+    } else if (moved && resizeType === 'row' && activeRow) {
+      if (activeRow.parentElement?.tagName === 'THEAD') {
+        const height = Math.round(activeRow.getBoundingClientRect().height)
+        wrap.dataset.headerHeight = String(height)
+        const model = readModelFromDom(wrap)
+        model.headerHeight = height
+        onCommit?.(model)
+      } else {
       const rows = Array.from(table.querySelectorAll('tbody tr:not(.cm-table-empty-row)'))
       const heights = rows.map((row) => Math.round(row.getBoundingClientRect().height))
       wrap.dataset.rowHeights = heights.join(',')
       const model = readModelFromDom(wrap)
       model.rowHeights = heights
       onCommit?.(model)
+      }
     }
 
     resizeType = null
@@ -343,33 +317,35 @@ export function setupTableColResizing(
     frozenInitialWidths = []
     latestWidths = null
     latestCoordinate = null
+    hasAppliedDrag = false
     wrap.classList.remove('is-resizing-table')
     document.body.classList.remove('is-global-resizing')
     document.body.style.cursor = ''
     wrap.style.cursor = ''
-    columnGrip.classList.remove('visible')
-    rowGrip.classList.remove('visible')
+    clearHighlight()
   }
 
   wrap.addEventListener('mousemove', onMouseMove)
   wrap.addEventListener('mousedown', onMouseDown)
-  wrap.addEventListener('dblclick', (event: MouseEvent) => {
-    const target = event.target
-    if (target instanceof Element && target.closest('.cm-table-resize-grip')) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
-  })
+  wrap.addEventListener('mouseleave', clearHighlight)
   window.addEventListener('mousemove', onDrag)
   window.addEventListener('mouseup', onMouseUp)
+  window.addEventListener('blur', onMouseUp)
 
   return () => {
     wrap.removeEventListener('mousemove', onMouseMove)
     wrap.removeEventListener('mousedown', onMouseDown)
     window.removeEventListener('mousemove', onDrag)
     window.removeEventListener('mouseup', onMouseUp)
+    window.removeEventListener('blur', onMouseUp)
     if (rafId) cancelAnimationFrame(rafId)
-    columnGrip.remove()
-    rowGrip.remove()
+    wrap.removeEventListener('mouseleave', clearHighlight)
+    clearHighlight()
+    if (resizeType) {
+      wrap.classList.remove('is-resizing-table')
+      document.body.classList.remove('is-global-resizing')
+      document.body.style.cursor = ''
+      wrap.style.cursor = ''
+    }
   }
 }

@@ -9,6 +9,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { Snippet } from '../../../core/editor/types'
 import { parseCanvasPreview } from '../utils/canvasThumbnail'
+import { useCanvasPreview } from '../../canvas/canvasLivePreview'
 
 export function getCanvasRelPath(snippet: Snippet): string {
   const anyS = snippet as Snippet & { relativePath?: string }
@@ -23,9 +24,10 @@ export function getCanvasRawContent(snippet: Snippet): string {
   return anyS.code || anyS.content || ''
 }
 
-export const CanvasThumb: React.FC<{ content?: string; compact?: boolean }> = React.memo(
-  ({ content, compact = false }) => {
-    const model = useMemo(() => parseCanvasPreview(content), [content])
+export const CanvasThumb: React.FC<{ content?: string; canvasId?: string; compact?: boolean }> = React.memo(
+  ({ content, canvasId, compact = false }) => {
+    const liveContent = useCanvasPreview(canvasId, content)
+    const model = useMemo(() => parseCanvasPreview(liveContent), [liveContent])
 
     if (model.isEmpty) {
       return (
@@ -212,7 +214,7 @@ export const SortableCanvasCard: React.FC<SortableCanvasCardProps> = React.memo(
         }}
       >
         <div className="explorer-canvas-card-media">
-          <CanvasThumb content={getCanvasRawContent(snippet)} />
+          <CanvasThumb canvasId={snippet.id} content={getCanvasRawContent(snippet)} />
 
           {!isDragging && (
             <button
@@ -257,7 +259,7 @@ SortableCanvasCard.displayName = 'SortableCanvasCard'
 
 export interface CanvasAlbumCardProps {
   name: string
-  previewContents: Array<{ relPath: string; content?: string }>
+  previewContents: Array<{ relPath: string; canvasId?: string; content?: string }>
   count: number
   isRenaming?: boolean
   onOpen: (name: string) => void
@@ -332,7 +334,7 @@ export const CanvasAlbumCard: React.FC<CanvasAlbumCardProps> = React.memo(
           ) : (
             tiles.map((t) => (
               <div key={t.relPath} className="explorer-album-collage-cell">
-                <CanvasThumb content={t.content} compact />
+                <CanvasThumb canvasId={t.canvasId} content={t.content} compact />
               </div>
             ))
           )}

@@ -139,6 +139,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     const target = e.target
     if (!(target instanceof Element)) return
     if (e.button !== 0) return // Only left-clicks start selection
+    if (wrap.style.cursor === 'col-resize' || wrap.style.cursor === 'row-resize') return
     if (target.closest('.cm-table-drag-handle')) return // Don't conflict with table column/row reorder handles
     if (!wrap.contains(target)) return // Handled by the window mousedown for outside clicks
 

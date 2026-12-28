@@ -5,7 +5,7 @@ export const TABLE_CONFIG = Object.freeze({
   minGeneratedColumnWidth: 120,
   minColumnWidth: 48,
   minRowHeight: 28,
-  resizeGripZone: 10,
+  resizeGripZone: 5,
   defaultRowHeight: 28,
   maxWidgetHeight: 450,
   rowHeightEstimate: 35,

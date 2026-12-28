@@ -9,33 +9,12 @@
   transition: none !important;
 }
 
-.cm-table-resize-grip {
-  position: absolute;
-  z-index: 120;
-  pointer-events: none;
-  opacity: 0;
-  background: var(--text-accent, #818cf8);
-  transition: opacity 0.12s ease;
+/* Feedback sits on the existing divider. No floating resize knobs. */
+.cm-atomic-table .cm-table-resize-column-active {
+  box-shadow: inset -1px 0 var(--text-accent, #818cf8);
 }
 
-.cm-table-resize-grip.visible {
-  opacity: 0.9;
-  pointer-events: auto;
-}
-
-/* Resize Grips table */
-.cm-table-column-resize-grip {
-  top: 0;
-  width: 2px;
-  height: 18px;
-  cursor: col-resize;
-  box-shadow: 0 0 6px var(--text-accent, #818cf8);
-}
-
-.cm-table-row-resize-grip {
-  left: 0;
-  width: 18px;
-  height: 2px;
-  cursor: row-resize;
-  box-shadow: 0 0 6px var(--text-accent, #818cf8);
+.cm-atomic-table tr.cm-table-resize-row-active > td,
+.cm-atomic-table tr.cm-table-resize-row-active > th {
+  box-shadow: inset 0 -1px var(--text-accent, #818cf8);
 }

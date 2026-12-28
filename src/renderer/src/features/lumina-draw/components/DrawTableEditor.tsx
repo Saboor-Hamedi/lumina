@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
-import { ArrowDownToLine, ArrowRightToLine, Check, Eraser, Redo2, Trash2, Undo2 } from 'lucide-react';
+import { Check, Eraser, Redo2, Undo2 } from 'lucide-react';
 import { getTableSizes, parsePastedDrawTable } from '../engine/drawTable';
 import type { DrawElement, DrawTableSource, Point } from '../types/draw';
 import { DrawTableSourcePicker } from './DrawTableSourcePicker';
@@ -20,6 +20,19 @@ interface Props {
   canRedo?: boolean;
 }
 
+function DirectionIcon({ direction, action }: { direction: 'across' | 'down'; action: 'add' | 'remove' }) {
+  return (
+    <svg viewBox="0 0 20 18" width="18" height="16" className="inline mr-1" aria-hidden="true">
+      <rect x="1" y="2" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1" />
+      <rect x={direction === 'down' ? 5.3 : 1} y={direction === 'across' ? 6.3 : 2}
+        width={direction === 'down' ? 4.4 : 13} height={direction === 'across' ? 4.4 : 13}
+        fill="currentColor" opacity=".3" />
+      <path d="M5.3 2v13M9.7 2v13M1 6.3h13M1 10.7h13" stroke="currentColor" strokeWidth=".8" />
+      <path d={action === 'add' ? 'M15 5h4M17 3v4' : 'M15 5h4'} stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
 export function DrawTableEditor({ element, draft, position, zoom, onChange, onCommit, onLink, onResize, onResizeEnd, onUpdate, onHistory, canUndo, canRedo }: Props) {
   const rawRows = draft.replace(/\r\n?/g, '\n').split('\n').map((row) => row.split('\t'));
   const columns = rawRows.reduce((count, row) => Math.max(count, row.length), 1);
@@ -30,7 +43,7 @@ export function DrawTableEditor({ element, draft, position, zoom, onChange, onCo
   const [selectionMode, setSelectionMode] = useState<'cell' | 'row' | 'column'>('cell');
   const gridRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [panelSize, setPanelSize] = useState({ width: 380, height: 300, parentWidth: Infinity, parentHeight: Infinity });
+  const [panelSize, setPanelSize] = useState({ width: 260, height: 180, parentWidth: Infinity, parentHeight: Infinity });
   useLayoutEffect(() => {
     const panel = panelRef.current;
     const parent = panel?.offsetParent as HTMLElement | null;
@@ -135,7 +148,7 @@ export function DrawTableEditor({ element, draft, position, zoom, onChange, onCo
       style={{
         left: Math.max(4, Math.min(position.x, panelSize.parentWidth - panelSize.width - 4)),
         top: Math.max(4, Math.min(position.y, panelSize.parentHeight - panelSize.height - 4)),
-        width: Math.max(380, Math.min(640, element.width * zoom)),
+        width: Math.max(260, Math.min(560, element.width * zoom + 24)),
         maxWidth: 'calc(100% - 8px)', maxHeight: 'calc(100% - 8px)', overflowY: 'auto',
       }}
       onPointerDown={(e) => e.stopPropagation()}
@@ -159,10 +172,13 @@ export function DrawTableEditor({ element, draft, position, zoom, onChange, onCo
           <button type="button" className={button} onClick={onCommit}><Check size={14} className="inline mr-1" />Done</button>
         </div>
       </div>
-      {onLink && <DrawTableSourcePicker source={element.tableSource} onSelect={onLink} />}
+      {onLink && <details className="mb-1 text-xs text-[var(--text-muted)]">
+        <summary className="cursor-pointer py-1">Link to a note</summary>
+        <DrawTableSourcePicker source={element.tableSource} onSelect={onLink} />
+      </details>}
       {element.tableSource && <div className="mb-2 text-[11px] text-[var(--text-faint)]">Synced from the note. Editing a cell makes this table independent.</div>}
       <div className="max-h-80 overflow-auto border border-[var(--border-subtle)]">
-        <div className="flex min-w-64 border-b border-[var(--border-subtle)] bg-[var(--bg-card)]">
+        <div className="flex border-b border-[var(--border-subtle)] bg-[var(--bg-card)]" style={{ minWidth: columns * 48 + 28 }}>
           <div className="w-7 shrink-0 border-r border-[var(--border-subtle)]" />
           {widths.map((width, c) => (
             <button key={c} type="button" aria-label={`Select column ${c + 1}`}
@@ -171,7 +187,7 @@ export function DrawTableEditor({ element, draft, position, zoom, onChange, onCo
               style={{ flex: `${width} 1 0` }}>{c + 1}</button>
           ))}
         </div>
-        <div className="flex min-w-64">
+        <div className="flex" style={{ minWidth: columns * 48 + 28 }}>
         <div className="flex w-7 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-card)]">
           {heights.map((height, r) => (
             <button key={r} type="button" aria-label={`Select row ${r + 1}`}
@@ -180,11 +196,11 @@ export function DrawTableEditor({ element, draft, position, zoom, onChange, onCo
               style={{ flex: `${height} 1 0` }}>{r + 1}</button>
           ))}
         </div>
-        <div ref={gridRef} className="relative grid min-w-64" style={{
+        <div ref={gridRef} className="relative grid min-w-0" style={{
           flex: '1 1 0',
           gridTemplateColumns: widths.map((w) => `${w}fr`).join(' '),
           gridTemplateRows: heights.map((h) => `${h}fr`).join(' '),
-          height: Math.max(rows.length * 28, Math.min(360, element.height * zoom)),
+          height: Math.max(rows.length * 26, Math.min(320, element.height * zoom)),
         }}>
           {rows.map((line, r) => line.map((value, c) => (
             <input
@@ -225,13 +241,13 @@ export function DrawTableEditor({ element, draft, position, zoom, onChange, onCo
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1">
-        <button type="button" className={button} onClick={() => insert('row')}><ArrowDownToLine size={14} className="inline mr-1" />Add cells below</button>
-        <button type="button" className={button} onClick={() => insert('column')}><ArrowRightToLine size={14} className="inline mr-1" />Add cells right</button>
-        <button type="button" className={button} disabled={rows.length <= 1 || selectionMode === 'column'} onClick={() => remove('row')}><Trash2 size={13} className="inline mr-1" />Delete row of cells</button>
-        <button type="button" className={button} disabled={columns <= 1 || selectionMode === 'row'} onClick={() => remove('column')}><Trash2 size={13} className="inline mr-1" />Delete column of cells</button>
-        <button type="button" className={button} onClick={clearSelection}><Eraser size={13} className="inline mr-1" />Clear selected cells</button>
+        <button type="button" className={button} onClick={() => insert('row')}><DirectionIcon direction="across" action="add" />Add below</button>
+        <button type="button" className={button} onClick={() => insert('column')}><DirectionIcon direction="down" action="add" />Add to right</button>
+        <button type="button" className={button} disabled={rows.length <= 1 || selectionMode === 'column'} onClick={() => remove('row')} title="Remove the selected line across"><DirectionIcon direction="across" action="remove" />Remove across</button>
+        <button type="button" className={button} disabled={columns <= 1 || selectionMode === 'row'} onClick={() => remove('column')} title="Remove the selected line down"><DirectionIcon direction="down" action="remove" />Remove down</button>
+        <button type="button" className={button} onClick={clearSelection}><Eraser size={13} className="inline mr-1" />Clear selection</button>
       </div>
-      <div className="mt-1 text-[11px] text-[var(--text-muted)]">Click a number across the top or side to select its cells. Drag the dividers to resize.</div>
+      <div className="mt-1 text-[11px] text-[var(--text-muted)]">Select a number at the top or left to change the whole line. Drag a divider to resize.</div>
     </div>
   );
 }

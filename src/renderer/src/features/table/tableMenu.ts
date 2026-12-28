@@ -673,6 +673,26 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
   let activeSubmenuEl: HTMLDivElement | null = null
   let activeSubmenuTimer: ReturnType<typeof setTimeout> | null = null
 
+  function clearActionPreview() {
+    wrap!.querySelectorAll('.cm-table-delete-preview').forEach((el) => el.classList.remove('cm-table-delete-preview'))
+  }
+
+  function previewAction(item: MenuEntry) {
+    clearActionPreview()
+    if (item.disabled || !item.danger) return
+    if (/^Delete (?:\d+ )?Rows?$/.test(item.label ?? '')) {
+      const rows = wrap!.querySelectorAll('tbody tr:not(.cm-table-empty-row)')
+      for (let i = Math.max(0, targetRow); i < Math.min(rows.length, targetRow + rowDeleteCount); i++) {
+        rows[i].classList.add('cm-table-delete-preview')
+      }
+    } else if (/^Delete (?:\d+ )?Columns?$/.test(item.label ?? '')) {
+      wrap!.querySelectorAll('tr').forEach((tr) => {
+        Array.from(tr.children).slice(targetCol, targetCol + colDeleteCount)
+          .forEach((cell) => cell.classList.add('cm-table-delete-preview'))
+      })
+    }
+  }
+
   function closeSubmenus() {
     if (activeSubmenuTimer) {
       clearTimeout(activeSubmenuTimer)
@@ -697,6 +717,19 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       const btn = document.createElement('div')
       btn.className = `menu-item ${item.danger ? 'danger' : ''} ${item.disabled ? 'disabled' : ''}`
       btn.setAttribute('role', 'menuitem')
+      if (!item.disabled) {
+        btn.tabIndex = 0
+        btn.addEventListener('pointerenter', () => previewAction(item))
+        btn.addEventListener('pointerleave', clearActionPreview)
+        btn.addEventListener('focus', () => previewAction(item))
+        btn.addEventListener('blur', clearActionPreview)
+        btn.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            btn.click()
+          }
+        })
+      }
 
       if (item.disabled) {
         btn.style.opacity = '0.45'
@@ -912,6 +945,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
 }
 
 function cleanupExistingMenus() {
+  document.querySelectorAll('.cm-table-delete-preview').forEach((el) => el.classList.remove('cm-table-delete-preview'))
   document.querySelectorAll('.cm-atomic-table-menu-backdrop').forEach((el) => el.remove())
   document.querySelectorAll('.cm-atomic-table-menu-instance').forEach((el) => el.remove())
   document.querySelectorAll('.cm-atomic-table-submenu-instance').forEach((el) => el.remove())

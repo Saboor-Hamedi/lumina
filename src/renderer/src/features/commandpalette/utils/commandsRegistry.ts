@@ -1,5 +1,7 @@
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
+import { requestConfirm } from '../../modals/Confirm'
+import { getSnippetSection } from '../../Explorer/sections/types'
 
 export interface CommandContext {
   onToggleSettings?: (tab?: string) => void
@@ -219,10 +221,23 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
     shortcut: 'Ctrl + Shift + D',
     keywords: ['delete', 'remove', 'trash', 'destroy'],
     iconName: 'Trash2',
-    execute: () => {
-      const activeId = useWorkspaceStore.getState().activeTabId
+    execute: async () => {
+      const state = useWorkspaceStore.getState()
+      const activeId = state.activeTabId
       if (activeId) {
-        useWorkspaceStore.getState().deleteNote(activeId)
+        const note = state.notes.find((item) => item.id === activeId)
+        if (getSnippetSection(note) === 'canvases') {
+          const confirmed = await requestConfirm({
+            title: 'Delete canvas permanently?',
+            message: 'This canvas will be permanently deleted from your workspace.',
+            confirmText: 'Delete',
+            cancelText: 'Cancel',
+            danger: true
+          })
+          if (confirmed) await state.deleteNote(activeId, true)
+        } else {
+          await state.deleteNote(activeId)
+        }
       }
     }
   },

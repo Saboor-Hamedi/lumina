@@ -47,6 +47,11 @@
   color: #ef4444 !important;
 }
 
+.cm-atomic-table tr.cm-table-delete-preview > td,
+.cm-atomic-table .cm-table-delete-preview {
+  background: color-mix(in srgb, #ef4444 14%, transparent) !important;
+}
+
 /* ── Quick Actions Dropdown (`...` in table header) ── */
 .cm-table-actions-dropdown {
   padding: 4px !important;

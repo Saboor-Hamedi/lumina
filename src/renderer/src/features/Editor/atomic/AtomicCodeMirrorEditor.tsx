@@ -12,6 +12,7 @@ import {
   type Panel
 } from '@codemirror/view'
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state'
+import { dispatchWithStableHistory } from '../../table/tableViewport'
 import { indentOnInput, type LanguageDescription } from '@codemirror/language'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands'
@@ -116,6 +117,7 @@ export function AtomicCodeMirrorEditor({
 
       const view = new EditorView({
         parent: rootRef.current,
+        dispatchTransactions: dispatchWithStableHistory,
         state: EditorState.create({
           doc: markdownSource,
           extensions: [

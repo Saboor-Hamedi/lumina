@@ -39,6 +39,30 @@
   margin-left: auto;
 }
 
+.cm-table-quick-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.cm-table-quick-add:hover,
+.cm-table-quick-add:focus-visible {
+  color: var(--text-main);
+  background: var(--bg-hover);
+}
+
+.cm-table-quick-add:disabled {
+  display: none;
+}
+
 /* Table title in header */
 .cm-table-title-container {
   position: relative;

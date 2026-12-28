@@ -705,6 +705,7 @@ export function useDrawFileIO({
   }, [activeDisplayName, canvasBg, elementsRef, isDark, onNotifyRef]);
 
   return {
+    serializeCurrentScene,
     insertImageFileAt,
     handleDropFiles,
     handleOpenFileChange,

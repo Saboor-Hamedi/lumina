@@ -58,6 +58,7 @@ export interface LuminaDrawWorkspaceProps {
   /** Optional ref populated with an immediate save flusher for zero-loss vault/tab switches. */
   flushSaveRef?: React.MutableRefObject<(() => Promise<void> | void) | null>;
   onSaveContent?: (serializedJson: string) => Promise<void> | void;
+  onPreviewContent?: (serializedJson: string) => void;
   onNotify?: (title: string, description: string, variant?: 'info' | 'warning' | 'error') => void;
 }
 
@@ -69,6 +70,7 @@ export function LuminaDrawWorkspace({
   externalContent,
   flushSaveRef,
   onSaveContent,
+  onPreviewContent,
   onNotify,
 }: LuminaDrawWorkspaceProps) {
   const { isDark, surface } = useDrawTheme();
@@ -86,6 +88,8 @@ export function LuminaDrawWorkspace({
   onNotifyRef.current = onNotify;
   const onSaveContentRef = useRef(onSaveContent);
   onSaveContentRef.current = onSaveContent;
+  const onPreviewContentRef = useRef(onPreviewContent);
+  onPreviewContentRef.current = onPreviewContent;
 
   const initialSceneRef = useRef<InitialDrawScene | null>(null);
   if (initialSceneRef.current === null) {
@@ -279,6 +283,20 @@ export function LuminaDrawWorkspace({
     zoomToFit,
     resetZoom,
   });
+
+  const serializePreviewRef = useRef(fileIO.serializeCurrentScene);
+  serializePreviewRef.current = fileIO.serializeCurrentScene;
+  const previewTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!onPreviewContentRef.current || previewTimerRef.current !== null) return;
+    previewTimerRef.current = window.setTimeout(() => {
+      previewTimerRef.current = null;
+      onPreviewContentRef.current?.(serializePreviewRef.current());
+    }, 120);
+  }, [elements, groupNames, canvasBg, gridEnabled, gridStyle, snapToGrid]);
+  useEffect(() => () => {
+    if (previewTimerRef.current !== null) window.clearTimeout(previewTimerRef.current);
+  }, []);
 
   useDrawCanvasPaint({
     canvasRef,

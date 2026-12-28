@@ -166,7 +166,7 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
         const validSet = new Set((folders[name] || []).filter((p) => existingSet.has(p)))
         const previews = orderedEntries
           .filter((e) => validSet.has(e.relPath))
-          .map((e) => ({ relPath: e.relPath, content: getCanvasRawContent(e.snippet) }))
+          .map((e) => ({ relPath: e.relPath, canvasId: e.snippet.id, content: getCanvasRawContent(e.snippet) }))
         return { name, previews, count: previews.length }
       })
     }, [albumNames, folders, existingSet, orderedEntries])
@@ -731,7 +731,7 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
                       style={activeCardWidth ? { width: `${activeCardWidth}px` } : undefined}
                     >
                       <div className="explorer-canvas-card-media">
-                        <CanvasThumb content={getCanvasRawContent(activeEntry.snippet)} />
+                        <CanvasThumb canvasId={activeEntry.snippet.id} content={getCanvasRawContent(activeEntry.snippet)} />
                         {selectedPaths.has(activeEntry.relPath) && selectedPaths.size > 1 && (
                           <span className="explorer-image-drag-count">{selectedPaths.size}</span>
                         )}

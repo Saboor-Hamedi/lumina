@@ -1060,7 +1060,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               onSelectCanvas={(snippet) => handleSelect(snippet)}
               onDeleteCanvas={async (snippet) => {
                 if (typeof deleteNote === 'function') {
-                  await deleteNote(snippet.id)
+                  await deleteNote(snippet.id, true)
                 }
               }}
               onNewCanvas={() => window.dispatchEvent(new CustomEvent('trigger-new-canvas'))}

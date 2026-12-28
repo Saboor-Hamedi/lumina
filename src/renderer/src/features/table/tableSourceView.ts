@@ -1,180 +1,132 @@
-import { serializeTable, serializeTableOnly, readModelFromDom, parseMarkdownTableText } from './tableModel'
-import { findCurrentTableRange, dispatchModel } from './tableShared'
+import { serializeTableOnly, readModelFromDom, parseMarkdownTableText, splitRowCells } from './tableModel'
+import { dispatchModel } from './tableShared'
 import type { EditorView } from '@codemirror/view'
 import type { TableModel } from './tableModel'
 
-/**
- * Creates the [ Table | Source ] segmented toggle button for the table header.
- * Seamlessly switches between the visual table and the pure Markdown table source.
- * 
- * @param {EditorView} view - CodeMirror EditorView instance
- * @param {HTMLElement} wrap - .cm-atomic-table wrapper DOM element
- * @param {object} model - Parsed table model
- * @returns {HTMLElement} The segmented toggle container DOM element
- */
+/** Keep the rendered table in place while its Markdown is open underneath. */
 export function createTableViewModeToggleDOM(
   view: EditorView,
   wrap: HTMLElement,
-  model: TableModel
+  _model: TableModel
 ): HTMLDivElement {
   const container = document.createElement('div')
   container.className = 'cm-table-view-toggle'
-
   const tableBtn = document.createElement('button')
   tableBtn.type = 'button'
   tableBtn.className = 'palette-header-btn cm-table-view-btn active'
-  tableBtn.innerHTML = `
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="3" width="18" height="18" rx="2"></rect>
-      <line x1="3" y1="9" x2="21" y2="9"></line>
-      <line x1="3" y1="15" x2="21" y2="15"></line>
-      <line x1="9" y1="3" x2="9" y2="21"></line>
-      <line x1="15" y1="3" x2="15" y2="21"></line>
-    </svg>
-    <span>Table</span>
-  `
-  tableBtn.setAttribute('data-tooltip', 'Visual Table View')
-
+  tableBtn.innerHTML = '<span>Table</span>'
   const sourceBtn = document.createElement('button')
   sourceBtn.type = 'button'
   sourceBtn.className = 'palette-header-btn cm-table-view-btn'
-  sourceBtn.innerHTML = `
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="16 18 22 12 16 6"></polyline>
-      <polyline points="8 6 2 12 8 18"></polyline>
-    </svg>
-    <span>Source</span>
-  `
-  sourceBtn.setAttribute('data-tooltip', 'Markdown Source View')
+  sourceBtn.innerHTML = '<span>Source</span>'
+  sourceBtn.setAttribute('aria-expanded', 'false')
+  sourceBtn.setAttribute('data-tooltip', 'Show Markdown below the table')
+  container.append(tableBtn, sourceBtn)
 
-  container.appendChild(tableBtn)
-  container.appendChild(sourceBtn)
+  let panel: HTMLDivElement | null = null
+  let textarea: HTMLTextAreaElement | null = null
+  let error: HTMLSpanElement | null = null
+  let original = ''
 
-  let sourceContainer: HTMLDivElement | null = null
-  let sourceTextarea: HTMLTextAreaElement | null = null
-
-  const getOrCreateSourceContainer = (): {
-    sourceContainer: HTMLDivElement
-    sourceTextarea: HTMLTextAreaElement
-  } => {
-    if (!sourceContainer) {
-      sourceContainer = document.createElement('div')
-      sourceContainer.className = 'cm-table-source-container'
-      sourceContainer.style.display = 'none'
-
-      const textarea = document.createElement('textarea')
-      sourceTextarea = textarea
-      textarea.className = 'cm-table-source-textarea'
-      textarea.spellcheck = false
-      textarea.placeholder = '| Header 1 | Header 2 |\n| --- | --- |\n| Cell 1 | Cell 2 |'
-
-      const adjustHeight = () => {
-        textarea.style.height = 'auto'
-        textarea.style.height = `${textarea.scrollHeight}px`
-      }
-
-      textarea.addEventListener('input', () => {
-        adjustHeight()
-      })
-
-      textarea.addEventListener('keydown', (e: KeyboardEvent) => {
-        e.stopPropagation()
-      })
-
-      sourceContainer.appendChild(textarea)
-      const footer = wrap.querySelector<HTMLElement>('.cm-table-ui-footer')
-      if (footer) {
-        wrap.insertBefore(sourceContainer, footer)
-      } else {
-        wrap.appendChild(sourceContainer)
-      }
+  function apply(): boolean {
+    if (!textarea || textarea.value === original || view.state.readOnly) return true
+    const current = readModelFromDom(wrap)
+    const lines = textarea.value.trim().split(/\r?\n/).filter((line) => line.trim())
+    const delimiter = lines.length > 1 ? splitRowCells(lines[1]) : []
+    const valid = lines[0]?.includes('|') && delimiter.length > 0 &&
+      delimiter.every((cell) => /^:?-{3,}:?$/.test(cell.trim())) &&
+      lines.every((line) => line.includes('|'))
+    const parsed = valid ? parseMarkdownTableText(textarea.value.trim(), current.caption) : null
+    if (!parsed) {
+      if (error) error.textContent = 'This Markdown is not a valid table yet.'
+      return false
     }
-    return { sourceContainer: sourceContainer!, sourceTextarea: sourceTextarea! }
+    if (error) error.textContent = ''
+    original = textarea.value
+    dispatchModel(view, wrap, {
+      ...parsed,
+      headerHeight: current.headerHeight,
+      columnWidths: parsed.header.length === current.header.length ? current.columnWidths : undefined,
+      rowHeights: parsed.rows.length === current.rows.length ? current.rowHeights : undefined
+    })
+    return true
   }
 
-  tableBtn.addEventListener('click', (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (tableBtn.classList.contains('active')) return
-
-    const scroller = (wrap.closest('.editor-scroller') || view.dom.closest('.editor-scroller')) as HTMLElement | null
-    const savedScrollTop = scroller ? scroller.scrollTop : null
-
-    tableBtn.classList.add('active')
+  function close() {
+    if (!apply()) return
+    if (panel) panel.hidden = true
     sourceBtn.classList.remove('active')
+    sourceBtn.setAttribute('aria-expanded', 'false')
+  }
 
-    // Commit any edits made in source mode back to the visual model & document
-    if (sourceTextarea) {
-      const rawText = sourceTextarea.value.trim()
-      const titleInput = wrap.querySelector<HTMLInputElement>('.cm-table-ui-title-input')
-      const currentCaption = titleInput ? titleInput.value.trim() : (wrap.dataset.caption || '')
-      if (rawText) {
-        const parsed = parseMarkdownTableText(rawText, currentCaption)
-        if (parsed) {
-          const range = findCurrentTableRange(view, wrap)
-          if (range) {
-            const next = serializeTable(parsed)
-            view.dispatch({
-              changes: { from: range.from, to: range.to, insert: next }
-            })
-          }
-        }
+  function ensurePanel() {
+    if (panel) return
+    panel = document.createElement('div')
+    panel.className = 'cm-table-source-container'
+    panel.contentEditable = 'false'
+    const label = document.createElement('div')
+    label.className = 'cm-table-source-label'
+    label.textContent = 'Markdown source'
+    textarea = document.createElement('textarea')
+    textarea.className = 'cm-table-source-textarea'
+    textarea.setAttribute('aria-label', 'Table Markdown source')
+    textarea.spellcheck = false
+    textarea.readOnly = view.state.readOnly
+    const actions = document.createElement('div')
+    actions.className = 'cm-table-source-actions'
+    error = document.createElement('span')
+    error.setAttribute('role', 'status')
+    const save = document.createElement('button')
+    save.type = 'button'
+    save.textContent = 'Apply changes'
+    save.disabled = view.state.readOnly
+    save.addEventListener('click', () => { apply() })
+    actions.append(error, save)
+    panel.append(label, textarea, actions)
+    const footer = wrap.querySelector('.cm-table-ui-footer')
+    wrap.insertBefore(panel, footer)
+    const field = textarea
+    const resize = () => {
+      field.style.height = 'auto'
+      field.style.height = `${Math.min(320, field.scrollHeight)}px`
+    }
+    field.addEventListener('input', () => { resize(); if (error) error.textContent = '' })
+    field.addEventListener('keydown', (event) => {
+      event.stopPropagation()
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault()
+        apply()
       }
-    }
+    })
+    field.addEventListener('blur', () => { apply() })
+    wrap.addEventListener('table-model-updated', () => {
+      if (!textarea || !panel || panel.hidden || textarea.value !== original) return
+      original = serializeTableOnly(readModelFromDom(wrap))
+      textarea.value = original
+      resize()
+    })
+  }
 
-    // Hide any source container and reveal visual table
-    const sc = wrap.querySelector<HTMLElement>('.cm-table-source-container')
-    if (sc) sc.style.display = 'none'
-
-    const scrollContainer = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
-    if (scrollContainer) scrollContainer.style.display = 'block'
-
-    // Seamlessly focus inside the table without scrolling or jumping
-    const firstCell = wrap.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
-    if (firstCell) {
-      firstCell.focus({ preventScroll: true })
-    }
-
-    if (scroller && savedScrollTop !== null) {
-      scroller.scrollTop = savedScrollTop
-      requestAnimationFrame(() => {
-        scroller.scrollTop = savedScrollTop
-      })
-    }
+  tableBtn.addEventListener('click', (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    close()
   })
-
-  sourceBtn.addEventListener('click', (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (sourceBtn.classList.contains('active')) return
-
-    const scroller = (wrap.closest('.editor-scroller') || view.dom.closest('.editor-scroller')) as HTMLElement | null
-    const savedScrollTop = scroller ? scroller.scrollTop : null
-
+  sourceBtn.addEventListener('click', (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (sourceBtn.getAttribute('aria-expanded') === 'true') { close(); return }
+    ensurePanel()
+    if (!panel || !textarea) return
+    original = serializeTableOnly(readModelFromDom(wrap))
+    textarea.value = original
+    panel.hidden = false
+    if (error) error.textContent = ''
+    textarea.style.height = 'auto'
+    textarea.style.height = `${Math.min(320, textarea.scrollHeight)}px`
     sourceBtn.classList.add('active')
-    tableBtn.classList.remove('active')
-
-    const scrollContainer = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
-    const currentHeight = scrollContainer ? scrollContainer.offsetHeight : null
-    if (scrollContainer) scrollContainer.style.display = 'none'
-
-    const { sourceContainer: sc, sourceTextarea: st } = getOrCreateSourceContainer()
-    sc.style.display = 'block'
-
-    const currentModel = readModelFromDom(wrap)
-    st.value = serializeTableOnly(currentModel)
-    st.style.height = 'auto'
-    const targetHeight = Math.max(st.scrollHeight, currentHeight || 40)
-    st.style.height = `${targetHeight}px`
-    st.focus({ preventScroll: true })
-
-    if (scroller && savedScrollTop !== null) {
-      scroller.scrollTop = savedScrollTop
-      requestAnimationFrame(() => {
-        scroller.scrollTop = savedScrollTop
-      })
-    }
+    sourceBtn.setAttribute('aria-expanded', 'true')
+    textarea.focus({ preventScroll: true })
   })
-
   return container
 }

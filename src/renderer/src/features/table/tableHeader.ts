@@ -2,7 +2,8 @@ import { icons } from './tableIcons'
 import { createTableTitleDOM } from './tableRename'
 import { createTableQuickActionsDOM } from './tableActions'
 import { createTableViewModeToggleDOM } from './tableSourceView'
-import { findCurrentTableRange } from './tableShared'
+import { dispatchModel, findCurrentTableRange } from './tableShared'
+import { readModelFromDom } from './tableModel'
 import { createTableSearchBar } from './tableSearch'
 import type { EditorView } from '@codemirror/view'
 import type { TableModel } from './tableModel'
@@ -35,6 +36,37 @@ export function createTableHeaderDOM(
   // Right: search + view-mode toggle + quick-actions + delete
   const rightGroup = document.createElement('div')
   rightGroup.className = 'cm-table-ui-right'
+
+  const addButton = (label: string, icon: string, direction: 'below' | 'right') => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'cm-table-quick-add'
+    button.setAttribute('aria-label', label)
+    button.setAttribute('data-tooltip', label)
+    button.innerHTML = icon
+    button.disabled = view.state.readOnly
+    button.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+    })
+    button.addEventListener('click', () => {
+      if (view.state.readOnly) return
+      const next = readModelFromDom(wrap)
+      if (direction === 'below') {
+        next.rows.push(next.header.map(() => ''))
+        if (next.rowHeights?.length) next.rowHeights.push(28)
+      } else {
+        next.header.push('')
+        next.rows.forEach((row) => row.push(''))
+        if (next.alignments?.length) next.alignments.push('left')
+        if (next.columnWidths?.length) next.columnWidths.push(110)
+      }
+      dispatchModel(view, wrap, next)
+    })
+    return button
+  }
+  rightGroup.appendChild(addButton('Add below', icons.addDown, 'below'))
+  rightGroup.appendChild(addButton('Add to the right', icons.addRight, 'right'))
 
   // ── Search toggle ──────────────────────────────────────────────────────────
   const searchBtn = document.createElement('button')

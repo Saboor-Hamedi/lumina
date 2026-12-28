@@ -1,4 +1,4 @@
-import { memo, type ReactNode, useEffect, useRef, useState } from 'react';
+import { memo, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
@@ -32,6 +32,7 @@ import type { FillStyle, ShapeDropType, StyleConfig, ToolId } from '../types/dra
 import { isShapeVariant } from '../geometry/shapeVariants';
 import { DrawColorPicker } from './DrawColorPicker';
 import { DrawToolPreview } from './DrawToolPreview';
+import './drawMenus.css';
 
 interface PrimaryToolDef {
   id: ToolId;
@@ -148,7 +149,7 @@ export const DrawToolbar = memo(function DrawToolbar({
   onDropShapeAt,
 }: DrawToolbarProps) {
   const [openMenu, setOpenMenu] = useState<ToolbarMenuId | null>(null);
-  const [menuPos, setMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [menuPos, setMenuPos] = useState<{ menu: ToolbarMenuId; top: number; left: number; maxHeight: number; above: boolean } | null>(null);
   const [dragGhost, setDragGhost] = useState<{
     icon: string;
     label: string;
@@ -164,7 +165,7 @@ export const DrawToolbar = memo(function DrawToolbar({
   const activeShapeTool = SHAPE_MENU_TOOLS.find((t) => t.id === activeTool) ?? null;
   const activeInsertTool = INSERT_EXTRA_TOOLS.find((t) => t.id === activeTool) ?? null;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!openMenu) return;
     const anchor =
       openMenu === 'shapes'
@@ -172,20 +173,41 @@ export const DrawToolbar = memo(function DrawToolbar({
         : openMenu === 'coloring'
           ? coloringBtnRef.current
           : insertBtnRef.current;
-    if (anchor) {
+    const panel = popoverRef.current;
+    if (!anchor || !panel) return;
+    const positionMenu = () => {
       const rect = anchor.getBoundingClientRect();
       const host = getCanvasHostRect(anchor);
-      const popW = openMenu === 'coloring' ? 236 : 360;
-      const popH = openMenu === 'coloring' ? 190 : openMenu === 'shapes' ? 430 : 340;
+      const popW = panel.offsetWidth;
+      const popH = panel.scrollHeight;
       const minLeft = host.left + 8;
       const maxLeft = Math.max(minLeft, host.right - popW - 8);
       const left = Math.max(minLeft, Math.min(maxLeft, rect.left + rect.width / 2 - popW / 2));
-      const top = Math.min(
-        Math.max(host.top + 8, rect.bottom + 8),
-        Math.max(host.top + 8, host.bottom - popH - 8)
-      );
-      setMenuPos({ top, left });
-    }
+      const below = Math.max(0, host.bottom - rect.bottom - 16);
+      const aboveSpace = Math.max(0, rect.top - host.top - 16);
+      const above = below < Math.min(popH, 160) && aboveSpace > below;
+      const maxHeight = Math.max(80, Math.floor(above ? aboveSpace : below));
+      const top = above ? Math.max(host.top + 8, rect.top - 8 - Math.min(popH, maxHeight)) : rect.bottom + 8;
+      setMenuPos((prev) => prev?.menu === openMenu && prev.top === top && prev.left === left &&
+        prev.maxHeight === maxHeight && prev.above === above ? prev : { menu: openMenu, top, left, maxHeight, above });
+    };
+    positionMenu();
+    const observer = new ResizeObserver(positionMenu);
+    observer.observe(panel);
+    observer.observe(anchor);
+    const host = anchor.closest('.lumina-draw-root');
+    if (host) observer.observe(host);
+    window.addEventListener('resize', positionMenu);
+    window.addEventListener('scroll', positionMenu, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', positionMenu);
+      window.removeEventListener('scroll', positionMenu, true);
+    };
+  }, [openMenu]);
+
+  useEffect(() => {
+    if (!openMenu) return;
     const onPointerDown = (e: PointerEvent) => {
       const t = e.target as Node | null;
       if (
@@ -458,10 +480,15 @@ export const DrawToolbar = memo(function DrawToolbar({
         typeof document !== 'undefined' &&
         createPortal(
           <div
+            key={openMenu}
             ref={popoverRef}
-            style={{ top: menuPos.top, left: menuPos.left }}
+            style={{
+              top: menuPos?.top ?? 0, left: menuPos?.left ?? 0,
+              maxHeight: menuPos?.maxHeight, visibility: menuPos?.menu === openMenu ? 'visible' : 'hidden',
+              '--draw-menu-offset': menuPos?.above ? '6px' : '-6px',
+            } as React.CSSProperties}
             onPointerDown={(e) => e.stopPropagation()}
-            className={`fixed z-[9999] p-1.5 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.45)] backdrop-blur-xl select-none ${
+            className={`draw-menu-popover fixed z-[9999] p-1.5 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.45)] backdrop-blur-xl select-none ${
               openMenu === 'coloring' ? 'w-[236px]' : 'w-[360px] min-w-[min(300px,90vw)] max-w-[90vw] max-h-[70vh] overflow-y-auto island-scroll'
             }`}
           >
@@ -572,14 +599,11 @@ export const DrawToolbar = memo(function DrawToolbar({
                           ? (e) => startShapeDrag(item.id as 'sticky' | 'card', item.label, dragGlyph, e)
                           : undefined
                       }
-                      onClick={
-                        dragGlyph && onDropShapeAt
-                          ? undefined
-                          : () => {
-                              onSelectTool(item.id);
-                              setOpenMenu(null);
-                            }
-                      }
+                      onClick={(event) => {
+                        if (dragGlyph && onDropShapeAt && event.detail !== 0) return;
+                        onSelectTool(item.id);
+                        setOpenMenu(null);
+                      }}
                       className={`min-w-0 px-1.5 py-1.5 rounded-lg flex flex-col items-center border border-[var(--border-subtle)] text-xs cursor-pointer transition-colors touch-none ${
                         isSelected
                           ? 'bg-[var(--text-accent)] text-white'
@@ -591,22 +615,13 @@ export const DrawToolbar = memo(function DrawToolbar({
                     </button>
                   );
                 })}
+                <button type="button" onClick={() => { setOpenMenu(null); onInsertImage(); }}
+                  className="min-w-0 rounded-lg border border-[var(--border-subtle)] px-1.5 py-1.5 text-xs text-[var(--text-main)] hover:bg-[var(--bg-hover)]">
+                  <span className="flex h-12 items-center justify-center"><ImagePlus size={30} strokeWidth={1.4} /></span>
+                  <span className="font-medium">Image</span>
+                </button>
               </div>
               <div className="mt-2 space-y-0.5 border-t border-[var(--border-subtle)] pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenMenu(null);
-                    onInsertImage();
-                  }}
-                  className="w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-xs text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <ImagePlus className="w-4 h-4 text-[var(--text-muted)]" strokeWidth={1.8} />
-                    <span>Insert Image</span>
-                  </span>
-                </button>
-                <div className="my-1 border-t border-[var(--border-subtle)]" />
                 <button
                   type="button"
                   onClick={onToggleLock}

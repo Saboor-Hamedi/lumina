@@ -5,11 +5,10 @@
   box-sizing: border-box;
   border: none !important;
   background-clip: border-box !important;
-  background-color: var(--text-accent, #818cf8) !important;
-  color: var(--text-on-accent, #ffffff) !important;
-  border-radius: 6px;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-accent, #818cf8) 45%, transparent),
-    0 2px 10px rgba(0, 0, 0, 0.25) !important;
+  background-color: var(--bg-panel, #25252c) !important;
+  color: var(--text-muted, #a1a1aa) !important;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--border-subtle, #555) !important;
   cursor: pointer;
   z-index: 1000;
   transition: opacity 0.15s ease, transform 0.15s ease, filter 0.15s ease;
@@ -19,9 +18,8 @@
 }
 
 .cm-table-insert-marker:hover {
-  filter: brightness(1.15);
-  box-shadow: 0 0 0 1px var(--text-accent, #818cf8),
-    0 4px 14px color-mix(in srgb, var(--text-accent, #818cf8) 50%, transparent) !important;
+  color: var(--text-accent, #818cf8) !important;
+  box-shadow: 0 0 0 1px var(--text-accent, #818cf8) !important;
 }
 
 .cm-table-insert-marker svg {
