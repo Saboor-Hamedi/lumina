@@ -48,6 +48,16 @@ export function setupTableFormattingToolbar() {
   toolbar.className = 'table-formatting-toolbar'
   toolbar.style.display = 'none'
 
+  const positionToolbar = (rect: DOMRect) => {
+    const height = toolbar.offsetHeight
+    const width = toolbar.offsetWidth
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth
+    const viewportHeight = document.documentElement.clientHeight || window.innerHeight
+    const top = rect.top >= height + 16 ? rect.top - height - 8 : rect.bottom + 8
+    toolbar.style.top = `${Math.max(8, Math.min(viewportHeight - height - 8, top))}px`
+    toolbar.style.left = `${Math.max(8, Math.min(viewportWidth - width - 8, rect.left + rect.width / 2 - width / 2))}px`
+  }
+
   const actions = [
     { icon: '<b>B</b>',             tag: '**', label: 'Bold' },
     { icon: '<i>I</i>',             tag: '_',  label: 'Italic' },
@@ -84,8 +94,7 @@ export function setupTableFormattingToolbar() {
       if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
         const rect = sel.getRangeAt(0).getBoundingClientRect()
         if (rect.width > 0 || rect.height > 0) {
-          toolbar.style.top = `${Math.max(8, rect.top - toolbar.offsetHeight - 8)}px`
-          toolbar.style.left = `${Math.max(8, rect.left + rect.width / 2 - toolbar.offsetWidth / 2)}px`
+          positionToolbar(rect)
         }
       }
     })
@@ -103,6 +112,7 @@ export function setupTableFormattingToolbar() {
 
   document.addEventListener('mousedown', (e: MouseEvent) => {
     const target = e.target as Node | null
+    if (target instanceof Element && target.closest('.lumina-sel-toolbar, .lumina-tr-backdrop')) return
     if (target && !toolbar.contains(target)) {
       toolbar.style.display = 'none'
     }
@@ -127,7 +137,7 @@ export function setupTableFormattingToolbar() {
     syncButtonStates(source)
 
     toolbar.style.display = 'flex'
-    toolbar.style.top = `${Math.max(8, rect.top - toolbar.offsetHeight - 8)}px`
-    toolbar.style.left = `${Math.max(8, rect.left + rect.width / 2 - toolbar.offsetWidth / 2)}px`
+    positionToolbar(rect)
   })
+  window.addEventListener('scroll', () => { toolbar.style.display = 'none' }, true)
 }

@@ -26,6 +26,7 @@ import './css/tablemenu.css'
 import { openCellMenu } from './tableMenu'
 import { setupTableSelection } from './tableSelection'
 import { setupTableColResizing } from './tableResize'
+import { setupTableReordering } from './tableDragDrop'
 import { createTableHeaderDOM } from './tableHeader'
 import { createTableFooterDOM, updateTableFooterCount } from './tableFooter'
 
@@ -384,6 +385,7 @@ export class TableWidget extends WidgetType {
       if (view.state.readOnly) return
       const target = event.target
       if (!(target instanceof Element)) return
+      if (target.closest('button, input, textarea, select')) return
 
       const source = target.closest('.cm-atomic-table-cell-source')
       if (source) return // Let normal focus happen if they clicked directly in the editable text
@@ -542,6 +544,8 @@ export class TableWidget extends WidgetType {
     if (!view.state.readOnly) {
       ;(wrap as HTMLElement & { __cleanupResize?: () => void }).__cleanupResize =
         setupTableColResizing(wrap, (model) => dispatchModel(view, wrap, model))
+      ;(wrap as HTMLElement & { __cleanupReorder?: () => void }).__cleanupReorder =
+        setupTableReordering(wrap, view)
     }
 
     return wrap
@@ -764,6 +768,10 @@ export class TableWidget extends WidgetType {
   }
   destroy(dom: HTMLElement): void {
     const wrap = dom as any
+    if (typeof wrap.__cleanupReorder === 'function') {
+      wrap.__cleanupReorder()
+      wrap.__cleanupReorder = undefined
+    }
     if (typeof wrap.__cleanupResize === 'function') {
       wrap.__cleanupResize()
       wrap.__cleanupResize = undefined

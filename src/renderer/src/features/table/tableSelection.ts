@@ -94,6 +94,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     const target = e.target
     if (!(target instanceof Element)) return
     if (e.button !== 0) return // Only left-clicks start selection
+    if (target.closest('button, input, textarea, select')) return
     if (wrap.style.cursor === 'col-resize' || wrap.style.cursor === 'row-resize') return
     if (target.closest('.cm-table-drag-handle')) return // Don't conflict with table column/row reorder handles
     if (!wrap.contains(target)) return // Handled by the window mousedown for outside clicks
@@ -119,6 +120,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
   let autoscrollRaf: number | null = null
 
   function checkAutoscroll(): void {
+    autoscrollRaf = null
     if (!isDragging) return
     const scrollContainer = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
     if (!scrollContainer) return
@@ -126,6 +128,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     const rect = scrollContainer.getBoundingClientRect()
     const edgeThreshold = 40
     let dx = 0
+    let dy = 0
     
     // Calculate scroll speed based on distance to edge for smooth acceleration
     if (lastMouseX < rect.left + edgeThreshold) {
@@ -134,8 +137,15 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
       dx = Math.min(15, lastMouseX - (rect.right - edgeThreshold))
     }
     
-    if (dx !== 0) {
+    if (lastMouseY < rect.top + edgeThreshold) dy = Math.max(-15, lastMouseY - rect.top - edgeThreshold)
+    else if (lastMouseY > rect.bottom - edgeThreshold) dy = Math.min(15, lastMouseY - rect.bottom + edgeThreshold)
+
+    if (dx !== 0 || dy !== 0) {
+      const previousLeft = scrollContainer.scrollLeft
+      const previousTop = scrollContainer.scrollTop
       scrollContainer.scrollLeft += dx
+      scrollContainer.scrollTop += dy
+      if (previousLeft === scrollContainer.scrollLeft && previousTop === scrollContainer.scrollTop) return
       
       const target = document.elementFromPoint(lastMouseX, lastMouseY)
       if (target) {
@@ -146,9 +156,20 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
         }
       }
       autoscrollRaf = requestAnimationFrame(checkAutoscroll)
-    } else {
-      autoscrollRaf = null
     }
+  }
+
+  function revealCell(cell: HTMLTableCellElement) {
+    const scroller = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
+    if (!scroller) return
+    const bounds = scroller.getBoundingClientRect()
+    const rect = cell.getBoundingClientRect()
+    const headerHeight = table?.tHead?.getBoundingClientRect().height ?? 0
+    const top = bounds.top + (cell.tagName === 'TH' ? 0 : headerHeight)
+    if (rect.left < bounds.left) scroller.scrollLeft -= bounds.left - rect.left
+    else if (rect.right > bounds.right) scroller.scrollLeft += rect.right - bounds.right
+    if (rect.top < top) scroller.scrollTop -= top - rect.top
+    else if (rect.bottom > bounds.bottom) scroller.scrollTop += rect.bottom - bounds.bottom
   }
 
   const handleWindowMousemove = (e: MouseEvent) => {
@@ -175,6 +196,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
       return
     }
     endCell = cell
+    e.preventDefault()
 
     wrap.classList.add('cm-table-selecting')
     if (document.activeElement instanceof HTMLElement && wrap.contains(document.activeElement)) {
@@ -341,6 +363,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
         if (!startCell) startCell = newEnd
         endCell = newEnd
         renderSelection()
+        revealCell(newEnd)
       }
       return
     }
@@ -367,6 +390,36 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
       }
     }
   }
+  // Capture grid shortcuts before the editable cell handles arrow keys as text navigation.
+  const handleGridShortcut = (e: KeyboardEvent) => {
+    const target = e.target
+    if (!(target instanceof Element)) return
+    const source = target.closest('.cm-atomic-table-cell-source')
+    if (!source) return
+    const cell = source.closest<HTMLTableCellElement>('th, td')
+    if (!cell) return
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+      e.preventDefault()
+      e.stopPropagation()
+      wrap.__selectAll?.()
+      wrap.focus({ preventScroll: true })
+      window.getSelection()?.removeAllRanges()
+      return
+    }
+    if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !e.key.startsWith('Arrow')) return
+    e.preventDefault()
+    e.stopPropagation()
+    const { r, c } = getCoords(cell)
+    if (c < 0) return
+    const lastRow = (table?.tBodies[0]?.querySelectorAll('tr:not(.cm-table-empty-row)').length ?? 0) - 1
+    const lastCol = (table?.tHead?.rows[0]?.cells.length ?? 0) - 1
+    const nextRow = Math.max(-1, Math.min(lastRow, r + (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0)))
+    const nextCol = Math.max(0, Math.min(lastCol, c + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)))
+    const next = getCellAt(nextRow, nextCol) ?? cell
+    wrap.__setGridSelection?.(cell, next)
+    revealCell(next)
+  }
+  wrap.addEventListener('keydown', handleGridShortcut, true)
   wrap.addEventListener('keydown', handleWrapKeydown)
 
   wrap.tabIndex = -1
@@ -412,12 +465,14 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     const lastRow = dataRows.at(-1)
     const lastTd = lastRow
       ? Array.from(lastRow.querySelectorAll<HTMLTableCellElement>('td')).at(-1)
-      : null
+      : table?.tHead?.rows[0]?.cells[table?.tHead?.rows[0]?.cells.length - 1]
     if (!firstTh || !lastTd) return
     startCell = firstTh
     endCell = lastTd
     isDragging = false
     renderSelection()
+    wrap.focus({ preventScroll: true })
+    window.getSelection()?.removeAllRanges()
   }
 
   const cleanup = () => {
@@ -426,6 +481,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     window.removeEventListener('mouseup', handleWindowMouseup)
     window.removeEventListener('mousedown', handleWindowMousedown)
     wrap.removeEventListener('keydown', handleWrapKeydown)
+    wrap.removeEventListener('keydown', handleGridShortcut, true)
     if (autoscrollRaf) {
       cancelAnimationFrame(autoscrollRaf)
       autoscrollRaf = null

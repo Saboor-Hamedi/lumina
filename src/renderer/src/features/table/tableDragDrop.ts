@@ -2,498 +2,228 @@ import { dispatchModel } from './tableShared'
 import { readModelFromDom } from './tableModel'
 import { icons } from './tableIcons'
 import type { EditorView } from '@codemirror/view'
-import type { CellAlignment, TableModel } from './tableModel'
 
-type DragHandle = HTMLDivElement & { _rowIndex?: number; _colIndex?: number }
-type DragDimension = {
-  mid: number
-  top?: number
-  bottom?: number
-  left?: number
-  right?: number
-  height?: number
-  width?: number
-}
-type DraggedTableModel = TableModel & {
-  alignments: CellAlignment[]
-  columnWidths: number[]
-  rowHeights: number[]
+type Axis = 'row' | 'column'
+type Bounds = { start: number; size: number }
+type Drag = {
+  axis: Axis; from: number; to: number; pointerId: number; handle: HTMLButtonElement
+  start: number; grabOffset: number; bounds: Bounds[]; moved: boolean
 }
 
-export function setupTableDragAndDrop(wrap: HTMLElement, view: EditorView): void {
-  let isDragging = false
-  let dragType: 'row' | 'col' | null = null
-  let dragStartIndex = -1
-  let currentDropIndex = -1
+export function setupTableReordering(wrap: HTMLElement, view: EditorView): () => void {
+  const controller = new AbortController()
+  const options = { signal: controller.signal }
+  const scroll = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')!
+  let drag: Drag | null = null
+  let preview: HTMLElement | null = null
+  let frame = 0
+  let pointer = 0
+  let paintedTarget = -1
 
-  if (window.getComputedStyle(wrap).position === 'static') {
-    wrap.style.position = 'relative'
-  }
-
-  // Row Handle
-  const rowHandle = document.createElement('div') as DragHandle
-  rowHandle.className = 'cm-table-drag-handle cm-table-row-drag-handle'
-  rowHandle.innerHTML = icons.grip
-  rowHandle.style.position = 'absolute'
-  rowHandle.style.display = 'flex'
-  rowHandle.style.alignItems = 'center'
-  rowHandle.style.justifyContent = 'center'
-  rowHandle.style.width = '15px'
-  rowHandle.style.height = '15px'
-  rowHandle.style.cursor = 'grab'
-  rowHandle.style.opacity = '0'
-  rowHandle.style.pointerEvents = 'none'
-  rowHandle.style.zIndex = '100'
-  rowHandle.style.color = 'var(--text-muted)'
-
-  // Col Handle
-  const colHandle = document.createElement('div') as DragHandle
-  colHandle.className = 'cm-table-drag-handle cm-table-col-drag-handle'
-  colHandle.innerHTML = icons.grip
-  colHandle.style.position = 'absolute'
-  colHandle.style.display = 'flex'
-  colHandle.style.alignItems = 'center'
-  colHandle.style.justifyContent = 'center'
-  colHandle.style.width = '15px'
-  colHandle.style.height = '15px'
-  colHandle.style.cursor = 'grab'
-  colHandle.style.opacity = '0'
-  colHandle.style.pointerEvents = 'none'
-  colHandle.style.zIndex = '100'
-  colHandle.style.color = 'var(--text-muted)'
-
-  wrap.appendChild(rowHandle)
-  wrap.appendChild(colHandle)
-
-  // Hover detection logic to position handles
-  wrap.addEventListener('mousemove', (e: MouseEvent) => {
-    if (isDragging) return
-    const target = e.target
-    if (!(target instanceof Element)) return
-
-    if (target.closest('.cm-table-drag-handle')) {
-      return
-    }
-
-    const cell = target.closest('th, td')
-    if (!cell || !wrap.contains(cell)) {
-      hideHandles()
-      return
-    }
-
-    const tr = cell.closest('tr')
-    if (!tr) {
-      hideHandles()
-      return
-    }
-
-    const table = wrap.querySelector('table')
-    if (!table) return
-
-    const colCount = table.querySelectorAll('thead th').length
-    const tbody = table.querySelector('tbody')
-    const rowCount = tbody ? tbody.querySelectorAll('tr:not(.cm-table-empty-row)').length : 0
-
-    const wrapRect = wrap.getBoundingClientRect()
-    const cellRect = cell.getBoundingClientRect()
-    const isHeader = cell.tagName === 'TH' || tr.parentElement?.tagName === 'THEAD'
-
-    let showRow = false
-    let showCol = false
-
-    // Column handle: appears ONLY when hovering over header cells TH (and colCount > 1)
-    if (colCount > 1 && isHeader) {
-      const allHeaders = Array.from(table.querySelectorAll('thead th'))
-      const colIndex = allHeaders.indexOf(cell)
-      if (colIndex >= 0) {
-        const handleX = Math.round(cellRect.left + cellRect.width / 2 - 8)
-        colHandle.style.left = `${handleX - wrapRect.left}px`
-        colHandle.style.top = `${cellRect.top - wrapRect.top + 3}px`
-        colHandle.style.opacity = '1'
-        colHandle.style.pointerEvents = 'auto'
-        colHandle.dataset.index = colIndex.toString()
-        colHandle._colIndex = colIndex
-        showCol = true
+  const headers = () => Array.from(wrap.querySelectorAll<HTMLTableCellElement>('thead th'))
+  const rows = () => Array.from(wrap.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.cm-table-empty-row)'))
+  const syncHandles = () => {
+    const add = (cell: HTMLTableCellElement, axis: Axis, index: number, count: number) => {
+      let handle = cell.querySelector<HTMLButtonElement>(`:scope > .cm-table-${axis}-grip`)
+      if (count < 2) { handle?.remove(); return }
+      if (!handle) {
+        handle = document.createElement('button')
+        handle.type = 'button'
+        handle.className = `cm-table-reorder-grip cm-table-${axis}-grip`
+        handle.contentEditable = 'false'
+        handle.innerHTML = icons.grip
+        cell.appendChild(handle)
       }
+      handle.dataset.axis = axis
+      handle.dataset.index = String(index)
+      handle.setAttribute('aria-label', `Move ${axis} ${index + 1}. Use ${axis === 'row' ? 'up or down' : 'left or right'} arrow keys.`)
+      handle.title = `Drag to move ${axis}`
     }
-
-    // Row handle: appears when hovering over body rows (only if > 1 rows, never on empty placeholder!)
-    if (!isHeader && !tr.classList.contains('cm-table-empty-row') && rowCount > 1 && tbody) {
-      const validRows = Array.from(tbody.querySelectorAll('tr:not(.cm-table-empty-row)'))
-      const rowIndex = validRows.indexOf(tr)
-      if (rowIndex >= 0) {
-        const rowRect = tr.getBoundingClientRect()
-        const distLeft = e.clientX - rowRect.left
-        if (distLeft >= -10 && distLeft <= 36) {
-          const handleY = Math.round(rowRect.top + rowRect.height / 2 - 8)
-          rowHandle.style.top = `${handleY - wrapRect.top}px`
-          rowHandle.style.left = `${rowRect.left - wrapRect.left + 3}px`
-          rowHandle.style.opacity = '1'
-          rowHandle.style.pointerEvents = 'auto'
-          rowHandle.dataset.index = rowIndex.toString()
-          rowHandle._rowIndex = rowIndex
-          showRow = true
-        }
-      }
-    }
-
-    if (!showRow) {
-      rowHandle.style.opacity = '0'
-      rowHandle.style.pointerEvents = 'none'
-    }
-    if (!showCol) {
-      colHandle.style.opacity = '0'
-      colHandle.style.pointerEvents = 'none'
-    }
-  })
-
-  wrap.addEventListener('mouseleave', () => {
-    if (!isDragging) hideHandles()
-  })
-
-  const scrollContainer = wrap.querySelector('.cm-table-scroll-container')
-  if (scrollContainer) {
-    scrollContainer.addEventListener('scroll', () => {
-      if (!isDragging) hideHandles()
-    })
+    const hs = headers()
+    hs.forEach((cell, index) => add(cell, 'column', index, hs.length))
+    const rs = rows()
+    rs.forEach((row, index) => { if (row.cells[0]) add(row.cells[0], 'row', index, rs.length) })
   }
 
-  function hideHandles() {
-    rowHandle.style.opacity = '0'
-    colHandle.style.opacity = '0'
-    rowHandle.style.pointerEvents = 'none'
-    colHandle.style.pointerEvents = 'none'
-  }
-
-  let initialBounds: DragDimension[] = []
-
-  function calculateDragDimensions(type: 'row' | 'col'): void {
-    const table = wrap.querySelector('table')
-    if (!table) return
-    initialBounds = []
-
-    if (type === 'row') {
-      const tbody = table.querySelector('tbody')
-      const rows = tbody
-        ? Array.from(tbody.querySelectorAll<HTMLTableRowElement>('tr:not(.cm-table-empty-row)'))
-        : []
-      if (rows.length <= 1) return
-      rows.forEach((r) => {
-        const rect = r.getBoundingClientRect()
-        initialBounds.push({
-          top: rect.top,
-          bottom: rect.bottom,
-          mid: (rect.top + rect.bottom) / 2,
-          height: rect.height
-        })
-      })
-    } else {
-      const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th'))
-      if (headers.length <= 1) return
-      headers.forEach((h) => {
-        const rect = h.getBoundingClientRect()
-        initialBounds.push({
-          left: rect.left,
-          right: rect.right,
-          mid: (rect.left + rect.right) / 2,
-          width: rect.width
-        })
-      })
-    }
-  }
-
-  let dragStartX = 0
-  let dragStartY = 0
-
-  function onDragStart(e: MouseEvent, type: 'row' | 'col', index: number): void {
-    if (isNaN(index) || index < 0) return
-    const table = wrap.querySelector('table')
-    if (!table) return
-
-    if (type === 'col') {
-      const headers = table.querySelectorAll('thead th')
-      if (headers.length <= 1 || index >= headers.length) return
-    } else if (type === 'row') {
-      const validRows = table.querySelectorAll('tbody tr:not(.cm-table-empty-row)')
-      if (validRows.length <= 1 || index >= validRows.length) return
-    }
-
-    e.preventDefault()
-    e.stopPropagation()
-
-    isDragging = true
-    dragType = type
-    dragStartIndex = index
-    currentDropIndex = index
-
-    dragStartX = e.clientX
-    dragStartY = e.clientY
-
-    if (type === 'row') {
-      rowHandle.style.cursor = 'grabbing'
-    } else {
-      colHandle.style.cursor = 'grabbing'
-    }
-
-    calculateDragDimensions(type)
-
-    if (type === 'row') {
-      wrap.classList.add('is-dragging-rows')
-      const tbody = table.querySelector('tbody')
-      const rows = tbody
-        ? Array.from(tbody.querySelectorAll<HTMLTableRowElement>('tr:not(.cm-table-empty-row)'))
-        : []
-      if (rows[index]) {
-        rows[index].style.zIndex = '20'
-        rows[index].style.position = 'relative'
-        rows[index].style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)'
-      }
-    } else {
-      wrap.classList.add('is-dragging-cols')
-      const rows = Array.from(
-        table.querySelectorAll<HTMLTableRowElement>('tr:not(.cm-table-empty-row)')
-      )
-      rows.forEach((row) => {
-        const cells = Array.from(row.querySelectorAll<HTMLTableCellElement>('th, td'))
-        cells.forEach((cell, i) => {
-          cell.style.position = 'relative'
-          if (i === index) {
-            cell.style.zIndex = '20'
-            cell.style.boxShadow = '0 4px 12px rgba(0,0,0,0.25)'
-          }
-        })
-      })
-    }
-
-    window.addEventListener('mousemove', onDragMove)
-    window.addEventListener('mouseup', onDragEnd)
-    document.body.style.cursor = 'grabbing'
-  }
-
-  rowHandle.addEventListener('mousedown', (e) => {
-    const idx = rowHandle._rowIndex !== undefined ? rowHandle._rowIndex : parseInt(rowHandle.dataset.index ?? '-1', 10)
-    onDragStart(e, 'row', idx)
-  })
-
-  colHandle.addEventListener('mousedown', (e) => {
-    const idx = colHandle._colIndex !== undefined ? colHandle._colIndex : parseInt(colHandle.dataset.index ?? '-1', 10)
-    onDragStart(e, 'col', idx)
-  })
-
-  let rafId: number | null = null
-
-  function onDragMove(e: MouseEvent): void {
-    if (!isDragging || initialBounds.length === 0) return
-
-    if (rafId) cancelAnimationFrame(rafId)
-
-    rafId = requestAnimationFrame(() => {
-      const dx = e.clientX - dragStartX
-      const dy = e.clientY - dragStartY
-
-      const table = wrap.querySelector('table')
-      if (!table) return
-
-      if (dragType === 'row') {
-        rowHandle.style.transform = `translate3d(0, ${dy}px, 0)`
-
-        const originMidY = initialBounds[dragStartIndex]?.mid || 0
-        const currentMidY = originMidY + dy
-        let proposed = dragStartIndex
-
-        if (dy > 0) {
-          for (let i = dragStartIndex + 1; i < initialBounds.length; i++) {
-            if (currentMidY >= initialBounds[i].mid) {
-              proposed = i
-            }
-          }
-        } else if (dy < 0) {
-          for (let i = dragStartIndex - 1; i >= 0; i--) {
-            if (currentMidY <= initialBounds[i].mid) {
-              proposed = i
-            }
-          }
-        }
-
-        proposed = Math.max(0, Math.min(initialBounds.length - 1, proposed))
-        currentDropIndex = proposed
-
-        const tbody = table.querySelector('tbody')
-        const rows = tbody
-          ? Array.from(tbody.querySelectorAll<HTMLTableRowElement>('tr:not(.cm-table-empty-row)'))
-          : []
-        const draggedHeight = initialBounds[dragStartIndex]?.height || 28
-
-        rows.forEach((row, i) => {
-          row.style.position = 'relative'
-          if (i === dragStartIndex) {
-            row.style.transform = `translateY(${dy}px)`
-            row.style.zIndex = '20'
-            row.style.transition = 'none'
-            row.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)'
-          } else if (dragStartIndex < currentDropIndex && i > dragStartIndex && i <= currentDropIndex) {
-            row.style.transform = `translateY(-${draggedHeight}px)`
-            row.style.zIndex = '1'
-            row.style.transition = 'transform 0.18s cubic-bezier(0.2, 0, 0, 1)'
-            row.style.boxShadow = 'none'
-          } else if (dragStartIndex > currentDropIndex && i >= currentDropIndex && i < dragStartIndex) {
-            row.style.transform = `translateY(${draggedHeight}px)`
-            row.style.zIndex = '1'
-            row.style.transition = 'transform 0.18s cubic-bezier(0.2, 0, 0, 1)'
-            row.style.boxShadow = 'none'
-          } else {
-            row.style.transform = 'none'
-            row.style.zIndex = ''
-            row.style.transition = 'transform 0.18s cubic-bezier(0.2, 0, 0, 1)'
-            row.style.boxShadow = 'none'
-          }
-        })
-      } else {
-        colHandle.style.transform = `translate3d(${dx}px, 0, 0)`
-
-        const originMidX = initialBounds[dragStartIndex]?.mid || 0
-        const currentMidX = originMidX + dx
-        let proposed = dragStartIndex
-
-        if (dx > 0) {
-          for (let i = dragStartIndex + 1; i < initialBounds.length; i++) {
-            if (currentMidX >= initialBounds[i].mid) {
-              proposed = i
-            }
-          }
-        } else if (dx < 0) {
-          for (let i = dragStartIndex - 1; i >= 0; i--) {
-            if (currentMidX <= initialBounds[i].mid) {
-              proposed = i
-            }
-          }
-        }
-
-        proposed = Math.max(0, Math.min(initialBounds.length - 1, proposed))
-        currentDropIndex = proposed
-
-        const rows = Array.from(
-          table.querySelectorAll<HTMLTableRowElement>('tr:not(.cm-table-empty-row)')
-        )
-        const draggedWidth = initialBounds[dragStartIndex]?.width || 80
-
-        rows.forEach((row) => {
-          const cells = Array.from(row.querySelectorAll<HTMLTableCellElement>('th, td'))
-          cells.forEach((cell, i) => {
-            cell.style.position = 'relative'
-            if (i === dragStartIndex) {
-              cell.style.transform = `translateX(${dx}px)`
-              cell.style.zIndex = '20'
-              cell.style.transition = 'none'
-              cell.style.boxShadow = '0 4px 12px rgba(0,0,0,0.25)'
-            } else if (dragStartIndex < currentDropIndex && i > dragStartIndex && i <= currentDropIndex) {
-              cell.style.transform = `translateX(-${draggedWidth}px)`
-              cell.style.zIndex = '1'
-              cell.style.transition = 'transform 0.18s cubic-bezier(0.2, 0, 0, 1)'
-              cell.style.boxShadow = 'none'
-            } else if (dragStartIndex > currentDropIndex && i >= currentDropIndex && i < dragStartIndex) {
-              cell.style.transform = `translateX(${draggedWidth}px)`
-              cell.style.zIndex = '1'
-              cell.style.transition = 'transform 0.18s cubic-bezier(0.2, 0, 0, 1)'
-              cell.style.boxShadow = 'none'
-            } else {
-              cell.style.transform = 'none'
-              cell.style.zIndex = ''
-              cell.style.transition = 'transform 0.18s cubic-bezier(0.2, 0, 0, 1)'
-              cell.style.boxShadow = 'none'
-            }
-          })
-        })
-      }
-    })
-  }
-
-  function onDragEnd(): void {
-    isDragging = false
-    document.body.style.cursor = ''
-
-    if (rafId) cancelAnimationFrame(rafId)
-
-    rowHandle.style.cursor = 'grab'
-    colHandle.style.cursor = 'grab'
-    rowHandle.style.transform = 'none'
-    colHandle.style.transform = 'none'
-
-    hideHandles()
-
-    wrap.classList.remove('is-dragging-rows')
-    wrap.classList.remove('is-dragging-cols')
-
-    const table = wrap.querySelector('table')
-    if (table) {
-      const rows = Array.from(table.querySelectorAll<HTMLTableRowElement>('tr'))
-      rows.forEach((row) => {
-        row.style.transform = ''
-        row.style.transition = ''
-        row.style.opacity = ''
-        row.style.position = ''
-        row.style.zIndex = ''
-        row.style.boxShadow = ''
-        Array.from(row.querySelectorAll<HTMLTableCellElement>('th, td')).forEach((cell) => {
-          cell.style.transform = ''
-          cell.style.transition = ''
-          cell.style.opacity = ''
-          cell.style.position = ''
-          cell.style.zIndex = ''
-          cell.style.boxShadow = ''
-        })
-      })
-    }
-
-    window.removeEventListener('mousemove', onDragMove)
-    window.removeEventListener('mouseup', onDragEnd)
-
-    if (currentDropIndex === dragStartIndex || currentDropIndex < 0 || dragStartIndex < 0) {
-      return
-    }
-
+  const move = (axis: Axis, from: number, to: number) => {
+    if (view.state.readOnly || from === to) return
     const model = readModelFromDom(wrap)
-    const nextModel: DraggedTableModel = {
-      header: [...model.header],
-      alignments: [...(model.alignments || [])],
-      rows: model.rows.map((r) => [...r]),
-      columnWidths: model.columnWidths?.length ? [...model.columnWidths] : [],
-      rowHeights: model.rowHeights?.length ? [...model.rowHeights] : [],
-      caption: model.caption
+    const count = axis === 'column' ? model.header.length : model.rows.length
+    if (from < 0 || to < 0 || from >= count || to >= count) return
+    const shift = <T>(items: T[] | undefined) => {
+      if (!items || items.length !== count) return
+      const [item] = items.splice(from, 1)
+      items.splice(to, 0, item)
     }
+    if (axis === 'row') {
+      shift(model.rows)
+      shift(model.rowHeights)
+    } else {
+      shift(model.header)
+      shift(model.alignments)
+      shift(model.columnWidths)
+      model.rows.forEach(shift)
+    }
+    dispatchModel(view, wrap, model)
+  }
 
-    if (dragType === 'row') {
-      if (dragStartIndex < nextModel.rows.length && currentDropIndex < nextModel.rows.length) {
-        const [movedRow] = nextModel.rows.splice(dragStartIndex, 1)
-        nextModel.rows.splice(currentDropIndex, 0, movedRow)
-        if (nextModel.rowHeights.length) {
-          const [movedH] = nextModel.rowHeights.splice(dragStartIndex, 1)
-          nextModel.rowHeights.splice(currentDropIndex, 0, movedH)
-        }
-        dispatchModel(view, wrap, nextModel)
+  const clearPaint = (keepPreview = false) => {
+    wrap.querySelectorAll<HTMLElement>('.cm-table-drag-shift, .cm-table-drag-origin').forEach((el) => {
+      el.classList.remove('cm-table-drag-shift', 'cm-table-drag-origin')
+      el.style.removeProperty('--cm-table-drag-offset')
+    })
+    wrap.classList.remove('is-reordering-columns', 'is-reordering-rows')
+    if (!keepPreview) {
+      preview?.remove()
+      preview = null
+    }
+    paintedTarget = -1
+  }
+  const finish = () => {
+    const previous = drag
+    drag = null
+    if (frame) cancelAnimationFrame(frame)
+    frame = 0
+    clearPaint()
+    if (previous?.handle.hasPointerCapture(previous.pointerId)) previous.handle.releasePointerCapture(previous.pointerId)
+    return previous
+  }
+
+  const paint = () => {
+    if (!drag?.moved) return
+    const { axis, from, bounds } = drag
+    const scrollOffset = axis === 'column' ? scroll.scrollLeft : scroll.scrollTop
+    const scrollRect = scroll.getBoundingClientRect()
+    const scrollStart = axis === 'column' ? scrollRect.left : scrollRect.top
+    const center = pointer + scrollOffset - drag.grabOffset + bounds[from].size / 2
+    // Compare against the original layout, which remains stable during animation.
+    let to = from
+    for (let i = 0; i < bounds.length; i++) {
+      const midpoint = bounds[i].start + bounds[i].size / 2
+      if (i < from && center < midpoint) { to = i; break }
+      if (i > from && center > midpoint) to = i
+    }
+    drag.to = to
+    if (to !== paintedTarget) {
+      clearPaint(true)
+      wrap.classList.add(`is-reordering-${axis}s`)
+      const originSize = bounds[from].size
+      const originOffset = to > from
+        ? bounds[to].start + bounds[to].size - bounds[from].start - originSize
+        : bounds[to].start - bounds[from].start
+      const apply = (el: HTMLElement, index: number) => {
+        const offset = index === from ? originOffset
+          : from < to && index > from && index <= to ? -originSize
+          : from > to && index >= to && index < from ? originSize : 0
+        el.classList.add('cm-table-drag-shift')
+        if (index === from) el.classList.add('cm-table-drag-origin')
+        el.style.setProperty('--cm-table-drag-offset', `${offset}px`)
       }
-    } else if (dragType === 'col') {
-      if (dragStartIndex < nextModel.header.length && currentDropIndex < nextModel.header.length) {
-        const [movedHead] = nextModel.header.splice(dragStartIndex, 1)
-        const [movedAlign] = nextModel.alignments.splice(dragStartIndex, 1)
-
-        nextModel.header.splice(currentDropIndex, 0, movedHead)
-        if (movedAlign !== undefined) {
-          nextModel.alignments.splice(currentDropIndex, 0, movedAlign)
-        }
-
-        if (nextModel.columnWidths.length) {
-          const [movedWidth] = nextModel.columnWidths.splice(dragStartIndex, 1)
-          nextModel.columnWidths.splice(currentDropIndex, 0, movedWidth)
-        }
-
-        nextModel.rows.forEach((r) => {
-          const [movedCell] = r.splice(dragStartIndex, 1)
-          r.splice(currentDropIndex, 0, movedCell)
+      if (axis === 'column') {
+        wrap.querySelectorAll<HTMLTableRowElement>('table tr:not(.cm-table-empty-row)').forEach((row) => {
+          Array.from(row.cells).forEach(apply)
         })
-
-        dispatchModel(view, wrap, nextModel)
-      }
+      } else rows().forEach(apply)
+      paintedTarget = to
+      if (!preview) createPreview(axis, from, bounds[from].size)
+    }
+    if (preview) {
+      const pos = Math.max(scrollStart, Math.min(scrollStart + (axis === 'column' ? scrollRect.width : scrollRect.height) - 24, pointer - drag.grabOffset))
+      if (axis === 'column') preview.style.left = `${pos}px`
+      else preview.style.top = `${pos}px`
     }
   }
+
+  function createPreview(axis: Axis, index: number, size: number) {
+    preview = document.createElement('div')
+    preview.className = `cm-table-drag-preview is-${axis}`
+    const rect = scroll.getBoundingClientRect()
+    const cells = axis === 'column'
+      ? Array.from(wrap.querySelectorAll<HTMLTableRowElement>('table tr:not(.cm-table-empty-row)')).map((row) => row.cells[index]).filter(Boolean)
+      : Array.from(rows()[index]?.cells ?? [])
+    for (const cell of cells.slice(0, 6)) {
+      const item = document.createElement('div')
+      item.textContent = cell.querySelector('.cm-atomic-table-cell-source')?.textContent?.trim() || '—'
+      preview.appendChild(item)
+    }
+    if (axis === 'column') {
+      preview.style.width = `${Math.max(48, Math.min(240, size))}px`
+      preview.style.top = `${Math.max(8, rect.top)}px`
+    } else {
+      preview.style.left = `${Math.max(8, rect.left)}px`
+      preview.style.maxWidth = `${Math.min(480, rect.width)}px`
+    }
+    document.body.appendChild(preview)
+  }
+
+  const autoScroll = () => {
+    frame = 0
+    if (!drag?.moved) return
+    const rect = scroll.getBoundingClientRect()
+    const column = drag.axis === 'column'
+    const start = column ? rect.left : rect.top
+    const end = column ? rect.right : rect.bottom
+    const speed = pointer < start + 24 ? -Math.min(12, (start + 24 - pointer) / 2)
+      : pointer > end - 24 ? Math.min(12, (pointer - end + 24) / 2) : 0
+    const before = column ? scroll.scrollLeft : scroll.scrollTop
+    if (column) scroll.scrollLeft += speed
+    else scroll.scrollTop += speed
+    if ((column ? scroll.scrollLeft : scroll.scrollTop) !== before) {
+      paint()
+      frame = requestAnimationFrame(autoScroll)
+    }
+  }
+
+  wrap.addEventListener('pointerdown', (event) => {
+    if (!(event.target instanceof Element) || event.button !== 0 || view.state.readOnly) return
+    const handle = event.target.closest<HTMLButtonElement>('.cm-table-reorder-grip')
+    if (!handle) return
+    const axis = handle.dataset.axis as Axis
+    const from = Number(handle.dataset.index)
+    const elements = axis === 'column' ? headers() : rows()
+    if (!elements[from]) return
+    const scrollOffset = axis === 'column' ? scroll.scrollLeft : scroll.scrollTop
+    const bounds = elements.map((el) => {
+      const rect = el.getBoundingClientRect()
+      return { start: (axis === 'column' ? rect.left : rect.top) + scrollOffset, size: axis === 'column' ? rect.width : rect.height }
+    })
+    pointer = axis === 'column' ? event.clientX : event.clientY
+    drag = { axis, from, to: from, pointerId: event.pointerId, handle, start: pointer,
+      grabOffset: pointer + scrollOffset - bounds[from].start, bounds, moved: false }
+    event.preventDefault()
+    event.stopPropagation()
+    handle.setPointerCapture(event.pointerId)
+  }, options)
+  wrap.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return
+    pointer = drag.axis === 'column' ? event.clientX : event.clientY
+    if (!drag.moved && Math.abs(pointer - drag.start) < 4) return
+    drag.moved = true
+    paint()
+    if (!frame) frame = requestAnimationFrame(autoScroll)
+  }, options)
+  wrap.addEventListener('pointerup', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return
+    const completed = finish()
+    if (completed?.moved) move(completed.axis, completed.from, completed.to)
+  }, options)
+  wrap.addEventListener('pointercancel', finish, options)
+  wrap.addEventListener('lostpointercapture', () => { if (drag) finish() }, options)
+  wrap.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && drag) { event.preventDefault(); finish(); return }
+    if (!(event.target instanceof Element)) return
+    const handle = event.target.closest<HTMLElement>('.cm-table-reorder-grip')
+    if (!handle) return
+    const axis = handle.dataset.axis as Axis
+    const delta = axis === 'column' ? (event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0)
+      : (event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0)
+    if (!delta) return
+    event.preventDefault()
+    event.stopPropagation()
+    const from = Number(handle.dataset.index)
+    move(axis, from, from + delta)
+  }, options)
+  wrap.addEventListener('table-model-updated', syncHandles, options)
+  syncHandles()
+  return () => { finish(); controller.abort(); wrap.querySelectorAll('.cm-table-reorder-grip').forEach((el) => el.remove()) }
 }

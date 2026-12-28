@@ -724,6 +724,7 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
   // stays in a dedicated editable box above it.
   const source = document.createElement('div')
   source.className = 'cm-atomic-table-cell-source'
+  source.dataset.placeholder = 'Empty cell'
   source.contentEditable = view.state.readOnly ? 'false' : 'true'
   source.spellcheck = true
   // Decorated DOM on mount. Delimiters (`.cm-atomic-mark`) are
@@ -1714,6 +1715,7 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       // intercept clicks that land OUTSIDE the source (cell padding, the
       // image preview, the cell box itself) to route focus into it.
       const target = event.target
+      if (target instanceof Element && target.closest('button, input, textarea, select')) return
       if (target instanceof Node && source.contains(target)) return
       event.preventDefault()
       source.focus()

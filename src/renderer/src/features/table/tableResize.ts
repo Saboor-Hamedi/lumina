@@ -146,9 +146,16 @@ export function setupTableColResizing(
   let latestWidths: number[] | null = null // last applied vector, for commit
   let latestCoordinate: number | null = null
 
+  const setResizeCursor = (type: 'column' | 'row' | null) => {
+    wrap.classList.toggle('is-column-resize-hover', type === 'column')
+    wrap.classList.toggle('is-row-resize-hover', type === 'row')
+    wrap.style.cursor = type === 'column' ? 'col-resize' : type === 'row' ? 'row-resize' : ''
+  }
+
   const getResizeTarget = (event: MouseEvent): ResizeTarget | null => {
     const target = event.target
     if (!(target instanceof Element)) return null
+    if (target.closest('button, input, textarea, select')) return null
     const cell = target.closest<HTMLTableCellElement>('th, td')
     if (!cell || cell.closest('table') !== table) return null
     const row = cell.parentElement as HTMLTableRowElement
@@ -178,7 +185,7 @@ export function setupTableColResizing(
     const eventTarget = event.target
     if (!(eventTarget instanceof Element)) return
     const target = eventTarget.closest('.cm-table-scroll-container') ? getResizeTarget(event) : null
-    wrap.style.cursor = target ? (target.type === 'column' ? 'col-resize' : 'row-resize') : ''
+    setResizeCursor(target?.type ?? null)
   }
 
   const onMouseDown = (event: MouseEvent): void => {
@@ -302,13 +309,13 @@ export function setupTableColResizing(
     wrap.classList.remove('is-resizing-table')
     document.body.classList.remove('is-global-resizing')
     document.body.style.cursor = ''
-    wrap.style.cursor = ''
+    setResizeCursor(null)
   }
 
   wrap.addEventListener('mousemove', onMouseMove)
   wrap.addEventListener('mousedown', onMouseDown)
   const onMouseLeave = () => {
-    if (!resizeType) wrap.style.cursor = ''
+    if (!resizeType) setResizeCursor(null)
   }
   wrap.addEventListener('mouseleave', onMouseLeave)
   window.addEventListener('mousemove', onDrag)
@@ -323,6 +330,7 @@ export function setupTableColResizing(
     window.removeEventListener('blur', onMouseUp)
     if (rafId) cancelAnimationFrame(rafId)
     wrap.removeEventListener('mouseleave', onMouseLeave)
+    setResizeCursor(null)
     if (resizeType) {
       wrap.classList.remove('is-resizing-table')
       document.body.classList.remove('is-global-resizing')

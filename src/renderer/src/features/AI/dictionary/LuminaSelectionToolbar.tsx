@@ -102,10 +102,14 @@ export const LuminaSelectionToolbar: React.FC<LuminaSelectionToolbarProps> = ({
       const vw = document.documentElement.clientWidth || window.innerWidth;
       const vh = document.documentElement.clientHeight || window.innerHeight;
       const centerX = Math.max(92, Math.min(vw - 92, domRect.left + domRect.width / 2));
-      const preferBelow = domRect.top < 52;
-      const topY = preferBelow
-        ? Math.min(vh - 40, domRect.bottom + 8)
-        : Math.max(12, domRect.top - 40);
+      const inTable = Boolean(anchorEl?.closest('.cm-atomic-table') || focusEl?.closest('.cm-atomic-table'));
+      const formatBar = inTable ? document.getElementById('table-formatting-toolbar') : null;
+      const formatRect = formatBar && getComputedStyle(formatBar).display !== 'none'
+        ? formatBar.getBoundingClientRect() : null;
+      // Stack selection actions above the formatting bar when both are visible.
+      const upperEdge = formatRect && formatRect.top < domRect.top ? formatRect.top : domRect.top;
+      const lowerEdge = formatRect ? Math.max(domRect.bottom, formatRect.bottom) : domRect.bottom;
+      const topY = upperEdge >= 46 ? upperEdge - 38 : Math.min(vh - 38, lowerEdge + 8);
       setToolbar({
         text,
         x: centerX,

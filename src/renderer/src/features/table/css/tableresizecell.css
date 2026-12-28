@@ -10,3 +10,71 @@
 }
 
 /* The resize cursor indicates the divider without painting entire rows or columns. */
+.cm-atomic-table.is-column-resize-hover,
+.cm-atomic-table.is-column-resize-hover * {
+  cursor: col-resize !important;
+}
+
+.cm-atomic-table.is-row-resize-hover,
+.cm-atomic-table.is-row-resize-hover * {
+  cursor: row-resize !important;
+}
+
+.cm-atomic-table.is-reordering-columns .cm-table-drag-shift {
+  translate: var(--cm-table-drag-offset, 0px) 0;
+}
+
+.cm-atomic-table.is-reordering-rows .cm-table-drag-shift {
+  translate: 0 var(--cm-table-drag-offset, 0px);
+}
+
+.cm-atomic-table.is-reordering-columns .cm-table-drag-shift,
+.cm-atomic-table.is-reordering-rows .cm-table-drag-shift {
+  transition: translate 160ms cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+}
+
+.cm-atomic-table .cm-table-drag-origin {
+  background: repeating-linear-gradient(135deg, transparent 0 6px,
+    color-mix(in srgb, var(--text-accent) 9%, transparent) 6px 12px), var(--bg-panel) !important;
+}
+
+.cm-atomic-table .cm-table-drag-origin > * {
+  visibility: hidden;
+}
+
+.cm-table-drag-preview {
+  position: fixed;
+  z-index: 100002;
+  pointer-events: none;
+  overflow: hidden;
+  border: 1px solid var(--border-strong, var(--border-subtle));
+  border-radius: 6px;
+  background: var(--bg-panel);
+  color: var(--text-main);
+  box-shadow: var(--elev-popover, 0 6px 20px rgba(0, 0, 0, 0.2));
+  opacity: 0.94;
+  font-size: 13px;
+}
+
+.cm-table-drag-preview > div {
+  padding: 6px 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cm-table-drag-preview.is-column > div + div {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cm-table-drag-preview.is-row {
+  display: flex;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-atomic-table.is-reordering-columns .cm-table-drag-shift,
+  .cm-atomic-table.is-reordering-rows .cm-table-drag-shift {
+    transition: none !important;
+  }
+}

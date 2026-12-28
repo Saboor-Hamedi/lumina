@@ -240,6 +240,61 @@
   color: var(--text-main) !important;
 }
 
+.cm-atomic-table th:has(.cm-table-column-grip) .cm-atomic-table-cell-source {
+  padding-left: 26px !important;
+}
+
+.cm-table-reorder-grip {
+  position: absolute;
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  z-index: 4;
+}
+
+.cm-atomic-table th:hover .cm-table-column-grip,
+.cm-atomic-table tr:hover .cm-table-row-grip,
+.cm-table-reorder-grip:focus-visible,
+.is-reordering-columns .cm-table-column-grip,
+.is-reordering-rows .cm-table-row-grip {
+  opacity: 1;
+}
+
+.cm-table-reorder-grip:hover,
+.cm-table-reorder-grip:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.cm-atomic-table td:has(> .cm-table-row-grip) {
+  position: relative;
+}
+
+.cm-atomic-table td:has(> .cm-table-row-grip) .cm-atomic-table-cell-source {
+  padding-left: 26px !important;
+}
+
+.cm-table-column-drop-marker {
+  position: fixed;
+  width: 2px;
+  background: var(--text-accent);
+  pointer-events: none;
+  z-index: 100001;
+}
+
 .cm-atomic-table th:hover {
   background: color-mix(in srgb, var(--text-main) 9%, var(--bg-panel)) !important;
 }

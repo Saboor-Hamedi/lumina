@@ -737,8 +737,21 @@
 .cm-atomic-table td:focus-within,
 .cm-atomic-table th.cm-table-cell-active,
 .cm-atomic-table td.cm-table-cell-active {
+  background: color-mix(in srgb, var(--text-accent) 8%, var(--bg-panel)) !important;
   box-shadow: none !important;
   outline: none !important;
+}
+
+.cm-atomic-table td:hover:not(:focus-within):not(.cm-table-cell-selected) {
+  background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel)) !important;
+}
+
+.cm-atomic-table-cell-source:empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-muted);
+  opacity: 0.65;
+  pointer-events: none;
+  user-select: none;
 }
 
 .cm-atomic-table .cm-atomic-table-cell-source:focus {
@@ -781,11 +794,6 @@
 .cm-atomic-table td {
   background: transparent !important;
   color: var(--text-main) !important;
-}
-
-/* Zebra Striping for alternating rows */
-.cm-atomic-table tbody tr:nth-child(even) td {
-  background: color-mix(in srgb, var(--text-main) 3%, transparent) !important;
 }
 
 /* --- INLINE MARKDOWN STYLES --- */
