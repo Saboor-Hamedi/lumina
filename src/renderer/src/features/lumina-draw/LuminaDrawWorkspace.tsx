@@ -11,11 +11,13 @@ import { buildQuickConnectElements } from './engine/quickConnect';
 import { DrawRightDock } from './components/DrawRightDock';
 import { DrawSearchOverlay } from './components/DrawSearchOverlay';
 import { DrawTextOverlay } from './components/DrawTextOverlay';
+import { DrawTableQuickActions } from './components/DrawTableQuickActions';
 import { DrawToolbar } from './components/DrawToolbar';
 import { DrawWorkspaceModals } from './components/DrawWorkspaceModals';
 import { DEFAULT_STYLE } from './constants/defaults';
 import { resolveCanvasToolCursor } from './engine/toolCursors';
 import { getOutermostGroupId } from './geometry/align';
+import { syncBoundConnectors } from './geometry/arrows';
 import { getElementCenter } from './geometry/math';
 import { useCanvasViewport, useObservedCanvasViewport } from './hooks/useCanvasViewport';
 import { useDrawCanvasPaint } from './hooks/useDrawCanvasPaint';
@@ -25,6 +27,7 @@ import { useDrawInteraction } from './hooks/useDrawInteraction';
 import { useDrawKeyboard } from './hooks/useDrawKeyboard';
 import { useDrawSlides } from './hooks/useDrawSlides';
 import { useDrawTextEditing } from './hooks/useDrawTextEditing';
+import { useDrawTableLinks } from './hooks/useDrawTableLinks';
 import { useDrawTheme } from './hooks/useDrawTheme';
 import { useDrawWorkspaceActions } from './hooks/useDrawWorkspaceActions';
 import type {
@@ -161,11 +164,18 @@ export function LuminaDrawWorkspace({
     draftText,
     startEditText,
     handleDraftTextChange,
+    linkTable,
+    resizeTable,
+    finishTableResize,
+    tableHistory,
+    updateTable,
     commitEditingText,
   } = useDrawTextEditing({
     elementsRef,
     setLiveElements,
     commitSnapshot,
+    undo,
+    redo,
     setSelectedIds,
   });
 
@@ -227,9 +237,12 @@ export function LuminaDrawWorkspace({
     onCloseContextMenu: closeContextMenu,
   });
 
+  useDrawTableLinks(applyChange, editingText, interaction.isInteracting, externalSceneVersion);
+
   const activeDisplayName = title || 'Untitled Canvas';
 
   const fileIO = useDrawFileIO({
+    initialLoadError: initialSceneRef.current?.loadError,
     canvasRef,
     elements,
     selectedElements: actions.selectedElements,
@@ -482,6 +495,15 @@ export function LuminaDrawWorkspace({
           samplePixelHex={sampleCanvasPixelHex}
         />
 
+        {!editingText && !interaction.isInteracting && selectedIds.length === 1 && (() => {
+          const table = elements.find((el) => el.id === selectedIds[0] && el.table && !el.isLocked);
+          if (!table) return null;
+          return <DrawTableQuickActions element={table} position={sceneToScreen(table.x, table.y)}
+            onEdit={() => startEditText({ elementId: table.id, initialText: table.text ?? '', isNewTextElement: false })}
+            onUpdate={(update) => applyChange((current) => syncBoundConnectors(
+              current.map((el) => el.id === table.id ? update(el) : el), new Set([table.id])
+            ))} />;
+        })()}
         {editingElement && (
           <DrawTextOverlay
             element={editingElement}
@@ -491,6 +513,13 @@ export function LuminaDrawWorkspace({
             draftText={draftText}
             textAreaRef={textAreaRef}
             onChange={handleDraftTextChange}
+            onLinkTable={linkTable}
+            onResizeTable={resizeTable}
+            onResizeTableEnd={finishTableResize}
+            onUpdateTable={updateTable}
+            onTableHistory={tableHistory}
+            canUndo={canUndo}
+            canRedo={canRedo}
             onCommit={commitEditingText}
           />
         )}

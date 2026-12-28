@@ -19,7 +19,7 @@ test.describe('support / donate modal', () => {
     await openApp(page)
 
     await page.getByText('Donate', { exact: true }).first().click()
-    await expect(page.getByText('Support Lumina')).toBeVisible()
+    await expect(page.getByText('Support Lumina', { exact: true })).toBeVisible()
     await expect(page.getByText('Donate $10 via PayPal')).toBeVisible()
 
     await page.getByText('$25', { exact: true }).first().click()
@@ -28,7 +28,7 @@ test.describe('support / donate modal', () => {
     await expect(page.getByText('paypal.me/saboor10/25USD')).toBeVisible()
 
     await page.keyboard.press('Escape')
-    await expect(page.getByText('Support Lumina')).toBeHidden()
+    await expect(page.getByText('Support Lumina', { exact: true })).toBeHidden()
   })
 })
 

@@ -23,6 +23,7 @@ import {
   Search,
   Square,
   StickyNote,
+  Table2,
   BookMarked,
   Trash2,
   Type,
@@ -70,6 +71,8 @@ function ElementTypeIcon({ type }: { type: DrawElement['type'] }) {
       return <StickyNote className={cls} />;
     case 'card':
       return <BookMarked className={cls} />;
+    case 'table':
+      return <Table2 className={cls} />;
     case 'arrow':
       return <ArrowRight className={cls} />;
     case 'line':

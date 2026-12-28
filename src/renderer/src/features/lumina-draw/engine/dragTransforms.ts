@@ -17,7 +17,8 @@ import {
   uid,
 } from '../geometry/math';
 import { resolveStrokePressure } from './inkSmoothing';
-import type { Bounds, DrawElement, HandleId, Point, StyleConfig } from '../types/draw';
+import { isShapeVariant, isSketchConnector } from '../geometry/shapeVariants';
+import type { Bounds, DrawElement, HandleId, Point, ShapeVariant, SketchConnectorTool, StyleConfig } from '../types/draw';
 
 function computePointsSpan(pts: Point[]): { width: number; height: number } {
   let minX = Infinity;
@@ -38,12 +39,12 @@ function computePointsSpan(pts: Point[]): { width: number; height: number } {
 }
 
 export function createElementFromStyle(
-  type: DrawElement['type'],
+  type: DrawElement['type'] | ShapeVariant | SketchConnectorTool,
   x: number,
   y: number,
   style: StyleConfig
 ): DrawElement {
-  const isLinear = type === 'line' || type === 'arrow' || type === 'freedraw';
+  const isLinear = type === 'line' || type === 'arrow' || type === 'freedraw' || isSketchConnector(type);
   const defaultBg = isLinear
     ? 'transparent'
     : type === 'sticky'
@@ -58,7 +59,9 @@ export function createElementFromStyle(
 
   return {
     id: uid(),
-    type,
+    type: isShapeVariant(type) ? 'rectangle' : isSketchConnector(type) ? (type === 'sketchArrow' ? 'arrow' : 'line') : type,
+    shapeVariant: isShapeVariant(type) ? type : undefined,
+    table: type === 'table' ? true : undefined,
     x,
     y,
     width: 1,
@@ -70,11 +73,11 @@ export function createElementFromStyle(
     fillStyle: style.fillStyle,
     strokeWidth: type === 'frame' ? 1.5 : style.strokeWidth,
     strokeStyle: type === 'frame' ? 'dashed' : style.strokeStyle,
-    roughness: type === 'frame' || type === 'sticky' || type === 'card' ? 0 : style.roughness,
+    roughness: isSketchConnector(type) ? 1 : type === 'frame' || type === 'sticky' || type === 'card' ? 0 : style.roughness,
     roundness: style.roundness,
     opacity: style.opacity,
     brushType: type === 'freedraw' ? style.brushType : undefined,
-    text: type === 'frame' ? 'Section Frame' : undefined,
+    text: type === 'table' ? 'Column 1\tColumn 2\nItem 1\tItem 2' : type === 'frame' ? 'Section Frame' : undefined,
     cardKind: type === 'card' ? style.cardKind : undefined,
     cardTitle: type === 'card' ? 'Research Insight' : undefined,
     cardSource: type === 'card' ? 'Lumina Workspace' : undefined,
@@ -82,7 +85,7 @@ export function createElementFromStyle(
     fontSize: type === 'sticky' ? 15 : type === 'card' ? 16 : style.fontSize,
     textAlign: type === 'sticky' || type === 'frame' || type === 'card' ? 'left' : style.textAlign,
     startArrowhead: type === 'arrow' ? style.startArrowhead : 'none',
-    endArrowhead: type === 'arrow' ? style.endArrowhead : 'none',
+    endArrowhead: type === 'sketchArrow' ? 'arrow' : type === 'arrow' ? style.endArrowhead : 'none',
     elbowed: type === 'arrow' ? style.elbowed : false,
     updatedAt: Date.now(),
   };

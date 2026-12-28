@@ -25,6 +25,7 @@ import {
 } from '../geometry/arrows';
 import { pickElementAtPoint } from '../geometry/hitTest';
 import { snapValue } from '../geometry/math';
+import { isSketchConnector } from '../geometry/shapeVariants';
 import type {
   AlignmentGuide,
   Bounds,
@@ -230,6 +231,7 @@ export function useDrawInteraction({
             hit.type === 'frame' ||
             hit.type === 'sticky' ||
             hit.type === 'card' ||
+            hit.type === 'table' ||
             hit.type === 'arrow' ||
             hit.type === 'line')
         ) {
@@ -303,7 +305,7 @@ export function useDrawInteraction({
       if (activeTool === 'freedraw') {
         newEl.points = [{ x: 0, y: 0 }];
         newEl.pressures = [e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.65];
-      } else if (activeTool === 'arrow' || activeTool === 'line') {
+      } else if (activeTool === 'arrow' || activeTool === 'line' || isSketchConnector(activeTool)) {
         const zoom = cameraRef.current.zoom;
         const bind = findBindTarget(
           scenePt,
@@ -542,7 +544,7 @@ export function useDrawInteraction({
         );
         if (res.nextElements === elementsRef.current) return;
         setLiveElements(res.nextElements);
-        if (activeTool === 'arrow' || activeTool === 'line') {
+        if (activeTool === 'arrow' || activeTool === 'line' || isSketchConnector(activeTool)) {
           setSnapBindTarget(res.bindTarget);
           setSnapBindPoint(res.bindPoint);
         }
@@ -554,6 +556,7 @@ export function useDrawInteraction({
             created.type === 'ellipse' ||
             created.type === 'frame' ||
             created.type === 'sticky' ||
+            created.type === 'table' ||
             created.type === 'card')
         ) {
           setTransformHud({

@@ -91,11 +91,7 @@ describe('MCP Apps Settings (Claude, Antigravity, Codex)', () => {
   it('syncs connected host apps when Read-Only Mode is toggled', async () => {
     render(<McpSettingsPanel />)
 
-    await waitFor(() => {
-      expect(screen.getByText('Read-Only Mode')).toBeTruthy()
-    })
-
-    const toggle = screen.getByRole('checkbox')
+    const toggle = await screen.findByRole('checkbox')
     fireEvent.click(toggle)
 
     await waitFor(() => {

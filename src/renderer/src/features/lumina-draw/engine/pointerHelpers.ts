@@ -36,6 +36,10 @@ export type DragSession =
       pendingClickIds?: string[];
       altClone: boolean;
       origPositions: Map<string, { x: number; y: number }>;
+      baseElements: DrawElement[];
+      snapX?: number;
+      snapY?: number;
+      lastDelta?: { x: number; y: number };
       movingIds: Set<string>;
       origBox: Bounds;
     }
@@ -402,6 +406,7 @@ export function resolveSelectPointerDown(params: {
         nextLiveElements: altKey ? workingEls : undefined,
         drag: {
           mode: 'move',
+          baseElements: workingEls,
           snapshot: currentEls,
           startScene: scenePt,
           startClientX: clientX,

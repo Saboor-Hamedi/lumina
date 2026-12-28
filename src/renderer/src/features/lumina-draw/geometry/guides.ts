@@ -43,10 +43,9 @@ export function computeAlignmentSnap(
 
   for (const el of elements) {
     if (movingIds.has(el.id) || el.isHidden) continue;
+    if (el.type === 'arrow' || el.type === 'line' || el.type === 'freedraw') continue;
     const b = getElementBounds(el);
-    if (el.type !== 'arrow' && el.type !== 'line' && el.type !== 'freedraw') {
-      refBoxes.push(b);
-    }
+    refBoxes.push(b);
 
     const tXs = [b.x, b.x + b.width / 2, b.x + b.width];
     const tYs = [b.y, b.y + b.height / 2, b.y + b.height];

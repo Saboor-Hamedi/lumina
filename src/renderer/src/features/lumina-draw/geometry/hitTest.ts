@@ -1,4 +1,5 @@
 import type { Bounds, DrawElement, Point } from '../types/draw';
+import { getVariantPolygon } from './shapeVariants';
 import { getConnectorLabelCenter } from './arrows';
 import {
   clamp,
@@ -81,6 +82,15 @@ export function isPointInsideShape(el: DrawElement, scenePt: Point, tolerance = 
   const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   const local = rotatePoint(scenePt, center, -el.angle);
 
+  const polygon = getVariantPolygon(el.shapeVariant);
+  if (polygon) {
+    const w = bounds.width + tolerance * 2;
+    const h = bounds.height + tolerance * 2;
+    const x = bounds.x - tolerance;
+    const y = bounds.y - tolerance;
+    return pointInPolygon(local, polygon.map(([px, py]) => ({ x: x + px * w, y: y + py * h })));
+  }
+
   if (el.type === 'ellipse') {
     const rx = Math.max(1, bounds.width / 2) + tolerance;
     const ry = Math.max(1, bounds.height / 2) + tolerance;
@@ -106,6 +116,7 @@ export function isPointInsideShape(el: DrawElement, scenePt: Point, tolerance = 
 /** Accurate stroke/fill hit test used for border-first selection & eraser tool. */
 export function hitTestElement(el: DrawElement, scenePt: Point, tolerance = 8): boolean {
   if (el.isHidden) return false;
+  if (el.shapeVariant || el.table) return isPointInsideShape(el, scenePt, tolerance);
   const bounds = getElementBounds(el);
   const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   const local = rotatePoint(scenePt, center, -el.angle);
@@ -138,9 +149,9 @@ export function hitTestElement(el: DrawElement, scenePt: Point, tolerance = 8): 
     Boolean(el.text) ||
     el.type === 'image' ||
     el.type === 'sticky' ||
-    el.type === 'card';
+    el.type === 'card' || el.type === 'table';
 
-  if (el.type === 'text' || el.type === 'image' || el.type === 'sticky' || el.type === 'card') {
+  if (el.type === 'text' || el.type === 'image' || el.type === 'sticky' || el.type === 'card' || el.type === 'table') {
     return (
       local.x >= bounds.x - tolerance &&
       local.x <= bounds.x + bounds.width + tolerance &&

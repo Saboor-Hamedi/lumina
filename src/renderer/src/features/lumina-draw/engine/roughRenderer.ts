@@ -9,6 +9,8 @@ import { createRng, getElementBounds } from '../geometry/math';
 import { measureTextBlock, wrapTextWithCtx } from '../geometry/textMetrics';
 import { drawCreativeFreedraw } from './brushRenderer';
 import { getCachedImage } from './imageCache';
+import { drawTable } from './drawTable';
+import { getShapeVariantPaths } from '../geometry/shapeVariants';
 import {
   buildConnectorSegmentCoords,
   buildRoughSegmentCoords,
@@ -568,12 +570,32 @@ export function renderDrawElement(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  if (el.type === 'frame') {
+  if (el.table) {
+    drawTable(ctx, el, stroke, bg, isDark, hideText);
+  } else if (el.type === 'frame') {
     drawFrame(ctx, el, stroke, bg, isDark, hideText);
   } else if (el.type === 'sticky') {
     drawStickyNote(ctx, el, stroke, bg, isDark, hideText);
   } else if (el.type === 'card') {
     drawResearchCard(ctx, el, stroke, isDark, hideText);
+  } else if (el.shapeVariant) {
+    const paths = getShapeVariantPaths(el.shapeVariant, el);
+    const paper = ['paper', 'document', 'parchment', 'notebook', 'paperStack'].includes(el.shapeVariant);
+    const outline = new Path2D(paths.outline);
+    if (bg !== 'transparent' || paper) {
+      ctx.fillStyle = bg !== 'transparent' ? bg : isDark ? '#39352d' : '#fff9eb';
+      ctx.fill(outline);
+    }
+    if (el.strokeWidth > 0 && el.strokeColor !== 'transparent') {
+      applyStrokeDash(ctx, el.strokeStyle, el.strokeWidth);
+      ctx.stroke(outline);
+      ctx.save();
+      ctx.globalAlpha *= 0.42;
+      ctx.lineWidth = Math.min(1.25, el.strokeWidth);
+      for (const detail of paths.details) ctx.stroke(new Path2D(detail));
+      ctx.restore();
+    }
+    if (!hideText && el.text) drawElementText(ctx, el, el.textColor || stroke, true);
   } else if (el.type === 'rectangle' || el.type === 'diamond' || el.type === 'ellipse') {
     drawFillPattern(ctx, el, bg, isDark);
     if (el.strokeWidth > 0 && el.strokeColor !== 'transparent') {

@@ -78,8 +78,12 @@ export function buildQuickConnectElements(
   }
 
   const gap = 88;
-  const w = 180;
-  const h = 84;
+  const isTable = source.table || source.type === 'table';
+  const w = isTable ? source.width : 180;
+  const h = isTable ? source.height : 84;
+  const type: DrawElement['type'] = isTable ? 'table' :
+    ['rectangle', 'diamond', 'ellipse', 'sticky', 'card', 'frame'].includes(source.type)
+      ? source.type : 'rectangle';
   const nx =
     side === 'e'
       ? source.x + source.width + gap
@@ -95,7 +99,11 @@ export function buildQuickConnectElements(
 
   const newNode: DrawElement = {
     id: uid(),
-    type: 'rectangle',
+    type,
+    shapeVariant: type === 'rectangle' ? source.shapeVariant : undefined,
+    table: isTable ? true : undefined,
+    tableColumnWidths: isTable ? source.tableColumnWidths?.slice() : undefined,
+    tableRowHeights: isTable ? source.tableRowHeights?.slice() : undefined,
     x: Math.round(nx),
     y: Math.round(ny),
     width: w,
@@ -112,7 +120,8 @@ export function buildQuickConnectElements(
     fontFamily: 'sans',
     fontSize: 14,
     textAlign: 'center',
-    text: '',
+    text: isTable ? source.text : '',
+    cardTitle: type === 'card' ? 'Knowledge Card' : undefined,
     seed: randomSeed(),
     isLocked: false,
     isHidden: false,

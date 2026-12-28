@@ -29,7 +29,7 @@ describe('SettingAssistant', () => {
     expect(screen.getByRole('option', { name: 'OpenRouter (Free & All Models)' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'OpenAI' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Anthropic (Claude)' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Google Gemini' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Google AI Studio (Gemini)' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Ollama (Local / Offline)' })).toBeInTheDocument()
   })
 

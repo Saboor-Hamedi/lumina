@@ -21,14 +21,17 @@ import {
   Plus,
   Sparkles,
   Square,
+  Table2,
   StickyNote,
   Type,
 } from 'lucide-react';
 import { getCanvasHostRect } from '../geometry/math';
 import { COLORING_PAGE_TEMPLATES, COLORING_STICKERS } from '../templates/coloringPages';
 import type { DiagramTemplate } from '../templates/starterDiagrams';
-import type { FillStyle, StyleConfig, ToolId } from '../types/draw';
+import type { FillStyle, ShapeDropType, StyleConfig, ToolId } from '../types/draw';
+import { isShapeVariant } from '../geometry/shapeVariants';
 import { DrawColorPicker } from './DrawColorPicker';
+import { DrawToolPreview } from './DrawToolPreview';
 
 interface PrimaryToolDef {
   id: ToolId;
@@ -43,6 +46,23 @@ const PRIMARY_NAV_TOOLS: PrimaryToolDef[] = [
 ];
 
 const SHAPE_MENU_TOOLS: PrimaryToolDef[] = [
+  { id: 'notebook', label: 'Notebook', shortcut: '', icon: <Square /> },
+  { id: 'paperStack', label: 'Paper stack', shortcut: '', icon: <Square /> },
+  { id: 'speech', label: 'Speech bubble', shortcut: '', icon: <Square /> },
+  { id: 'cloud', label: 'Cloud', shortcut: '', icon: <Square /> },
+  { id: 'parallelogram', label: 'Parallelogram', shortcut: '', icon: <Square /> },
+  { id: 'trapezoid', label: 'Trapezoid', shortcut: '', icon: <Square /> },
+  { id: 'paper', label: 'Ruled paper', shortcut: '', icon: <Square /> },
+  { id: 'document', label: 'Document', shortcut: '', icon: <Square /> },
+  { id: 'parchment', label: 'Parchment', shortcut: '', icon: <Square /> },
+  { id: 'rounded', label: 'Rounded', shortcut: '', icon: <Square /> },
+  { id: 'triangle', label: 'Triangle', shortcut: '', icon: <Square /> },
+  { id: 'hexagon', label: 'Hexagon', shortcut: '', icon: <Square /> },
+  { id: 'cylinder', label: 'Cylinder', shortcut: '', icon: <Square /> },
+  { id: 'sketchBox', label: 'Sketch box', shortcut: '', icon: <Square /> },
+  { id: 'sketchOval', label: 'Sketch oval', shortcut: '', icon: <Circle /> },
+  { id: 'sketchLine', label: 'Sketch line', shortcut: '', icon: <Minus /> },
+  { id: 'sketchArrow', label: 'Sketch arrow', shortcut: '', icon: <ArrowRight /> },
   { id: 'rectangle', label: 'Rectangle', shortcut: 'R', icon: <Square className="w-3.5 h-3.5" strokeWidth={1.8} /> },
   { id: 'diamond', label: 'Diamond', shortcut: 'D', icon: <Diamond className="w-3.5 h-3.5" strokeWidth={1.8} /> },
   { id: 'ellipse', label: 'Ellipse', shortcut: 'O', icon: <Circle className="w-3.5 h-3.5" strokeWidth={1.8} /> },
@@ -58,6 +78,7 @@ const PRIMARY_DRAW_TOOLS: PrimaryToolDef[] = [
 ];
 
 const INSERT_EXTRA_TOOLS: PrimaryToolDef[] = [
+  { id: 'table', label: 'Table', shortcut: '', icon: <Table2 className="w-3.5 h-3.5" strokeWidth={1.8} /> },
   { id: 'frame', label: 'Section Frame', shortcut: 'F', icon: <Frame className="w-3.5 h-3.5" strokeWidth={1.8} /> },
   { id: 'sticky', label: 'Sticky Note', shortcut: 'N', icon: <StickyNote className="w-3.5 h-3.5" strokeWidth={1.8} /> },
   { id: 'card', label: 'Knowledge Card', shortcut: 'C', icon: <BookMarked className="w-3.5 h-3.5" strokeWidth={1.8} /> },
@@ -94,7 +115,7 @@ interface DrawToolbarProps {
   onInsertTemplate?: (tpl: DiagramTemplate) => void;
   onDropTemplateAt?: (tpl: DiagramTemplate, clientX: number, clientY: number) => void;
   onDropShapeAt?: (
-    type: 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'card',
+    type: ShapeDropType,
     clientX: number,
     clientY: number
   ) => void;
@@ -131,6 +152,7 @@ export const DrawToolbar = memo(function DrawToolbar({
   const [dragGhost, setDragGhost] = useState<{
     icon: string;
     label: string;
+    tool?: ToolId;
     x: number;
     y: number;
   } | null>(null);
@@ -153,8 +175,8 @@ export const DrawToolbar = memo(function DrawToolbar({
     if (anchor) {
       const rect = anchor.getBoundingClientRect();
       const host = getCanvasHostRect(anchor);
-      const popW = openMenu === 'coloring' ? 236 : 210;
-      const popH = openMenu === 'coloring' ? 190 : 268;
+      const popW = openMenu === 'coloring' ? 236 : 360;
+      const popH = openMenu === 'coloring' ? 190 : openMenu === 'shapes' ? 430 : 340;
       const minLeft = host.left + 8;
       const maxLeft = Math.max(minLeft, host.right - popW - 8);
       const left = Math.max(minLeft, Math.min(maxLeft, rect.left + rect.width / 2 - popW / 2));
@@ -237,7 +259,7 @@ export const DrawToolbar = memo(function DrawToolbar({
 
   /** Unified mouse + touch drag-to-place for Rectangle, Diamond, Ellipse, Sticky, and Card. */
   const startShapeDrag = (
-    shapeType: 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'card',
+    shapeType: ShapeDropType,
     label: string,
     glyph: string,
     e: React.PointerEvent<HTMLButtonElement>
@@ -255,7 +277,7 @@ export const DrawToolbar = memo(function DrawToolbar({
         setOpenMenu(null);
       }
       if (dragging) {
-        setDragGhost({ icon: glyph, label, x: ev.clientX, y: ev.clientY });
+        setDragGhost({ icon: glyph, label, tool: shapeType, x: ev.clientX, y: ev.clientY });
       }
     };
 
@@ -331,7 +353,9 @@ export const DrawToolbar = memo(function DrawToolbar({
         aria-pressed={SHAPE_TOOL_IDS.has(activeTool)}
         className={dropBtnCls(SHAPE_TOOL_IDS.has(activeTool), openMenu === 'shapes')}
       >
-        {activeShapeTool ? activeShapeTool.icon : <Square className="w-3.5 h-3.5" strokeWidth={1.8} />}
+        {activeShapeTool && (isShapeVariant(activeShapeTool.id) || activeShapeTool.id === 'sketchLine' || activeShapeTool.id === 'sketchArrow')
+          ? <span className="h-5 w-5 [&>svg]:h-5"><DrawToolPreview tool={activeShapeTool.id} /></span>
+          : activeShapeTool ? activeShapeTool.icon : <Square className="w-3.5 h-3.5" strokeWidth={1.8} />}
         <ChevronDown className="w-2.5 h-2.5 opacity-75" />
       </button>
 
@@ -438,14 +462,20 @@ export const DrawToolbar = memo(function DrawToolbar({
             style={{ top: menuPos.top, left: menuPos.left }}
             onPointerDown={(e) => e.stopPropagation()}
             className={`fixed z-[9999] p-1.5 rounded-xl bg-[var(--bg-panel)] border border-[var(--border-main)] shadow-[0_14px_34px_-6px_rgba(0,0,0,0.45)] backdrop-blur-xl select-none ${
-              openMenu === 'coloring' ? 'w-[236px]' : 'w-[210px] space-y-0.5'
+              openMenu === 'coloring' ? 'w-[236px]' : 'w-[360px] min-w-[min(300px,90vw)] max-w-[90vw] max-h-[70vh] overflow-y-auto island-scroll'
             }`}
           >
-            {openMenu === 'shapes' &&
-              SHAPE_MENU_TOOLS.map((item) => {
+            {openMenu === 'shapes' && (
+              <div className="flex flex-col gap-2">
+              <div className="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Shapes &amp; lines</div>
+              <div className="grid grid-cols-3 gap-1.5">
+              {SHAPE_MENU_TOOLS.map((item) => {
                 const isSelected = activeTool === item.id;
                 const dragGlyph =
-                  item.id === 'rectangle' ? '▭' : item.id === 'diamond' ? '◇' : item.id === 'ellipse' ? '◯' : null;
+                  item.id === 'rectangle' ? '▭' : item.id === 'diamond' ? '◇' : item.id === 'ellipse' ? '◯' :
+                    item.id === 'arrow' || item.id === 'sketchArrow' ? '↗' :
+                    item.id === 'line' || item.id === 'sketchLine' ? '╱' :
+                    isShapeVariant(item.id) ? '▤' : null;
                 return (
                   <button
                     key={item.id}
@@ -454,38 +484,34 @@ export const DrawToolbar = memo(function DrawToolbar({
                       dragGlyph && onDropShapeAt
                         ? (e) =>
                             startShapeDrag(
-                              item.id as 'rectangle' | 'diamond' | 'ellipse',
+                              item.id as ShapeDropType,
                               item.label,
                               dragGlyph,
                               e
                             )
                         : undefined
                     }
-                    onClick={
-                      dragGlyph && onDropShapeAt
-                        ? undefined
-                        : () => {
-                            onSelectTool(item.id);
-                            setOpenMenu(null);
-                          }
-                    }
+                    onClick={(event) => {
+                      if (dragGlyph && onDropShapeAt && event.detail !== 0) return;
+                      onSelectTool(item.id);
+                      setOpenMenu(null);
+                    }}
                     data-lumina-tooltip={dragGlyph ? `${item.label} (drag to drop or click)` : `${item.label} (${item.shortcut})`}
-                    className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors touch-none ${
+                    className={`min-w-0 px-1.5 py-1.5 rounded-lg flex flex-col items-center border border-[var(--border-subtle)] text-xs cursor-pointer transition-colors touch-none ${
                       isSelected
                         ? 'bg-[var(--text-accent)] text-white'
                         : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2">
-                      {item.icon}
-                      <span>{item.label}</span>
-                    </span>
-                    <kbd className={`text-[10px] font-mono ${isSelected ? 'text-white/80' : 'text-[var(--text-faint)]'}`}>
-                      {item.shortcut}
-                    </kbd>
+                    <DrawToolPreview tool={item.id} />
+                    <span className="text-[10px] font-medium">{item.label}</span>
                   </button>
                 );
               })}
+              </div>
+              <div className="px-2 pb-1 text-[11px] text-[var(--text-muted)]">Drag a preview onto the canvas, or click to place it.</div>
+              </div>
+            )}
 
             {openMenu === 'coloring' && onInsertTemplate && (
               <div>
@@ -532,6 +558,8 @@ export const DrawToolbar = memo(function DrawToolbar({
 
             {openMenu === 'insert' && (
               <>
+              <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Add to canvas</div>
+              <div className="grid grid-cols-2 gap-1.5">
                 {INSERT_EXTRA_TOOLS.map((item) => {
                   const isSelected = activeTool === item.id;
                   const dragGlyph = item.id === 'sticky' ? '📝' : item.id === 'card' ? '🗂️' : null;
@@ -552,22 +580,19 @@ export const DrawToolbar = memo(function DrawToolbar({
                               setOpenMenu(null);
                             }
                       }
-                      className={`w-full px-2 py-1.5 rounded-lg flex items-center justify-between text-xs cursor-pointer transition-colors touch-none ${
+                      className={`min-w-0 px-1.5 py-1.5 rounded-lg flex flex-col items-center border border-[var(--border-subtle)] text-xs cursor-pointer transition-colors touch-none ${
                         isSelected
                           ? 'bg-[var(--text-accent)] text-white'
                           : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <span className="inline-flex items-center gap-2">
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </span>
-                      <kbd className={`text-[10px] font-mono ${isSelected ? 'text-white/80' : 'text-[var(--text-faint)]'}`}>
-                        {item.shortcut}
-                      </kbd>
+                      <DrawToolPreview tool={item.id} />
+                      <span className="font-medium text-center">{item.label}</span>
                     </button>
                   );
                 })}
+              </div>
+              <div className="mt-2 space-y-0.5 border-t border-[var(--border-subtle)] pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -604,6 +629,7 @@ export const DrawToolbar = memo(function DrawToolbar({
                   </span>
                   <span className="text-[10px] font-mono text-[var(--text-faint)]">{penOnlyDraw ? 'On' : 'Off'}</span>
                 </button>
+              </div>
               </>
             )}
           </div>,
@@ -616,7 +642,8 @@ export const DrawToolbar = memo(function DrawToolbar({
             style={{ left: dragGhost.x, top: dragGhost.y, transform: 'translate(-50%, -50%)' }}
             className="pointer-events-none fixed z-[10000] px-2.5 py-1.5 rounded-xl bg-[var(--bg-panel)]/95 border border-[var(--text-accent)] shadow-xl backdrop-blur-md flex items-center gap-1.5 text-xs font-medium text-[var(--text-main)] select-none"
           >
-            <span className="text-base leading-none">{dragGhost.icon}</span>
+            {dragGhost.tool ? <span className="w-12"><DrawToolPreview tool={dragGhost.tool} /></span> :
+              <span className="text-base leading-none">{dragGhost.icon}</span>}
             {dragGhost.label !== dragGhost.icon && <span>{dragGhost.label}</span>}
           </div>,
           document.body

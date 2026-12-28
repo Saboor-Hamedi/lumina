@@ -11,6 +11,8 @@ import type { ArrowheadType, DrawElement, Point } from '../types/draw';
 import { buildCreativeFreedrawSvg } from './brushRenderer';
 import { buildInkRibbonOutline } from './inkSmoothing';
 import { wrapTextLines } from './roughRenderer';
+import { getDrawTableCells } from './drawTable';
+import { getShapeVariantPaths } from '../geometry/shapeVariants';
 
 /**
  * Clean vector SVG serializer with visual parity to Lumina Canvas 2D rendering
@@ -221,6 +223,35 @@ export function exportToSvgString(
       : '';
     const op = ` opacity="${(el.opacity / 100).toFixed(2)}"`;
 
+    if (el.table) {
+      body.push(`<g${op}${rot}>`);
+      const tableBg = fill === 'transparent' ? (isDark ? '#20242c' : '#ffffff') : fill;
+      const family = el.fontFamily === 'mono' ? 'monospace' : el.fontFamily === 'hand' ? 'cursive' : 'sans-serif';
+      const radius = 0;
+      const clipId = `table-clip-${el.id.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+      body.push(`<defs><clipPath id="${clipId}"><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${radius}" /></clipPath></defs>`);
+      body.push(`<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${radius}" fill="${escapeXml(tableBg)}" /><g clip-path="url(#${clipId})">`);
+      for (const cell of getDrawTableCells(el)) {
+        body.push(`<svg x="${cell.x}" y="${cell.y}" width="${cell.width}" height="${cell.height}" overflow="hidden">`);
+        if (cell.header) body.push(`<rect width="${cell.width}" height="${cell.height}" fill="${isDark ? '#60a5fa' : '#3b82f6'}" fill-opacity="${isDark ? 0.19 : 0.11}" />`);
+        if (el.strokeWidth > 0 && el.strokeColor !== 'transparent') {
+          const path = [
+            cell.x > el.x + 0.01 ? `M0 0V${cell.height}` : '',
+            cell.y > el.y + 0.01 ? `M0 0H${cell.width}` : '',
+          ].join(' ');
+          body.push(`<path d="${path}" fill="none" stroke="${escapeXml(stroke)}" stroke-width="${Math.min(0.65, el.strokeWidth)}" stroke-opacity="0.24" />`);
+        }
+        if (cell.text) body.push(`<text x="8" y="${cell.height / 2}" dominant-baseline="middle" font-size="${el.fontSize}" font-family="${family}" font-weight="${cell.header ? 600 : 400}" fill="${escapeXml(el.textColor || stroke)}">${escapeXml(cell.text)}</text>`);
+        body.push('</svg>');
+      }
+      body.push('</g>');
+      if (el.strokeWidth > 0 && el.strokeColor !== 'transparent') {
+        body.push(`<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${radius}" fill="none" stroke="${escapeXml(stroke)}" stroke-width="${Math.min(0.8, el.strokeWidth)}" />`);
+      }
+      body.push('</g>');
+      continue;
+    }
+
     if (el.type === 'frame') {
       const frameBg = fill === 'transparent' ? resolvedPanelBg : fill;
       const frameOp = fill === 'transparent' ? '0.88' : '0.94';
@@ -278,7 +309,15 @@ export function exportToSvgString(
       continue;
     }
 
-    if (el.type === 'image' && el.imageDataUrl) {
+    if (el.shapeVariant) {
+      const paths = getShapeVariantPaths(el.shapeVariant, el);
+      const paper = ['paper', 'document', 'parchment', 'notebook', 'paperStack'].includes(el.shapeVariant);
+      const variantFill = fill === 'transparent' && paper ? (isDark ? '#39352d' : '#fff9eb') : shapeFillAttr;
+      body.push(`<g${op}${rot}><path d="${paths.outline}" fill="${variantFill}"${strokeAttrs}${dashAttr} />`);
+      for (const detail of paths.details) {
+        body.push(`<path d="${detail}" fill="none"${strokeAttrs} stroke-opacity="0.42" />`);
+      }
+    } else if (el.type === 'image' && el.imageDataUrl) {
       body.push(
         `<g${op}${rot}><image x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" href="${escapeXml(el.imageDataUrl)}" preserveAspectRatio="none" />`
       );

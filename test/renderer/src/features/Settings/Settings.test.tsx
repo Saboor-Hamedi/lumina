@@ -20,6 +20,9 @@ vi.mock('../../../../../src/renderer/src/features/Settings/SettingAdvanced', () 
 vi.mock('../../../../../src/renderer/src/features/Settings/SettingMedia', () => ({
   default: () => <div data-testid="pane-media">Media Pane</div>
 }))
+vi.mock('../../../../../src/renderer/src/features/Settings/SettingVoice', () => ({
+  default: () => <div data-testid="pane-voice">Voice Pane</div>
+}))
 vi.mock('../../../../../src/renderer/src/features/Settings/SettingMemory', () => ({
   default: () => <div data-testid="pane-memory">AI Memory Pane</div>
 }))
@@ -190,9 +193,9 @@ describe('Settings', () => {
       fireEvent.keyDown(window, { key: '4', ctrlKey: true })
       expect(screen.getByTestId('pane-shortcuts')).toBeInTheDocument()
 
-      // Ctrl + 6 -> AI Memory (sixth tab)
+      // Ctrl + 6 -> Voice (sixth tab)
       fireEvent.keyDown(window, { key: '6', ctrlKey: true })
-      expect(screen.getByTestId('pane-memory')).toBeInTheDocument()
+      expect(screen.getByTestId('pane-voice')).toBeInTheDocument()
     })
   })
 })

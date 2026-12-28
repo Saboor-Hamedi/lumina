@@ -2,7 +2,8 @@ import React from 'react';
 import { getFontCss, resolveStrokeForTheme } from '../constants/defaults';
 import { getConnectorLabelCenter } from '../geometry/arrows';
 import { measureTextBlock } from '../geometry/textMetrics';
-import type { DrawElement, Point } from '../types/draw';
+import type { DrawElement, DrawTableSource, Point } from '../types/draw';
+import { DrawTableEditor } from './DrawTableEditor';
 
 interface DrawTextOverlayProps {
   element: DrawElement;
@@ -13,6 +14,13 @@ interface DrawTextOverlayProps {
   textAreaRef: React.RefObject<HTMLTextAreaElement | null>;
   onChange: (val: string) => void;
   onCommit: () => void;
+  onLinkTable?: (source?: DrawTableSource, text?: string) => void;
+  onResizeTable?: (layout: Pick<DrawElement, 'tableColumnWidths' | 'tableRowHeights'>) => void;
+  onResizeTableEnd?: () => void;
+  onUpdateTable?: (patch: Partial<DrawElement>) => void;
+  onTableHistory?: (direction: 'undo' | 'redo') => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
 }
 
 export function DrawTextOverlay({
@@ -24,7 +32,22 @@ export function DrawTextOverlay({
   textAreaRef,
   onChange,
   onCommit,
+  onLinkTable,
+  onResizeTable,
+  onResizeTableEnd,
+  onUpdateTable,
+  onTableHistory,
+  canUndo,
+  canRedo,
 }: DrawTextOverlayProps) {
+  if (element.table) {
+    return (
+      <DrawTableEditor element={element} draft={draftText} position={sceneToScreen(element.x, element.y)}
+        zoom={zoom} onChange={onChange} onCommit={onCommit} onLink={onLinkTable} onResize={onResizeTable}
+        onResizeEnd={onResizeTableEnd} onUpdate={onUpdateTable} onHistory={onTableHistory}
+        canUndo={canUndo} canRedo={canRedo} />
+    );
+  }
   const isConnector = element.type === 'arrow' || element.type === 'line';
   const isShape = element.type === 'rectangle' || element.type === 'diamond' || element.type === 'ellipse';
   const isFrame = element.type === 'frame';
@@ -155,7 +178,7 @@ export function DrawTextOverlay({
             : isSticky
               ? 'Write research note…'
               : isConnector || isShape
-                ? 'Label…'
+                ? ''
                 : 'Type text…'
       }
       rows={Math.max(1, measured.lines.length)}
@@ -177,8 +200,10 @@ export function DrawTextOverlay({
       }}
       className={`absolute z-30 outline-none resize-none overflow-hidden m-0 box-border ${
         isConnector
-          ? 'rounded-md px-2 py-1 bg-[#f9fafc]/95 dark:bg-[#0f1219]/95 ring-1 ring-[var(--text-accent)]/40'
-          : 'p-0 bg-transparent border-0'
+          ? 'px-2 py-1 bg-transparent border-0'
+          : isShape
+            ? 'p-0 bg-transparent border-0 border-b border-[var(--text-accent)]/50'
+            : 'p-0 bg-transparent border-0'
       }`}
     />
   );

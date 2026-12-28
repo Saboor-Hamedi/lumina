@@ -10,7 +10,13 @@ export interface Bounds {
   height: number;
 }
 
+export type ShapeVariant = 'paper' | 'document' | 'parchment' | 'notebook' | 'paperStack' | 'speech' | 'cloud' | 'parallelogram' | 'trapezoid' | 'triangle' | 'hexagon' | 'cylinder' | 'rounded' | 'sketchBox' | 'sketchOval';
+export type SketchConnectorTool = 'sketchLine' | 'sketchArrow';
+export type ShapeDropType = 'rectangle' | 'diamond' | 'ellipse' | 'arrow' | 'line' | 'sticky' | 'card' | ShapeVariant | SketchConnectorTool;
+
 export type ToolId =
+  | ShapeVariant
+  | SketchConnectorTool
   | 'hand'
   | 'select'
   | 'rectangle'
@@ -19,6 +25,7 @@ export type ToolId =
   | 'frame'
   | 'sticky'
   | 'card'
+  | 'table'
   | 'arrow'
   | 'line'
   | 'freedraw'
@@ -34,6 +41,7 @@ export type ElementType =
   | 'frame'
   | 'sticky'
   | 'card'
+  | 'table'
   | 'arrow'
   | 'line'
   | 'freedraw'
@@ -71,6 +79,11 @@ export interface BindingRef {
   elementId: string;
   focus: number;
   gap: number;
+}
+
+export interface DrawTableSource {
+  noteId: string;
+  index: number;
 }
 
 export interface StyleConfig {
@@ -129,6 +142,13 @@ export interface DrawElement {
   naturalHeight?: number;
   /** Text content for standalone text, shape labels, sticky notes, frame titles, or card body. */
   text?: string;
+  /** A table uses tab separated cells and newline separated rows in `text`. */
+  table?: boolean;
+  shapeVariant?: ShapeVariant;
+  tableSource?: DrawTableSource;
+  /** Relative sizes, normalized to the element's width and height when drawn. */
+  tableColumnWidths?: number[];
+  tableRowHeights?: number[];
   /** Structured header & source metadata for Lumina Research Cards (`type === 'card'`). */
   cardTitle?: string;
   cardKind?: ResearchCardKind;

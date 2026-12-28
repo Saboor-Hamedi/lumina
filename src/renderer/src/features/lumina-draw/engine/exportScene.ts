@@ -1,6 +1,8 @@
 import { DEFAULT_STYLE } from '../constants/defaults';
-import { getSelectionBounds, randomSeed, uid } from '../geometry/math';
+import { getSelectionBounds, randomSeed, rotatePoint, uid } from '../geometry/math';
 import { renderDrawElement } from './roughRenderer';
+import { getDrawTableCells } from './drawTable';
+import { isShapeVariant } from '../geometry/shapeVariants';
 import type {
   AskLuminaMode,
   Camera,
@@ -128,12 +130,34 @@ export function parseSceneJson(rawText: string): {
     'frame',
     'sticky',
     'card',
+    'table',
     'arrow',
     'line',
     'freedraw',
     'text',
     'image',
   ]);
+
+  // A newer native drawing may contain elements this version cannot render.
+  // Refuse to load it so autosave cannot silently discard those elements.
+  if (parsed.type === 'lumina-draw') {
+    const ids = new Set<string>();
+    for (const item of rawElements) {
+      if (!item || typeof item !== 'object') throw new Error('Drawing contains an invalid element.');
+      const element = item as Record<string, unknown>;
+      if (element.isDeleted === true) continue;
+      if (typeof element.type !== 'string' || !supportedTypes.has(element.type)) {
+        throw new Error('Drawing contains an unsupported element type.');
+      }
+      if (typeof element.id === 'string' && element.id) {
+        if (ids.has(element.id)) throw new Error('Drawing contains duplicate element IDs.');
+        ids.add(element.id);
+      }
+      if (['x', 'y', 'width', 'height', 'angle'].some((key) =>
+        element[key] !== undefined && (typeof element[key] !== 'number' || !Number.isFinite(element[key]))
+      )) throw new Error('Drawing contains invalid element coordinates.');
+    }
+  }
 
   const elements: DrawElement[] = [];
   for (const item of rawElements) {
@@ -237,7 +261,7 @@ export function parseSceneJson(rawText: string): {
 
     elements.push({
       id,
-      type: type as DrawElement['type'],
+      type: (r.table === true && type === 'rectangle' ? 'table' : type) as DrawElement['type'],
       name: typeof r.name === 'string' && r.name.trim() ? r.name.trim() : undefined,
       x: Number(r.x) || 0,
       y: Number(r.y) || 0,
@@ -260,6 +284,19 @@ export function parseSceneJson(rawText: string): {
       naturalWidth: typeof r.naturalWidth === 'number' ? r.naturalWidth : undefined,
       naturalHeight: typeof r.naturalHeight === 'number' ? r.naturalHeight : undefined,
       text: resolvedText,
+      brushType: r.brushType === 'pen' || r.brushType === 'highlighter' ||
+        r.brushType === 'crayon' || r.brushType === 'rainbow' ? r.brushType : undefined,
+      table: type === 'table' || r.table === true ? true : undefined,
+      shapeVariant: isShapeVariant(r.shapeVariant) ? r.shapeVariant : undefined,
+      tableColumnWidths: Array.isArray(r.tableColumnWidths) ? r.tableColumnWidths.filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0) : undefined,
+      tableRowHeights: Array.isArray(r.tableRowHeights) ? r.tableRowHeights.filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0) : undefined,
+      tableSource: r.tableSource && typeof r.tableSource === 'object' &&
+        typeof (r.tableSource as Record<string, unknown>).noteId === 'string' &&
+        typeof (r.tableSource as Record<string, unknown>).index === 'number' &&
+        Number.isInteger((r.tableSource as Record<string, unknown>).index) &&
+        Number((r.tableSource as Record<string, unknown>).index) >= 0
+        ? r.tableSource as DrawElement['tableSource'] : undefined,
+      textColor: typeof r.textColor === 'string' ? r.textColor : undefined,
       cardTitle: typeof r.cardTitle === 'string' ? r.cardTitle : undefined,
       cardKind:
         typeof r.cardKind === 'string' && VALID_CARD_KINDS.has(r.cardKind as ResearchCardKind)
@@ -335,7 +372,24 @@ export function serializeExcalidrawScene(elements: DrawElement[]): string {
   const outElements: Record<string, unknown>[] = [];
   const files: Record<string, unknown> = {};
 
-  for (const el of elements) {
+  // Excalidraw has no table type. Export cells as grouped, editable rectangles.
+  const exportElements = elements.flatMap((el): DrawElement[] => {
+    if (el.isHidden) return [];
+    if (!el.table) return [el];
+    const center = { x: el.x + el.width / 2, y: el.y + el.height / 2 };
+    return getDrawTableCells(el).map((cell, index) => {
+      const position = rotatePoint(
+        { x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 }, center, el.angle
+      );
+      return {
+        ...el, table: undefined, type: 'rectangle', id: `${el.id}_cell_${index}`,
+        x: position.x - cell.width / 2, y: position.y - cell.height / 2,
+        width: cell.width, height: cell.height, text: cell.text,
+        groupIds: [...(el.groupIds ?? []), `table_${el.id}`],
+      };
+    });
+  });
+  for (const el of exportElements) {
     if (el.isHidden) continue;
     const exType =
       el.type === 'sticky' || el.type === 'card'

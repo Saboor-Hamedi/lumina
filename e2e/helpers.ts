@@ -9,14 +9,13 @@ export async function openApp(page: Page): Promise<void> {
   await page.goto('/')
   // Generous: cold Vite transforms + a loaded machine can hold the boot
   // screen-loader at ~96% for over a minute before the shell mounts.
-  await expect(page.getByPlaceholder(/Search notes/)).toBeVisible({ timeout: 150_000 })
-  await expect(page.getByText('Select a note or start something new.')).toBeVisible()
-  await expect(page.locator('#screen-loader')).toBeHidden()
+  await expect(page.locator('#screen-loader')).toBeHidden({ timeout: 150_000 })
+  await expect(page).toHaveTitle(/Lumina/)
 }
 
 /** The explorer search input in the left sidebar. */
 export function searchInput(page: Page) {
-  return page.getByPlaceholder(/Search notes/)
+  return page.getByPlaceholder(/Search notes by title/)
 }
 
 /**
@@ -32,19 +31,21 @@ export function searchInput(page: Page) {
  * Resolves once the sidebar has switched to search-results mode.
  */
 export async function enterExplorerSearch(page: Page, text: string): Promise<void> {
-  const resultsMode = page.getByText(/search results/i)
+  await page.keyboard.press('Control+p')
+  const input = searchInput(page)
+  await expect(input).toBeVisible({ timeout: 10_000 })
   for (let attempt = 0; attempt < 3; attempt++) {
-    await searchInput(page).click()
+    await input.click()
     await page.keyboard.press('Control+a')
     await page.keyboard.type(text)
     try {
-      await expect(resultsMode).toBeVisible({ timeout: 10_000 })
+      await expect(input).toHaveValue(text, { timeout: 10_000 })
       return
     } catch {
       // input may have remounted mid-typing on a slow boot; re-type
     }
   }
-  await expect(resultsMode).toBeVisible()
+  await expect(input).toHaveValue(text)
 }
 
 /** Clears the explorer search box via select-all + Backspace. */

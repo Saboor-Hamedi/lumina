@@ -128,7 +128,8 @@ export class ImageWidget extends WidgetType {
     wrap.className = [
       'cm-image-widget-wrapper',
       `align-${this.align}`,
-      isInline ? 'is-inline' : ''
+      isInline ? 'is-inline' : '',
+      this.align !== 'center' ? 'is-floated' : ''
     ]
       .filter(Boolean)
       .join(' ')

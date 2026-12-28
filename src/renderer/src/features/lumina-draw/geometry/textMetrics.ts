@@ -97,6 +97,7 @@ import type { DrawElement, StyleConfig } from '../types/draw';
  * Preserves the element's center on shapes so growth feels natural and anchored.
  */
 export function computeAutoSizedElementForText(el: DrawElement, rawText: string): DrawElement {
+  if (el.table) return el;
   if (el.type === 'text') {
     const measured = measureTextBlock(rawText || ' ', el.fontFamily, el.fontSize);
     return {

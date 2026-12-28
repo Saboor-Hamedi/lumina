@@ -16,7 +16,7 @@ test.describe('documentation viewer', () => {
       page.getByText('Most actions in Lumina have a keyboard shortcut')
     ).toBeVisible()
 
-    await page.getByRole('button', { name: 'Close Documentation (Esc)' }).click()
+    await page.keyboard.press('Escape')
     await expect(
       page.getByText('Most actions in Lumina have a keyboard shortcut')
     ).toBeHidden()

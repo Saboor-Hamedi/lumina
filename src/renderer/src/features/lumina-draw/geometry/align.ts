@@ -9,6 +9,7 @@ const TYPE_LABELS: Record<DrawElement['type'], string> = {
   frame: 'Section Frame',
   sticky: 'Sticky Note',
   card: 'Research Card',
+  table: 'Table',
   arrow: 'Arrow',
   line: 'Line',
   freedraw: 'Ink Stroke',

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildGraphData,
   buildSemanticLinks
-} from '../../../../../src/renderer/src/core/utils/graphBuilder'
+} from '../../../../../src/renderer/src/features/graph/utils/graphBuilder'
 
 describe('graphBuilder', () => {
   describe('buildGraphData', () => {

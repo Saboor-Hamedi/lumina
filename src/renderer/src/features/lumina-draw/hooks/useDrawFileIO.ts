@@ -13,6 +13,7 @@ import { createDroppedSnippetCards, createPdfReferenceCard, registerExternalPdfB
 import { createElementFromStyle } from '../engine/dragTransforms';
 import { createImageElementFromBlob } from '../engine/imageCache';
 import { getSelectionBounds } from '../geometry/math';
+import { isShapeVariant, isSketchConnector } from '../geometry/shapeVariants';
 import type { DiagramTemplate } from '../templates/starterDiagrams';
 import type {
   Camera,
@@ -21,6 +22,8 @@ import type {
   EditingTextState,
   GridStyleMode,
   Point,
+  ShapeDropType,
+  ShapeVariant,
   StyleConfig,
   ToolId,
 } from '../types/draw';
@@ -52,12 +55,16 @@ export function safeParseInitialScene(raw?: string): InitialDrawScene {
       snapToGrid: parsed.snapToGrid ?? false,
       gridStyle: parsed.gridStyle ?? 'dots',
     };
-  } catch {
-    return { elements: [], gridEnabled: false, snapToGrid: false, gridStyle: 'dots' };
+  } catch (error) {
+    return {
+      elements: [], gridEnabled: false, snapToGrid: false, gridStyle: 'dots',
+      loadError: error instanceof Error ? error.message : 'Invalid drawing file',
+    };
   }
 }
 
 interface UseDrawFileIOArgs {
+  initialLoadError?: string;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
   elements: DrawElement[];
   selectedElements: DrawElement[];
@@ -96,6 +103,7 @@ interface UseDrawFileIOArgs {
 }
 
 export function useDrawFileIO({
+  initialLoadError,
   canvasRef,
   elements,
   selectedElements,
@@ -137,10 +145,18 @@ export function useDrawFileIO({
   }, [camera, canvasBg, elementsRef, gridEnabled, gridStyle, groupNames, snapToGrid]);
 
   const lastExternalVersionRef = useRef<number>(externalSceneVersion);
+  const saveBlockedRef = useRef(Boolean(initialLoadError));
+  const initialErrorReportedRef = useRef(false);
   const suppressNextAutosaveRef = useRef<boolean>(true);
   const pendingSaveTimerRef = useRef<number | null>(null);
   const viewportSizeRef = useRef(viewportSize);
   viewportSizeRef.current = viewportSize;
+
+  useEffect(() => {
+    if (!initialLoadError || initialErrorReportedRef.current) return;
+    initialErrorReportedRef.current = true;
+    onNotifyRef.current?.('Drawing could not be loaded', `${initialLoadError} Saving is paused until a valid drawing is loaded.`, 'error');
+  }, [initialLoadError, onNotifyRef]);
 
   // Sync ONLY when external content updates (e.g. AI Agent or MCP updates an open canvas)
   useEffect(() => {
@@ -149,6 +165,12 @@ export function useDrawFileIO({
 
     clearLayoutResetBaseline();
     const parsed = safeParseInitialScene(externalContent);
+    if (parsed.loadError) {
+      saveBlockedRef.current = true;
+      onNotifyRef.current?.('Drawing update could not be loaded', `${parsed.loadError} Saving is paused until a valid drawing is loaded.`, 'error');
+      return;
+    }
+    saveBlockedRef.current = false;
     suppressNextAutosaveRef.current = true;
     resetScene({
       ...parsed,
@@ -165,6 +187,7 @@ export function useDrawFileIO({
     clearLayoutResetBaseline,
     externalContent,
     externalSceneVersion,
+    onNotifyRef,
     resetScene,
     resetZoom,
     savedDrawGridMode,
@@ -182,7 +205,7 @@ export function useDrawFileIO({
       window.clearTimeout(pendingSaveTimerRef.current);
       pendingSaveTimerRef.current = null;
     }
-    if (!onSaveContentRef.current) return;
+    if (saveBlockedRef.current || !onSaveContentRef.current) return;
     const meta = latestSceneMetaRef.current;
     const payload = serializeScene(
       elementsRef.current,
@@ -213,6 +236,7 @@ export function useDrawFileIO({
     }
     pendingSaveTimerRef.current = window.setTimeout(() => {
       pendingSaveTimerRef.current = null;
+      if (saveBlockedRef.current) return;
       void onSaveContentRef.current?.(serializeCurrentScene());
     }, 250);
     return () => {
@@ -240,7 +264,7 @@ export function useDrawFileIO({
       if (pendingSaveTimerRef.current !== null) {
         window.clearTimeout(pendingSaveTimerRef.current);
         pendingSaveTimerRef.current = null;
-        if (onSaveContentRef.current) {
+        if (!saveBlockedRef.current && onSaveContentRef.current) {
           const meta = latestSceneMetaRef.current;
           void onSaveContentRef.current(
             serializeScene(
@@ -388,6 +412,7 @@ export function useDrawFileIO({
       try {
         clearLayoutResetBaseline();
         const parsed = parseSceneJson(rawText);
+        saveBlockedRef.current = false;
         commitSnapshot(elementsRef.current, parsed.elements);
         if (typeof parsed.snapToGrid === 'boolean') setSnapToGrid(parsed.snapToGrid);
         setSelectedIds([]);
@@ -603,7 +628,7 @@ export function useDrawFileIO({
   /** Smoothly drops a single shape/sticky/card centered right at the released pointer coordinates. */
   const handleDropShapeAt = useCallback(
     (
-      type: 'rectangle' | 'diamond' | 'ellipse' | 'sticky' | 'card',
+      type: ShapeDropType,
       clientX: number,
       clientY: number,
       styleConfig: StyleConfig
@@ -612,21 +637,26 @@ export function useDrawFileIO({
       const scenePt = rect
         ? screenToScene(clientX - rect.left, clientY - rect.top)
         : screenToScene(viewportSize.width / 2, viewportSize.height / 2);
-      const dims: Record<typeof type, [number, number]> = {
+      const dims: Record<Exclude<ShapeDropType, ShapeVariant>, [number, number]> = {
         rectangle: [160, 96],
         ellipse: [148, 104],
         diamond: [136, 112],
         sticky: [210, 150],
         card: [256, 124],
+        arrow: [160, 64],
+        line: [160, 64],
+        sketchLine: [160, 64],
+        sketchArrow: [160, 64],
       };
-      const [w, h] = dims[type];
+      const [w, h] = isShapeVariant(type) ? [160, 112] : dims[type];
       const base = createElementFromStyle(
         type,
         Math.round(scenePt.x - w / 2),
         Math.round(scenePt.y - h / 2),
         styleConfig
       );
-      const placed: DrawElement = { ...base, width: w, height: h };
+      const placed: DrawElement = { ...base, width: w, height: h,
+        ...(type === 'line' || type === 'arrow' || isSketchConnector(type) ? { points: [{ x: 0, y: h }, { x: w, y: 0 }] } : {}) };
       clearLayoutResetBaseline();
       const existing = elementsRef.current;
       commitSnapshot(existing, [...existing, placed]);

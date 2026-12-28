@@ -11,7 +11,7 @@ import {
 } from '../engine/canvasOverlays';
 import type { HoveredQuickPort } from '../engine/pointerHelpers';
 import { renderDrawElement } from '../engine/roughRenderer';
-import { getElementBounds } from '../geometry/math';
+import { getVisualElementBounds } from '../geometry/math';
 import type {
   AlignmentGuide,
   Bounds,
@@ -133,7 +133,9 @@ export function useDrawCanvasPaint({
     const viewMaxY = (-camera.y + h) / camera.zoom + pad;
 
     for (const el of elements) {
-      const b = getElementBounds(el);
+      if (el.isHidden) continue;
+      if (el.table && editingTextId === el.id) continue;
+      const b = getVisualElementBounds(el);
       if (
         b.x + b.width < viewMinX ||
         b.x > viewMaxX ||
@@ -153,9 +155,9 @@ export function useDrawCanvasPaint({
     }
 
     const selectedSet = new Set(selectedIds);
-    const selectedEls = elements.filter((el) => selectedSet.has(el.id) && !el.isHidden);
+    const selectedEls = elements.filter((el) => selectedSet.has(el.id) && !el.isHidden && !(el.table && editingTextId === el.id));
     const hoveredEl = hoveredElementId
-      ? elements.find((el) => el.id === hoveredElementId && !el.isHidden) ?? null
+      ? elements.find((el) => el.id === hoveredElementId && !el.isHidden && !(el.table && editingTextId === el.id)) ?? null
       : null;
 
     renderSelectionAndGuides(

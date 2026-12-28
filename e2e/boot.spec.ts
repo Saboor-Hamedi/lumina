@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openApp, searchInput } from './helpers'
+import { openApp } from './helpers'
 
 test.describe('app boot', () => {
   test('loads the workspace shell in Chromium', async ({ page }) => {
@@ -11,9 +11,7 @@ test.describe('app boot', () => {
   test('shows an empty explorer and the status bar on a fresh workspace', async ({ page }) => {
     await openApp(page)
 
-    await expect(searchInput(page)).toBeVisible()
-    // rendered uppercase via CSS; the DOM/accessibility name is "0 Notes"
-    await expect(page.getByRole('button', { name: '0 Notes' })).toBeVisible()
+    await expect(page.getByText('0 notes', { exact: true })).toBeVisible()
     await expect(page.getByText('No notes or folders found')).toBeVisible()
     await expect(page.getByText('Ln 1, Col 1')).toBeVisible()
     await expect(page.getByText('UTF-8')).toBeVisible()

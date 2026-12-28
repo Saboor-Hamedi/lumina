@@ -1,6 +1,7 @@
 import { getEffectiveGroupId, getGroupMembers } from '../geometry/align';
 import { getShapeQuickPorts, isBindableForQuickLink } from '../geometry/arrows';
 import { getElementBounds, getSelectionBounds, getSelectionHandles } from '../geometry/math';
+import { getShapeVariantPaths } from '../geometry/shapeVariants';
 import type { AlignmentGuide, Bounds, DrawElement, LaserPoint, Point } from '../types/draw';
 
 export { renderBackgroundAndGrid, type CanvasSurfaceTheme } from './canvasGrid';
@@ -71,6 +72,18 @@ function traceElementContour(ctx: CanvasRenderingContext2D, el: DrawElement, inf
   const cx = b.x + b.width / 2;
   const cy = b.y + b.height / 2;
 
+  if (el.shapeVariant) {
+    return new Path2D(getShapeVariantPaths(el.shapeVariant, {
+      x: b.x - inflate, y: b.y - inflate, width: b.width + inflate * 2, height: b.height + inflate * 2
+    }).outline);
+  }
+
+  if (el.table || el.type === 'table') {
+    ctx.beginPath();
+    ctx.rect(b.x - inflate, b.y - inflate, b.width + inflate * 2, b.height + inflate * 2);
+    return;
+  }
+
   if (el.type === 'ellipse') {
     ctx.beginPath();
     ctx.ellipse(cx, cy, Math.max(2, b.width / 2 + inflate), Math.max(2, b.height / 2 + inflate), 0, 0, Math.PI * 2);
@@ -129,6 +142,11 @@ function traceElementContour(ctx: CanvasRenderingContext2D, el: DrawElement, inf
   }
 }
 
+function strokeContour(ctx: CanvasRenderingContext2D, path: Path2D | void) {
+  if (path) ctx.stroke(path);
+  else ctx.stroke();
+}
+
 function renderHoverHighlight(
   ctx: CanvasRenderingContext2D,
   hoveredElement: DrawElement,
@@ -166,16 +184,16 @@ function renderHoverHighlight(
       ctx.rotate(el.angle);
       ctx.translate(-center.x, -center.y);
     }
-    traceElementContour(ctx, el, isLinear ? 0 : 2.5 / zoom);
+    const contour = traceElementContour(ctx, el, isLinear ? 0 : 2.5 / zoom);
     ctx.strokeStyle = hoverGlow;
     ctx.lineWidth = (isLinear ? Math.max(6, el.strokeWidth + 4) : 5) / zoom;
     ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.stroke();
+    ctx.lineJoin = el.table ? 'miter' : 'round';
+    strokeContour(ctx, contour);
 
     ctx.strokeStyle = hoverStroke;
     ctx.lineWidth = 1.25 / zoom;
-    ctx.stroke();
+    strokeContour(ctx, contour);
     ctx.restore();
   }
   ctx.restore();
@@ -305,12 +323,13 @@ export function renderSelectionAndGuides(
       ctx.rotate(snapBindTarget.angle);
       ctx.translate(-center.x, -center.y);
     }
-    traceElementContour(ctx, snapBindTarget, 4 / zoom);
+    const contour = traceElementContour(ctx, snapBindTarget, 4 / zoom);
     ctx.fillStyle = isDark ? 'rgba(96, 165, 250, 0.11)' : 'rgba(37, 99, 235, 0.08)';
-    ctx.fill();
+    if (contour) ctx.fill(contour);
+    else ctx.fill();
     ctx.strokeStyle = isDark ? 'rgba(96, 165, 250, 0.85)' : 'rgba(37, 99, 235, 0.85)';
     ctx.lineWidth = 1.75 / zoom;
-    ctx.stroke();
+    strokeContour(ctx, contour);
     ctx.restore();
 
     // Render subtle cardinal magnetic anchor dots on the target shape
@@ -403,18 +422,18 @@ export function renderSelectionAndGuides(
         ctx.rotate(el.angle);
         ctx.translate(-ec.x, -ec.y);
       }
-      traceElementContour(ctx, el, isLinear ? 0 : 1.5 / zoom);
+      const contour = traceElementContour(ctx, el, isLinear ? 0 : 1.5 / zoom);
       ctx.strokeStyle = selGlow;
       ctx.lineWidth = (isLinear ? Math.max(7, el.strokeWidth + 5) : 5.5) / zoom;
       ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.stroke();
+      ctx.lineJoin = el.table ? 'miter' : 'round';
+      strokeContour(ctx, contour);
 
       if (!isLinear) {
         ctx.strokeStyle = selEdge;
         ctx.lineWidth = 1.25 / zoom;
         if (el.isLocked) ctx.setLineDash([4 / zoom, 3 / zoom]);
-        ctx.stroke();
+        strokeContour(ctx, contour);
         ctx.setLineDash([]);
       }
       ctx.restore();

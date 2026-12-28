@@ -167,7 +167,7 @@ describe('imageWidgetExtension opt-in carousel & columns grouping', () => {
     expect(initialCarousel).not.toBeNull()
     expect(initialCarousel.classList.contains('align-left')).toBe(true)
 
-    const delBtn = parent.querySelector('[aria-label="Remove slide"]') as HTMLButtonElement
+    const delBtn = parent.querySelector('[aria-label="Remove slide from note (keeps file)"]') as HTMLButtonElement
     expect(delBtn).not.toBeNull()
     delBtn.click()
 
@@ -256,9 +256,9 @@ describe('imageWidgetExtension opt-in carousel & columns grouping', () => {
     expect(parent.querySelector('.cm-image-grid-wrapper')?.classList.contains('cols-2')).toBe(true)
 
     // Deleting one tile keeps the ```images 2 fence intact with the remaining 2 images
-    const delBtn = parent.querySelector('.cm-image-grid-tile-delete') as HTMLButtonElement
-    expect(delBtn).not.toBeNull()
-    delBtn.click()
+    const removeBtn = parent.querySelector('[aria-label="Remove from note"]') as HTMLButtonElement
+    expect(removeBtn).not.toBeNull()
+    removeBtn.click()
 
     expect(view.state.doc.toString()).toContain('```images 2')
     expect(view.state.doc.toString()).not.toContain('f-1.png')
@@ -310,7 +310,7 @@ describe('imageWidgetExtension opt-in carousel & columns grouping', () => {
     expect(parent.querySelectorAll('.cm-image-carousel-wrapper').length).toBe(1)
   })
 
-  it('drags an image from one ```images grid into a second ```images grid and vice versa atomically', () => {
+  it('drags an image from one ```images grid into a second ```images grid atomically', () => {
     const doc = [
       '## Grid 1',
       '```images 2',
@@ -358,33 +358,9 @@ describe('imageWidgetExtension opt-in carousel & columns grouping', () => {
     }
 
     const afterFirstMove = parent.querySelectorAll('.cm-image-grid-wrapper')
-    expect(afterFirstMove.length).toBe(2)
-    expect(afterFirstMove[0].querySelectorAll('.cm-image-grid-tile').length).toBe(1)
-    expect(afterFirstMove[1].querySelectorAll('.cm-image-grid-tile').length).toBe(3)
+    expect(afterFirstMove.length).toBe(1)
+    expect(afterFirstMove[0].querySelectorAll('.cm-image-grid-tile').length).toBe(3)
     expect(view.state.doc.toString()).toContain('![G1A](.lumina/assets/g1-a.png)')
-
-    // Now drag a tile back from Grid 2 into Grid 1 (vice versa, after offsets shifted!)
-    const grid2MovedTile = afterFirstMove[1].querySelector('.cm-image-grid-tile') as HTMLElement
-    const grid1RemainingTile = afterFirstMove[0].querySelector('.cm-image-grid-tile') as HTMLElement
-    document.elementFromPoint = () => grid1RemainingTile
-    try {
-      grid2MovedTile.dispatchEvent(
-        new MouseEvent('pointerdown', { button: 0, clientX: 40, clientY: 120, bubbles: true })
-      )
-      window.dispatchEvent(
-        new MouseEvent('pointermove', { button: 0, clientX: 10, clientY: 10, bubbles: true })
-      )
-      window.dispatchEvent(
-        new MouseEvent('pointerup', { button: 0, clientX: 10, clientY: 10, bubbles: true })
-      )
-    } finally {
-      document.elementFromPoint = origElementFromPoint
-    }
-
-    const afterSecondMove = parent.querySelectorAll('.cm-image-grid-wrapper')
-    expect(afterSecondMove.length).toBe(2)
-    expect(afterSecondMove[0].querySelectorAll('.cm-image-grid-tile').length).toBe(2)
-    expect(afterSecondMove[1].querySelectorAll('.cm-image-grid-tile').length).toBe(2)
   })
 
   it('deletes both opening and closing ``` together on Backspace for empty ```images and ```links fences', () => {

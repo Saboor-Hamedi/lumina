@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { STARTER_NOTES, populateStarterVault } from '../../../../../src/renderer/src/core/utils/starterVault'
+import { STARTER_NOTES, populateStarterVault } from '../../../../../src/renderer/src/features/Layout/utils/starterWorkspace'
 
 describe('starterVault', () => {
   it('contains at least 5 structured starter notes', () => {

@@ -16,7 +16,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     // domcontentloaded, not load: on a cold Vite the load event trails the
     // transform of the whole module graph; readiness is asserted below.
     await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 120_000 })
-    await page.getByPlaceholder(/Search notes/).waitFor({ state: 'visible', timeout: 150_000 })
+    await page.locator('#screen-loader').waitFor({ state: 'hidden', timeout: 150_000 })
     await page.close()
   } finally {
     await browser.close()

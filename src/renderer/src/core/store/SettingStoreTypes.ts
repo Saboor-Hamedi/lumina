@@ -96,6 +96,12 @@ export interface Settings {
   pdfOrder?: string[] | null
   /** Sidebar PDF grid column density (2 = comfortable, 3 = compact). */
   pdfGridColumns?: 2 | 3
+  /** Virtual Canvas folders/collections mapping folder name -> canvas relative paths. */
+  canvasFolders?: Record<string, string[]>
+  /** Custom sidebar Canvas drag-and-sort order. */
+  canvasOrder?: string[] | null
+  /** Sidebar Canvas grid column density (2 = comfortable, 3 = compact). */
+  canvasGridColumns?: 2 | 3
   inlineMetadata: boolean
   inlineTitle: boolean
   // Link & YouTube Preview Cards

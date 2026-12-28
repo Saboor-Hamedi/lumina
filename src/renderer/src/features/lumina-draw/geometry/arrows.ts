@@ -5,6 +5,7 @@ import {
   type ConnectorRoutingHints,
 } from './elbowRouting';
 import { isPointInsideShape } from './hitTest';
+import { getVariantPolygon } from './shapeVariants';
 import { clamp, evalQuadratic, getElementBounds, getElementCenter, hitTestElement, rotatePoint } from './math';
 
 export type { ConnectorRoutingHints };
@@ -15,6 +16,7 @@ const BINDABLE_TYPES = new Set<DrawElement['type']>([
   'ellipse',
   'sticky',
   'card',
+  'table',
   'frame',
   'text',
   'image',
@@ -38,6 +40,7 @@ const QUICK_LINK_TYPES = new Set<DrawElement['type']>([
   'ellipse',
   'sticky',
   'card',
+  'table',
   'text',
   'image',
 ]);
@@ -69,6 +72,15 @@ export function getShapeQuickPorts(
   ];
 
   return specs.map((s) => {
+    if (getVariantPolygon(el.shapeVariant)) {
+      const center = { x: cx, y: cy };
+      const toward = rotatePoint({ x: cx + s.dx * Math.max(1, rx), y: cy + s.dy * Math.max(1, ry) }, center, el.angle);
+      const perimeter = getPerimeterPoint(el, toward, gap, s.focus);
+      const normalEnd = rotatePoint({ x: cx + s.nx, y: cy + s.ny }, center, el.angle);
+      const normal = { x: normalEnd.x - cx, y: normalEnd.y - cy };
+      return { id: s.id, x: perimeter.x + normal.x * handleOffset, y: perimeter.y + normal.y * handleOffset,
+        perimeterX: perimeter.x, perimeterY: perimeter.y, focus: s.focus, normal };
+    }
     const localPerim = {
       x: cx + s.dx * (rx + gap),
       y: cy + s.dy * (ry + gap),
@@ -186,7 +198,27 @@ export function getPerimeterPoint(
 
   let localAnchor: Point;
 
-  if (el.type === 'ellipse') {
+  const polygon = getVariantPolygon(el.shapeVariant);
+  if (polygon) {
+    const vx = dx / Math.max(1, b.width + gap * 2);
+    const vy = dy / Math.max(1, b.height + gap * 2);
+    let distance = Infinity;
+    for (let i = 0; i < polygon.length; i++) {
+      const a = polygon[i];
+      const next = polygon[(i + 1) % polygon.length];
+      const sx = next[0] - a[0];
+      const sy = next[1] - a[1];
+      const cross = vx * sy - vy * sx;
+      if (Math.abs(cross) < 1e-8) continue;
+      const qx = a[0] - 0.5;
+      const qy = a[1] - 0.5;
+      const t = (qx * sy - qy * sx) / cross;
+      const u = (qx * vy - qy * vx) / cross;
+      if (t >= 0 && u >= 0 && u <= 1) distance = Math.min(distance, t);
+    }
+    const t = Number.isFinite(distance) ? distance : 1;
+    localAnchor = { x: center.x + dx * t, y: center.y + dy * t };
+  } else if (el.type === 'ellipse') {
     const angle = Math.atan2(dy / Math.max(1, ry), dx / Math.max(1, rx));
     localAnchor = {
       x: center.x + rx * Math.cos(angle),
@@ -386,11 +418,25 @@ export function syncBoundConnectors(elements: DrawElement[], changedIds: Set<str
       obstacles,
     });
 
+    // Keep stored dimensions in sync with the new path after a bound shape moves.
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const point of routed.points) {
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+
     return {
       ...el,
       x: routed.x,
       y: routed.y,
       points: routed.points,
+      width: Math.max(1, maxX - minX),
+      height: Math.max(1, maxY - minY),
       curvePoint: nextCurve,
       updatedAt: Date.now(),
     };

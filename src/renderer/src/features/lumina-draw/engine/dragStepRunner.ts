@@ -127,18 +127,40 @@ export function runCoalescedDragSample({
           width: drag.origBox.width,
           height: drag.origBox.height,
         },
-        elements,
+        drag.baseElements,
         drag.movingIds,
         zoom
       );
-      if (axisLock !== 'y') dx += snapRes.snapDx;
-      if (axisLock !== 'x') dy += snapRes.snapDy;
+      const rawX = drag.origBox.x + dx;
+      const rawY = drag.origBox.y + dy;
+      const release = 10 / Math.max(0.25, zoom);
+      if (drag.snapX !== undefined && Math.abs(drag.snapX - rawX) > release) drag.snapX = undefined;
+      if (drag.snapY !== undefined && Math.abs(drag.snapY - rawY) > release) drag.snapY = undefined;
+      if (axisLock !== 'y') {
+        if (drag.snapX === undefined && (snapRes.snapDx !== 0 || snapRes.guides.some((g) => g.orientation === 'vertical' && g.kind === 'align'))) {
+          drag.snapX = rawX + snapRes.snapDx;
+        }
+        dx += drag.snapX === undefined ? 0 : drag.snapX - rawX;
+      } else drag.snapX = undefined;
+      if (axisLock !== 'x') {
+        if (drag.snapY === undefined && (snapRes.snapDy !== 0 || snapRes.guides.some((g) => g.orientation === 'horizontal' && g.kind === 'align'))) {
+          drag.snapY = rawY + snapRes.snapDy;
+        }
+        dy += drag.snapY === undefined ? 0 : drag.snapY - rawY;
+      } else drag.snapY = undefined;
       setAlignmentGuides(snapRes.guides);
     } else {
+      drag.snapX = undefined;
+      drag.snapY = undefined;
       setAlignmentGuides([]);
     }
 
-    setLiveElements(applyMoveTransform(elements, drag.origPositions, drag.movingIds, dx, dy));
+    if (!drag.lastDelta || drag.lastDelta.x !== dx || drag.lastDelta.y !== dy) {
+      // Always transform the pointer-down scene, including bound connectors.
+      // Re-routing an already transformed path on each frame accumulates drift.
+      setLiveElements(applyMoveTransform(drag.baseElements, drag.origPositions, drag.movingIds, dx, dy));
+      drag.lastDelta = { x: dx, y: dy };
+    }
     const nx = Math.round(drag.origBox.x + dx);
     const ny = Math.round(drag.origBox.y + dy);
     const hudLabel =
@@ -157,7 +179,7 @@ export function runCoalescedDragSample({
 
   if (drag.mode === 'resize') {
     const nextEls = applyResizeTransform(
-      elements,
+      drag.snapshot,
       drag.origMap,
       drag.origBox,
       drag.handle,
@@ -185,7 +207,7 @@ export function runCoalescedDragSample({
     if (sample.shiftKey) ang = Math.round(ang / (Math.PI / 12)) * (Math.PI / 12);
     const changedSet = new Set([drag.elementId]);
     const nextEls = syncBoundConnectors(
-      elements.map((el) => (el.id === drag.elementId ? { ...el, angle: ang } : el)),
+      drag.snapshot.map((el) => (el.id === drag.elementId ? { ...el, angle: ang } : el)),
       changedSet
     );
     setLiveElements(nextEls);
@@ -199,13 +221,13 @@ export function runCoalescedDragSample({
   }
 
   if (drag.mode === 'curve') {
-    setLiveElements(applyCurveHandleTransform(elements, drag.elementId, scenePt));
+    setLiveElements(applyCurveHandleTransform(drag.snapshot, drag.elementId, scenePt));
     return;
   }
 
   if (drag.mode === 'endpoint') {
     const res = applyEndpointTransform(
-      elements,
+      drag.snapshot,
       drag.elementId,
       drag.endKey,
       scenePt,
@@ -269,6 +291,7 @@ export function runCanvasDoubleClick({
       hit.type === 'frame' ||
       hit.type === 'sticky' ||
       hit.type === 'card' ||
+      hit.type === 'table' ||
       hit.type === 'arrow' ||
       hit.type === 'line'
     ) {
@@ -332,7 +355,9 @@ function spawnConnectedNodeFromPort(
 
   // Pick a matching sibling shape type (rectangles/ellipses/diamonds/stickies clone themselves; other types spawn a rectangle).
   const spawnType: DrawElement['type'] =
-    source.type === 'ellipse' || source.type === 'diamond' || source.type === 'sticky'
+    source.table || source.type === 'table' ? 'table' :
+    source.type === 'ellipse' || source.type === 'diamond' || source.type === 'sticky' ||
+    source.type === 'rectangle' || source.type === 'card' || source.type === 'frame'
       ? source.type
       : 'rectangle';
 
@@ -366,7 +391,11 @@ function spawnConnectedNodeFromPort(
     y: targetY,
     width: w,
     height: h,
-    text: '',
+    text: spawnType === 'table' ? source.text : '',
+    shapeVariant: spawnType === 'rectangle' ? source.shapeVariant : undefined,
+    tableColumnWidths: spawnType === 'table' ? source.tableColumnWidths?.slice() : undefined,
+    tableRowHeights: spawnType === 'table' ? source.tableRowHeights?.slice() : undefined,
+    cardTitle: spawnType === 'card' ? source.cardTitle : undefined,
   };
 
   const oppositeFocus = Math.atan2(-ny, -nx);
@@ -469,7 +498,15 @@ export function finalizePointerUpDrag({
         tooTiny = created.width < 8 && created.height < 8;
       }
     }
-    if (created && (created.type === 'sticky' || created.type === 'card') && tooTiny) {
+    if (created?.table && tooTiny) {
+      const sized = elements.map((item) =>
+        item.id === created.id ? { ...item, width: 280, height: 100 } : item
+      );
+      commitSnapshot(drag.snapshot, sized);
+      onManualEdit?.();
+      setSelectedIds([created.id]);
+      if (!toolLocked) setActiveTool('select');
+    } else if (created && (created.type === 'sticky' || created.type === 'card') && tooTiny) {
       const defW = created.type === 'sticky' ? 210 : 256;
       const defH = created.type === 'sticky' ? 150 : 124;
       const sized = elements.map((item) =>

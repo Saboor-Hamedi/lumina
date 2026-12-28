@@ -65,7 +65,7 @@ describe('voiceService', () => {
     await voiceService.startRecording()
 
     expect(voiceService.state.isRecording).toBe(false)
-    expect(voiceService.state.error).toMatch(/DeepSeek API key/i)
+    expect(voiceService.state.error).toBe('Voice dictation is not configured')
   })
 
   it('debounces rapid toggle calls within 450ms', async () => {

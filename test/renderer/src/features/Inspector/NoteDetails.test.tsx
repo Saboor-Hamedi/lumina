@@ -11,11 +11,17 @@ vi.mock('../../../../../src/renderer/src/core/store/workspaceStore', () => ({
 }))
 
 vi.mock('../../../../../src/renderer/src/core/store/SettingStore', () => ({
-  useSettingsStore: {
-    getState: () => ({
-      settings: { vaultPath: 'Default Workspace' }
-    })
-  }
+  useSettingsStore: Object.assign(
+    (selector: any) =>
+      selector({
+        settings: { vaultPath: 'Default Workspace', shortcuts: {} }
+      }),
+    {
+      getState: () => ({
+        settings: { vaultPath: 'Default Workspace', shortcuts: {} }
+      })
+    }
+  )
 }))
 
 describe('NoteDetails Component', () => {

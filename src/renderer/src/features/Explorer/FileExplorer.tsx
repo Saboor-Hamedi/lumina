@@ -39,6 +39,7 @@ import {
   ExplorerSectionMenu,
   ImagesSection,
   PdfsSection,
+  CanvasesSection,
   getSnippetSection,
   persistCollapsedSections,
   readInitialCollapsedSections,
@@ -305,6 +306,11 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
 
   const pdfSnippets = useMemo(
     () => allSnippets.filter((s: any) => getSnippetSection(s) === 'pdfs'),
+    [allSnippets]
+  )
+
+  const canvasSnippets = useMemo(
+    () => allSnippets.filter((s: any) => getSnippetSection(s) === 'canvases'),
     [allSnippets]
   )
 
@@ -829,6 +835,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               target.closest('.explorer-section-header') ||
               target.closest('.explorer-image-card') ||
               target.closest('.explorer-pdf-card') ||
+              target.closest('.explorer-canvas-card') ||
               target.closest('.explorer-album-card') ||
               target.closest('.explorer-images-topbar') ||
               target.closest('[data-item-index]') ||
@@ -858,6 +865,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
               target.closest('.explorer-section-header') ||
               target.closest('.explorer-image-card') ||
               target.closest('.explorer-pdf-card') ||
+              target.closest('.explorer-canvas-card') ||
               target.closest('.explorer-album-card') ||
               target.closest('.explorer-images-topbar') ||
               target.closest('[data-item-index]') ||
@@ -909,37 +917,31 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             }
           }}
         >
-          {/* Active Explorer Tab View: Notes / Canvas list or full-height visual PDF / Images galleries */}
+          {/* Active Explorer Tab View: Notes tree or full-height visual Canvas / PDF / Images galleries */}
           <div
             className="start-section"
             style={
-              activeExplorerTab === 'images' || activeExplorerTab === 'pdfs'
+              activeExplorerTab === 'images' ||
+              activeExplorerTab === 'pdfs' ||
+              activeExplorerTab === 'canvases'
                 ? { display: 'none' }
                 : undefined
             }
             onClick={handleBackgroundClick}
           >
-            {activeExplorerTab !== 'images' && activeExplorerTab !== 'pdfs' && (
+            {activeExplorerTab === 'notes' && (
               <div className="explorer-images-topbar">
                 <span className="explorer-images-topbar-count">
-                  {activeExplorerTab === 'notes'
-                    ? `${sectionCounts.notes} ${sectionCounts.notes === 1 ? 'note' : 'notes'}`
-                    : `${sectionCounts.canvases} ${sectionCounts.canvases === 1 ? 'canvas' : 'canvases'}`}
+                  {`${sectionCounts.notes} ${sectionCounts.notes === 1 ? 'note' : 'notes'}`}
                 </span>
                 <button
                   type="button"
                   className="explorer-images-import-btn"
-                  data-lumina-tooltip={
-                    activeExplorerTab === 'notes' ? 'Create new note' : 'Create new canvas'
-                  }
-                  aria-label={activeExplorerTab === 'notes' ? 'New note' : 'New canvas'}
+                  data-lumina-tooltip="Create new note"
+                  aria-label="New note"
                   onClick={(e) => {
                     e.stopPropagation()
-                    if (activeExplorerTab === 'notes') {
-                      setCreating({ type: 'file', parentId: '' })
-                    } else {
-                      window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
-                    }
+                    setCreating({ type: 'file', parentId: '' })
                   }}
                   onPointerDown={(e) => e.stopPropagation()}
                 >
@@ -960,11 +962,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             >
               <React.Profiler id="ExplorerVirtuosoList" onRender={handleExplorerProfiler}>
                 <ExplorerVirtuosoList
-                  activeTab={
-                    activeExplorerTab === 'images' || activeExplorerTab === 'pdfs'
-                      ? 'notes'
-                      : activeExplorerTab
-                  }
+                  activeTab="notes"
                   virtuosoRef={virtuosoRef}
                   flatTree={flatTree}
                   isLoading={isLoading}
@@ -1051,6 +1049,23 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                 onImportFiles={handleImportExternalFiles}
               />
             </DndContext>
+          </div>
+          <div
+            className="explorer-images-tab-host"
+            style={activeExplorerTab === 'canvases' ? undefined : { display: 'none' }}
+          >
+            <CanvasesSection
+              canvasSnippets={canvasSnippets}
+              selectedSnippetId={selectedSnippetId}
+              onSelectCanvas={(snippet) => handleSelect(snippet)}
+              onDeleteCanvas={async (snippet) => {
+                if (typeof deleteNote === 'function') {
+                  await deleteNote(snippet.id)
+                }
+              }}
+              onNewCanvas={() => window.dispatchEvent(new CustomEvent('trigger-new-canvas'))}
+              onClearRootFocus={() => setSidebarFocus(null)}
+            />
           </div>
           <div
             className="explorer-images-tab-host"

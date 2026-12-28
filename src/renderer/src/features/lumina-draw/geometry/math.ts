@@ -115,6 +115,23 @@ export function getElementCenter(el: DrawElement): Point {
   };
 }
 
+/** Axis aligned bounds of the painted, rotated element, for viewport culling. */
+export function getVisualElementBounds(el: DrawElement): Bounds {
+  const bounds = getElementBounds(el);
+  const angle = el.angle || 0;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  const width = bounds.width * cos + bounds.height * sin;
+  const height = bounds.width * sin + bounds.height * cos;
+  const padding = Math.max(0, el.strokeWidth) / 2;
+  return {
+    x: bounds.x + (bounds.width - width) / 2 - padding,
+    y: bounds.y + (bounds.height - height) / 2 - padding,
+    width: width + padding * 2,
+    height: height + padding * 2,
+  };
+}
+
 export function getSelectionBounds(elements: DrawElement[]): Bounds | null {
   if (elements.length === 0) return null;
   let minX = Infinity;

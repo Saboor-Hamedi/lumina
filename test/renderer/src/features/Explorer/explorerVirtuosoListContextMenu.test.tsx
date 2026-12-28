@@ -16,7 +16,8 @@ vi.mock('react-virtuoso', () => ({
 
 vi.mock('@dnd-kit/core', () => ({
   useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
-  useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false })
+  useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, isDragging: false }),
+  MeasuringStrategy: { Always: 'always', WhileDragging: 'whileDragging' }
 }))
 
 // Mirror the real SortableListItem: memoized while ignoring onContextMenu identity,

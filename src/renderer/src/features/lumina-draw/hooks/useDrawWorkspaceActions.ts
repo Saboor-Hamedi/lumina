@@ -530,7 +530,7 @@ export function useDrawWorkspaceActions({
       target.type === 'line' ||
       target.type === 'frame' ||
       target.type === 'sticky' ||
-      target.type === 'card'
+      target.type === 'card' || target.type === 'table'
     ) {
       const initialText =
         target.type === 'card'
