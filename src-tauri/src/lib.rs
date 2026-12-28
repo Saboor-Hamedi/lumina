@@ -1,5 +1,7 @@
 mod commands;
 mod export;
+#[cfg(all(target_os = "windows", debug_assertions))]
+mod console_exit;
 pub mod mcp;
 
 pub use commands::*;
@@ -124,6 +126,8 @@ pub fn run() {
             let _ = (window, event);
         })
         .setup(|app| {
+            #[cfg(all(target_os = "windows", debug_assertions))]
+            console_exit::install(app.handle().clone());
             #[cfg(target_os = "windows")]
             {
                 use tauri::Manager;

@@ -251,6 +251,10 @@ export function makeCellMark(text: string): HTMLSpanElement {
 // outer editor's cursor-inside-link unfold for every inline mark.
 export function renderCellSourceDecorated(source: HTMLElement): void {
   const raw = source.parentElement?.dataset.raw ?? ''
+  if (raw.trimStart().startsWith('=')) {
+    source.textContent = raw
+    return
+  }
   const view = (source.parentElement as TableCellHTMLElement | null)?.__view
   source.replaceChildren(buildCellSourceDom(raw, view))
 }
@@ -479,11 +483,42 @@ let tableSelectionSyncInstalled = false
 function ensureTableSelectionSync(): void {
   if (tableSelectionSyncInstalled || typeof document === 'undefined') return
   tableSelectionSyncInstalled = true
+  let saved: { source: HTMLElement; start: number; end: number } | null = null
+  let windowActive = true
   document.addEventListener('selectionchange', () => {
+    if (!windowActive) return
     const active = document.activeElement
     if (active instanceof HTMLElement && active.classList.contains('cm-atomic-table-cell-source')) {
+      const offsets = getSelectionCharOffsets(active)
+      if (offsets) saved = { source: active, ...offsets }
       updateActiveMarkForSource(active)
     }
+  })
+  document.addEventListener('focusin', (event) => {
+    if (windowActive && event.target instanceof Element &&
+      !event.target.classList.contains('cm-atomic-table-cell-source')) saved = null
+  })
+  window.addEventListener('blur', () => {
+    windowActive = false
+    const active = document.activeElement
+    if (!(active instanceof HTMLElement) || !active.classList.contains('cm-atomic-table-cell-source')) {
+      if (active !== document.body) saved = null
+      return
+    }
+    const offsets = getSelectionCharOffsets(active)
+    if (offsets) saved = { source: active, ...offsets }
+  })
+  window.addEventListener('focus', () => {
+    const previous = saved
+    if (!previous) { windowActive = true; return }
+    requestAnimationFrame(() => {
+      const active = document.activeElement
+      windowActive = true
+      if (!previous.source.isConnected || (active !== previous.source && active !== document.body)) return
+      previous.source.focus({ preventScroll: true })
+      setSelectionCharOffsets(previous.source, previous.start, previous.end)
+      updateActiveMarkForSource(previous.source)
+    })
   })
 }
 
@@ -869,8 +904,8 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       const hasExistingMarks = Boolean(source.querySelector('.cm-atomic-mark'))
       // Immediately decorate when typing a closing Markdown delimiter (`==`, `**`, `*`, `_`, `~~`, `` ` ``, `]]`, `)`)
       // or when editing/deleting inside an existing inline mark so highlights & bold render live without needing to blur.
-      const shouldDecorateNow =
-        /[=*_~`\])]/.test(data) || (isDeleting && hasExistingMarks)
+      const shouldDecorateNow = !source.textContent?.trimStart().startsWith('=') &&
+        (/[=*_~`\])]/.test(data) || (isDeleting && hasExistingMarks))
       commit(shouldDecorateNow)
       if (!shouldDecorateNow) {
         updateActiveMarkForSource(source)
@@ -986,6 +1021,7 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
 
   const handleSurroundOrPairKey = (event: KeyboardEvent): boolean => {
     if (event.ctrlKey || event.metaKey || event.altKey) return false
+    if (source.textContent?.trimStart().startsWith('=') || event.key === '=') return false
     const pair = SURROUND_PAIRS[event.key]
     if (!pair) return false
 

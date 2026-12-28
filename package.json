@@ -70,6 +70,7 @@
     "codemirror": "^6.0.2",
     "d3-force": "^3.0.0",
     "dexie": "^4.2.1",
+    "fflate": "^0.8.3",
     "fuse.js": "^7.4.2",
     "highlight.js": "^11.11.1",
     "katex": "^0.18.5",

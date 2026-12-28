@@ -33,6 +33,28 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     return row?.cells[c] ?? null
   }
 
+  function nextVisibleCell(cell: HTMLTableCellElement, key: string): HTMLTableCellElement | null {
+    const start = getCoords(cell)
+    const dr = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0
+    const dc = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0
+    if (!dr && !dc) return null
+    let r = start.r, c = start.c
+    while (true) {
+      r += dr; c += dc
+      if (r < -1 || c < 0) return null
+      const candidate = getCellAt(r, c)
+      if (!candidate) return null
+      if (candidate.parentElement?.classList.contains('cm-table-column-filtered')) continue
+      if (candidate.classList.contains('cm-table-merged-covered')) {
+        const [ar, ac] = (candidate.dataset.mergeAnchor ?? '').split(':').map(Number)
+        const anchor = getCellAt(ar, ac)
+        if (anchor && anchor !== cell) return anchor
+        continue
+      }
+      return candidate
+    }
+  }
+
   function clearSelectionVisuals() {
     selectedCells.forEach((cell) => cell.classList.remove('cm-table-cell-selected'))
     selectedCells.clear()
@@ -69,7 +91,8 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     for (let r = minR; r <= maxR; r++) {
       for (let c = minC; c <= maxC; c++) {
         const cell = getCellAt(r, c)
-        if (cell) {
+        if (cell && !cell.classList.contains('cm-table-merged-covered') &&
+          !cell.parentElement?.classList.contains('cm-table-column-filtered')) {
           nextCells.add(cell)
           if (!selectedCells.has(cell)) cell.classList.add('cm-table-cell-selected')
         }
@@ -289,22 +312,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
       const end = getCoords(selectionEnd)
       if (end.c === -1) return
 
-      let r = end.r
-      let c = end.c
-
-      if (e.key === 'ArrowUp') r = Math.max(-1, r - 1)
-      if (e.key === 'ArrowDown') {
-        const tbody = wrap.querySelector('tbody')
-        const rowCount = tbody ? tbody.querySelectorAll('tr:not(.cm-table-empty-row)').length : 0
-        r = Math.min(rowCount - 1, r + 1)
-      }
-      if (e.key === 'ArrowLeft') c = Math.max(0, c - 1)
-      if (e.key === 'ArrowRight') {
-        const colCount = wrap.querySelectorAll('thead th').length
-        c = Math.min(colCount - 1, c + 1)
-      }
-
-      const newEnd = getCellAt(r, c)
+      const newEnd = nextVisibleCell(selectionEnd, e.key)
       if (newEnd) {
         if (!startCell) startCell = newEnd
         endCell = newEnd
@@ -367,13 +375,9 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !e.key.startsWith('Arrow')) return
     e.preventDefault()
     e.stopPropagation()
-    const { r, c } = getCoords(cell)
+    const { c } = getCoords(cell)
     if (c < 0) return
-    const lastRow = (table?.tBodies[0]?.querySelectorAll('tr:not(.cm-table-empty-row)').length ?? 0) - 1
-    const lastCol = (table?.tHead?.rows[0]?.cells.length ?? 0) - 1
-    const nextRow = Math.max(-1, Math.min(lastRow, r + (e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0)))
-    const nextCol = Math.max(0, Math.min(lastCol, c + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0)))
-    const next = getCellAt(nextRow, nextCol) ?? cell
+    const next = nextVisibleCell(cell, e.key) ?? cell
     wrap.__setGridSelection?.(cell, next)
     revealCell(next)
   }

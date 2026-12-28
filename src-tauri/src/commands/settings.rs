@@ -46,6 +46,7 @@ const WORKSPACE_STATE_KEYS: &[&str] = &[
     "lastNoteId",
     "lastSnippetId",
     "splitLayout",
+    "editorScrollPositions",
 ];
 
 // ──────────────────────────────────────────────────────────────────────────────

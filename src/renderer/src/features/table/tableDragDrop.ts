@@ -2,6 +2,7 @@ import { dispatchModel } from './tableShared'
 import { readModelFromDom } from './tableModel'
 import { icons } from './tableIcons'
 import type { EditorView } from '@codemirror/view'
+import { moveTableColumnOptions } from './tableOptions'
 
 type Axis = 'row' | 'column'
 type Bounds = { start: number; size: number }
@@ -17,12 +18,15 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
   let drag: Drag | null = null
   let preview: HTMLElement | null = null
   let frame = 0
+  let paintFrame = 0
   let pointer = 0
   let paintedTarget = -1
 
   const headers = () => Array.from(wrap.querySelectorAll<HTMLTableCellElement>('thead th'))
   const rows = () => Array.from(wrap.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.cm-table-empty-row)'))
   const syncHandles = () => {
+    const locked = Boolean(wrap.dataset.filterQuery ||
+      (wrap.dataset.tableOptions && readModelFromDom(wrap).options?.merges?.length))
     const add = (cell: HTMLTableCellElement, axis: Axis, index: number, count: number) => {
       let handle = cell.querySelector<HTMLButtonElement>(`:scope > .cm-table-${axis}-grip`)
       if (count < 2) { handle?.remove(); return }
@@ -36,8 +40,9 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
       }
       handle.dataset.axis = axis
       handle.dataset.index = String(index)
+      handle.disabled = view.state.readOnly || locked
       handle.setAttribute('aria-label', `Move ${axis} ${index + 1}. Use ${axis === 'row' ? 'up or down' : 'left or right'} arrow keys.`)
-      handle.title = `Drag to move ${axis}`
+      handle.title = locked ? 'Clear the filter and split merged cells to move items' : `Drag to move ${axis}`
     }
     const hs = headers()
     hs.forEach((cell, index) => add(cell, 'column', index, hs.length))
@@ -48,6 +53,7 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
   const move = (axis: Axis, from: number, to: number) => {
     if (view.state.readOnly || from === to) return
     const model = readModelFromDom(wrap)
+    if (model.options?.merges?.length || wrap.dataset.filterQuery) return
     const count = axis === 'column' ? model.header.length : model.rows.length
     if (from < 0 || to < 0 || from >= count || to >= count) return
     const shift = <T>(items: T[] | undefined) => {
@@ -59,6 +65,7 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
       shift(model.rows)
       shift(model.rowHeights)
     } else {
+      moveTableColumnOptions(model.options, from, to)
       shift(model.header)
       shift(model.alignments)
       shift(model.columnWidths)
@@ -83,7 +90,9 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
     const previous = drag
     drag = null
     if (frame) cancelAnimationFrame(frame)
+    if (paintFrame) cancelAnimationFrame(paintFrame)
     frame = 0
+    paintFrame = 0
     clearPaint()
     if (previous?.handle.hasPointerCapture(previous.pointerId)) previous.handle.releasePointerCapture(previous.pointerId)
     return previous
@@ -93,19 +102,15 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
     if (!drag?.moved) return
     const { axis, from, bounds } = drag
     const scrollOffset = axis === 'column' ? scroll.scrollLeft : scroll.scrollTop
-    const scrollRect = scroll.getBoundingClientRect()
-    const scrollStart = axis === 'column' ? scrollRect.left : scrollRect.top
-    const center = pointer + scrollOffset - drag.grabOffset + bounds[from].size / 2
-    // Compare against the original layout, which remains stable during animation.
-    let to = from
-    for (let i = 0; i < bounds.length; i++) {
-      const midpoint = bounds[i].start + bounds[i].size / 2
-      if (i < from && center < midpoint) { to = i; break }
-      if (i > from && center > midpoint) to = i
-    }
+    // Use the original layout so animated cells cannot move the hit targets.
+    // Each target's leading and trailing halves select its insertion edge.
+    const coordinate = pointer + scrollOffset
+    const edge = bounds.findIndex((bound) => coordinate < bound.start + bound.size / 2)
+    const insertion = edge < 0 ? bounds.length : edge
+    const to = Math.max(0, Math.min(bounds.length - 1, insertion > from ? insertion - 1 : insertion))
     drag.to = to
+    if (!preview) createPreview(axis, from)
     if (to !== paintedTarget) {
-      clearPaint(true)
       wrap.classList.add(`is-reordering-${axis}s`)
       const originSize = bounds[from].size
       const originOffset = to > from
@@ -119,40 +124,80 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
         if (index === from) el.classList.add('cm-table-drag-origin')
         el.style.setProperty('--cm-table-drag-offset', `${offset}px`)
       }
+      const first = Math.min(from, to, paintedTarget < 0 ? from : paintedTarget)
+      const last = Math.max(from, to, paintedTarget)
       if (axis === 'column') {
         wrap.querySelectorAll<HTMLTableRowElement>('table tr:not(.cm-table-empty-row)').forEach((row) => {
-          Array.from(row.cells).forEach(apply)
+          for (let index = first; index <= last; index++) if (row.cells[index]) apply(row.cells[index], index)
         })
-      } else rows().forEach(apply)
+      } else {
+        const body = rows()
+        for (let index = first; index <= last; index++) if (body[index]) apply(body[index], index)
+      }
       paintedTarget = to
-      if (!preview) createPreview(axis, from, bounds[from].size)
     }
     if (preview) {
-      const pos = Math.max(scrollStart, Math.min(scrollStart + (axis === 'column' ? scrollRect.width : scrollRect.height) - 24, pointer - drag.grabOffset))
+      const pos = pointer - drag.grabOffset
       if (axis === 'column') preview.style.left = `${pos}px`
       else preview.style.top = `${pos}px`
     }
   }
 
-  function createPreview(axis: Axis, index: number, size: number) {
+  function createPreview(axis: Axis, index: number) {
     preview = document.createElement('div')
     preview.className = `cm-table-drag-preview is-${axis}`
     const rect = scroll.getBoundingClientRect()
+    const body = rows()
+    const visible = <T extends HTMLElement>(items: T[], vertical: boolean): T[] => {
+      const start = vertical ? rect.top : rect.left, end = vertical ? rect.bottom : rect.right
+      let low = 0, high = items.length
+      while (low < high) {
+        const mid = (low + high) >>> 1, bounds = items[mid].getBoundingClientRect()
+        if ((vertical ? bounds.bottom : bounds.right) <= start) low = mid + 1
+        else high = mid
+      }
+      const result: T[] = []
+      for (let i = low; i < items.length; i++) {
+        const bounds = items[i].getBoundingClientRect()
+        if ((vertical ? bounds.top : bounds.left) >= end) break
+        result.push(items[i])
+      }
+      return result
+    }
     const cells = axis === 'column'
-      ? Array.from(wrap.querySelectorAll<HTMLTableRowElement>('table tr:not(.cm-table-empty-row)')).map((row) => row.cells[index]).filter(Boolean)
-      : Array.from(rows()[index]?.cells ?? [])
-    for (const cell of cells.slice(0, 6)) {
+      ? [...visible(body, true).map((row) => row.cells[index]), headers()[index]].filter(Boolean)
+      : visible(Array.from(body[index]?.cells ?? []), false)
+    if (axis === 'column') {
+      preview.style.top = `${rect.top}px`
+      preview.style.height = `${rect.height}px`
+      preview.style.width = `${drag?.bounds[index].size ?? 0}px`
+    } else {
+      preview.style.left = `${rect.left}px`
+      preview.style.width = `${rect.width}px`
+      preview.style.height = `${drag?.bounds[index].size ?? 0}px`
+    }
+    for (const cell of cells) {
+      const cellRect = cell.getBoundingClientRect()
+      const computed = getComputedStyle(cell)
       const item = document.createElement('div')
-      item.textContent = cell.querySelector('.cm-atomic-table-cell-source')?.textContent?.trim() || '—'
+      item.className = 'cm-table-drag-preview-cell'
+      item.style.width = `${cellRect.width}px`
+      item.style.height = `${cellRect.height}px`
+      if (axis === 'column') item.style.top = `${cellRect.top - rect.top}px`
+      else item.style.left = `${cellRect.left - rect.left}px`
+      item.style.background = computed.backgroundColor
+      item.style.color = computed.color
+      const source = cell.querySelector('.cm-atomic-table-cell-source')
+      const content = source?.cloneNode(true) as HTMLElement | undefined
+      if (content) {
+        content.removeAttribute('contenteditable')
+        content.removeAttribute('id')
+        content.querySelectorAll('[id], [contenteditable], button, input').forEach((el) => el.remove())
+        item.appendChild(content)
+      }
       preview.appendChild(item)
     }
-    if (axis === 'column') {
-      preview.style.width = `${Math.max(48, Math.min(240, size))}px`
-      preview.style.top = `${Math.max(8, rect.top)}px`
-    } else {
-      preview.style.left = `${Math.max(8, rect.left)}px`
-      preview.style.maxWidth = `${Math.min(480, rect.width)}px`
-    }
+    preview.inert = true
     document.body.appendChild(preview)
   }
 
@@ -169,6 +214,8 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
     if (column) scroll.scrollLeft += speed
     else scroll.scrollTop += speed
     if ((column ? scroll.scrollLeft : scroll.scrollTop) !== before) {
+      preview?.remove()
+      preview = null
       paint()
       frame = requestAnimationFrame(autoScroll)
     }
@@ -178,6 +225,7 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
     if (!(event.target instanceof Element) || event.button !== 0 || view.state.readOnly) return
     const handle = event.target.closest<HTMLButtonElement>('.cm-table-reorder-grip')
     if (!handle) return
+    if (wrap.dataset.tableOptions && readModelFromDom(wrap).options?.merges?.length || wrap.dataset.filterQuery) return
     const axis = handle.dataset.axis as Axis
     const from = Number(handle.dataset.index)
     const elements = axis === 'column' ? headers() : rows()
@@ -199,11 +247,13 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
     pointer = drag.axis === 'column' ? event.clientX : event.clientY
     if (!drag.moved && Math.abs(pointer - drag.start) < 4) return
     drag.moved = true
-    paint()
+    if (!paintFrame) paintFrame = requestAnimationFrame(() => { paintFrame = 0; paint() })
     if (!frame) frame = requestAnimationFrame(autoScroll)
   }, options)
   wrap.addEventListener('pointerup', (event) => {
     if (!drag || event.pointerId !== drag.pointerId) return
+    pointer = drag.axis === 'column' ? event.clientX : event.clientY
+    if (drag.moved) paint()
     const completed = finish()
     if (completed?.moved) move(completed.axis, completed.from, completed.to)
   }, options)
@@ -224,6 +274,7 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
     move(axis, from, from + delta)
   }, options)
   wrap.addEventListener('table-model-updated', syncHandles, options)
+  wrap.addEventListener('table-filter-updated', syncHandles, options)
   syncHandles()
   return () => { finish(); controller.abort(); wrap.querySelectorAll('.cm-table-reorder-grip').forEach((el) => el.remove()) }
 }

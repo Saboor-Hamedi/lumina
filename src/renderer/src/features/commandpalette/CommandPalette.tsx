@@ -324,10 +324,13 @@ const CommandPaletteRow: React.FC<CommandPaletteRowProps> = React.memo(
     return (
       <div
         ref={(el) => registerRowRef(index, el)}
+        id={`palette-result-${index}`}
+        role="option"
+        aria-selected={isSelected}
         className={`palette-item ${isSelected ? 'active' : ''} ${isCommand || isSetting ? 'is-action' : ''} ${item.disabled ? 'disabled' : ''}`}
         style={item.disabled ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
         onClick={() => onSelectRow(index, item)}
-        onMouseEnter={() => onHoverRow(index)}
+        onMouseMove={(event) => { if (event.movementX || event.movementY) onHoverRow(index) }}
       >
           {isSetting ? (
             <SlidersHorizontal size={15} className="item-icon action-icon" />
@@ -377,7 +380,9 @@ const CommandPaletteRow: React.FC<CommandPaletteRowProps> = React.memo(
               <div className="item-title" style={{ display: 'flex', alignItems: 'center', minWidth: 0, overflow: 'hidden' }}>
                 {item.folderId && item.matchType !== 'folder' && <span className="folder-prefix">{item.folderId}/</span>}
                 <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                  <HighlightText text={item.title || 'Untitled'} highlight={query} ranges={item.matchRanges} />
+                  <HighlightText text={isSetting && item.settingDef
+                    ? item.settingDef.title.replace(/^[^:]+:\s*/, '')
+                    : item.title || 'Untitled'} highlight={query} />
                 </span>
                 {isDirty && <div className="dirty-indicator" style={{ marginLeft: '8px' }} />}
               </div>
@@ -386,6 +391,7 @@ const CommandPaletteRow: React.FC<CommandPaletteRowProps> = React.memo(
                 {isSetting && settingDisplayVal !== undefined && (
                   <span className="setting-value-badge">{settingDisplayVal}</span>
                 )}
+                {isSetting && item.settingDef && <span className="palette-setting-category">{item.settingDef.category}</span>}
                 {isCurrentMetaCommand && (
                   <span className="setting-value-badge setting-value-badge--active">
                     <Check size={10} strokeWidth={2.5} />
@@ -983,9 +989,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     )
 
     const handleRowHover = useCallback((index: number) => {
-      if (!isKeyboardNavRef.current) {
-        setSelectedIndex(index)
-      }
+      isKeyboardNavRef.current = false
+      setSelectedIndex(index)
     }, [])
 
     const registerRowRef = useCallback((index: number, el: HTMLDivElement | null) => {
@@ -999,6 +1004,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       if (!deferredSelectedItem || deferredSelectedItem.matchType === 'action' || deferredSelectedItem.matchType === 'command' || deferredSelectedItem.matchType === 'setting' || deferredSelectedItem.matchType === 'setting-option') return null
       return deferredSelectedItem.code || deferredSelectedItem.content || deferredSelectedItem.body || null
     }, [deferredSelectedItem])
+
+    const paletteRef = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+      if (!isOpen) return
+      const dismissOutside = (event: PointerEvent) => {
+        if (event.target instanceof Node && !paletteRef.current?.contains(event.target)) onClose()
+      }
+      document.addEventListener('pointerdown', dismissOutside, true)
+      return () => document.removeEventListener('pointerdown', dismissOutside, true)
+    }, [isOpen, onClose])
 
     if (!isOpen) return null
 
@@ -1016,10 +1031,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         }}
       >
         <div
-          className="command-palette-container"
+          className={`command-palette-container ${isCommandMode ? 'is-command-mode' : ''}`}
+          ref={paletteRef}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-modal="true"
+          aria-modal="false"
           aria-label="Command Palette and Quick Open"
         >
           {/* Header & Search Bar */}
@@ -1030,6 +1046,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
             <input
               ref={inputRef}
               type="text"
+              role="combobox"
+              aria-label={isCommandMode ? 'Search settings and commands' : 'Search notes'}
+              aria-expanded="true"
+              aria-controls="palette-results-list"
+              aria-activedescendant={filtered.length ? `palette-result-${selectedIndex}` : undefined}
               placeholder={
                 activePromptSetting
                   ? activePromptSetting.type === 'number'
@@ -1090,14 +1111,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
               <div
                 className="palette-results-col"
                 style={{ width: `${splitRatio}%`, display: 'flex', flexDirection: 'column' }}
-                onMouseMove={() => {
-                  isKeyboardNavRef.current = false
-                }}
               >
                 <div
                   className="palette-results seamless-scrollbar"
+                  id="palette-results-list"
+                  role="listbox"
+                  aria-label="Search results"
                   ref={listRef}
-                  style={{ height: filtered.length > 0 ? '100%' : 'auto', minHeight: 120, overflowY: 'auto' }}
+                  style={{ height: filtered.length > 0 ? '100%' : 'auto', minHeight: isCommandMode ? 0 : 120, overflowY: 'auto' }}
                 >
                   {filtered.length > 0 ? (
                     filtered.map((item, index) => (

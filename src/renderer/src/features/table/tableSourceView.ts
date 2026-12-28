@@ -45,6 +45,7 @@ export function createTableViewModeToggleDOM(
     original = textarea.value
     dispatchModel(view, wrap, {
       ...parsed,
+      options: parsed.header.length === current.header.length && parsed.rows.length === current.rows.length ? current.options : undefined,
       headerHeight: current.headerHeight,
       columnWidths: parsed.header.length === current.header.length ? current.columnWidths : undefined,
       rowHeights: parsed.rows.length === current.rows.length ? current.rowHeights : undefined

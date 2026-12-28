@@ -6,6 +6,9 @@ import { applyColumnSort } from './tableSort'
 import { redistributeColumnWidths } from './tableResize'
 import { TABLE_CONFIG } from './tableConfig'
 import { updateSelectedTableCells, showTableReplaceDialog } from './tableGrid'
+import { mergeTableCells, openColumnSettings, showTableFormulaHelp } from './tableTools'
+import { spliceTableOptions, moveTableColumnOptions } from './tableOptions'
+import { exportTableAsExcel, importTableFile } from './tableSpreadsheet'
 import type { EditorView } from '@codemirror/view'
 import type { CellAlignment, TableModel } from './tableModel'
 
@@ -141,6 +144,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
     rowSubmenu.push(
       createItem('Add Row Below', icons.addDown, () => {
         const m = readModelFromDom(wrap)
+        spliceTableOptions(m.options, 'row', 0, 0, 1)
         m.rows.unshift(m.header.map(() => ''))
         if (m.rowHeights?.length) {
           m.rowHeights.unshift(28)
@@ -157,6 +161,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       createItem('Add Row Above', icons.addUp, () => {
         const m = readModelFromDom(wrap)
         const rIdx = targetRow >= 0 ? targetRow : 0
+        spliceTableOptions(m.options, 'row', rIdx, 0, 1)
         m.rows.splice(rIdx, 0, m.header.map(() => ''))
         if (m.rowHeights?.length) {
           m.rowHeights.splice(rIdx, 0, 28)
@@ -170,6 +175,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       createItem('Add Row Below', icons.addDown, () => {
         const m = readModelFromDom(wrap)
         const rIdx = targetRow >= 0 ? targetRow : m.rows.length - 1
+        spliceTableOptions(m.options, 'row', rIdx + 1, 0, 1)
         m.rows.splice(rIdx + 1, 0, m.header.map(() => ''))
         if (m.rowHeights?.length) {
           m.rowHeights.splice(rIdx + 1, 0, 28)
@@ -185,6 +191,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
         const m = readModelFromDom(wrap)
         const rIdx = targetRow >= 0 ? targetRow : 0
         if (m.rows[rIdx]) {
+          spliceTableOptions(m.options, 'row', rIdx + 1, 0, 1)
           m.rows.splice(rIdx + 1, 0, [...m.rows[rIdx]])
           if (m.rowHeights?.length) {
             m.rowHeights.splice(rIdx + 1, 0, m.rowHeights[rIdx] || 28)
@@ -200,8 +207,9 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
         'Move Row Up',
         icons.moveUp,
         () => {
-          if (targetRow <= 0) return
+          if (targetRow <= 0 || wrap.dataset.filterQuery) return
           const m = readModelFromDom(wrap)
+          if (m.options?.merges?.length) return
           const temp = m.rows[targetRow]
           m.rows[targetRow] = m.rows[targetRow - 1]
           m.rows[targetRow - 1] = temp
@@ -216,14 +224,15 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
             colIdx: Math.max(0, targetCol)
           })
         },
-        { disabled: targetRow <= 0 }
+        { disabled: targetRow <= 0 || Boolean(currentModel.options?.merges?.length || wrap.dataset.filterQuery) }
       ),
       createItem(
         'Move Row Down',
         icons.moveDown,
         () => {
-          if (targetRow >= totalRows - 1 || targetRow < 0) return
+          if (targetRow >= totalRows - 1 || targetRow < 0 || wrap.dataset.filterQuery) return
           const m = readModelFromDom(wrap)
+          if (m.options?.merges?.length) return
           const temp = m.rows[targetRow]
           m.rows[targetRow] = m.rows[targetRow + 1]
           m.rows[targetRow + 1] = temp
@@ -238,7 +247,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
             colIdx: Math.max(0, targetCol)
           })
         },
-        { disabled: targetRow >= totalRows - 1 || targetRow < 0 }
+        { disabled: targetRow >= totalRows - 1 || targetRow < 0 || Boolean(currentModel.options?.merges?.length || wrap.dataset.filterQuery) }
       ),
       createSeparator(),
       createItem(
@@ -247,6 +256,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
         () => {
           const m = readModelFromDom(wrap)
           if (targetRow >= 0 && targetRow < m.rows.length) {
+            spliceTableOptions(m.options, 'row', targetRow, rowDeleteCount, 0)
             m.rows.splice(targetRow, rowDeleteCount)
             if (m.rowHeights?.length) {
               m.rowHeights.splice(targetRow, rowDeleteCount)
@@ -268,6 +278,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
     createItem('Add Column Left', icons.addLeft, () => {
       const m = readModelFromDom(wrap)
       const cIdx = targetCol >= 0 ? targetCol : 0
+      spliceTableOptions(m.options, 'column', cIdx, 0, 1)
       m.header.splice(cIdx, 0, '')
       m.alignments.splice(cIdx, 0, '')
       if (m.columnWidths?.length) {
@@ -283,6 +294,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
     createItem('Add Column Right', icons.addRight, () => {
       const m = readModelFromDom(wrap)
       const cIdx = targetCol >= 0 ? targetCol : m.header.length - 1
+      spliceTableOptions(m.options, 'column', cIdx + 1, 0, 1)
       m.header.splice(cIdx + 1, 0, '')
       m.alignments.splice(cIdx + 1, 0, '')
       if (m.columnWidths?.length) {
@@ -300,6 +312,8 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       const m = readModelFromDom(wrap)
       const cIdx = targetCol >= 0 ? targetCol : 0
       if (cIdx >= 0 && cIdx < m.header.length) {
+        spliceTableOptions(m.options, 'column', cIdx + 1, 0, 1)
+        if (m.options?.types) m.options.types[cIdx + 1] = m.options.types[cIdx]
         m.header.splice(cIdx + 1, 0, m.header[cIdx])
         m.alignments.splice(cIdx + 1, 0, m.alignments[cIdx])
         if (m.columnWidths?.length) {
@@ -317,8 +331,10 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       'Move Column Left',
       icons.moveLeft,
       () => {
-        if (targetCol <= 0) return
+        if (targetCol <= 0 || wrap.dataset.filterQuery) return
         const m = readModelFromDom(wrap)
+        if (m.options?.merges?.length) return
+        moveTableColumnOptions(m.options, targetCol, targetCol - 1)
         const tempH = m.header[targetCol]
         m.header[targetCol] = m.header[targetCol - 1]
         m.header[targetCol - 1] = tempH
@@ -341,14 +357,16 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
           colIdx: targetCol - 1
         })
       },
-      { disabled: targetCol <= 0 }
+      { disabled: targetCol <= 0 || Boolean(currentModel.options?.merges?.length || wrap.dataset.filterQuery) }
     ),
     createItem(
       'Move Column Right',
       icons.moveRight,
       () => {
-        if (targetCol >= totalCols - 1 || targetCol < 0) return
+        if (targetCol >= totalCols - 1 || targetCol < 0 || wrap.dataset.filterQuery) return
         const m = readModelFromDom(wrap)
+        if (m.options?.merges?.length) return
+        moveTableColumnOptions(m.options, targetCol, targetCol + 1)
         const tempH = m.header[targetCol]
         m.header[targetCol] = m.header[targetCol + 1]
         m.header[targetCol + 1] = tempH
@@ -371,7 +389,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
           colIdx: targetCol + 1
         })
       },
-      { disabled: targetCol >= totalCols - 1 || targetCol < 0 }
+      { disabled: targetCol >= totalCols - 1 || targetCol < 0 || Boolean(currentModel.options?.merges?.length || wrap.dataset.filterQuery) }
     ),
     createSeparator(),
     createItem(
@@ -385,6 +403,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
           const deleteCount = Math.min(colDeleteCount, m.header.length - 1)
 
           if (deleteCount <= 0) {
+            m.options = undefined
             // Only 1 column left (or all selected) — clear content, keep structure
             m.header = ['']
             m.alignments = ['left']
@@ -392,6 +411,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
             m.rows.forEach(r => { r.length = 1; r[0] = '' })
             dispatchModel(view, wrap, m, { isHeader: true, rowIdx: 0, colIdx: 0 })
           } else {
+            spliceTableOptions(m.options, 'column', targetCol, deleteCount, 0)
             m.header.splice(targetCol, deleteCount)
             m.alignments.splice(targetCol, deleteCount)
             if (m.columnWidths?.length) {
@@ -433,10 +453,12 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       copyTableAs(m, 'json')
     }),
     createSeparator(),
-    createItem('Save as Spreadsheet (.csv)', icons.settings, () => {
+    createItem('Save as CSV (.csv)', icons.settings, () => {
       const m = readModelFromDom(wrap)
       exportTableAsCSV(m)
     }),
+    createItem('Save as Excel (.xlsx)', icons.settings, () => exportTableAsExcel(readModelFromDom(wrap))),
+    createItem('Import CSV or Excel…', icons.settings, () => importTableFile(view, wrap), { disabled: view.state.readOnly }),
     createItem('Duplicate Table', icons.duplicate, () => {
       const m = readModelFromDom(wrap)
       duplicateTable(view, wrap, m)
@@ -474,6 +496,14 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
   const items = []
 
   const cellRange = selection ?? { minR: row, maxR: row, minC: targetCol, maxC: targetCol }
+  items.push(createItem('Formula help…', icons.settings, showTableFormulaHelp))
+  items.push(createItem('Column type and highlighting…', icons.settings, () => openColumnSettings(view, wrap, targetCol)))
+  items.push(createItem('Merge selected cells', icons.column, () => mergeTableCells(view, wrap, cellRange), {
+    disabled: cellRange.minR < 0 || (cellRange.minR === cellRange.maxR && cellRange.minC === cellRange.maxC)
+  }))
+  items.push(createItem('Split merged cells', icons.clearCells, () => mergeTableCells(view, wrap, cellRange, true), {
+    disabled: !currentModel.options?.merges?.some((m) => m.r <= cellRange.maxR && m.r + m.rows > cellRange.minR && m.c <= cellRange.maxC && m.c + m.cols > cellRange.minC)
+  }))
   const formatCells = (mark: string) => updateSelectedTableCells(view, wrap, cellRange, (value) => {
     if (!value) return value
     return value.startsWith(mark) && value.endsWith(mark) && value.length >= mark.length * 2
@@ -536,13 +566,13 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
     createItem('Sort Column (A to Z)', icons.sortAsc, () => {
       const cIdx = targetCol >= 0 ? targetCol : 0
       applyColumnSort(view, wrap, cIdx, 'asc')
-    })
+    }, { disabled: Boolean(currentModel.options?.merges?.length || wrap.dataset.filterQuery) })
   )
   items.push(
     createItem('Sort Column (Z to A)', icons.sortDesc, () => {
       const cIdx = targetCol >= 0 ? targetCol : 0
       applyColumnSort(view, wrap, cIdx, 'desc')
-    })
+    }, { disabled: Boolean(currentModel.options?.merges?.length || wrap.dataset.filterQuery) })
   )
 
   items.push(

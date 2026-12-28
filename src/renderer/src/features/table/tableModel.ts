@@ -2,6 +2,7 @@
  * Table Data Model & Serialization Utilities
  */
 import { TABLE_CONFIG } from './tableConfig'
+import { encodeTableOptions, parseTableOptions, type TableOptions } from './tableOptions'
 
 export type CellAlignment = '' | 'left' | 'center' | 'right'
 
@@ -13,6 +14,7 @@ export interface TableModel {
   columnWidths?: number[]
   rowHeights?: number[]
   headerHeight?: number
+  options?: TableOptions
 }
 
 export interface TableCellPosition {
@@ -138,10 +140,11 @@ export function parseTable(
   let columnWidths: number[] = []
   let rowHeights: number[] = []
   let headerHeight: number | undefined
+  let encodedOptions = ''
   const startLine = state.doc.lineAt(tableNode.from)
   for (
     let lineNumber = startLine.number - 1;
-    lineNumber >= Math.max(1, startLine.number - 6);
+    lineNumber >= Math.max(1, startLine.number - 8);
     lineNumber -= 1
   ) {
     const prevLine = state.doc.line(lineNumber).text.trim()
@@ -156,6 +159,8 @@ export function parseTable(
         .filter(Number.isFinite)
     const heightMatch = prevLine.match(/^<!--\s*table-heights:\s*([\d, ]+)\s*-->$/i)
     const headerHeightMatch = prevLine.match(/^<!--\s*table-header-height:\s*(\d+)\s*-->$/i)
+    const optionsMatch = prevLine.match(/^<!--\s*table-options:\s*(\S+)\s*-->$/i)
+    if (optionsMatch) encodedOptions = optionsMatch[1]
     if (headerHeightMatch) headerHeight = Math.max(TABLE_CONFIG.minRowHeight, Number(headerHeightMatch[1]))
     if (heightMatch)
       rowHeights = heightMatch[1]
@@ -176,7 +181,8 @@ export function parseTable(
     while (rows[r].length < header.length) rows[r].push('')
   }
 
-  return { header, rows, alignments, caption, columnWidths, rowHeights, headerHeight }
+  return { header, rows, alignments, caption, columnWidths, rowHeights, headerHeight,
+    options: encodedOptions ? parseTableOptions(encodedOptions, rows.length, header.length) : undefined }
 }
 // Escape cell content so it can't break the row's GFM structure: an
 // unescaped `|` would split the cell into two columns, and a stray
@@ -215,6 +221,8 @@ export function serializeTable(model: TableModel): string {
     )
   }
   if (model.headerHeight) lines.push(`<!-- table-header-height: ${Math.round(model.headerHeight)} -->`)
+  const options = encodeTableOptions(model.options)
+  if (options) lines.push(`<!-- table-options: ${options} -->`)
 
   lines.push('| ' + model.header.map(escapeCell).join(' | ') + ' |')
 
@@ -346,7 +354,9 @@ export function readModelFromDom(wrap: HTMLElement): TableModel {
   }
 
   const headerHeight = Number(wrap.dataset.headerHeight) || undefined
-  return { header, rows, alignments, caption, columnWidths, rowHeights, headerHeight }
+  const encoded = wrap.dataset.tableOptions || ''
+  return { header, rows, alignments, caption, columnWidths, rowHeights, headerHeight,
+    options: encoded ? parseTableOptions(encoded, rows.length, header.length) : undefined }
 }
 // A cell's raw markdown lives in `dataset.raw` — the source of truth
 // that `readModelFromDom` reads when serializing the table back to

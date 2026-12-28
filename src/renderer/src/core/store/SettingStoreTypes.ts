@@ -66,6 +66,7 @@ export type NotificationPosition =
 export type NotificationDuration = 'short' | 'medium' | 'long'
 
 export interface Settings {
+  editorScrollPositions?: Record<string, { top: number; left: number; anchor: number; offset: number; updatedAt: number }>
   theme: string
   fontSize: number
   fontFamily: string

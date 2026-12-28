@@ -5,15 +5,17 @@
 
 .command-palette-overlay {
   position: fixed;
-  inset: 0;
-  background: var(--bg-overlay, color-mix(in srgb, var(--bg-shell) 58%, transparent));
+  inset: 28px 0 0;
+  background: transparent;
+  pointer-events: none;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding-top: calc(12vh + 15px);
-  z-index: 9999;
+  padding-top: 3px;
+  z-index: 10000;
   animation: paletteFadeIn 100ms ease-out;
 }
+body:has(.title-bar.zen-hidden) .command-palette-overlay { top: 0; }
 
 @keyframes paletteFadeIn {
   from {
@@ -25,13 +27,14 @@
 }
 
 .command-palette-container {
+  pointer-events: auto;
   width: 90%;
-  max-width: 740px;
+  max-width: 620px;
   min-width: 320px;
-  height: 432px;
+  height: 390px;
   max-height: 76vh;
   background: var(--bg-shell);
-  border-radius: 12px;
+  border-radius: 8px;
   border: 1px solid var(--border-strong, var(--border-color));
   box-shadow:
     0 20px 52px rgba(0, 0, 0, 0.44),
@@ -42,6 +45,18 @@
   overflow: hidden;
   animation: palettePopIn 130ms cubic-bezier(0.22, 1, 0.36, 1);
   contain: layout paint;
+}
+
+.command-palette-container.is-command-mode { height: auto; max-height: min(65vh, 480px); }
+.is-command-mode .palette-body { flex: 0 1 auto; padding: 0 5px; }
+.is-command-mode .palette-results-col { width: 100% !important; border-right: 1px solid var(--border-color); border-radius: 7px; }
+.is-command-mode .palette-preview-col,
+.is-command-mode .palette-resizer { display: none !important; }
+.is-command-mode .palette-results { height: auto !important; max-height: min(52vh, 390px); }
+.palette-setting-category {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 @keyframes palettePopIn {
@@ -286,7 +301,7 @@
   position: relative;
   box-sizing: border-box;
   transform: translate3d(0, 0, 0);
-  will-change: transform, background;
+  will-change: auto;
   transition:
     transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
     background 140ms ease,
@@ -327,7 +342,7 @@
     transparent 100%
   ) !important;
   box-shadow: none !important;
-  transform: translate3d(2px, 0, 0);
+  transform: none;
 }
 
 .palette-item.active::before {
@@ -389,14 +404,14 @@
 }
 
 .palette-item.is-action .item-title {
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .palette-item.active .item-title {
-  color: var(--accent-color) !important;
-  font-weight: 600;
+  color: var(--text-main) !important;
+  font-weight: 450;
   opacity: 1;
-  transform: scale(1.02);
+  transform: none;
 }
 
 .folder-prefix {

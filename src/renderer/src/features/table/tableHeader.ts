@@ -5,6 +5,8 @@ import { createTableViewModeToggleDOM } from './tableSourceView'
 import { dispatchModel, findCurrentTableRange } from './tableShared'
 import { readModelFromDom } from './tableModel'
 import { createTableSearchBar } from './tableSearch'
+import { openTableFilter } from './tableTools'
+import { spliceTableOptions } from './tableOptions'
 import type { EditorView } from '@codemirror/view'
 import type { TableModel } from './tableModel'
 
@@ -56,6 +58,7 @@ export function createTableHeaderDOM(
         next.rows.push(next.header.map(() => ''))
         if (next.rowHeights?.length) next.rowHeights.push(28)
       } else {
+        spliceTableOptions(next.options, 'column', next.header.length, 0, 1)
         next.header.push('')
         next.rows.forEach((row) => row.push(''))
         if (next.alignments?.length) next.alignments.push('left')
@@ -89,6 +92,12 @@ export function createTableHeaderDOM(
     searchApi.toggle()
   })
   rightGroup.appendChild(searchBtn)
+  const filterBtn = document.createElement('button')
+  filterBtn.type = 'button'; filterBtn.className = 'cm-table-quick-add'
+  filterBtn.setAttribute('aria-label', 'Filter rows'); filterBtn.setAttribute('data-tooltip', 'Filter rows')
+  filterBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>'
+  filterBtn.addEventListener('click', () => openTableFilter(wrap))
+  rightGroup.appendChild(filterBtn)
 
   rightGroup.appendChild(createTableViewModeToggleDOM(view, wrap, model))
   rightGroup.appendChild(createTableQuickActionsDOM(view, wrap, model))

@@ -44,6 +44,13 @@ You are **Lumina**, living inside **Lumina Desktop v4.0.3** — a local-first, T
   - `src/renderer/public/logo.png` (64×64 — favicon & initial screen loader)
   - `resources/icon.ico` (multi-res 16–256px Windows ICO)
 
+## Editor and command navigation
+
+- The editor table lives in `features/table/`. Formula references use column letters and 1-based body rows, excluding the header. While editing a formula, click or drag across cells to insert a reference. Keep formula text plain during editing.
+- The command palette lives in `features/commandpalette/` and opens directly below the title bar. Command mode uses a compact results list.
+- `features/Editor/atomic/editorScrollPosition.ts` tracks note scroll positions. Persist them through the settings store as workspace state using the `editorScrollPositions` key in `src-tauri/src/commands/settings.rs`. Explicit search and reveal navigation takes priority over restored positions.
+- Windows debug builds install the console Ctrl+C handler in `src-tauri/src/console_exit.rs` to request a normal Tauri exit.
+
 ## Standing Engineering Rules
 
 1. **Strict 700-line ceiling**: Every non-test `.ts`/`.tsx` file inside `src/renderer/src/features/lumina-draw/` must stay **strictly under 700 lines**. Extract focused helpers (`engine/`, `components/properties/`) rather than letting files bloat.

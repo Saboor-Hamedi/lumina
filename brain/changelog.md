@@ -1,5 +1,13 @@
 # Lumina v4.0.3 — Changelog
 
+## Editor and navigation updates
+
+- Table formulas keep their plain text while editing. Visible column letters and row numbers support selecting formula references by clicking or dragging through cells.
+- Table headers and footers use more compact styling.
+- The command palette opens below the title bar. Settings use compact names and a single results list.
+- Editor scroll positions are saved per note in workspace state and restored when reopening a note.
+- Windows development builds request a normal application shutdown on console Ctrl+C.
+
 ## New Features
 
 - **Voice Settings Tab & Isolated Local Hex Dictation (`Settings → Voice`)**:

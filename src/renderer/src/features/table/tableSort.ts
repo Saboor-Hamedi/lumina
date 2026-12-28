@@ -115,10 +115,15 @@ export function applyColumnSort(
   direction: SortDirection = 'asc'
 ): void {
   const model = readModelFromDom(wrap)
-  if (!model || model.rows.length <= 1) return
+  if (!model || model.rows.length <= 1 || model.options?.merges?.length || wrap.dataset.filterQuery) return
 
-  const sortedRows = sortTableRows(model.rows, colIndex, direction)
-  model.rows = sortedRows
+  const order = model.rows.map((row, index) => ({ row, index }))
+  order.sort((a, b) => naturalCompare(a.row[colIndex], b.row[colIndex], direction) || a.index - b.index)
+  model.rows = order.map(({ row }) => row)
+  if (model.rowHeights?.length === order.length) {
+    const heights = model.rowHeights
+    model.rowHeights = order.map(({ index }) => heights[index])
+  }
 
   dispatchModel(view, wrap, model)
 }

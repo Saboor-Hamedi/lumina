@@ -55,12 +55,12 @@ function parseHtmlTable(html: string): string[][] | null {
   return rows.length ? rows : null
 }
 
-function rejectLargePaste(event: ClipboardEvent): true {
+function rejectLargePaste(event: ClipboardEvent, message = 'This paste is too large for the table.'): true {
   event.preventDefault(); event.stopPropagation()
   const notice = document.createElement('div')
   notice.className = 'cm-table-paste-notice'
   notice.setAttribute('role', 'alert')
-  notice.textContent = 'This paste is too large for the table.'
+  notice.textContent = message
   document.body.appendChild(notice)
   window.setTimeout(() => notice.remove(), 3500)
   return true
@@ -106,9 +106,12 @@ export function updateSelectedTableCells(
   if (view.state.readOnly) return
   flushPendingTableDispatch()
   const model = readModelFromDom(wrap)
+  const hiddenRows = new Set(Array.from(wrap.querySelectorAll<HTMLTableRowElement>('tbody tr.cm-table-column-filtered'), (row) => row.sectionRowIndex))
   let changed = false
   for (let r = Math.max(-1, range.minR); r <= Math.min(model.rows.length - 1, range.maxR); r++) {
     for (let c = Math.max(0, range.minC); c <= Math.min(model.header.length - 1, range.maxC); c++) {
+      if (hiddenRows.has(r) || (model.options?.merges ?? []).some((m) =>
+        r >= m.r && r < m.r + m.rows && c >= m.c && c < m.c + m.cols && (r !== m.r || c !== m.c))) continue
       const before = cellAt(model, r, c)
       const after = transform(before)
       if (before === after) continue
@@ -200,6 +203,9 @@ export function pasteTableGrid(view: EditorView, wrap: GridWrap, event: Clipboar
   event.stopPropagation()
   flushPendingTableDispatch()
   const model = readModelFromDom(wrap)
+  if (model.options?.merges?.length || wrap.dataset.filterQuery) {
+    return rejectLargePaste(event, 'Clear the filter and split merged cells before pasting a range.')
+  }
   const fill = grid.length === 1 && width === 1 && selection &&
     (selection.maxR > selection.minR || selection.maxC > selection.minC)
   const height = fill ? selection.maxR - startR + 1 : grid.length

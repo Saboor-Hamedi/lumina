@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState, type MutableRefObject } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
+import { savedEditorPosition, trackEditorPosition } from './editorScrollPosition'
 import PulseLoader from '../../../components/PulseLoader'
 import {
   Decoration,
@@ -104,12 +105,13 @@ export function AtomicCodeMirrorEditor({
 
   const editorIdentity = documentId ?? markdownSource
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
 
     let cancelled = false
     let mountedView: EditorView | null = null
+    let cleanupScroll: (() => void) | undefined
     setIsViewReady(false)
 
     const mountEditor = () => {
@@ -180,6 +182,7 @@ export function AtomicCodeMirrorEditor({
 
       mountedView = view
       viewRef.current = view
+      cleanupScroll = trackEditorPosition(view, documentId, !initialRevealText && !initialSearchText)
       setIsViewReady(true)
 
       if (initialRevealText) {
@@ -198,7 +201,8 @@ export function AtomicCodeMirrorEditor({
     }
 
     // Yield 1 frame so sidebar active transition and tab switch paint smoothly before CodeMirror mounts
-    const rafId =
+    const restoreImmediately = Boolean(savedEditorPosition(documentId) && !initialRevealText && !initialSearchText)
+    const rafId = restoreImmediately ? (mountEditor(), 0) :
       typeof requestAnimationFrame !== 'undefined'
         ? requestAnimationFrame(mountEditor)
         : (setTimeout(mountEditor, 0) as unknown as number)
@@ -215,6 +219,7 @@ export function AtomicCodeMirrorEditor({
         clearRevealTimerRef.current = null
       }
       if (mountedView) {
+        cleanupScroll?.()
         mountedView.destroy()
       }
       viewRef.current = null

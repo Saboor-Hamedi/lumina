@@ -23,10 +23,13 @@ import './css/tabledragcell.css'
 import './css/tableresizecell.css'
 import './css/tabletoolbar.css'
 import './css/tablemenu.css'
+import './css/tablepresentation.css'
 import { openCellMenu } from './tableMenu'
 import { setupTableSelection } from './tableSelection'
 import { setupTableColResizing } from './tableResize'
 import { setupTableReordering } from './tableDragDrop'
+import { encodeTableOptions } from './tableOptions'
+import { applyTablePresentation, setupTablePresentationActions } from './tablePresentation'
 import { createTableHeaderDOM } from './tableHeader'
 import { createTableFooterDOM, updateTableFooterCount } from './tableFooter'
 
@@ -81,7 +84,7 @@ function tableStartFrom(doc: TableDocument, startLine: TableLineInfo): number {
   let from = startLine.from
   for (
     let lineNumber = startLine.number - 1;
-    lineNumber >= Math.max(1, startLine.number - 6);
+    lineNumber >= Math.max(1, startLine.number - 8);
     lineNumber -= 1
   ) {
     const text = doc.line(lineNumber).text.trim()
@@ -90,7 +93,8 @@ function tableStartFrom(doc: TableDocument, startLine: TableLineInfo): number {
       text.match(/^Table:\s*(.+)$/i) ||
       text.match(/^<!--\s*table-widths:\s*[\d, ]+\s*-->$/i) ||
       text.match(/^<!--\s*table-heights:\s*[\d, ]+\s*-->$/i) ||
-      text.match(/^<!--\s*table-header-height:\s*\d+\s*-->$/i)
+      text.match(/^<!--\s*table-header-height:\s*\d+\s*-->$/i) ||
+      text.match(/^<!--\s*table-options:\s*\S+\s*-->$/i)
     ) {
       from = doc.line(lineNumber).from
     } else if (from !== startLine.from) {
@@ -316,7 +320,8 @@ function tableModelSignature(model: TableModel): string {
     ...(model.rows || []).flat(),
     ...(model.columnWidths || []).map((w) => Math.round(w)),
     ...(model.rowHeights || []).map((h) => Math.round(h)),
-    model.headerHeight || ''
+    model.headerHeight || '',
+    encodeTableOptions(model.options)
   ].join('\u0001')
 }
 
@@ -368,6 +373,7 @@ export class TableWidget extends WidgetType {
     }
     if (this.model.rowHeights?.length) wrap.dataset.rowHeights = this.model.rowHeights.join(',')
     if (this.model.headerHeight) wrap.dataset.headerHeight = String(this.model.headerHeight)
+    if (encodeTableOptions(this.model.options)) wrap.dataset.tableOptions = encodeTableOptions(this.model.options)
 
     wrap.addEventListener('keydown', (event) => {
       if (view.state.readOnly) return
@@ -536,6 +542,8 @@ export class TableWidget extends WidgetType {
     table.appendChild(tbody)
 
     applyTableGeometry(table, this.model)
+    applyTablePresentation(wrap, this.model)
+    ;(wrap as HTMLElement & { __cleanupPresentation?: () => void }).__cleanupPresentation = setupTablePresentationActions(wrap, view)
 
     wrap.appendChild(createTableFooterDOM(this.model))
 
@@ -759,8 +767,12 @@ export class TableWidget extends WidgetType {
     }
     if (this.model.headerHeight) dom.dataset.headerHeight = String(this.model.headerHeight)
     else delete dom.dataset.headerHeight
+    const options = encodeTableOptions(this.model.options)
+    if (options) dom.dataset.tableOptions = options
+    else delete dom.dataset.tableOptions
 
     applyTableGeometry(table, this.model)
+    applyTablePresentation(dom, this.model)
     updateTableFooterCount(dom, this.model)
     dom.dispatchEvent(new Event('table-model-updated'))
 
@@ -768,6 +780,7 @@ export class TableWidget extends WidgetType {
   }
   destroy(dom: HTMLElement): void {
     const wrap = dom as any
+    wrap.__cleanupPresentation?.()
     if (typeof wrap.__cleanupReorder === 'function') {
       wrap.__cleanupReorder()
       wrap.__cleanupReorder = undefined
