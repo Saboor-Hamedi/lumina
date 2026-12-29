@@ -11,6 +11,7 @@ export * from './textNormalization'
 export * from './fontStack'
 export * from './bidiExtension'
 export * from './wikilinkImeGuard'
+export { LanguageFlag, type LanguageFlagProps } from './LanguageFlag'
 
 import { useCallback } from 'react'
 import { useSettingsStore } from '../store/SettingStore'
@@ -42,7 +43,20 @@ export const SUPPORTED_LANGUAGES: readonly LanguageMeta[] = Object.values(META_B
   (a, b) => (a.order ?? 99) - (b.order ?? 99) || a.englishName.localeCompare(b.englishName)
 )
 
-let activeLanguage: AppLanguage = DEFAULT_APP_LANGUAGE
+let activeLanguage: AppLanguage = (() => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const cached = localStorage.getItem('lumina-boot-lang')
+      if (cached) {
+        const clean = cached.trim().toLowerCase()
+        if (META_BY_CODE[clean]) return clean
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_APP_LANGUAGE
+})()
 
 /** Safely normalizes any stored or browser locale string to an installed AppLanguage. */
 export function normalizeAppLanguage(raw: unknown): AppLanguage {
@@ -73,12 +87,25 @@ function interpolate(template: string, vars?: Record<string, string | number>): 
 export function applyLanguageDomAttributes(lang: unknown): AppLanguage {
   const normalized = normalizeAppLanguage(lang)
   activeLanguage = normalized
+  const meta = getLanguageMeta(normalized)
   if (typeof document !== 'undefined') {
-    const meta = getLanguageMeta(normalized)
     const root = document.documentElement
     root.lang = meta.code
     root.setAttribute('data-language', meta.code)
     root.setAttribute('data-ui-dir', meta.dir)
+  }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('lumina-boot-lang', meta.code)
+      localStorage.setItem('lumina-boot-dir', meta.dir)
+      const dict = DICTIONARIES[normalized] ?? en
+      const openingText = dict['loader.opening'] ?? en['loader.opening']
+      if (openingText) {
+        localStorage.setItem('lumina-boot-loader-status', openingText)
+      }
+    }
+  } catch {
+    // ignore storage errors
   }
   return normalized
 }

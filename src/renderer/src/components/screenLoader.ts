@@ -1,4 +1,5 @@
 import luminaLogo from '../assets/logo.png'
+import { t } from '../core/i18n'
 
 /**
  * Lumina Screen Loader Controller
@@ -99,7 +100,7 @@ export const startLoaderSimulation = (customStatus?: string, customSubStatus?: s
   stopLoaderSimulation()
   ensureElements()
 
-  const initialStatus = customStatus || 'Opening your workspace...'
+  const initialStatus = customStatus || t('loader.opening')
   const initialSubStatus = customSubStatus !== undefined ? customSubStatus : ''
 
   // Never drop progress below existing DOM or current progress
@@ -113,27 +114,27 @@ export const startLoaderSimulation = (customStatus?: string, customSubStatus?: s
     {
       atMs: 250,
       target: 26,
-      label: 'Opening your workspace...'
+      label: t('loader.opening')
     },
     {
       atMs: 1600,
       target: 48,
-      label: 'Loading notes & folders...'
+      label: t('loader.loadingNotes')
     },
     {
       atMs: 4200,
       target: 70,
-      label: 'Preparing your note editor...'
+      label: t('loader.preparingEditor')
     },
     {
       atMs: 8000,
       target: 86,
-      label: 'Connecting knowledge graph...'
+      label: t('loader.connectingGraph')
     },
     {
       atMs: 13000,
       target: 94,
-      label: 'Finalizing your workspace...'
+      label: t('loader.finalizing')
     }
   ]
 

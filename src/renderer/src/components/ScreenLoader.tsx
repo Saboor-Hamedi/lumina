@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import luminaLogo from '../assets/logo.png'
+import { useI18n } from '../core/i18n'
 
 export interface ScreenLoaderProps {
   /**
@@ -52,7 +53,7 @@ export interface ScreenLoaderProps {
 }
 
 export function ScreenLoader({
-  status = 'Loading your notes...',
+  status,
   subStatus,
   progress,
   showProgress = true,
@@ -63,6 +64,8 @@ export function ScreenLoader({
   className = '',
   style
 }: ScreenLoaderProps) {
+  const { t } = useI18n()
+  const resolvedDefaultStatus = status || t('loader.loadingNotes')
   const isExplicit = progress !== undefined
   const clampedExplicit = isExplicit ? Math.max(0, Math.min(100, Math.round(progress))) : null
 
@@ -74,7 +77,7 @@ export function ScreenLoader({
     }
     return 18
   })
-  const [dynamicStatus, setDynamicStatus] = useState<string>(status)
+  const [dynamicStatus, setDynamicStatus] = useState<string>(resolvedDefaultStatus)
 
   useEffect(() => {
     if (isExplicit) return
@@ -83,27 +86,27 @@ export function ScreenLoader({
       {
         atMs: 250,
         target: 26,
-        label: 'Opening your workspace...'
+        label: t('loader.opening')
       },
       {
         atMs: 1600,
         target: 48,
-        label: 'Loading notes & folders...'
+        label: t('loader.loadingNotes')
       },
       {
         atMs: 4200,
         target: 70,
-        label: 'Preparing your note editor...'
+        label: t('loader.preparingEditor')
       },
       {
         atMs: 8000,
         target: 86,
-        label: 'Connecting knowledge graph...'
+        label: t('loader.connectingGraph')
       },
       {
         atMs: 13000,
         target: 94,
-        label: 'Finalizing your workspace...'
+        label: t('loader.finalizing')
       }
     ]
 
@@ -141,7 +144,7 @@ export function ScreenLoader({
   }, [isExplicit])
 
   const activeProgress = isExplicit ? (clampedExplicit as number) : dynamicProgress
-  const activeStatus = isExplicit ? status : dynamicStatus
+  const activeStatus = isExplicit ? resolvedDefaultStatus : dynamicStatus
   const activeSubStatus = subStatus
 
   return (

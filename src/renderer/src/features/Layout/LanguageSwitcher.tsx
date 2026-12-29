@@ -6,8 +6,8 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Globe, Search, X } from 'lucide-react'
-import { SUPPORTED_LANGUAGES, useI18n } from '../../core/i18n'
+import { Check, Search, X } from 'lucide-react'
+import { SUPPORTED_LANGUAGES, useI18n, LanguageFlag } from '../../core/i18n'
 import ToolTip from '../../components/atoms/ToolTip'
 import './css/languageSwitcher.css'
 
@@ -106,7 +106,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
           aria-label={t('language.switchTooltip')}
           data-testid="titlebar-language-btn"
         >
-          <Globe size={13} strokeWidth={1.9} />
+          <LanguageFlag code={meta.code} width={15} height={11} />
           <span className="titlebar-lang-code">{meta.shortCode}</span>
         </button>
       </ToolTip>
@@ -183,7 +183,9 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
                       setOpen(false)
                     }}
                   >
-                    <span className="titlebar-lang-item-code">{item.shortCode}</span>
+                    <span className="titlebar-lang-item-flag">
+                      <LanguageFlag code={item.code} width={18} height={13} />
+                    </span>
                     <span className="titlebar-lang-item-names" dir={item.dir}>
                       <span className="titlebar-lang-item-native">{item.nativeName}</span>
                       {item.nativeName !== item.englishName && (

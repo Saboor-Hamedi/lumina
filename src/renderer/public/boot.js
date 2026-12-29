@@ -16,6 +16,17 @@
     var themeId = localStorage.getItem('theme-id') || 'light'
     document.documentElement.setAttribute('data-theme', themeId)
 
+    // Apply cached UI language & direction immediately before React mounts
+    var bootLang = localStorage.getItem('lumina-boot-lang')
+    var bootDir = localStorage.getItem('lumina-boot-dir')
+    if (bootLang) {
+      document.documentElement.lang = bootLang
+      document.documentElement.setAttribute('data-language', bootLang)
+    }
+    if (bootDir === 'rtl' || bootDir === 'ltr') {
+      document.documentElement.setAttribute('data-ui-dir', bootDir)
+    }
+
     if (isLiveVoiceWindow) {
       document.documentElement.classList.add('lumina-live-window-mode')
       document.documentElement.style.background = 'transparent'
@@ -58,6 +69,22 @@
   } catch (_e) {}
 
   if (isLiveVoiceWindow) return
+
+  // Localize the initial screen loader text from the cached boot language
+  try {
+    var bootLoaderStatus = localStorage.getItem('lumina-boot-loader-status')
+    if (bootLoaderStatus) {
+      var applyLoaderStatus = function () {
+        var statusEl = document.getElementById('screen-loader-status')
+        if (statusEl) statusEl.textContent = bootLoaderStatus
+      }
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyLoaderStatus, { once: true })
+      } else {
+        applyLoaderStatus()
+      }
+    }
+  } catch (_e) {}
 
   // Instant early progress animation while main.tsx bundles download & parse
   var p = 18

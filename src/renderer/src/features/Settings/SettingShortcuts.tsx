@@ -2,7 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X, Pencil, Check, RotateCcw, Lock } from 'lucide-react'
 import { useShortcutManager, formatDisplayCombo } from './hook/useShortcutManager'
 import { useSettingsStore } from '../../core/store/SettingStore'
-import { useI18n } from '../../core/i18n'
+import { useI18n, type TranslationKey } from '../../core/i18n'
+
+const SHORTCUT_CATEGORY_KEYS: Record<string, TranslationKey> = {
+  All: 'settings.shortcuts.cat.all',
+  General: 'settings.shortcuts.cat.general',
+  File: 'settings.shortcuts.cat.file',
+  Navigation: 'settings.shortcuts.cat.navigation',
+  Editor: 'settings.shortcuts.cat.editor',
+  Formatting: 'settings.shortcuts.cat.formatting',
+  Canvas: 'settings.shortcuts.cat.canvas'
+}
 
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent)
 
@@ -151,7 +161,7 @@ export const SettingShortcuts: React.FC = () => {
               className={`shortcuts-category-pill${activeCategory === cat ? ' is-active' : ''}`}
               onClick={() => setActiveCategory(cat)}
             >
-              {cat}
+              {SHORTCUT_CATEGORY_KEYS[cat] ? t(SHORTCUT_CATEGORY_KEYS[cat]) : cat}
             </button>
           ))}
         </div>
@@ -167,7 +177,9 @@ export const SettingShortcuts: React.FC = () => {
           {visibleGroups.map((group) => (
             <section key={group.title} className="shortcuts-group">
               <div className="shortcuts-group-header">
-                <span>{group.title}</span>
+                <span>
+                  {SHORTCUT_CATEGORY_KEYS[group.title] ? t(SHORTCUT_CATEGORY_KEYS[group.title]) : group.title}
+                </span>
                 <span className="shortcuts-group-count">{group.items.length}</span>
               </div>
 

@@ -20,6 +20,7 @@ import '../../assets/toggle-theme.css'
 import Toggle from '../../components/toggle'
 import PerformancePanel from './PerformancePanel'
 import type { GraphColorMode, GraphLayoutMode } from './utils/graphAnalytics'
+import { useI18n } from '../../core/i18n'
 
 export interface GraphSidebarProps {
   isOpen?: boolean
@@ -76,6 +77,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
 }) => {
   const toggleHandler = onToggleExpand || onClose
   const { settings, updateSetting } = useSettingsStore()
+  const { t } = useI18n()
 
   const fastUpdate = (key: string, val: any) => {
     useSettingsStore.setState((state) => ({
@@ -109,12 +111,12 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         onWheel={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <ToolTip text="Expand Controls" position="left">
+        <ToolTip text={t('graph.expandControls')} position="left">
           <button
             type="button"
             className="lumina-canvas-tool-btn active-hover"
             onClick={toggleHandler}
-            aria-label="Expand Controls"
+            aria-label={t('graph.expandControls')}
           >
             <PanelRight size={14} />
           </button>
@@ -123,12 +125,12 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         <div className="lumina-canvas-divider horizontal" />
 
         {onRecenter && (
-          <ToolTip text="Recenter View" position="left">
+          <ToolTip text={t('graph.recenter')} position="left">
             <button
               type="button"
               className="lumina-canvas-tool-btn"
               onClick={onRecenter}
-              aria-label="Recenter View"
+              aria-label={t('graph.recenter')}
             >
               <RefreshCw size={14} />
             </button>
@@ -136,7 +138,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         )}
 
         {onToggle3D && (
-          <ToolTip text={is3DMode ? 'Switch to 2D' : 'Switch to 3D'} position="left">
+          <ToolTip text={is3DMode ? t('graph.switch2D') : t('graph.switch3D')} position="left">
             <button
               type="button"
               className="lumina-canvas-tool-btn"
@@ -149,12 +151,12 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         )}
 
         {onExportPNG && (
-          <ToolTip text="Export PNG Image" position="left">
+          <ToolTip text={t('graph.exportPng')} position="left">
             <button
               type="button"
               className="lumina-canvas-tool-btn"
               onClick={onExportPNG}
-              aria-label="Export PNG"
+              aria-label={t('graph.exportPng')}
             >
               <Download size={14} />
             </button>
@@ -162,12 +164,12 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         )}
 
         {onExportSVG && (
-          <ToolTip text="Export SVG Vector" position="left">
+          <ToolTip text={t('graph.exportSvg')} position="left">
             <button
               type="button"
               className="lumina-canvas-tool-btn"
               onClick={onExportSVG}
-              aria-label="Export SVG"
+              aria-label={t('graph.exportSvg')}
             >
               <FileCode size={14} />
             </button>
@@ -192,7 +194,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
           <Search size={13} className="nexus-search-icon" />
           <input
             type="text"
-            placeholder="Search nodes..."
+            placeholder={t('graph.searchNodes')}
             value={localSearchQuery}
             onChange={(e) => setLocalSearchQuery(e.target.value)}
             className="nexus-search-input"
@@ -212,12 +214,12 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
           )}
         </div>
 
-        <ToolTip text="Close Sidebar" position="bottom">
+        <ToolTip text={t('graph.closeSidebar')} position="bottom">
           <button
             type="button"
             className="lumina-canvas-studio-header-btn nexus-close-btn"
             onClick={toggleHandler}
-            aria-label="Collapse Controls"
+            aria-label={t('graph.closeSidebar')}
           >
             <PanelRightClose size={14} />
           </button>
@@ -233,7 +235,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         {(onExportPNG || onExportSVG || onResetLayout) && (
           <div className="nexus-actions-row">
             {onExportPNG && (
-              <ToolTip text="Export PNG Image" position="bottom">
+              <ToolTip text={t('graph.exportPng')} position="bottom">
                 <button type="button" className="nexus-chip-btn" onClick={onExportPNG}>
                   <Download size={12} />
                   <span>PNG</span>
@@ -242,7 +244,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             )}
 
             {onExportSVG && (
-              <ToolTip text="Export SVG Vector" position="bottom">
+              <ToolTip text={t('graph.exportSvg')} position="bottom">
                 <button type="button" className="nexus-chip-btn" onClick={onExportSVG}>
                   <FileCode size={12} />
                   <span>SVG</span>
@@ -251,12 +253,12 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             )}
 
             {onResetLayout && (
-              <ToolTip text="Reset Layout Positions" position="bottom">
+              <ToolTip text={t('graph.resetLayout')} position="bottom">
                 <button
                   type="button"
                   className="nexus-chip-btn icon-only"
                   onClick={onResetLayout}
-                  aria-label="Reset Layout Positions"
+                  aria-label={t('graph.resetLayout')}
                 >
                   <RotateCcw size={12} />
                 </button>
@@ -267,31 +269,31 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
 
         {/* Filters Card */}
         <div className="nexus-card-section">
-          <div className="nexus-section-title">Filters</div>
+          <div className="nexus-section-title">{t('graph.filters')}</div>
           <div className="nexus-toggle-list">
             <div className="nexus-toggle-row">
-              <span>Tags</span>
+              <span>{t('graph.tags')}</span>
               <Toggle
                 checked={!settings.graphHideTags}
                 onChange={(e: any) => updateSetting('graphHideTags', !e.target.checked)}
               />
             </div>
             <div className="nexus-toggle-row">
-              <span>Unresolved</span>
+              <span>{t('graph.unresolved')}</span>
               <Toggle
                 checked={!settings.graphHideGhosts}
                 onChange={(e: any) => updateSetting('graphHideGhosts', !e.target.checked)}
               />
             </div>
             <div className="nexus-toggle-row">
-              <span>Orphans</span>
+              <span>{t('graph.orphans')}</span>
               <Toggle
                 checked={!settings.graphHideOrphans}
                 onChange={(e: any) => updateSetting('graphHideOrphans', !e.target.checked)}
               />
             </div>
             <div className="nexus-toggle-row">
-              <span>3D Mode</span>
+              <span>{t('graph.mode3D')}</span>
               <Toggle
                 checked={is3DMode ?? (settings.graph3DMode ?? false)}
                 onChange={(e: any) => {
@@ -305,7 +307,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             </div>
             {onToggleClusters && !is3DMode && (
               <div className="nexus-toggle-row">
-                <span>Cluster Islands</span>
+                <span>{t('graph.clusters')}</span>
                 <Toggle
                   checked={showClusters}
                   onChange={(e: any) => onToggleClusters(e.target.checked)}
@@ -314,7 +316,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             )}
             {onTogglePulses && (
               <div className="nexus-toggle-row">
-                <span>Energy Pulses</span>
+                <span>{t('graph.pulses')}</span>
                 <Toggle
                   checked={enablePulses}
                   onChange={(e: any) => onTogglePulses(e.target.checked)}
@@ -323,7 +325,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             )}
             {onToggleTimeTravel && !is3DMode && (
               <div className="nexus-toggle-row">
-                <span>Timelapse</span>
+                <span>{t('graph.timelapse')}</span>
                 <Toggle
                   checked={isTimeTravelOpen}
                   onChange={(e: any) => onToggleTimeTravel(e.target.checked)}
@@ -336,17 +338,17 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         {/* Layout & Color Modes Card */}
         {(onChangeLayoutMode || onChangeColorMode) && (
           <div className="nexus-card-section">
-            <div className="nexus-section-title">View &amp; Intelligence</div>
+            <div className="nexus-section-title">{t('graph.viewIntelligence')}</div>
             {onChangeLayoutMode && (
               <div className="nexus-mode-group">
-                <span className="nexus-mode-label">Layout</span>
+                <span className="nexus-mode-label">{t('graph.layout')}</span>
                 <div className="nexus-chip-grid">
                   {(
                     [
-                      ['force', 'Galaxy'],
-                      ['cluster', 'Islands'],
-                      ['radial', 'Radial'],
-                      ['timeline', 'Timeline']
+                      ['force', t('graph.layout.force')],
+                      ['cluster', t('graph.layout.cluster')],
+                      ['radial', t('graph.layout.radial')],
+                      ['timeline', t('graph.layout.timeline')]
                     ] as Array<[GraphLayoutMode, string]>
                   ).map(([id, label]) => (
                     <button
@@ -363,13 +365,13 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             )}
             {onChangeSpotlightFilter && (
               <div className="nexus-mode-group">
-                <span className="nexus-mode-label">Spotlight</span>
+                <span className="nexus-mode-label">{t('graph.spotlight')}</span>
                 <div className="nexus-chip-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
                   {(
                     [
-                      ['all', 'All'],
-                      ['hubs', 'Hubs'],
-                      ['orphans', 'Orphans']
+                      ['all', t('graph.spotlight.all')],
+                      ['hubs', t('graph.spotlight.hubs')],
+                      ['orphans', t('graph.spotlight.orphans')]
                     ] as const
                   ).map(([id, label]) => (
                     <button
@@ -386,15 +388,15 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             )}
             {onChangeColorMode && (
               <div className="nexus-mode-group">
-                <span className="nexus-mode-label">Color By</span>
+                <span className="nexus-mode-label">{t('graph.colorBy')}</span>
                 <div className="nexus-chip-grid">
                   {(
                     [
-                      ['default', 'Default'],
-                      ['cluster', 'Cluster'],
-                      ['folder', 'Folder'],
-                      ['recency', 'Recency'],
-                      ['centrality', 'Hubs']
+                      ['default', t('graph.color.default')],
+                      ['cluster', t('graph.color.cluster')],
+                      ['folder', t('graph.color.folder')],
+                      ['recency', t('graph.color.recency')],
+                      ['centrality', t('graph.color.hubs')]
                     ] as Array<[GraphColorMode, string]>
                   ).map(([id, label]) => (
                     <button
@@ -415,7 +417,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         {/* Display & Physics Forces Card */}
         <div className="nexus-card-section">
           <div className="nexus-section-header">
-            <span className="nexus-section-title">Forces &amp; Display</span>
+            <span className="nexus-section-title">{t('graph.forcesDisplay')}</span>
             <button
               type="button"
               className="nexus-reset-link"
@@ -428,13 +430,13 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 updateSetting('graphLinkHighlightOpacity', 0.6)
               }}
             >
-              Reset
+              {t('graph.reset')}
             </button>
           </div>
           <div className="nexus-slider-list">
             <div className="nexus-slider-row">
               <div className="nexus-slider-meta">
-                <span>Node Size</span>
+                <span>{t('graph.nodeSize')}</span>
                 <span className="nexus-slider-value">{(settings.graphNodeSize || 1.5).toFixed(1)}×</span>
               </div>
               <LuminaSlider
@@ -449,7 +451,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             </div>
             <div className="nexus-slider-row">
               <div className="nexus-slider-meta">
-                <span>Center Force</span>
+                <span>{t('graph.centerForce')}</span>
                 <span className="nexus-slider-value">{(settings.graphCenterForce ?? 0.05).toFixed(2)}</span>
               </div>
               <LuminaSlider
@@ -464,7 +466,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             </div>
             <div className="nexus-slider-row">
               <div className="nexus-slider-meta">
-                <span>Repel Force</span>
+                <span>{t('graph.repelForce')}</span>
                 <span className="nexus-slider-value">{(settings.graphRepelForce ?? 0.3).toFixed(2)}</span>
               </div>
               <LuminaSlider
@@ -479,7 +481,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             </div>
             <div className="nexus-slider-row">
               <div className="nexus-slider-meta">
-                <span>Link Force</span>
+                <span>{t('graph.linkForce')}</span>
                 <span className="nexus-slider-value">{(settings.graphLinkForce ?? 0.05).toFixed(2)}</span>
               </div>
               <LuminaSlider
@@ -494,7 +496,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             </div>
             <div className="nexus-slider-row">
               <div className="nexus-slider-meta">
-                <span>Link Highlight</span>
+                <span>{t('graph.linkHighlight')}</span>
                 <span className="nexus-slider-value">
                   {Math.round((settings.graphLinkHighlightOpacity ?? 0.6) * 100)}%
                 </span>
@@ -531,10 +533,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             size={12}
             className={settings.graphAnimate !== false ? 'spin-icon' : ''}
           />
-          <span>{settings.graphAnimate !== false ? 'Animating' : 'Paused'}</span>
+          <span>{settings.graphAnimate !== false ? t('graph.animating') : t('graph.paused')}</span>
         </button>
         {typeof _nodeCount === 'number' && (
-          <span className="nexus-node-count-pill">{_nodeCount} nodes</span>
+          <span className="nexus-node-count-pill">{t('graph.nodesCount', { count: _nodeCount })}</span>
         )}
       </div>
     </aside>

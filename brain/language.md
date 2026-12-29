@@ -5,7 +5,7 @@ category: Features & Architecture
 
 # Multi-Language Support in Lumina
 
-Lumina supports **23 interface languages** out of the box with instant, zero-reload switching and full bidirectional (LTR & RTL) text safety.
+Lumina supports **28 interface languages** out of the box with instant, zero-reload switching, country flag icons, localized boot screen loader, and full bidirectional (LTR & RTL) text safety.
 
 ## Core Guarantee: Your Notes Are Never Translated
 
@@ -15,7 +15,7 @@ Switching Lumina's app language **only changes Lumina's interface chrome** (titl
 - If you write notes in English and switch the app to Persian (or write in Persian and switch to English), your note text stays exactly as you wrote it.
 - Editor lines use per-line `unicode-bidi: plaintext` so mixed LTR/RTL paragraphs align naturally without shifting code blocks (`direction: ltr`) or breaking CodeMirror / Canvas layout coordinates.
 
-## Supported Languages (23 Total)
+## Supported Languages (28 Total)
 
 | # | Code | Native Name | English Name | Direction |
 | :-: | :--- | :--- | :--- | :-: |
@@ -42,10 +42,15 @@ Switching Lumina's app language **only changes Lumina's interface chrome** (titl
 | 21 | `th` | ไทย | Thai | LTR |
 | 22 | `sv` | Svenska | Swedish | LTR |
 | 23 | `ms` | Bahasa Melayu | Malay | LTR |
+| 24 | `el` | Ελληνικά | Greek | LTR |
+| 25 | `he` | עברית | Hebrew | RTL |
+| 26 | `cs` | Čeština | Czech | LTR |
+| 27 | `ro` | Română | Romanian | LTR |
+| 28 | `bn` | বাংলা | Bengali | LTR |
 
 ## How Users Switch Languages
 
-1. **Title Bar Language Switcher**: Click the compact globe/language code button (`EN`, `ID`, `FA`, etc.) in the top Title Bar to open a searchable, keyboard-navigable dropdown of all 23 languages.
+1. **Title Bar Language Switcher**: Click the compact country flag + language code button (`EN`, `ID`, `FA`, etc.) in the top Title Bar to open a searchable, keyboard-navigable dropdown of all 28 languages.
 2. **Settings → Look & Feel → Theme & Accent**: Select any language from the **Language** dropdown.
 3. **Persistence**: The selected language is saved globally in `app_config.json` (`language` in `APP_CONFIG_ONLY_KEYS`), so it persists across restarts and workspaces without touching vault files.
 

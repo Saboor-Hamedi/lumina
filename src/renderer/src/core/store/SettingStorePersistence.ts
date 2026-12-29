@@ -116,6 +116,10 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
               ? mergedSettings.theme
               : (typeof localStorage !== 'undefined' && localStorage.getItem('theme-id')) || 'light'
           mergedSettings.theme = activeTheme
+          if (!allSettings.language && typeof localStorage !== 'undefined') {
+            const cachedLang = localStorage.getItem('lumina-boot-lang')
+            if (cachedLang) mergedSettings.language = cachedLang
+          }
           if (mergedSettings.shortcuts?.canvasDrawer === 'Ctrl + Shift + /') {
             mergedSettings.shortcuts.canvasDrawer = 'Ctrl + Shift + ;'
           }

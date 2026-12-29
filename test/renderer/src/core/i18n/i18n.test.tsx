@@ -19,15 +19,16 @@ describe('Lumina auto-discovered i18n system', () => {
     applyLanguageDomAttributes('en')
   })
 
-  it('auto-discovers all 23 locale files and enforces 100% key parity with English', () => {
+  it('auto-discovers all 28 locale files and enforces 100% key parity with English', () => {
     const codes = SUPPORTED_LANGUAGES.map((l) => l.code)
     expect(codes).toEqual(
       expect.arrayContaining([
         'en', 'id', 'fa', 'ar', 'es', 'de', 'zh', 'fr', 'ja', 'ko', 'pt', 'tr',
-        'ru', 'hi', 'it', 'vi', 'nl', 'ur', 'pl', 'uk', 'th', 'sv', 'ms'
+        'ru', 'hi', 'it', 'vi', 'nl', 'ur', 'pl', 'uk', 'th', 'sv', 'ms',
+        'el', 'he', 'cs', 'ro', 'bn'
       ])
     )
-    expect(SUPPORTED_LANGUAGES.length).toBeGreaterThanOrEqual(23)
+    expect(SUPPORTED_LANGUAGES.length).toBeGreaterThanOrEqual(28)
 
     const enKeys = Object.keys(en).sort()
     const allDicts = getAllLocaleDictionaries()
@@ -59,6 +60,11 @@ describe('Lumina auto-discovered i18n system', () => {
     expect(normalizeAppLanguage('th-TH')).toBe('th')
     expect(normalizeAppLanguage('sv-SE')).toBe('sv')
     expect(normalizeAppLanguage('ms-MY')).toBe('ms')
+    expect(normalizeAppLanguage('el-GR')).toBe('el')
+    expect(normalizeAppLanguage('he-IL')).toBe('he')
+    expect(normalizeAppLanguage('cs-CZ')).toBe('cs')
+    expect(normalizeAppLanguage('ro-RO')).toBe('ro')
+    expect(normalizeAppLanguage('bn-BD')).toBe('bn')
     expect(normalizeAppLanguage('zz')).toBe('en')
     expect(normalizeAppLanguage(undefined)).toBe('en')
   })
@@ -79,6 +85,22 @@ describe('Lumina auto-discovered i18n system', () => {
     applyLanguageDomAttributes('ar')
     expect(document.documentElement.lang).toBe('ar')
     expect(document.documentElement.getAttribute('data-language')).toBe('ar')
+    expect(document.documentElement.getAttribute('data-ui-dir')).toBe('rtl')
+    expect(localStorage.getItem('lumina-boot-lang')).toBe('ar')
+    expect(localStorage.getItem('lumina-boot-dir')).toBe('rtl')
+    expect(localStorage.getItem('lumina-boot-loader-status')).toBe(t('loader.opening', undefined, 'ar'))
+
+    expect(t('settings.mcp.connected', undefined, 'fa')).toBe('متصل شد')
+    expect(t('settings.shortcuts.cat.general', undefined, 'fa')).toBe('عمومی')
+    expect(t('graph.filters', undefined, 'fa')).toBe('فیلترها')
+    expect(t('palette.searchCommands', undefined, 'fa')).toBe('جستجوی تنظیمات و دستورات...')
+    expect(t('settings.mcp.connected', undefined, 'el')).toBe('Συνδεδεμένο')
+    expect(t('settings.mcp.connected', undefined, 'he')).toBe('מחובר')
+    expect(t('settings.mcp.connected', undefined, 'cs')).toBe('Připojeno')
+    expect(t('settings.mcp.connected', undefined, 'ro')).toBe('Conectat')
+    expect(t('settings.mcp.connected', undefined, 'bn')).toBe('সংযুক্ত')
+
+    applyLanguageDomAttributes('he')
     expect(document.documentElement.getAttribute('data-ui-dir')).toBe('rtl')
 
     applyLanguageDomAttributes('de')

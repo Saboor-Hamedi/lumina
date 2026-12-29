@@ -12,6 +12,7 @@ import Toggle from '../../components/toggle'
 import { Tooltip } from '../../ui/Tooltip'
 import { useMcpStore } from './mcpStore'
 import type { McpHostAppStatus } from './types'
+import { useI18n } from '../../core/i18n'
 import './css/mcp.css'
 
 const ClaudeIcon: React.FC<{ size?: number }> = ({ size = 16 }) => (
@@ -106,6 +107,7 @@ function renderHostAppTooltip(app: McpHostAppStatus, readOnly: boolean) {
 }
 
 const McpSettingsPanelInner: React.FC = () => {
+  const { t } = useI18n()
   const {
     config,
     hostApps,
@@ -170,16 +172,16 @@ const McpSettingsPanelInner: React.FC = () => {
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Apps</h2>
+          <h2 className="settings-pane-title">{t('settings.mcp.title')}</h2>
           <p className="settings-pane-subtitle">
-            Connect Claude, Antigravity, or Codex to your Lumina workspace.
+            {t('settings.mcp.subtitle')}
           </p>
         </div>
       </div>
 
       <div className="settings-pane-content-grow">
         <section>
-          <h3>AI Apps</h3>
+          <h3>{t('settings.mcp.aiApps')}</h3>
 
           {hostApps.map((app) => {
             const isBusy = busyHostAppId === app.id
@@ -192,7 +194,7 @@ const McpSettingsPanelInner: React.FC = () => {
                   <div className="row-info">
                     <div className="mcp-server-title-line">
                       <span className="row-label">{app.name}</span>
-                      {!app.connected && app.detected && <span className="mcp-tag">Detected</span>}
+                      {!app.connected && app.detected && <span className="mcp-tag">{t('settings.mcp.detected')}</span>}
                     </div>
                   </div>
                 </div>
@@ -231,7 +233,11 @@ const McpSettingsPanelInner: React.FC = () => {
                       <Plug size={11} />
                     )}
                     <span>
-                      {isBusy ? 'Saving...' : app.connected ? 'Connected' : 'Connect'}
+                      {isBusy
+                        ? t('settings.mcp.saving')
+                        : app.connected
+                          ? t('settings.mcp.connected')
+                          : t('settings.mcp.connect')}
                     </span>
                   </button>
                 </div>
@@ -239,20 +245,20 @@ const McpSettingsPanelInner: React.FC = () => {
             )
           })}
 
-          <h3 style={{ marginTop: '22px' }}>Safety</h3>
+          <h3 style={{ marginTop: '22px' }}>{t('settings.mcp.safety')}</h3>
 
           <div className="settings-row">
             <div className="row-info">
               <div className="row-label">
-                Allow Write Access
+                {t('settings.mcp.allowWrite')}
                 <span className="mcp-tag" style={{ marginLeft: 8 }}>
-                  {config.localServer.readOnly ? 'Read-Only' : 'Read & Write'}
+                  {config.localServer.readOnly ? t('settings.mcp.readOnly') : t('settings.mcp.readWrite')}
                 </span>
               </div>
               <div className="row-hint">
                 {config.localServer.readOnly
-                  ? 'Currently Read-Only: connected apps can only view notes and images. Turn ON to let them edit notes, organize images, and save GIFs/videos.'
-                  : 'Full Read & Write enabled: connected apps can edit notes, organize images, create GIFs, and save videos directly into your workspace.'}
+                  ? t('settings.mcp.readOnlyHint')
+                  : t('settings.mcp.readWriteHint')}
               </div>
             </div>
             <Toggle
@@ -268,13 +274,13 @@ const McpSettingsPanelInner: React.FC = () => {
               onClick={() => setShowManualJson((v) => !v)}
             >
               {showManualJson ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-              <span>Manual setup (JSON)</span>
+              <span>{t('settings.mcp.manualSetup')}</span>
             </button>
 
             {showManualJson && (
               <div className="mcp-snippet-card">
                 <div className="mcp-snippet-head">
-                  <span>Config JSON</span>
+                  <span>{t('settings.mcp.configJson')}</span>
                   <button
                     type="button"
                     className="btn btn-secondary mcp-connect-btn"
@@ -282,11 +288,11 @@ const McpSettingsPanelInner: React.FC = () => {
                     disabled={!snippet}
                   >
                     {copiedSnippet ? <Check size={11} /> : <Copy size={11} />}
-                    <span>{copiedSnippet ? 'Copied' : 'Copy'}</span>
+                    <span>{copiedSnippet ? t('common.copied') : t('settings.mcp.copy')}</span>
                   </button>
                 </div>
                 <pre className="mcp-snippet-code">
-                  {snippet?.configJson || 'Loading configuration...'}
+                  {snippet?.configJson || t('settings.mcp.loadingConfig')}
                 </pre>
               </div>
             )}

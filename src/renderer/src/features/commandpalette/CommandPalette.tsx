@@ -81,6 +81,7 @@ const PreviewCommandPalette = React.lazy(() =>
 )
 import { COMMANDS_REGISTRY, LuminaCommand, CommandContext } from './utils/commandsRegistry'
 import { SETTINGS_REGISTRY, LuminaSettingDefinition, SettingOption } from './utils/settingsRegistry'
+import { useI18n } from '../../core/i18n'
 import './css/commandPalette.css'
 
 export interface PaletteItem {
@@ -455,6 +456,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     onRename,
     initialQuery = ''
   }) => {
+    const { t } = useI18n()
     const [query, setQuery] = useState<string>('')
     const deferredQuery = useDeferredValue(query)
     const [paletteMode, setPaletteMode] = useState<'notes' | 'commands'>(() =>
@@ -1041,13 +1043,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
           {/* Header & Search Bar */}
           <div className="palette-input-wrap horizontal">
             <Search size={15} className="palette-search-icon" />
-            {!isCommandMode && query.startsWith('#') && <span className="palette-mode-chip">Tag</span>}
-            {!isCommandMode && query.startsWith('@') && <span className="palette-mode-chip">Mention</span>}
+            {!isCommandMode && query.startsWith('#') && <span className="palette-mode-chip">{t('palette.tag')}</span>}
+            {!isCommandMode && query.startsWith('@') && <span className="palette-mode-chip">{t('palette.mention')}</span>}
             <input
               ref={inputRef}
               type="text"
               role="combobox"
-              aria-label={isCommandMode ? 'Search settings and commands' : 'Search notes'}
+              aria-label={isCommandMode ? t('palette.searchCommands') : t('palette.searchNotes')}
               aria-expanded="true"
               aria-controls="palette-results-list"
               aria-activedescendant={filtered.length ? `palette-result-${selectedIndex}` : undefined}
@@ -1055,10 +1057,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                 activePromptSetting
                   ? activePromptSetting.type === 'number'
                     ? `Type value (${activePromptSetting.min ?? 0} - ${activePromptSetting.max ?? 100}) or choose below...`
-                    : `Select option for ${activePromptSetting.title}...`
+                    : t('palette.selectOption', { title: activePromptSetting.title })
                   : isCommandMode
-                    ? 'Search settings and commands...'
-                    : 'Search notes by title, folder, #tag, or @mention... (type > for settings)'
+                    ? t('palette.searchCommands')
+                    : t('palette.searchNotes')
               }
               value={query}
               onChange={(e) => {
@@ -1073,7 +1075,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
             />
             {filtered.length > 0 && (
               <span className="palette-count-pill">
-                {filtered.length} {filtered.length === 1 ? 'item' : 'items'}
+                {filtered.length} {filtered.length === 1 ? t('palette.item') : t('palette.items')}
               </span>
             )}
             {query && (
@@ -1100,7 +1102,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                   (Range: {activePromptSetting.min ?? 0} - {activePromptSetting.max ?? 100})
                 </span>
               )}
-              <span style={{ opacity: 0.6, fontSize: '10.5px', marginLeft: 'auto' }}>ESC to go back</span>
+              <span style={{ opacity: 0.6, fontSize: '10.5px', marginLeft: 'auto' }}>{t('palette.escBack')}</span>
             </div>
           )}
 
@@ -1139,8 +1141,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                       <Search size={20} style={{ opacity: 0.3, marginBottom: '6px' }} />
                       <span>
                         {isCommandMode
-                          ? `No matching settings or commands for "${activeHighlightQuery}"`
-                          : `No matching notes for "${query}"`}
+                          ? t('palette.noMatchingCommands', { query: activeHighlightQuery })
+                          : t('palette.noMatchingNotes', { query })}
                       </span>
                     </div>
                   )}
@@ -1183,7 +1185,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                           <div className="command-details-badge-row">
                             <span className="command-details-cat">{deferredSelectedItem.settingDef.category}</span>
                             <span className="setting-value-badge" style={{ marginLeft: 'auto' }}>
-                              Current: {displayVal}
+                              {t('palette.current')} {displayVal}
                             </span>
                           </div>
                           <div className="command-details-title">{deferredSelectedItem.settingDef.title}</div>
@@ -1192,14 +1194,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                         {deferredSelectedItem.settingDef.options && (
                           <div style={{ marginTop: '8px' }}>
                             <div style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '4px' }}>
-                              Available Options:
+                              {t('palette.availableOptions')}
                             </div>
                             <div className="command-details-options-list">
                               {deferredSelectedItem.settingDef.options.map((opt) => (
                                 <div key={opt.value} className="command-details-option-item">
                                   <span>{opt.label}</span>
                                   {opt.value === curVal && (
-                                    <span style={{ color: 'var(--accent-color)', fontSize: '10.5px', fontWeight: 600 }}>Active</span>
+                                    <span style={{ color: 'var(--accent-color)', fontSize: '10.5px', fontWeight: 600 }}>{t('palette.active')}</span>
                                   )}
                                 </div>
                               ))}
@@ -1270,8 +1272,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                     <div className="palette-empty-icon-wrap">
                       <Search size={18} />
                     </div>
-                    <div className="palette-empty-title">No preview available</div>
-                    <p className="palette-empty-subtitle">Select a note, command, or setting to preview</p>
+                    <div className="palette-empty-title">{t('palette.noPreview')}</div>
+                    <p className="palette-empty-subtitle">{t('palette.selectToPreview')}</p>
                   </div>
                 )}
               </div>
@@ -1282,23 +1284,23 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
           <div className="palette-footer horizontal horizontal-top">
             <div className="footer-tip">
               <span>
-                <kbd>↑</kbd> <kbd>↓</kbd> navigate
+                <kbd>↑</kbd> <kbd>↓</kbd> {t('palette.navigate')}
               </span>
               <span>
-                <kbd>↵</kbd> select
+                <kbd>↵</kbd> {t('palette.select')}
               </span>
               <span>
-                <kbd>esc</kbd> close
+                <kbd>esc</kbd> {t('palette.close')}
               </span>
             </div>
             <div className="footer-tip">
               {isCommandMode ? (
                 <span>
-                  <kbd>Ctrl+P</kbd> notes
+                  <kbd>Ctrl+P</kbd> {t('palette.notes')}
                 </span>
               ) : (
                 <span>
-                  <kbd>Ctrl+Shift+P</kbd> settings &amp; commands
+                  <kbd>Ctrl+Shift+P</kbd> {t('palette.settingsCommands')}
                 </span>
               )}
             </div>

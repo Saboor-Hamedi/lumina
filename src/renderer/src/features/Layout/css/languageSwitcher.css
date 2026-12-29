@@ -36,6 +36,20 @@
   line-height: 1;
 }
 
+.lumina-lang-flag {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 2.5px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-main) 14%, transparent);
+  overflow: hidden;
+}
+
+.titlebar-lang-item-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .titlebar-lang-menu {
   position: fixed;
   z-index: 1000000;
