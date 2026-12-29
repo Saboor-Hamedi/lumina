@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import {
   DEFAULT_RECORDER_OPTIONS,
   LuminaRecorder,
+  LuminaRecordingReviewModal,
   SHORTS_HEIGHT,
   SHORTS_WIDTH,
   ShortsStudioModal,
@@ -13,6 +14,9 @@ import {
   patchWebmBlobDuration,
   useRecorderStore
 } from '../../../../../src/renderer/src/features/recorder'
+import { openWebcamStream } from '../../../../../src/renderer/src/features/recorder/utils/webcamOverlay'
+import { readFileSync } from 'fs'
+import { resolve } from 'path'
 import {
   APP_BACKDROP_PRESETS,
   DEFAULT_APP_BACKDROP_SETTINGS
@@ -323,5 +327,76 @@ describe('LuminaRecorder feature', () => {
     const titleInput = screen.getByLabelText('Short title') as HTMLInputElement
     fireEvent.change(titleInput, { target: { value: 'Ship faster with Lumina' } })
     expect(titleInput.value).toBe('Ship faster with Lumina')
+  })
+
+  it('keeps Full Video Review modal and Short Studio modal on the exact same unified dimensions and supports maximize toggle', () => {
+    const css = readFileSync(
+      resolve(__dirname, '../../../../../src/renderer/src/features/recorder/css/recorder.css'),
+      'utf8'
+    )
+    expect(css).toContain('--lumina-studio-modal-w:')
+    expect(css).toContain('--lumina-studio-modal-h:')
+    expect(css).toMatch(/\.lumina-review-modal\s*\{[\s\S]*?height:\s*var\(--lumina-studio-modal-h\)/)
+    expect(css).toMatch(/\.lumina-shorts-modal\s*\{[\s\S]*?height:\s*var\(--lumina-studio-modal-h\)/)
+
+    render(
+      <LuminaRecordingReviewModal
+        clip={{
+          blob: new Blob(['demo'], { type: 'video/webm' }),
+          url: 'blob:test-review-video',
+          filename: 'review.webm',
+          mimeType: 'video/webm',
+          durationMs: 12_000,
+          sizeBytes: 1024 * 64
+        }}
+        clipSaved={false}
+        onSaved={() => {}}
+        onOpenShorts={() => {}}
+        onNewRecording={() => {}}
+        onClose={() => {}}
+      />
+    )
+
+    const modal = document.querySelector('.lumina-review-modal') as HTMLElement
+    expect(modal).toBeTruthy()
+    expect(modal.classList.contains('is-maximized')).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: /maximize review/i }))
+    expect(modal.classList.contains('is-maximized')).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: /restore review size/i }))
+    expect(modal.classList.contains('is-maximized')).toBe(false)
+  })
+
+  it('falls back gracefully in openWebcamStream from 1080p to 720p to default camera, while surfacing permission denial', async () => {
+    const fakeStream = { getTracks: () => [] } as unknown as MediaStream
+    const getUserMedia = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException('Overconstrained', 'OverconstrainedError'))
+      .mockRejectedValueOnce(new DOMException('Overconstrained 720p', 'OverconstrainedError'))
+      .mockResolvedValueOnce(fakeStream)
+
+    const origMediaDevices = navigator.mediaDevices
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia }
+    })
+
+    try {
+      const stream = await openWebcamStream()
+      expect(stream).toBe(fakeStream)
+      expect(getUserMedia).toHaveBeenCalledTimes(3)
+      expect(getUserMedia).toHaveBeenLastCalledWith({ video: true, audio: false })
+
+      getUserMedia.mockReset()
+      getUserMedia.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'))
+      await expect(openWebcamStream()).rejects.toThrow('Denied')
+      expect(getUserMedia).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: origMediaDevices
+      })
+    }
   })
 })

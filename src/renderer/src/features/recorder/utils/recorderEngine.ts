@@ -82,6 +82,8 @@ export class LuminaRecorderEngine {
   private audioContext: AudioContext | null = null
   private analyser: AnalyserNode | null = null
   private analyserData: Uint8Array<ArrayBuffer> | null = null
+  private gateTimer: ReturnType<typeof setInterval> | null = null
+  private visibilityGuard: (() => void) | null = null
   private mediaRecorder: MediaRecorder | null = null
   private chunks: Blob[] = []
   private memoryBytes = 0
@@ -407,12 +409,101 @@ export class LuminaRecorderEngine {
 
       if (micAudioTracks.length > 0) {
         const micSource = this.audioContext.createMediaStreamSource(new MediaStream(micAudioTracks))
+
+        // Broadcast voice & handling-noise chain (removes headset bumps, cable rub,
+        // mouse vibration rumble, and quiet background hiss between words by default)
+        const highpass = this.audioContext.createBiquadFilter()
+        highpass.type = 'highpass'
+        highpass.frequency.value = 105
+        highpass.Q.value = 0.85
+
+        const lowShelf = this.audioContext.createBiquadFilter()
+        lowShelf.type = 'lowshelf'
+        lowShelf.frequency.value = 165
+        lowShelf.gain.value = -3.5
+
+        const lowpass = this.audioContext.createBiquadFilter()
+        lowpass.type = 'lowpass'
+        lowpass.frequency.value = 9500
+        lowpass.Q.value = 0.7
+
+        const presence = this.audioContext.createBiquadFilter()
+        presence.type = 'peaking'
+        presence.frequency.value = 3000
+        presence.Q.value = 1.1
+        presence.gain.value = 2.0
+
+        const compressor = this.audioContext.createDynamicsCompressor()
+        compressor.threshold.value = -22
+        compressor.knee.value = 14
+        compressor.ratio.value = 4
+        compressor.attack.value = 0.003
+        compressor.release.value = 0.16
+
+        const gateGain = this.audioContext.createGain()
+        gateGain.gain.value = 1
+
         const analyser = this.audioContext.createAnalyser()
         analyser.fftSize = 256
-        micSource.connect(analyser)
-        analyser.connect(destination)
+        const gateData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount))
+
+        micSource.connect(highpass)
+        highpass.connect(lowShelf)
+        lowShelf.connect(lowpass)
+        lowpass.connect(presence)
+        presence.connect(analyser)
+        analyser.connect(gateGain)
+        gateGain.connect(compressor)
+        compressor.connect(destination)
+
         this.analyser = analyser
-        this.analyserData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount))
+        this.analyserData = gateData
+
+        // Adaptive soft noise gate: smoothly attenuates quiet headset/mouse/room noise
+        // between spoken words (-20 dB floor) with fast 15ms open and 240ms hold so speech never clips.
+        const OPEN_RMS = 0.015
+        const CLOSE_RMS = 0.009
+        const FLOOR_GAIN = 0.1
+        const HOLD_MS = 240
+        let gateOpen = false
+        let lastVoiceAt = 0
+
+        this.gateTimer = setInterval(() => {
+          const ctx = this.audioContext
+          if (!ctx || ctx.state === 'closed') return
+          if (ctx.state === 'suspended' && this.mediaRecorder?.state === 'recording') {
+            void ctx.resume().catch(() => {})
+          }
+          analyser.getByteTimeDomainData(gateData)
+          let sum = 0
+          for (let i = 0; i < gateData.length; i++) {
+            const v = (gateData[i] - 128) / 128
+            sum += v * v
+          }
+          const rms = Math.sqrt(sum / gateData.length)
+          const nowMs = Date.now()
+          if (rms >= OPEN_RMS) {
+            gateOpen = true
+            lastVoiceAt = nowMs
+          } else if (gateOpen && rms < CLOSE_RMS && nowMs - lastVoiceAt > HOLD_MS) {
+            gateOpen = false
+          }
+          gateGain.gain.setTargetAtTime(gateOpen ? 1 : FLOOR_GAIN, ctx.currentTime, gateOpen ? 0.012 : 0.06)
+        }, 30)
+
+        if (typeof document !== 'undefined') {
+          const keepAudioAlive = () => {
+            if (this.audioContext?.state === 'suspended' && this.mediaRecorder?.state === 'recording') {
+              void this.audioContext.resume().catch(() => {})
+            }
+          }
+          document.addEventListener('visibilitychange', keepAudioAlive)
+          window.addEventListener('blur', keepAudioAlive)
+          this.visibilityGuard = () => {
+            document.removeEventListener('visibilitychange', keepAudioAlive)
+            window.removeEventListener('blur', keepAudioAlive)
+          }
+        }
       }
 
       return destination.stream.getAudioTracks()[0] ?? null
@@ -498,6 +589,14 @@ export class LuminaRecorderEngine {
     this.combinedStream = null
     this.analyser = null
     this.analyserData = null
+    if (this.gateTimer) {
+      clearInterval(this.gateTimer)
+      this.gateTimer = null
+    }
+    if (this.visibilityGuard) {
+      this.visibilityGuard()
+      this.visibilityGuard = null
+    }
     if (this.audioContext) {
       this.audioContext.close().catch(() => {})
       this.audioContext = null

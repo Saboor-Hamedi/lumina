@@ -73,6 +73,8 @@ export interface LuminaShortsStudioModalProps {
   initialTimeSec?: number
   onTimeChange?: (sec: number) => void
   suppressEntrance?: boolean
+  isMaximized?: boolean
+  onToggleMaximized?: () => void
   /** When true, renders the modal card directly inside a shared persistent backdrop (no second portal/scrim). */
   embedded?: boolean
   onBackToReview?: () => void
@@ -115,6 +117,8 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
   initialTimeSec = 0,
   onTimeChange,
   suppressEntrance = false,
+  isMaximized: isMaximizedProp,
+  onToggleMaximized,
   embedded = false,
   onBackToReview,
   onClose,
@@ -161,7 +165,12 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
   const [exporting, setExporting] = useState<{ percent: number; stage: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showTitleInput, setShowTitleInput] = useState<boolean>(false)
-  const [isMaximized, setIsMaximized] = useState<boolean>(false)
+  const [localMaximized, setLocalMaximized] = useState<boolean>(false)
+  const isMaximized = isMaximizedProp ?? localMaximized
+  const toggleMaximized = () => {
+    if (onToggleMaximized) onToggleMaximized()
+    else setLocalMaximized((v) => !v)
+  }
   const [isMinimized, setIsMinimized] = useState<boolean>(false)
   const [localMusicTrack, setLocalMusicTrack] = useState<MusicTrackConfig | null>(null)
   const musicTrack = musicTrackProp !== undefined ? musicTrackProp : localMusicTrack
@@ -673,6 +682,26 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
             </div>
           )}
           <div className="lumina-shorts-header-actions">
+            {exporting ? (
+              <button
+                type="button"
+                className="lumina-shorts-header-export-btn is-exporting"
+                onClick={() => abortRef.current?.abort()}
+                data-lumina-tooltip={`${exporting.stage} — Click to cancel`}
+              >
+                <span>{exporting.percent}% · Cancel</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="lumina-shorts-header-export-btn"
+                onClick={() => void handleExport()}
+                data-lumina-tooltip={usingFfmpegFast ? 'Export Short (MP4 · 1080×1920)' : 'Export Short (1080×1920)'}
+              >
+                <Download size={12} />
+                <span>Export</span>
+              </button>
+            )}
             <button
               type="button"
               className="lumina-recorder-icon-btn"
@@ -692,7 +721,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
             <button
               type="button"
               className="lumina-recorder-icon-btn"
-              onClick={() => setIsMaximized((v) => !v)}
+              onClick={toggleMaximized}
               aria-label={isMaximized ? 'Restore studio size' : 'Maximize studio'}
               title={isMaximized ? 'Restore size' : 'Maximize'}
             >
@@ -773,7 +802,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
                           height: 'auto'
                         }
                       : isMaximized
-                        ? { width: 'auto', height: '100%', maxHeight: 'min(490px, calc(100vh - 210px))' }
+                        ? { width: 'auto', height: '100%', maxHeight: 'min(500px, calc(100vh - 230px))' }
                         : undefined
                 }
               >
@@ -790,49 +819,41 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
                   onDoubleClick={handleCanvasDoubleClick}
                   title="Scroll to zoom · Drag to pan · Double-click to reset"
                 />
-              </div>
-            </div>
 
-            {/* Clean Transport & Progress Bar directly under the video (matches Recording Review) */}
-            <div className="lumina-shorts-player-bar" aria-label="Playback controls">
-              <button
-                type="button"
-                className="lumina-recorder-icon-btn"
-                onClick={() => skipBy(-5)}
-                title="Back 5 seconds (Left Arrow)"
-                aria-label="Back 5 seconds"
-              >
-                <Rewind size={13} />
-              </button>
-              <button
-                type="button"
-                className="lumina-recorder-icon-btn"
-                onClick={handleTogglePlay}
-                aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
-              >
-                {isPlaying ? <Pause size={14} /> : <Play size={14} />}
-              </button>
-              <button
-                type="button"
-                className="lumina-recorder-icon-btn"
-                onClick={() => skipBy(5)}
-                title="Forward 5 seconds (Right Arrow)"
-                aria-label="Forward 5 seconds"
-              >
-                <FastForward size={13} />
-              </button>
-              <span className="lumina-review-time">{formatDuration(currentSec * 1000)}</span>
-              <input
-                type="range"
-                className="lumina-review-scrubber"
-                min={0}
-                max={Math.max(0.1, durationSec)}
-                step={0.05}
-                value={currentSec}
-                onChange={(e) => seekTo(parseFloat(e.target.value))}
-                aria-label="Seek preview"
-              />
-              <span className="lumina-review-time">{formatDuration(durationSec * 1000)}</span>
+                {/* Overlay Transport Pill & Timer right on the video */}
+                <div
+                  className="lumina-shorts-transport-pill"
+                  aria-label="Playback controls"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    className="lumina-shorts-transport-btn"
+                    onClick={() => skipBy(-5)}
+                    data-lumina-tooltip="Back 5s"
+                    aria-label="Back 5 seconds"
+                  >
+                    <Rewind size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="lumina-shorts-transport-btn is-primary"
+                    onClick={handleTogglePlay}
+                    aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
+                  >
+                    {isPlaying ? <Pause size={13} /> : <Play size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="lumina-shorts-transport-btn"
+                    onClick={() => skipBy(5)}
+                    data-lumina-tooltip="Forward 5s"
+                    aria-label="Forward 5 seconds"
+                  >
+                    <FastForward size={12} />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -992,47 +1013,46 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
             </div>
 
             <div className="lumina-shorts-card">
-
-            {/* Feather-light optional title (hidden until clicked so zero visual weight) */}
-            <div className="lumina-shorts-title-slot">
-              {showTitleInput || config.hookTitle.length > 0 ? (
-                <div className="lumina-shorts-title-field">
-                  <input
-                    type="text"
-                    className="lumina-shorts-title-input"
-                    placeholder="Short title…"
-                    maxLength={72}
-                    autoFocus
-                    value={config.hookTitle}
-                    onChange={(e) => setConfig((prev) => ({ ...prev, hookTitle: e.target.value }))}
-                    onBlur={() => {
-                      if (!config.hookTitle.trim()) setShowTitleInput(false)
-                    }}
-                    aria-label="Short title"
-                  />
+              {/* Compact optional Short title inside Trim card */}
+              <div className="lumina-shorts-title-slot">
+                {showTitleInput || config.hookTitle.length > 0 ? (
+                  <div className="lumina-shorts-title-field">
+                    <input
+                      type="text"
+                      className="lumina-shorts-title-input"
+                      placeholder="Short title…"
+                      maxLength={72}
+                      autoFocus
+                      value={config.hookTitle}
+                      onChange={(e) => setConfig((prev) => ({ ...prev, hookTitle: e.target.value }))}
+                      onBlur={() => {
+                        if (!config.hookTitle.trim()) setShowTitleInput(false)
+                      }}
+                      aria-label="Short title"
+                    />
+                    <button
+                      type="button"
+                      className="lumina-shorts-title-clear"
+                      onClick={() => {
+                        setConfig((prev) => ({ ...prev, hookTitle: '' }))
+                        setShowTitleInput(false)
+                      }}
+                      aria-label="Clear title"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    className="lumina-shorts-title-clear"
-                    onClick={() => {
-                      setConfig((prev) => ({ ...prev, hookTitle: '' }))
-                      setShowTitleInput(false)
-                    }}
-                    aria-label="Clear title"
+                    className="lumina-shorts-add-title-btn"
+                    onClick={() => setShowTitleInput(true)}
                   >
-                    <X size={12} />
+                    <Plus size={11} />
+                    <span>Add title</span>
                   </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="lumina-shorts-add-title-btn"
-                  onClick={() => setShowTitleInput(true)}
-                >
-                  <Plus size={12} />
-                  <span>Add title</span>
-                </button>
-              )}
-            </div>
+                )}
+              </div>
 
             {/* Unified Visual Trim Scrubber */}
             <div className="lumina-shorts-section">
@@ -1065,6 +1085,11 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
               <div
                 ref={trackRef}
                 className="lumina-shorts-trim-track"
+                role="slider"
+                aria-label="Seek preview"
+                aria-valuemin={0}
+                aria-valuemax={Math.max(0.1, durationSec)}
+                aria-valuenow={currentSec}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId)
                   trimDragRef.current = 'playhead'
@@ -1108,73 +1133,6 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
               </div>
             </div>
 
-            {/* Compact Studio Audio Polish Strip (synced with Review modal) */}
-            <div className="lumina-shorts-audio-bar">
-              <button
-                type="button"
-                className={`lumina-shorts-audio-pill${audio.removeNoise ? ' is-active' : ''}`}
-                onClick={() => {
-                  ensureAudioChain()
-                  patchAudio({ removeNoise: !audio.removeNoise })
-                }}
-                aria-pressed={audio.removeNoise}
-                title="Remove background hum and hiss"
-              >
-                <Wind size={12} />
-                <span>Noise</span>
-              </button>
-
-              <button
-                type="button"
-                className={`lumina-shorts-audio-pill${audio.voiceClarity ? ' is-active' : ''}`}
-                onClick={() => {
-                  ensureAudioChain()
-                  patchAudio({ voiceClarity: !audio.voiceClarity })
-                }}
-                aria-pressed={audio.voiceClarity}
-                title="Boost vocal clarity"
-              >
-                <AudioLines size={12} />
-                <span>Clarity</span>
-              </button>
-
-              <div className="lumina-shorts-audio-vol">
-                <button
-                  type="button"
-                  className="lumina-recorder-icon-btn"
-                  style={{ width: 22, height: 22 }}
-                  onClick={() => {
-                    ensureAudioChain()
-                    patchAudio({ isMuted: !audio.isMuted })
-                  }}
-                  aria-label={audio.isMuted ? 'Unmute audio' : 'Mute audio'}
-                >
-                  {audio.isMuted || audio.volumePct === 0 ? (
-                    <VolumeX size={13} />
-                  ) : (
-                    <Volume2 size={13} />
-                  )}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={250}
-                  step={5}
-                  value={audio.isMuted ? 0 : audio.volumePct}
-                  onChange={(e) => {
-                    ensureAudioChain()
-                    const next = parseInt(e.target.value, 10)
-                    patchAudio({ isMuted: next === 0, volumePct: next })
-                  }}
-                  aria-label="Short volume boost"
-                  title="Volume boost (0%–250%)"
-                />
-                <span className="lumina-review-vol-pct">
-                  {audio.isMuted ? '0%' : `${audio.volumePct}%`}
-                </span>
-              </div>
-            </div>
-
             {musicTrack && (
               <audio
                 ref={musicAudioRef}
@@ -1184,20 +1142,6 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
                 aria-hidden="true"
               />
             )}
-
-            <LuminaMusicControls
-              track={musicTrack}
-              videoClipSec={Math.max(1, clipDurationSec)}
-              onChange={(next) => {
-                setMusicTrack(next)
-                musicTrackRef.current = next
-                if (next && videoRef.current) {
-                  syncMusicPlayback(videoRef.current.currentTime, isPlaying)
-                } else {
-                  musicAudioRef.current?.pause()
-                }
-              }}
-            />
 
             {error && <div className="lumina-recorder-error">{error}</div>}
 
@@ -1215,33 +1159,6 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
                 </div>
               </div>
             )}
-
-            <div className="lumina-shorts-footer">
-              {exporting ? (
-                <button
-                  type="button"
-                  className="lumina-recorder-secondary-btn"
-                  style={{ width: '100%' }}
-                  onClick={() => abortRef.current?.abort()}
-                >
-                  Cancel Export
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="lumina-shorts-export-btn"
-                  onClick={() => void handleExport()}
-                >
-                  <span className="lumina-shorts-export-main">
-                    <Download size={14} />
-                    <span>Export Short</span>
-                  </span>
-                  <span className="lumina-shorts-export-spec">
-                    {usingFfmpegFast ? 'MP4 · 1080×1920' : '1080×1920'}
-                  </span>
-                </button>
-              )}
-            </div>
             </div>
           </div>
         </div>

@@ -142,6 +142,7 @@ export const LuminaRecordingDock: React.FC = () => {
   const [musicTrack, setMusicTrack] = useState<MusicTrackConfig | null>(null)
   const [sharedPlaybackSec, setSharedPlaybackSec] = useState<number>(0)
   const [didSwitchMode, setDidSwitchMode] = useState<boolean>(false)
+  const [isStudioMaximized, setIsStudioMaximized] = useState<boolean>(false)
   const sharedPlaybackSecRef = useRef<number>(0)
   const handleSharedTimeChange = useCallback((sec: number) => {
     sharedPlaybackSecRef.current = sec
@@ -549,6 +550,7 @@ export const LuminaRecordingDock: React.FC = () => {
       setSharedPlaybackSec(0)
       sharedPlaybackSecRef.current = 0
       setDidSwitchMode(false)
+      if (closePanel) setIsStudioMaximized(false)
       setAudioEnhancement(DEFAULT_AUDIO_ENHANCEMENT)
       setMusicTrack((prev) => {
         if (prev?.url?.startsWith('blob:')) {
@@ -561,6 +563,7 @@ export const LuminaRecordingDock: React.FC = () => {
         return null
       })
       if (closePanel) {
+        setIsDockMinimized(false)
         setOpen(false)
         patchWebcam({ enabled: false }, false)
       }
@@ -629,6 +632,19 @@ export const LuminaRecordingDock: React.FC = () => {
 
   const handleWebcamStreamChange = useCallback((stream: MediaStream | null) => {
     webcamStreamRef.current = stream
+    // If the user enables the webcam mid-recording, start recording the webcam track too
+    const state = useRecorderStore.getState()
+    if (
+      stream &&
+      state.webcam.enabled &&
+      (state.status === 'recording' || state.status === 'paused') &&
+      !webcamRecorderRef.current
+    ) {
+      const camRec = new WebcamTrackRecorder()
+      camRec.start(stream, state.webcam.cleanScreenCapture)
+      if (state.status === 'paused') camRec.pause()
+      webcamRecorderRef.current = camRec
+    }
   }, [])
 
   const handleWebcamError = useCallback((msg: string) => {
@@ -645,7 +661,7 @@ export const LuminaRecordingDock: React.FC = () => {
     <>
       <LuminaKeystrokeOverlay active={status === 'recording' && options.showKeystrokes} />
 
-      {webcam.enabled && (isOpen || isLive || status === 'countdown') && (
+      {webcam.enabled && (
         <Suspense fallback={null}>
           <LuminaWebcamBubble
             config={webcam}
@@ -659,28 +675,44 @@ export const LuminaRecordingDock: React.FC = () => {
         </Suspense>
       )}
 
-      {status === 'countdown' && countdownVal > 0 && (
-        <div
-          className="lumina-recorder-countdown"
-          onClick={cancelPreparedCapture}
-          role="dialog"
-          aria-label="Recording countdown"
-          data-testid="lumina-recorder-countdown"
-        >
-          <div className="lumina-recorder-countdown-num">{countdownVal}</div>
-          <span className="lumina-recorder-countdown-hint">Click or press Esc to cancel</span>
-        </div>
-      )}
+      {status === 'countdown' && countdownVal > 0 &&
+        (typeof document !== 'undefined'
+          ? createPortal(
+              <div
+                className={`lumina-recorder-countdown${webcam.enabled ? ' is-above-webcam' : ''}`}
+                onClick={cancelPreparedCapture}
+                role="dialog"
+                aria-label="Recording countdown"
+                data-testid="lumina-recorder-countdown"
+              >
+                <div className="lumina-recorder-countdown-num">{countdownVal}</div>
+                <span className="lumina-recorder-countdown-hint">Click or press Esc to cancel</span>
+              </div>,
+              document.body
+            )
+          : (
+              <div
+                className={`lumina-recorder-countdown${webcam.enabled ? ' is-above-webcam' : ''}`}
+                onClick={cancelPreparedCapture}
+                role="dialog"
+                aria-label="Recording countdown"
+                data-testid="lumina-recorder-countdown"
+              >
+                <div className="lumina-recorder-countdown-num">{countdownVal}</div>
+                <span className="lumina-recorder-countdown-hint">Click or press Esc to cancel</span>
+              </div>
+            ))}
 
-      {showDock && !isIdleMenuOpen && (
-        <div
-          ref={dockRef}
-          className={`lumina-recorder-dock${isDraggingDock ? ' is-dragging' : ''}`}
-          style={{
-            transform: `translate3d(calc(-50% + ${dockOffset.x}px), ${dockOffset.y}px, 0)`
-          }}
-          data-testid="lumina-recorder"
-        >
+      {showDock && !isIdleMenuOpen &&
+        createPortal(
+          <div
+            ref={dockRef}
+            className={`lumina-recorder-dock${isDraggingDock ? ' is-dragging' : ''}`}
+            style={{
+              transform: `translate3d(calc(-50% + ${dockOffset.x}px), ${dockOffset.y}px, 0)`
+            }}
+            data-testid="lumina-recorder"
+          >
           {status === 'saving' ? (
             <div
               className="lumina-recorder-panel"
@@ -831,8 +863,9 @@ export const LuminaRecordingDock: React.FC = () => {
               </button>
             </div>
           ) : null}
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {isIdleMenuOpen &&
         typeof document !== 'undefined' &&
@@ -1050,6 +1083,7 @@ export const LuminaRecordingDock: React.FC = () => {
             onClick={() => {
               if (shortsSource) {
                 setDidSwitchMode(false)
+                setIsStudioMaximized(false)
                 closeShortsStudio()
               } else {
                 dismissCurrentClip(true)
@@ -1068,6 +1102,8 @@ export const LuminaRecordingDock: React.FC = () => {
                   initialTimeSec={sharedPlaybackSec}
                   onTimeChange={handleSharedTimeChange}
                   suppressEntrance={didSwitchMode}
+                  isMaximized={isStudioMaximized}
+                  onToggleMaximized={() => setIsStudioMaximized((v) => !v)}
                   embedded
                   onSaved={(path) => {
                     setClipSaved(true)
@@ -1108,6 +1144,8 @@ export const LuminaRecordingDock: React.FC = () => {
                   initialTimeSec={sharedPlaybackSec}
                   onTimeChange={handleSharedTimeChange}
                   suppressEntrance={didSwitchMode}
+                  isMaximized={isStudioMaximized}
+                  onToggleMaximized={() => setIsStudioMaximized((v) => !v)}
                   embedded
                   onBackToReview={
                     lastClip
@@ -1120,6 +1158,7 @@ export const LuminaRecordingDock: React.FC = () => {
                   }
                   onClose={() => {
                     setDidSwitchMode(false)
+                    setIsStudioMaximized(false)
                     closeShortsStudio()
                   }}
                   onExported={(path, engine) => {
@@ -1129,6 +1168,7 @@ export const LuminaRecordingDock: React.FC = () => {
                       5000
                     )
                     setDidSwitchMode(false)
+                    setIsStudioMaximized(false)
                     closeShortsStudio()
                   }}
                 />

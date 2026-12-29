@@ -158,7 +158,7 @@ export async function listWebcamDevices(): Promise<WebcamDeviceInfo[]> {
   }
 }
 
-/** Opens a live 1280×720@30fps webcam MediaStream (video-only, mic stays on main engine). */
+/** Opens a high-definition (1920×1080@30fps ideal, graceful 720p/default fallback) webcam MediaStream. */
 export async function openWebcamStream(deviceId?: string): Promise<MediaStream> {
   if (
     typeof navigator === 'undefined' ||
@@ -167,23 +167,29 @@ export async function openWebcamStream(deviceId?: string): Promise<MediaStream> 
   ) {
     throw new Error('Webcam capture is not supported in this environment.')
   }
-  const videoConstraints: MediaTrackConstraints = {
-    width: { ideal: 1280 },
-    height: { ideal: 720 },
-    frameRate: { ideal: 30, max: 30 },
-    ...(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: 'user' })
+  const hdConstraints: MediaTrackConstraints = {
+    width: { ideal: 1920, min: 640 },
+    height: { ideal: 1080, min: 360 },
+    frameRate: { ideal: 30 },
+    ...(deviceId ? { deviceId: { exact: deviceId } } : {})
   }
   try {
-    return await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false })
+    return await navigator.mediaDevices.getUserMedia({ video: hdConstraints, audio: false })
   } catch (err) {
-    // Fallback without exact deviceId if previously selected camera was unplugged
-    if (deviceId) {
-      return navigator.mediaDevices.getUserMedia({
+    const errName = err instanceof DOMException || err instanceof Error ? err.name : ''
+    // Do not retry if the user explicitly denied permission or no camera hardware exists
+    if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'NotFoundError') {
+      throw err
+    }
+    try {
+      return await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
         audio: false
       })
+    } catch {
+      // Final fallback to unconstrained default camera
+      return navigator.mediaDevices.getUserMedia({ video: true, audio: false })
     }
-    throw err
   }
 }
 
@@ -212,7 +218,7 @@ export class WebcamTrackRecorder {
     const videoOnlyStream = new MediaStream(stream.getVideoTracks())
     this.recorder = new MediaRecorder(videoOnlyStream, {
       ...(supportsMime ? { mimeType: this.mimeType } : {}),
-      videoBitsPerSecond: 2_200_000
+      videoBitsPerSecond: 4_500_000
     })
     if (this.recorder.mimeType) {
       this.mimeType = this.recorder.mimeType

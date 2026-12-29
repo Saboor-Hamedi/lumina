@@ -52,6 +52,8 @@ export interface LuminaRecordingReviewModalProps {
   initialTimeSec?: number
   onTimeChange?: (sec: number) => void
   suppressEntrance?: boolean
+  isMaximized?: boolean
+  onToggleMaximized?: () => void
   /** When true, renders the modal card directly inside a shared persistent backdrop (no second portal/scrim). */
   embedded?: boolean
   onSaved: (path: string) => void
@@ -79,6 +81,8 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
   initialTimeSec = 0,
   onTimeChange,
   suppressEntrance = false,
+  isMaximized: isMaximizedProp,
+  onToggleMaximized,
   embedded = false,
   onSaved,
   onOpenShorts,
@@ -95,7 +99,12 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
     clip.durationMs > 0 ? clip.durationMs / 1000 : 0
   )
   const [speedIdx, setSpeedIdx] = useState(0)
-  const [isMaximized, setIsMaximized] = useState(false)
+  const [localMaximized, setLocalMaximized] = useState(false)
+  const isMaximized = isMaximizedProp ?? localMaximized
+  const toggleMaximized = () => {
+    if (onToggleMaximized) onToggleMaximized()
+    else setLocalMaximized((v) => !v)
+  }
   const [isMinimized, setIsMinimized] = useState(false)
 
   // Real-time Studio Audio Enhancement controls (lifted to LuminaRecorder so switching to Short preserves them)
@@ -516,7 +525,7 @@ export const LuminaRecordingReviewModal: React.FC<LuminaRecordingReviewModalProp
             <button
               type="button"
               className="lumina-recorder-icon-btn"
-              onClick={() => setIsMaximized((v) => !v)}
+              onClick={toggleMaximized}
               title={isMaximized ? 'Restore size' : 'Maximize review'}
               aria-label={isMaximized ? 'Restore review size' : 'Maximize review'}
             >

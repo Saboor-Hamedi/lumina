@@ -491,11 +491,11 @@
   background: var(--bg-hover);
 }
 
-/* Countdown Overlay — fully transparent, zero backdrop blur */
+/* Countdown Overlay — fully transparent, zero backdrop blur, always above webcam */
 .lumina-recorder-countdown {
   position: fixed;
   inset: 0;
-  z-index: 120100;
+  z-index: 120260;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -504,6 +504,11 @@
   background: transparent;
   pointer-events: auto;
   cursor: pointer;
+}
+
+.lumina-recorder-countdown.is-above-webcam {
+  justify-content: flex-start;
+  padding-top: 64px;
 }
 
 .lumina-recorder-countdown-num {
@@ -734,8 +739,18 @@
   padding: 12px 16px;
 }
 
+/* Unified Studio Modal Dimensions (Full Video Review ⇄ Short Studio — zero size jump) */
+.lumina-shorts-modal,
+.lumina-review-modal {
+  --lumina-studio-modal-w: min(740px, calc(100vw - 32px));
+  --lumina-studio-modal-h: min(620px, calc(100vh - 56px));
+  --lumina-studio-modal-max-w: min(1020px, calc(100vw - 48px));
+  --lumina-studio-modal-max-h: min(720px, calc(100vh - 72px));
+}
+
 .lumina-shorts-modal {
-  width: 620px;
+  width: var(--lumina-studio-modal-w);
+  height: var(--lumina-studio-modal-h);
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 56px);
   display: flex;
@@ -753,9 +768,9 @@
 }
 
 .lumina-shorts-modal.is-maximized {
-  width: min(960px, calc(100vw - 48px));
-  height: min(680px, calc(100vh - 76px));
-  max-height: calc(100vh - 76px);
+  width: var(--lumina-studio-modal-max-w);
+  height: var(--lumina-studio-modal-max-h);
+  max-height: calc(100vh - 72px);
 }
 
 .lumina-shorts-modal.is-maximized .lumina-shorts-body {
@@ -776,15 +791,42 @@
 .lumina-shorts-header-actions {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+}
+
+.lumina-shorts-header-export-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: var(--text-accent);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+
+.lumina-shorts-header-export-btn:hover {
+  filter: brightness(1.08);
+}
+
+.lumina-shorts-header-export-btn.is-exporting {
+  background: color-mix(in srgb, var(--text-main) 14%, var(--bg-panel));
+  color: var(--text-main);
 }
 
 .lumina-shorts-body {
+  flex: 1 1 0%;
   display: grid;
-  grid-template-columns: 268px 1fr;
+  grid-template-columns: 280px 1fr;
   gap: 12px;
   padding: 12px;
-  overflow-y: auto;
+  overflow: hidden;
   min-height: 0;
   background: var(--bg-panel);
 }
@@ -792,17 +834,20 @@
 .lumina-shorts-stage {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 10px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--bg-app) 76%, transparent);
   border: 1px solid var(--border-dim);
   min-height: 0;
+  overflow: hidden;
 }
 
 .lumina-shorts-stage-viewport {
-  flex: 1 1 0%;
+  flex: 0 1 auto;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -810,13 +855,16 @@
 }
 
 .lumina-shorts-player-bar {
+  width: 100%;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: 5px;
+  padding: 5px 7px;
   border-radius: 8px;
   background: color-mix(in srgb, var(--bg-panel) 92%, transparent);
   border: 1px solid var(--border-dim);
+  flex-shrink: 0;
 }
 
 .lumina-shorts-card {
@@ -855,8 +903,9 @@
 
 .lumina-shorts-phone-frame {
   position: relative;
-  width: 196px;
-  max-height: calc(100vh - 180px);
+  width: auto;
+  height: min(448px, calc(100vh - 196px));
+  max-width: 100%;
   aspect-ratio: 9 / 16;
   border-radius: 12px;
   overflow: hidden;
@@ -951,8 +1000,11 @@
 .lumina-shorts-controls {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .lumina-shorts-section {
@@ -1047,18 +1099,20 @@
 .lumina-shorts-title-slot {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
 }
 
 .lumina-shorts-add-title-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 7px;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
   border: 1px dashed var(--border-dim);
   background: transparent;
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
@@ -1328,7 +1382,8 @@
  * ============================================================================ */
 
 .lumina-review-modal {
-  width: 640px;
+  width: var(--lumina-studio-modal-w);
+  height: var(--lumina-studio-modal-h);
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 56px);
   display: flex;
@@ -1346,31 +1401,13 @@
 }
 
 .lumina-review-modal.is-maximized {
-  width: min(960px, calc(100vw - 48px));
-  height: min(680px, calc(100vh - 76px));
-  max-height: calc(100vh - 76px);
-}
-
-.lumina-review-modal.is-maximized .lumina-review-body {
-  flex: 1 1 0%;
-}
-
-.lumina-review-modal.is-maximized .lumina-review-player {
-  flex: 1 1 0%;
-  min-height: 0;
-}
-
-.lumina-review-modal.is-maximized .lumina-review-video-stage {
-  flex: 1 1 0%;
-  min-height: 0;
-}
-
-.lumina-review-modal.is-maximized .lumina-review-video {
-  height: 100%;
-  max-height: 100%;
+  width: var(--lumina-studio-modal-max-w);
+  height: var(--lumina-studio-modal-max-h);
+  max-height: calc(100vh - 72px);
 }
 
 .lumina-review-body {
+  flex: 1 1 0%;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1380,6 +1417,8 @@
 }
 
 .lumina-review-player {
+  flex: 1 1 0%;
+  min-height: 220px;
   display: flex;
   flex-direction: column;
   border-radius: 12px;
@@ -1441,11 +1480,14 @@
 
 .lumina-review-video-stage {
   position: relative;
+  flex: 1 1 0%;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #07080d;
   cursor: pointer;
+  overflow: hidden;
 }
 
 .lumina-review-center-play {
@@ -1472,9 +1514,9 @@
 
 .lumina-review-video {
   width: 100%;
-  height: auto;
-  max-height: min(420px, calc(100vh - 220px));
-  min-height: 150px;
+  height: 100%;
+  max-height: 100%;
+  min-height: 180px;
   object-fit: contain;
   background: #07080d;
   cursor: pointer;

@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Circle,
   FlipHorizontal2,
@@ -54,10 +55,19 @@ export const LuminaWebcamBubble: React.FC<LuminaWebcamBubbleProps> = ({
 
   const [isDragging, setIsDragging] = useState(false)
   const [isResizing, setIsResizing] = useState(false)
+  const [activeStream, setActiveStream] = useState<MediaStream | null>(null)
   const [viewport, setViewport] = useState(() => ({
     w: typeof window !== 'undefined' ? window.innerWidth : 1280,
     h: typeof window !== 'undefined' ? window.innerHeight : 720
   }))
+
+  const bindVideoRef = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el
+    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+      el.srcObject = streamRef.current
+      void el.play().catch(() => {})
+    }
+  }, [])
 
   if (config.shape !== 'fullscreen') {
     lastNonFullscreenShapeRef.current = config.shape
@@ -78,6 +88,7 @@ export const LuminaWebcamBubble: React.FC<LuminaWebcamBubbleProps> = ({
         streamRef.current.getTracks().forEach((t) => t.stop())
         streamRef.current = null
       }
+      setActiveStream(null)
       onStreamChange(null)
       return
     }
@@ -93,6 +104,7 @@ export const LuminaWebcamBubble: React.FC<LuminaWebcamBubbleProps> = ({
           streamRef.current.getTracks().forEach((t) => t.stop())
         }
         streamRef.current = stream
+        setActiveStream(stream)
         onStreamChange(stream)
         if (videoRef.current) {
           videoRef.current.srcObject = stream
@@ -125,11 +137,28 @@ export const LuminaWebcamBubble: React.FC<LuminaWebcamBubbleProps> = ({
   }, [onStreamChange])
 
   useEffect(() => {
-    if (videoRef.current && streamRef.current && videoRef.current.srcObject !== streamRef.current) {
-      videoRef.current.srcObject = streamRef.current
+    if (videoRef.current && activeStream && videoRef.current.srcObject !== activeStream) {
+      videoRef.current.srcObject = activeStream
       void videoRef.current.play().catch(() => {})
     }
-  }, [config.shape])
+  }, [activeStream, config.shape])
+
+  // Keep webcam video playing seamlessly when switching between Lumina and other apps
+  useEffect(() => {
+    if (!activeStream) return
+    const resumeVideo = () => {
+      const v = videoRef.current
+      if (v && v.srcObject && v.paused) {
+        void v.play().catch(() => {})
+      }
+    }
+    document.addEventListener('visibilitychange', resumeVideo)
+    window.addEventListener('focus', resumeVideo)
+    return () => {
+      document.removeEventListener('visibilitychange', resumeVideo)
+      window.removeEventListener('focus', resumeVideo)
+    }
+  }, [activeStream])
 
   if (!config.enabled || suppressed) return null
 
@@ -319,7 +348,7 @@ export const LuminaWebcamBubble: React.FC<LuminaWebcamBubbleProps> = ({
 
   const videoFilterCss = buildWebcamFilterCss(config)
 
-  return (
+  const bubbleNode = (
     <div
       ref={bubbleRef}
       className={[
@@ -344,7 +373,7 @@ export const LuminaWebcamBubble: React.FC<LuminaWebcamBubbleProps> = ({
       aria-label="Webcam overlay"
     >
       <video
-        ref={videoRef}
+        ref={bindVideoRef}
         autoPlay
         muted
         playsInline
@@ -439,9 +468,11 @@ export const LuminaWebcamBubble: React.FC<LuminaWebcamBubbleProps> = ({
         <div
           className="lumina-webcam-resize-handle"
           onPointerDown={handleResizeStart}
-          title="Drag to resize webcam"
+          data-lumina-tooltip="Drag to resize webcam"
         />
       )}
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(bubbleNode, document.body) : bubbleNode
 }
