@@ -14,6 +14,7 @@
 import React, { useState, useCallback, memo } from 'react'
 import { Plus, Bell, Trash2, Volume2 } from 'lucide-react'
 import { useSettingStore } from '../../core/store/SettingStore'
+import { useI18n } from '../../core/i18n'
 import { pad2, formatTime12h, saveCalendarAlarms, type AlarmItem } from './utils/calendarUtils'
 import { calendarEngine } from './utils/calendarEngine'
 import { playAlarmSound } from './utils/alarmSound'
@@ -28,6 +29,7 @@ const QUICK_TEMPLATES: readonly { readonly title: string; readonly minutes: numb
 ]
 
 export const AlarmTab: React.FC = memo(() => {
+  const { t } = useI18n()
   const alarms = useSettingStore(
     (s) => (s.settings?.calendarAlarms as readonly AlarmItem[] | undefined) || EMPTY_ALARMS
   )
@@ -118,7 +120,7 @@ export const AlarmTab: React.FC = memo(() => {
       <div className="alm-composer">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.4px' }}>
-            {mode === 'relative' ? 'RING IN (H : M : S)' : 'RING AT (HH : MM : SS)'}
+            {mode === 'relative' ? t('calendar.alarm.ringIn') : t('calendar.alarm.ringAt')}
           </span>
           <button
             type="button"
@@ -134,7 +136,7 @@ export const AlarmTab: React.FC = memo(() => {
               })
             }
           >
-            {mode === 'relative' ? 'Exact Time' : 'Duration'}
+            {mode === 'relative' ? t('calendar.alarm.exactTime') : t('calendar.alarm.duration')}
           </button>
         </div>
 
@@ -198,7 +200,7 @@ export const AlarmTab: React.FC = memo(() => {
           <input
             type="text"
             className="calender-input"
-            placeholder="Alarm label..."
+            placeholder={t('calendar.alarm.labelPlaceholder')}
             value={alarmTitle}
             onChange={(e) => setAlarmTitle(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleAddAlarm()}
@@ -227,7 +229,11 @@ export const AlarmTab: React.FC = memo(() => {
             letterSpacing: '0.4px'
           }}
         >
-          <span>{alarms.length > 0 ? `ALARMS (${alarms.length})` : '1-TAP REMINDERS'}</span>
+          <span>
+            {alarms.length > 0
+              ? `${t('calendar.tab.alarms')} (${alarms.length})`
+              : t('calendar.alarm.oneTapReminders')}
+          </span>
           <button
             type="button"
             onClick={playAlarmSound}
@@ -244,7 +250,7 @@ export const AlarmTab: React.FC = memo(() => {
             }}
           >
             <Volume2 size={12} />
-            <span>Test</span>
+            <span>{t('calendar.alarm.test')}</span>
           </button>
         </div>
 
@@ -262,7 +268,7 @@ export const AlarmTab: React.FC = memo(() => {
                   <span style={{ color: 'var(--text-main)' }}>{tpl.title}</span>
                 </div>
                 <span style={{ fontSize: '10px', color: 'var(--text-accent)', fontWeight: 600 }}>
-                  + Set
+                  {t('calendar.alarm.set')}
                 </span>
               </div>
             ))

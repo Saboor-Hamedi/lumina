@@ -29,6 +29,7 @@ import {
   Mail
 } from 'lucide-react'
 import ToolTip from '../../components/atoms/ToolTip'
+import { useI18n } from '../../core/i18n'
 import DailyNotes from './components/DailyNotes'
 import ActivityBarMail from './components/ActivityBarMail'
 import SettingDropdown from './components/SettingDropdown'
@@ -148,6 +149,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
     onStartDrag,
     shouldSuppressClick
   }) => {
+    const { t } = useI18n()
     const isDraggingThis = useActivityBarStore((s) => s.draggingId === id)
     const isRecorderOpen = useRecorderStore((s) => s.isOpen)
     const recorderStatus = useRecorderStore((s) => s.status)
@@ -175,14 +177,14 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
         case 'search':
           return (
             <ToolTip
-              text={isMac ? 'Search or Ask AI (⌘P)' : 'Search or Ask AI (Ctrl+P)'}
+              text={`${t('activity.searchAskAi')} (${isMac ? '⌘P' : 'Ctrl+P'})`}
               position={tooltipPos}
             >
               <button
                 type="button"
                 className="activity-bar-btn is-round"
                 onClick={() => window.dispatchEvent(new CustomEvent('open-ask-anything'))}
-                aria-label="Search or Ask AI"
+                aria-label={t('activity.searchAskAi')}
                 data-testid="activity-bar-search-btn"
               >
                 <Search size={15} />
@@ -192,12 +194,12 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'explorer':
           return (
-            <ToolTip text={`Explorer (${isMac ? '⌘B' : 'Ctrl+B'})`} position={tooltipPos}>
+            <ToolTip text={`${t('activity.explorer')} (${isMac ? '⌘B' : 'Ctrl+B'})`} position={tooltipPos}>
               <button
                 type="button"
                 className={`activity-bar-btn ${isLeftSidebarOpen && activeActivityItem === 'files' ? 'active' : ''}`}
                 onClick={() => toggleSidebarView('files')}
-                aria-label="Explorer"
+                aria-label={t('activity.explorer')}
               >
                 <Files size={16} />
               </button>
@@ -209,7 +211,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'terminal':
           return (
-            <ToolTip text={`Terminal (${isMac ? '⌘J' : 'Ctrl+J'})`} position={tooltipPos}>
+            <ToolTip text={`${t('activity.terminal')} (${isMac ? '⌘J' : 'Ctrl+J'})`} position={tooltipPos}>
               <button
                 type="button"
                 className={`activity-bar-btn ${actions.isTerminalOpen && activeActivityItem === 'terminal' ? 'active' : ''}`}
@@ -225,7 +227,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
                     window.dispatchEvent(new CustomEvent('toggle-terminal'))
                   }
                 }}
-                aria-label="Terminal"
+                aria-label={t('activity.terminal')}
               >
                 <Terminal size={16} />
               </button>
@@ -234,12 +236,12 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'theme':
           return (
-            <ToolTip text="Theme Settings" position={tooltipPos}>
+            <ToolTip text={t('activity.themeSettings')} position={tooltipPos}>
               <button
                 type="button"
                 className={`activity-bar-btn ${isLeftSidebarOpen && activeActivityItem === 'theme' ? 'active' : ''}`}
                 onClick={() => toggleSidebarView('theme')}
-                aria-label="Theme Settings"
+                aria-label={t('activity.themeSettings')}
               >
                 <Palette size={16} />
               </button>
@@ -250,7 +252,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
           return (
             <>
               <ToolTip
-                text={`App Backdrop (${isMac ? '⌘⌥B' : 'Ctrl+Alt+B'})`}
+                text={`${t('activity.appBackdrop')} (${isMac ? '⌘⌥B' : 'Ctrl+Alt+B'})`}
                 position={tooltipPos}
               >
                 <button
@@ -258,7 +260,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
                   type="button"
                   className={`activity-bar-btn${isBackdropPopoverOpen ? ' active' : ''}`}
                   onClick={() => setIsBackdropPopoverOpen((prev) => !prev)}
-                  aria-label="App Backdrop Frame"
+                  aria-label={t('activity.appBackdrop')}
                   aria-expanded={isBackdropPopoverOpen}
                   data-testid="activity-bar-backdrop-btn"
                 >
@@ -276,14 +278,14 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
         case 'recorder':
           return (
             <ToolTip
-              text={`Screen Recorder (${isMac ? '⌘⇧R' : 'Ctrl+Shift+R'})`}
+              text={`${t('recorder.title')} (${isMac ? '⌘⇧R' : 'Ctrl+Shift+R'})`}
               position={tooltipPos}
             >
               <button
                 type="button"
                 className={`activity-bar-btn${isRecorderOpen ? ' active' : ''}${isRecording ? ' is-recording' : ''}`}
                 onClick={toggleRecorder}
-                aria-label="Screen Recorder"
+                aria-label={t('recorder.title')}
                 aria-pressed={isRecorderOpen || isRecording}
                 data-testid="activity-bar-recorder-btn"
               >
@@ -295,7 +297,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'docs':
           return (
-            <ToolTip text={`Documentation (${isMac ? '⌘⌥D' : 'Ctrl+Alt+D'})`} position={tooltipPos}>
+            <ToolTip text={`${t('activity.documentation')} (${isMac ? '⌘⌥D' : 'Ctrl+Alt+D'})`} position={tooltipPos}>
               <button
                 type="button"
                 className={`activity-bar-btn ${activeActivityItem === 'docs' ? 'active' : ''}`}
@@ -307,7 +309,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
                     window.dispatchEvent(new CustomEvent('open-docs-modal'))
                   }
                 }}
-                aria-label="Documentation"
+                aria-label={t('activity.documentation')}
               >
                 <Book size={16} />
               </button>
@@ -321,7 +323,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
           return (
             <>
               <ToolTip
-                text={isMac ? 'Settings (⌘,)' : 'Settings (Ctrl+,)'}
+                text={`${t('statusbar.group.settings')} (${isMac ? '⌘,' : 'Ctrl+,'})`}
                 position={tooltipPos}
               >
                 <button
@@ -329,7 +331,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
                   type="button"
                   className={`activity-bar-btn${isSettingsOpen ? ' active' : ''}`}
                   onClick={() => setIsSettingsOpen((prev) => !prev)}
-                  aria-label="Settings"
+                  aria-label={t('statusbar.group.settings')}
                   aria-expanded={isSettingsOpen}
                   data-testid="activity-bar-settings-btn"
                 >
@@ -355,7 +357,11 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
             !actions.isGraphActive &&
             !actions.isCanvasActive
           const label =
-            id === 'details' ? 'Note Details' : id === 'outline' ? 'Note Outline' : 'Backlinks'
+            id === 'details'
+              ? t('activity.noteDetails')
+              : id === 'outline'
+                ? t('activity.noteOutline')
+                : t('activity.backlinks')
           const Icon = id === 'details' ? Info : id === 'outline' ? ListIcon : Link2
           return (
             <ToolTip text={label} position={tooltipPos}>
@@ -375,12 +381,12 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
         case 'graph':
           if (!actions.onToggleGraph) return null
           return (
-            <ToolTip text={`Knowledge Graph (${isMac ? '⌘G' : 'Ctrl+G'})`} position={tooltipPos}>
+            <ToolTip text={`${t('activity.knowledgeGraph')} (${isMac ? '⌘G' : 'Ctrl+G'})`} position={tooltipPos}>
               <button
                 type="button"
                 className={`activity-bar-btn${actions.isGraphActive ? ' active' : ''}`}
                 onClick={actions.onToggleGraph}
-                aria-label="Knowledge Graph"
+                aria-label={t('activity.knowledgeGraph')}
                 aria-pressed={Boolean(actions.isGraphActive)}
               >
                 <Network size={16} />
@@ -390,7 +396,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
 
         case 'canvas':
           return (
-            <ToolTip text={`Canvas (${isMac ? '⌘⇧C' : 'Ctrl+Shift+C'})`} position={tooltipPos}>
+            <ToolTip text={`${t('explorer.tab.canvas')} (${isMac ? '⌘⇧C' : 'Ctrl+Shift+C'})`} position={tooltipPos}>
               <button
                 type="button"
                 className={`activity-bar-btn${actions.isCanvasActive ? ' active' : ''}`}
@@ -401,7 +407,7 @@ const ActivityBarItemSlot: React.FC<ActivityBarItemSlotProps> = memo(
                     window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
                   }
                 }}
-                aria-label="Canvas"
+                aria-label={t('explorer.tab.canvas')}
                 aria-pressed={Boolean(actions.isCanvasActive)}
               >
                 <LayoutDashboard size={16} />

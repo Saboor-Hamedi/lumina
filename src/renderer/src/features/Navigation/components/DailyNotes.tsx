@@ -1,6 +1,7 @@
 import React, { memo } from 'react'
 import { Calendar } from 'lucide-react'
 import ToolTip from '../../../components/atoms/ToolTip'
+import { useI18n } from '../../../core/i18n'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { useSidebarViewStore, toggleSidebarView } from '../sidebarViewStore'
 
@@ -10,6 +11,7 @@ export interface DailyNotesProps {
 }
 
 const DailyNotes: React.FC<DailyNotesProps> = memo(({ isActivityBar = false, tooltipPosition }) => {
+  const { t } = useI18n()
   const isLeftOpen = useSettingsStore((s: any) => s.settings?.sidebar?.isLeftOpen ?? true)
   const activeActivityItem = useSidebarViewStore((s) => s.activeActivityItem)
   const isTemplatesActive = isLeftOpen && activeActivityItem === 'templates'
@@ -19,7 +21,7 @@ const DailyNotes: React.FC<DailyNotesProps> = memo(({ isActivityBar = false, too
   }
 
   return (
-    <ToolTip text="Daily Note" position={tooltipPosition ?? (isActivityBar ? 'right' : 'bottom')}>
+    <ToolTip text={t('activity.dailyNote')} position={tooltipPosition ?? (isActivityBar ? 'right' : 'bottom')}>
       <button
         type="button"
         className={
@@ -27,12 +29,12 @@ const DailyNotes: React.FC<DailyNotesProps> = memo(({ isActivityBar = false, too
         }
         onClick={handleDailyNote}
         style={isActivityBar ? undefined : { flex: 1, minWidth: 0, justifyContent: 'center' }}
-        aria-label="Daily Note"
+        aria-label={t('activity.dailyNote')}
       >
         <Calendar size={isActivityBar ? 16 : 13} style={{ flexShrink: 0 }} />
         {!isActivityBar && (
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            Daily
+            {t('activity.dailyNote')}
           </span>
         )}
       </button>

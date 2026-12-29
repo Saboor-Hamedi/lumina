@@ -12,6 +12,7 @@
 
 import React, { useState, useEffect, useCallback, memo } from 'react'
 import { Play, Pause, RotateCcw } from 'lucide-react'
+import { useI18n } from '../../core/i18n'
 import { formatDurationString } from './utils/calendarUtils'
 import { calendarEngine, type TimerSnapshot } from './utils/calendarEngine'
 
@@ -26,6 +27,7 @@ const PRESETS: readonly { readonly label: string; readonly seconds: number }[] =
 ]
 
 export const TimerTab: React.FC = memo(() => {
+  const { t } = useI18n()
   const [snap, setSnap] = useState<TimerSnapshot>(() => calendarEngine.getTimerSnapshot())
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export const TimerTab: React.FC = memo(() => {
     <div className="timer-wrap">
       <div className="timer-hero-card">
         <div style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.6px', textTransform: 'uppercase' }}>
-          {snap.isRunning ? 'Focus Running' : 'Timer Ready'}
+          {snap.isRunning ? t('calendar.timer.running') : t('calendar.timer.ready')}
         </div>
 
         <div className="timer-hero-digits">{formatDurationString(snap.remainingSeconds)}</div>
@@ -68,7 +70,7 @@ export const TimerTab: React.FC = memo(() => {
             onClick={handleToggle}
           >
             {snap.isRunning ? <Pause size={12} /> : <Play size={12} />}
-            <span>{snap.isRunning ? 'Pause' : 'Start'}</span>
+            <span>{snap.isRunning ? t('calendar.timer.pause') : t('calendar.timer.start')}</span>
           </button>
 
           <button
@@ -77,7 +79,7 @@ export const TimerTab: React.FC = memo(() => {
             onClick={() => calendarEngine.resetTimer()}
           >
             <RotateCcw size={12} />
-            <span>Reset</span>
+            <span>{t('graph.reset')}</span>
           </button>
         </div>
       </div>

@@ -14,6 +14,7 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react'
 import { X, Play } from 'lucide-react'
 import { useSettingStore } from '../../core/store/SettingStore'
+import { useI18n } from '../../core/i18n'
 import {
   pad2,
   getCountdownParts,
@@ -23,6 +24,7 @@ import {
 import { calendarEngine } from './utils/calendarEngine'
 
 export const CountdownTab: React.FC = memo(() => {
+  const { t } = useI18n()
   const target = useSettingStore(
     (s) => (s.settings?.calendarCountdown as CountdownTarget | null | undefined) ?? null
   )
@@ -130,25 +132,25 @@ export const CountdownTab: React.FC = memo(() => {
                 fontSize: '12.5px'
               }}
             >
-              Target reached
+              {t('calendar.countdown.targetReached')}
             </div>
           ) : (
             <div className="cd-digits-grid">
               <div className="cd-digit-cell">
                 <span ref={daysRef} className="cd-num">0</span>
-                <span className="cd-unit">Days</span>
+                <span className="cd-unit">{t('calendar.countdown.days')}</span>
               </div>
               <div className="cd-digit-cell">
                 <span ref={hoursRef} className="cd-num">00</span>
-                <span className="cd-unit">Hours</span>
+                <span className="cd-unit">{t('calendar.countdown.hours')}</span>
               </div>
               <div className="cd-digit-cell">
                 <span ref={minsRef} className="cd-num">00</span>
-                <span className="cd-unit">Mins</span>
+                <span className="cd-unit">{t('calendar.countdown.mins')}</span>
               </div>
               <div className="cd-digit-cell">
                 <span ref={secsRef} className="cd-num">00</span>
-                <span className="cd-unit">Secs</span>
+                <span className="cd-unit">{t('calendar.countdown.secs')}</span>
               </div>
             </div>
           )}
@@ -160,7 +162,7 @@ export const CountdownTab: React.FC = memo(() => {
             onClick={handleClear}
           >
             <X size={12} />
-            <span>Cancel Countdown</span>
+            <span>{t('calendar.countdown.cancel')}</span>
           </button>
         </div>
       ) : (
@@ -168,7 +170,7 @@ export const CountdownTab: React.FC = memo(() => {
           <input
             type="text"
             className="calender-input"
-            placeholder="Event title (e.g. Launch, Exam, Break)..."
+            placeholder={t('calendar.countdown.titlePlaceholder')}
             value={titleInput}
             onChange={(e) => setTitleInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleStartCustom()}
@@ -182,9 +184,9 @@ export const CountdownTab: React.FC = memo(() => {
                 className="alm-digit-box"
                 value={daysIn}
                 onChange={(e) => setDaysIn(e.target.value.replace(/\D/g, '').slice(0, 3))}
-                aria-label="Days"
+                aria-label={t('calendar.countdown.days')}
               />
-              <span className="cd-unit">Days</span>
+              <span className="cd-unit">{t('calendar.countdown.days')}</span>
             </div>
 
             <span style={{ fontWeight: 600, color: 'var(--text-muted)', marginBottom: 14 }}>:</span>
@@ -196,9 +198,9 @@ export const CountdownTab: React.FC = memo(() => {
                 className="alm-digit-box"
                 value={hoursIn}
                 onChange={(e) => setHoursIn(e.target.value.replace(/\D/g, '').slice(0, 2))}
-                aria-label="Hours"
+                aria-label={t('calendar.countdown.hours')}
               />
-              <span className="cd-unit">Hours</span>
+              <span className="cd-unit">{t('calendar.countdown.hours')}</span>
             </div>
 
             <span style={{ fontWeight: 600, color: 'var(--text-muted)', marginBottom: 14 }}>:</span>
@@ -210,9 +212,9 @@ export const CountdownTab: React.FC = memo(() => {
                 className="alm-digit-box"
                 value={minsIn}
                 onChange={(e) => setMinsIn(e.target.value.replace(/\D/g, '').slice(0, 2))}
-                aria-label="Minutes"
+                aria-label={t('calendar.countdown.mins')}
               />
-              <span className="cd-unit">Mins</span>
+              <span className="cd-unit">{t('calendar.countdown.mins')}</span>
             </div>
           </div>
 
@@ -223,7 +225,7 @@ export const CountdownTab: React.FC = memo(() => {
             onClick={handleStartCustom}
           >
             <Play size={12} />
-            <span>Start Countdown</span>
+            <span>{t('calendar.countdown.start')}</span>
           </button>
         </div>
       )}

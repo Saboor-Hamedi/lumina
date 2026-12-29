@@ -2,6 +2,7 @@ import React, { useMemo, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FileText, Folder, HardDrive, FileCode, Image, Layers, X } from 'lucide-react'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
+import { useI18n } from '../../../core/i18n'
 import { collectWorkspaceFolders } from '../../AI/services/prompt/mentionResolver'
 import '../css/workspacestat.css'
 
@@ -12,6 +13,7 @@ export interface WorkspaceStatProps {
 }
 
 export const WorkspaceStat: React.FC<WorkspaceStatProps> = ({ isOpen, onClose, anchorRef }) => {
+  const { t } = useI18n()
   const popoverRef = useRef<HTMLDivElement | null>(null)
   const notes = (useWorkspaceStore((state: any) => state.notes) || []) as any[]
   const folders = (useWorkspaceStore((state: any) => state.folders) || []) as string[]
@@ -174,15 +176,15 @@ export const WorkspaceStat: React.FC<WorkspaceStatProps> = ({ isOpen, onClose, a
         left: `${coords.left}px`
       }}
       role="dialog"
-      aria-label="Workspace Details"
+      aria-label={t('stats.title')}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="vault-stats-header">
         <div className="vault-stats-title-wrap">
           <Layers size={13} className="vault-stats-title-icon" />
-          <span className="vault-stats-title">Workspace Details</span>
+          <span className="vault-stats-title">{t('stats.title')}</span>
         </div>
-        <button className="vault-stats-close-btn" onClick={onClose} aria-label="Close">
+        <button className="vault-stats-close-btn" onClick={onClose} aria-label={t('common.close')}>
           <X size={12} />
         </button>
       </div>
@@ -194,7 +196,7 @@ export const WorkspaceStat: React.FC<WorkspaceStatProps> = ({ isOpen, onClose, a
           </div>
           <div className="vault-stats-card-data">
             <span className="vault-stats-value">{stats.totalNotes}</span>
-            <span className="vault-stats-label">Notes</span>
+            <span className="vault-stats-label">{t('explorer.tab.notes')}</span>
           </div>
         </div>
 
@@ -204,7 +206,7 @@ export const WorkspaceStat: React.FC<WorkspaceStatProps> = ({ isOpen, onClose, a
           </div>
           <div className="vault-stats-card-data">
             <span className="vault-stats-value">{stats.totalImages}</span>
-            <span className="vault-stats-label">Images</span>
+            <span className="vault-stats-label">{t('explorer.tab.images')}</span>
           </div>
         </div>
 
@@ -214,43 +216,43 @@ export const WorkspaceStat: React.FC<WorkspaceStatProps> = ({ isOpen, onClose, a
           </div>
           <div className="vault-stats-card-data">
             <span className="vault-stats-value">{stats.totalFolders}</span>
-            <span className="vault-stats-label">Folders</span>
+            <span className="vault-stats-label">{t('stats.folders')}</span>
           </div>
         </div>
       </div>
 
       <div className="vault-stats-section">
-        <div className="vault-stats-section-title">CONTENT VOLUME</div>
+        <div className="vault-stats-section-title">{t('stats.contentVolume')}</div>
         <div className="vault-stats-row">
           <span className="vault-stats-row-label">
-            <FileCode size={12} /> Total Words
+            <FileCode size={12} /> {t('stats.totalWords')}
           </span>
           <span className="vault-stats-row-value">{stats.totalWords}</span>
         </div>
         <div className="vault-stats-row">
-          <span className="vault-stats-row-label">Total Characters</span>
+          <span className="vault-stats-row-label">{t('stats.totalChars')}</span>
           <span className="vault-stats-row-value">{stats.totalChars}</span>
         </div>
         <div className="vault-stats-row">
-          <span className="vault-stats-row-label">Total Lines</span>
+          <span className="vault-stats-row-label">{t('stats.totalLines')}</span>
           <span className="vault-stats-row-value">{stats.totalLines}</span>
         </div>
       </div>
 
       <div className="vault-stats-section">
-        <div className="vault-stats-section-title">STORAGE & MEDIA</div>
+        <div className="vault-stats-section-title">{t('stats.storageMedia')}</div>
         <div className="vault-stats-row">
           <span className="vault-stats-row-label">
-            <HardDrive size={12} /> Text Size
+            <HardDrive size={12} /> {t('stats.textSize')}
           </span>
           <span className="vault-stats-row-value">{stats.storageSize}</span>
         </div>
         <div className="vault-stats-row">
           <span className="vault-stats-row-label">
-            <Image size={12} /> Images & Media
+            <Image size={12} /> {t('stats.imagesMedia')}
           </span>
           <span className="vault-stats-row-value">
-            {stats.totalMediaFiles} files ({stats.mediaStorageSize})
+            {stats.totalMediaFiles} ({stats.mediaStorageSize})
           </span>
         </div>
       </div>

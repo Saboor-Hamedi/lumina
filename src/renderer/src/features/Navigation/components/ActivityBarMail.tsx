@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, memo } from 'react'
 import { createPortal } from 'react-dom'
 import { Mail } from 'lucide-react'
 import ToolTip from '../../../components/atoms/ToolTip'
+import { useI18n } from '../../../core/i18n'
 import { useCurrentUser } from '../../../core/hooks/useCurrentUser'
 import { playNewEmailTone } from '../../email/services/emailSoundService'
 import { EmailContainer } from '../../email/components/EmailContainer'
@@ -11,6 +12,7 @@ export interface ActivityBarMailProps {
 }
 
 export const ActivityBarMail: React.FC<ActivityBarMailProps> = memo(({ tooltipPosition = 'right' }) => {
+  const { t } = useI18n()
   const [isMailOpen, setIsMailOpen] = useState(false)
   const [unreadEmailCount, setUnreadEmailCount] = useState(0)
   const prevUnreadCountRef = useRef(-1)
@@ -101,14 +103,18 @@ export const ActivityBarMail: React.FC<ActivityBarMailProps> = memo(({ tooltipPo
   return (
     <div className="activity-bar-mail-wrapper" style={{ position: 'relative' }}>
       <ToolTip
-        text={unreadEmailCount > 0 ? `Lumina Mail (${unreadEmailCount} unread)` : 'Lumina Mail'}
+        text={
+          unreadEmailCount > 0
+            ? t('activity.mailUnread', { count: unreadEmailCount })
+            : t('activity.mail')
+        }
         position={tooltipPosition}
       >
         <button
           type="button"
           className={`activity-bar-btn mail-btn ${isMailOpen ? 'active' : ''}`}
           onClick={() => setIsMailOpen((prev) => !prev)}
-          aria-label="Open Lumina Mail"
+          aria-label={t('activity.mail')}
         >
           <Mail size={16} />
           {unreadEmailCount > 0 && <span className="mail-unread-badge" />}

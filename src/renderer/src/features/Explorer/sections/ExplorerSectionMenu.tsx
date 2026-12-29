@@ -15,6 +15,7 @@ import {
   Upload
 } from 'lucide-react'
 import ContextMenu, { type ContextMenuOption } from '../../modals/ContextMenu'
+import { useI18n } from '../../../core/i18n'
 import type { ExplorerSectionId } from './types'
 
 export interface SectionContextMenuState {
@@ -45,6 +46,7 @@ export const ExplorerSectionMenu: React.FC<ExplorerSectionMenuProps> = React.mem
     onExpandAllSections,
     onImportFiles
   }) => {
+    const { t } = useI18n()
     const options = useMemo<ContextMenuOption[]>(() => {
       if (!menu) return []
       const items: ContextMenuOption[] = []
@@ -53,19 +55,19 @@ export const ExplorerSectionMenu: React.FC<ExplorerSectionMenuProps> = React.mem
         items.push(
           {
             id: 'sec-new-note',
-            label: 'New Note',
+            label: t('explorer.newNote'),
             icon: <FilePlus2 size={14} />,
             onClick: onNewNote
           },
           {
             id: 'sec-new-folder',
-            label: 'New Folder',
+            label: t('explorer.newFolder'),
             icon: <FolderPlus size={14} />,
             onClick: onNewFolder
           },
           {
             id: 'sec-collapse-folders',
-            label: 'Collapse All Folders',
+            label: t('explorer.collapseAllFolders'),
             icon: <FoldVertical size={14} />,
             onClick: onCollapseAllFolders
           }
@@ -73,14 +75,14 @@ export const ExplorerSectionMenu: React.FC<ExplorerSectionMenuProps> = React.mem
       } else if (menu.sectionId === 'canvases') {
         items.push({
           id: 'sec-new-canvas',
-          label: 'New Canvas',
+          label: t('explorer.newCanvas'),
           icon: <Shapes size={14} />,
           onClick: () => window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
         })
       } else if (menu.sectionId === 'pdfs' && onImportFiles) {
         items.push({
           id: 'sec-import-pdf',
-          label: 'Import PDF…',
+          label: t('explorer.importPdfs'),
           icon: <Upload size={14} />,
           onClick: onImportFiles
         })
@@ -91,19 +93,23 @@ export const ExplorerSectionMenu: React.FC<ExplorerSectionMenuProps> = React.mem
       }
 
       const sectionName =
-        menu.sectionId === 'canvases' ? 'Canvases' : menu.sectionId === 'pdfs' ? 'PDFs' : 'Notes'
+        menu.sectionId === 'canvases'
+          ? t('explorer.tab.canvas')
+          : menu.sectionId === 'pdfs'
+            ? t('explorer.tab.pdf')
+            : t('explorer.tab.notes')
 
       items.push(
         {
           id: 'sec-focus',
-          label: `Focus ${sectionName}`,
+          label: sectionName,
           shortcut: 'Alt+Click',
           icon: <Focus size={14} />,
           onClick: () => onFocusSection(menu.sectionId)
         },
         {
           id: 'sec-expand-all',
-          label: 'Expand All Sections',
+          label: t('explorer.expandAllSections'),
           icon: <UnfoldVertical size={14} />,
           onClick: onExpandAllSections
         }
@@ -117,7 +123,8 @@ export const ExplorerSectionMenu: React.FC<ExplorerSectionMenuProps> = React.mem
       onFocusSection,
       onImportFiles,
       onNewFolder,
-      onNewNote
+      onNewNote,
+      t
     ])
 
     if (!menu) return null
