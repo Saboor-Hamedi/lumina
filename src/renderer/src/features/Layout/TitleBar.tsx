@@ -23,6 +23,8 @@ import { useFontSettings } from '../../core/hooks/useFontSettings'
 import { useSettingStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { CalendarToggle } from '../calendar'
+import LanguageSwitcher from './LanguageSwitcher'
+import { useI18n } from '../../core/i18n'
 import { minimizeWindow, toggleMaximizeWindow, closeWindow } from '../../core/tauriBridge'
 import luminaLogo from '../../assets/logo.png'
 import '../../assets/titlebar.css'
@@ -38,6 +40,7 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
   const handleClose = useCallback(() => closeWindow(), [])
 
   const [isAccentOpen, setIsAccentOpen] = useState<boolean>(false)
+  const { t } = useI18n()
   const { themeAccentColor, updateThemeAccentColor } = useFontSettings()
   const { user, isLoggedIn } = useCurrentUser()
   const activeNoteTitle = useWorkspaceStore((s) => {
@@ -125,12 +128,12 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
             />
           </div>
         )}
-        <ToolTip text={isLeftSidebarOpen ? 'Close Sidebar' : 'Open Sidebar'} position="bottom">
+        <ToolTip text={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')} position="bottom">
           <button
             type="button"
             onClick={handleToggleLeftSidebar}
             className="control-btn titlebar-sidebar-toggle-btn"
-            aria-label={isLeftSidebarOpen ? 'Close Sidebar' : 'Open Sidebar'}
+            aria-label={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')}
           >
             {isLeftSidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
           </button>
@@ -150,13 +153,14 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
 
       <div className="title-right" data-tauri-drag-region>
         <div className="window-controls" data-testid="window-controls">
+          <LanguageSwitcher isHidden={isHidden} />
           <CalendarToggle />
           <div className="accent-titlebar-container">
             <ToolTip
               text={
                 isLoggedIn && (user?.name || user?.email)
-                  ? `${user.name || user.email} • Appearance & Controls`
-                  : 'Appearance & Quick Controls'
+                  ? `${user.name || user.email} • ${t('titlebar.appearanceControls')}`
+                  : t('titlebar.appearanceControls')
               }
               position="bottom"
             >

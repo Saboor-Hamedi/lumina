@@ -40,6 +40,7 @@ import StatusbarMenu from './StatusbarMenu'
 import StatusBarErrorIndicator from './StatusBarErrorIndicator'
 import StatusBarPlanButton from './StatusBarPlanButton'
 import { LuminaSupportButton } from '../support'
+import { useI18n, type TranslationKey } from '../../core/i18n'
 
 export interface StatusBarProps {
   /** Toggle right inspector sidebar */
@@ -59,8 +60,10 @@ type StatusBarGroup = 'left' | 'center' | 'right'
 export interface StatusBarItemMeta {
   id: string
   label: string
+  labelKey: TranslationKey
   group: StatusBarGroup
   menuGroup: string
+  menuGroupKey: TranslationKey
   icon: React.ReactNode
   defaultVisible: boolean
   responsiveClass?: string
@@ -74,72 +77,90 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
   {
     id: 'capslock',
     label: 'Caps Lock Indicator',
+    labelKey: 'statusbar.item.capslock',
     group: 'center',
     menuGroup: 'Editor',
+    menuGroupKey: 'statusbar.group.editor',
     icon: <Type size={14} />,
     defaultVisible: true
   },
   {
     id: 'version',
     label: "Version & What's New",
+    labelKey: 'statusbar.item.version',
     group: 'left',
     menuGroup: 'Settings',
+    menuGroupKey: 'statusbar.group.settings',
     icon: null,
     defaultVisible: true
   },
   {
     id: 'donate',
     label: 'Donate',
+    labelKey: 'statusbar.item.donate',
     group: 'left',
     menuGroup: 'Settings',
+    menuGroupKey: 'statusbar.group.settings',
     icon: <Heart size={14} />,
     defaultVisible: true
   },
   {
     id: 'plan',
     label: 'Lumina AI Plan',
+    labelKey: 'statusbar.item.plan',
     group: 'left',
     menuGroup: 'Settings',
+    menuGroupKey: 'statusbar.group.settings',
     icon: <Sparkles size={14} />,
     defaultVisible: true
   },
   {
     id: 'errors',
     label: 'Errors',
+    labelKey: 'statusbar.item.errors',
     group: 'left',
     menuGroup: 'Settings',
+    menuGroupKey: 'statusbar.group.settings',
     icon: <AlertCircle size={14} />,
     defaultVisible: true
   },
   {
     id: 'cursor',
     label: 'Cursor Position',
+    labelKey: 'statusbar.item.cursor',
     group: 'right',
     menuGroup: 'Document',
+    menuGroupKey: 'statusbar.group.document',
     icon: <Navigation size={14} />,
     defaultVisible: true
   },
   {
     id: 'selection',
     label: 'Selection',
+    labelKey: 'statusbar.item.selection',
     group: 'right',
     menuGroup: 'Document',
+    menuGroupKey: 'statusbar.group.document',
     icon: <TextSelect size={14} />,
     defaultVisible: true
   },
   {
     id: 'words',
     label: 'Word Count',
+    labelKey: 'statusbar.item.words',
     group: 'right',
     menuGroup: 'Document',
+    menuGroupKey: 'statusbar.group.document',
     icon: <FileText size={14} />,
     defaultVisible: true
   },
   {
     id: 'chars',
     label: 'Character Count',
+    labelKey: 'statusbar.item.chars',
     group: 'right',
     menuGroup: 'Document',
+    menuGroupKey: 'statusbar.group.document',
     icon: <Hash size={14} />,
     defaultVisible: true,
     responsiveClass: 'status-bar-hide-sm'
@@ -147,8 +168,10 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
   {
     id: 'encoding',
     label: 'Encoding',
+    labelKey: 'statusbar.item.encoding',
     group: 'right',
     menuGroup: 'Document',
+    menuGroupKey: 'statusbar.group.document',
     icon: <FileCode size={14} />,
     defaultVisible: true,
     responsiveClass: 'status-bar-hide-xs'
@@ -159,6 +182,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onToggleInspector,
   isZenHidden = false
 }) => {
+  const { t } = useI18n()
   const selectedSnippet = useWorkspaceStore((s) => {
     const direct = s.selectedNote || (s as any).selectedSnippet
     if (direct) return direct
@@ -267,7 +291,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     switch (id) {
       case 'version':
         return (
-          <ToolTip text="What's New — Open Release Notes" position="top">
+          <ToolTip text={t('statusbar.whatsNewTooltip')} position="top">
             <button
               type="button"
               className="status-bar-btn"
@@ -294,53 +318,55 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     switch (item.id) {
       case 'cursor':
         return (
-          <ToolTip text="Scroll to Cursor" position="top">
+          <ToolTip text={t('statusbar.scrollToCursor')} position="top">
             <span
               className="status-bar-item interactive lualine-pos-badge"
               onClick={() => window.dispatchEvent(new CustomEvent('editor-scroll-to-cursor'))}
             >
               <Navigation size={11} />
               <span>
-                Ln {cursorPos.line}, Col {cursorPos.col}
+                {t('statusbar.ln')} {cursorPos.line}, {t('statusbar.col')} {cursorPos.col}
               </span>
             </span>
           </ToolTip>
         )
       case 'selection':
         return (
-          <ToolTip text="Selected characters" position="top">
+          <ToolTip text={t('statusbar.selectedChars')} position="top">
             <span className={`status-bar-item${responsive}`}>
               <TextSelect size={11} />
               <span>
-                {cursorPos.selectedChars > 0 ? `${cursorPos.selectedChars} selected` : '0 sel'}
+                {cursorPos.selectedChars > 0
+                  ? `${cursorPos.selectedChars} ${t('statusbar.selected')}`
+                  : `0 ${t('statusbar.selShort')}`}
               </span>
             </span>
           </ToolTip>
         )
       case 'words':
         return (
-          <ToolTip text="Click to view Details & Properties" position="top">
+          <ToolTip text={t('statusbar.viewDetails')} position="top">
             <span className="status-bar-item interactive" onClick={onToggleInspector}>
               <FileText size={11} />
-              <span>{stats.words} words</span>
+              <span>{stats.words} {t('statusbar.words')}</span>
             </span>
           </ToolTip>
         )
       case 'chars':
         return (
-          <ToolTip text="Click to view Details & Statistics" position="top">
+          <ToolTip text={t('statusbar.viewStats')} position="top">
             <span
               className={`status-bar-item interactive${responsive}`}
               onClick={onToggleInspector}
             >
               <Hash size={11} />
-              <span>{stats.chars} chars</span>
+              <span>{stats.chars} {t('statusbar.chars')}</span>
             </span>
           </ToolTip>
         )
       case 'encoding':
         return (
-          <ToolTip text="Text Encoding" position="top">
+          <ToolTip text={t('statusbar.textEncoding')} position="top">
             <span className={`status-bar-item${responsive}`}>
               <FileCode size={11} />
               <span>UTF-8</span>

@@ -6,6 +6,7 @@ import {
   formatWorkspacePath,
   getWorkspaceSourceLabel
 } from './hook/useWorkspace'
+import { useI18n } from '../../core/i18n'
 import '../Layout/WorkspaceSwitcher.css'
 
 const MAX_VISIBLE_RECENT = 4
@@ -16,6 +17,7 @@ const MAX_VISIBLE_RECENT = 4
  */
 export const SettingWorkspace: React.FC = () => {
   const { settings } = useSettingsStore()
+  const { t } = useI18n()
   const [filterQuery, setFilterQuery] = useState('')
   const {
     currentWorkspace,
@@ -42,26 +44,26 @@ export const SettingWorkspace: React.FC = () => {
     currentWorkspace?.path ||
     settings.workspacePath ||
     settings.vaultPath ||
-    'No workspace selected (using default)'
+    t('settings.workspace.noWorkspace')
   const currentSourceLabel = getWorkspaceSourceLabel(currentWorkspace?.source)
 
   return (
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Workspace Configuration</h2>
+          <h2 className="settings-pane-title">{t('settings.workspace.title')}</h2>
           <p className="settings-pane-subtitle">
-            Local note storage directory — works with Lumina, Obsidian vaults, and Notion exports.
+            {t('settings.workspace.subtitle')}
           </p>
         </div>
       </div>
 
       <section>
-        <h3>Storage Location</h3>
+        <h3>{t('settings.workspace.storageLocation')}</h3>
         <div className="setting-block workspace-storage-card">
           <div className="row-info" style={{ marginBottom: '12px' }}>
             <div className="row-label" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-              <span>Active Workspace</span>
+              <span>{t('settings.workspace.activeWorkspace')}</span>
               {currentSourceLabel && (
                 <span className={`ws-switcher-badge is-${currentWorkspace?.source || 'lumina'}`}>
                   {currentSourceLabel}
@@ -69,8 +71,7 @@ export const SettingWorkspace: React.FC = () => {
               )}
             </div>
             <div className="row-hint">
-              Open any local folder, Obsidian vault, or Notion export directory. External YAML
-              frontmatter is stripped automatically and mapped into Note Properties.
+              {t('settings.workspace.activeHint')}
             </div>
           </div>
 
@@ -88,7 +89,7 @@ export const SettingWorkspace: React.FC = () => {
               type="button"
               disabled={isSwitching}
             >
-              Open in Explorer
+              {t('settings.workspace.openExplorer')}
             </button>
             <button
               className="btn btn-primary"
@@ -96,7 +97,7 @@ export const SettingWorkspace: React.FC = () => {
               type="button"
               disabled={isSwitching}
             >
-              Change Location
+              {t('settings.workspace.changeLocation')}
             </button>
           </div>
         </div>
@@ -106,7 +107,7 @@ export const SettingWorkspace: React.FC = () => {
         <section style={{ marginTop: '20px' }}>
           <div className="ws-settings-section-head">
             <h3>
-              <span>Recent Workspaces</span>
+              <span>{t('settings.workspace.recentWorkspaces')}</span>
               {otherWorkspaces.length > MAX_VISIBLE_RECENT && (
                 <span className="ws-switcher-count-pill">{otherWorkspaces.length}</span>
               )}
@@ -119,7 +120,7 @@ export const SettingWorkspace: React.FC = () => {
                   className="ws-switcher-search-input"
                   value={filterQuery}
                   onChange={(e) => setFilterQuery(e.target.value)}
-                  placeholder="Filter workspaces…"
+                  placeholder={t('settings.workspace.filterPlaceholder')}
                   aria-label="Filter recent workspaces"
                 />
                 {filterQuery && (
@@ -140,7 +141,7 @@ export const SettingWorkspace: React.FC = () => {
               className={`ws-settings-recent-list${filteredWorkspaces.length > MAX_VISIBLE_RECENT ? ' is-scrollable' : ''}`}
             >
               {filteredWorkspaces.length === 0 ? (
-                <div className="ws-switcher-empty">No matching workspaces</div>
+                <div className="ws-switcher-empty">{t('settings.workspace.noMatching')}</div>
               ) : (
                 filteredWorkspaces.map((ws) => {
                   const sourceLabel = getWorkspaceSourceLabel(ws.source)
@@ -161,7 +162,7 @@ export const SettingWorkspace: React.FC = () => {
                                 {sourceLabel}
                               </span>
                             )}
-                            {!ws.exists && <span className="ws-switcher-missing-tag">Missing</span>}
+                            {!ws.exists && <span className="ws-switcher-missing-tag">{t('settings.workspace.missing')}</span>}
                           </div>
                           <div className="ws-settings-recent-path" title={ws.path}>
                             {formatWorkspacePath(ws.path, 58)}
@@ -175,7 +176,7 @@ export const SettingWorkspace: React.FC = () => {
                           disabled={!ws.exists || isSwitching}
                           onClick={() => void handleOpenWorkspaceByPath(ws.path, ws.name)}
                         >
-                          <span>Open</span>
+                          <span>{t('common.open')}</span>
                           <ArrowUpRight size={12} />
                         </button>
                         <button

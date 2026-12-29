@@ -30,6 +30,7 @@ const APP_CONFIG_ONLY_KEYS: &[&str] = &[
     "telegramBot",
     // App-global config
     "theme",
+    "language",
     "shortcuts",
     "noteAppearance",
     "recorderWebcam",

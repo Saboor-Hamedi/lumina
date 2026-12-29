@@ -27,6 +27,7 @@ import {
 } from '../../core/luminaProClient'
 import { openDonateUrl } from './utils/donateConfig'
 import { generateQrMatrix } from './utils/qrCode'
+import { useI18n } from '../../core/i18n'
 
 interface LuminaSubscriptionTabProps {
   onCloseModal: () => void
@@ -39,6 +40,7 @@ interface LuminaSubscriptionTabProps {
  * - Passwordless email-only sign-in, logout, and automatic Pro restore
  */
 export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ onCloseModal }) => {
+  const { t } = useI18n()
   const [status, setStatus] = useState<LuminaProStatus | null>(() => getCachedLuminaProStatus())
   const [loadingStatus, setLoadingStatus] = useState(false)
   const [startingCheckout, setStartingCheckout] = useState(false)
@@ -336,9 +338,9 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
               </div>
             </div>
             <div className="support-qr-hero-meta" style={{ textAlign: 'center' }}>
-              <div className="sub-plan-title">Scan with your phone to pay</div>
+              <div className="sub-plan-title">{t('sub.scanToPay')}</div>
               <div className="sub-plan-hint">
-                Apple Pay, Google Pay, or Card · Unlocks automatically after payment.
+                {t('sub.scanToPayHint')}
               </div>
               <div className="sub-upgrade-btns" style={{ justifyContent: 'center', marginTop: '4px' }}>
                 <button
@@ -347,7 +349,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   onClick={() => void openDonateUrl(checkoutUrl)}
                 >
                   <ExternalLink size={12} />
-                  <span>Open Link</span>
+                  <span>{t('sub.openLink')}</span>
                 </button>
                 <button
                   type="button"
@@ -355,7 +357,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   onClick={() => setCheckoutUrl(null)}
                 >
                   <X size={12} />
-                  <span>Hide QR</span>
+                  <span>{t('sub.hideQr')}</span>
                 </button>
               </div>
             </div>
@@ -366,13 +368,13 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
               <div>
                 <div className="sub-plan-title">
                   {planLabel === 'Pro'
-                    ? 'Lumina Pro'
+                    ? t('sub.plan.pro')
                     : planLabel === 'Free'
-                      ? 'Free Account'
-                      : 'Guest Trial'}
+                      ? t('sub.plan.free')
+                      : t('sub.plan.guest')}
                 </div>
                 <div className="sub-plan-hint">
-                  Lumina is 100% free — optional Pro expands built-in AI capacity.
+                  {t('sub.planHint')}
                 </div>
               </div>
 
@@ -399,9 +401,9 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
 
             <div className="sub-progress-block">
               <div className="sub-progress-meta">
-                <span>Remaining capacity</span>
+                <span>{t('sub.remainingCapacity')}</span>
                 <strong data-testid="sub-percent-remaining">
-                  {status ? `${percentRemaining}%` : 'Checking…'}
+                  {status ? `${percentRemaining}%` : t('common.checking')}
                 </strong>
               </div>
               <div
@@ -430,7 +432,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   data-testid="sub-upgrade-browser-btn"
                 >
                   <Sparkles size={13} />
-                  <span>{startingCheckout ? 'Opening…' : 'Upgrade in Browser'}</span>
+                  <span>{startingCheckout ? t('sub.opening') : t('sub.upgradeBrowser')}</span>
                 </button>
                 <button
                   type="button"
@@ -440,14 +442,14 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   data-testid="sub-upgrade-qr-btn"
                 >
                   <QrCode size={13} />
-                  <span>Pay on Phone</span>
+                  <span>{t('sub.payOnPhone')}</span>
                 </button>
               </div>
             ) : (
               <div className="sub-active-row" style={{ justifyContent: 'space-between', marginTop: '2px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Check size={14} className="sub-active-icon" />
-                  <span>Lumina Pro is active</span>
+                  <span>{t('sub.proActive')}</span>
                 </div>
                 {!status?.isAdmin && (
                   <button
@@ -458,7 +460,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                     data-testid="sub-manage-billing-btn"
                   >
                     <ExternalLink size={12} />
-                    <span>{openingPortal ? 'Opening…' : 'Manage Billing'}</span>
+                    <span>{openingPortal ? t('sub.opening') : t('sub.manageBilling')}</span>
                   </button>
                 )}
               </div>
@@ -471,11 +473,11 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
       <section className="donate-island sub-account-card">
         <div className="sub-account-row">
           <div className="sub-account-info">
-            <div className="sub-plan-title">Account Email</div>
+            <div className="sub-plan-title">{t('sub.accountEmail')}</div>
             <div className="sub-plan-hint">
               {signedInEmail
-                ? `Signed in as ${signedInEmail}`
-                : 'Sign in with email to save your account or restore an active Pro plan.'}
+                ? t('sub.signedInAs', { email: signedInEmail })
+                : t('sub.signInHint')}
             </div>
           </div>
 
@@ -487,7 +489,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
               data-testid="sub-logout-btn"
             >
               <LogOut size={12} />
-              <span>Log out</span>
+              <span>{t('sub.logout')}</span>
             </button>
           ) : (
             <button
@@ -501,7 +503,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
               data-testid="sub-signin-toggle-btn"
             >
               <LogIn size={12} />
-              <span>{showSignIn ? 'Cancel' : 'Sign in with Email'}</span>
+              <span>{showSignIn ? t('common.cancel') : t('sub.signInWithEmail')}</span>
             </button>
           )}
         </div>
@@ -516,7 +518,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
                   placeholder="you@example.com"
-                  aria-label="Account email"
+                  aria-label={t('sub.accountEmail')}
                   className="sub-otp-input"
                   disabled={authBusy}
                 />
@@ -526,7 +528,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   disabled={authBusy || !emailInput.trim()}
                 >
                   <Mail size={12} />
-                  <span>{authBusy ? 'Sending…' : 'Send Code'}</span>
+                  <span>{authBusy ? t('sub.sending') : t('sub.sendCode')}</span>
                 </button>
               </form>
             ) : (
@@ -537,8 +539,8 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   required
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 8))}
-                  placeholder="Verification code"
-                  aria-label="Verification code"
+                  placeholder={t('sub.verificationCode')}
+                  aria-label={t('sub.verificationCode')}
                   className="sub-otp-input sub-otp-code"
                   disabled={authBusy}
                 />
@@ -548,7 +550,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   disabled={authBusy || otpCode.trim().length < 6}
                 >
                   <Check size={12} />
-                  <span>{authBusy ? 'Verifying…' : 'Verify'}</span>
+                  <span>{authBusy ? t('sub.verifying') : t('sub.verify')}</span>
                 </button>
                 <button
                   type="button"
@@ -578,7 +580,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   }}
                   disabled={authBusy || resendCooldown > 0}
                 >
-                  <span>{resendCooldown > 0 ? `Resend (${resendCooldown}s)` : 'Resend'}</span>
+                  <span>{resendCooldown > 0 ? `${t('sub.resend')} (${resendCooldown}s)` : t('sub.resend')}</span>
                 </button>
                 <button
                   type="button"
@@ -590,7 +592,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   }}
                   disabled={authBusy}
                 >
-                  <span>Back</span>
+                  <span>{t('common.back')}</span>
                 </button>
               </form>
             )}

@@ -17,6 +17,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { SquarePen, Folder, ChevronRight } from 'lucide-react'
 import { ExplorerWorkspaceMenu } from './ExplorerWorkspaceMenu'
+import { useI18n } from '../../../core/i18n'
 
 /** Grace period (ms) allowing pointer travel from Workspace button into the parallel flyout menu. */
 const HOVER_CLOSE_DELAY_MS = 160
@@ -41,6 +42,7 @@ export const ExplorerHeader: React.FC<ExplorerHeaderProps> = ({
   isLoading,
   collapseAllFolders
 }) => {
+  const { t } = useI18n()
   const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null)
   const menuBtnRef = useRef<HTMLButtonElement | null>(null)
   const closeTimerRef = useRef<number | null>(null)
@@ -134,7 +136,7 @@ export const ExplorerHeader: React.FC<ExplorerHeaderProps> = ({
           <span className="explorer-nav-action-icon" aria-hidden="true">
             <SquarePen size={14} strokeWidth={1.85} />
           </span>
-          <span className="explorer-nav-action-label">New Note</span>
+          <span className="explorer-nav-action-label">{t('explorer.newNote')}</span>
         </button>
 
         <button
@@ -151,7 +153,7 @@ export const ExplorerHeader: React.FC<ExplorerHeaderProps> = ({
           <span className="explorer-nav-action-icon" aria-hidden="true">
             <Folder size={14} strokeWidth={1.85} />
           </span>
-          <span className="explorer-nav-action-label">Workspace</span>
+          <span className="explorer-nav-action-label">{t('settings.tab.workspace')}</span>
           <ChevronRight size={13} className="explorer-nav-action-chevron" aria-hidden="true" />
         </button>
       </div>

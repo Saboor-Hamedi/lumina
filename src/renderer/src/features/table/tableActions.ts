@@ -1,6 +1,7 @@
 import { serializeTable, readModelFromDom } from './tableModel'
 import { findCurrentTableRange, dispatchModel, flushPendingTableDispatch } from './tableShared'
 import { TABLE_CONFIG } from './tableConfig'
+import { t } from '../../core/i18n'
 import type { EditorView } from '@codemirror/view'
 import type { TableModel } from './tableModel'
 
@@ -238,7 +239,7 @@ export function createTableQuickActionsDOM(
 
     const items: QuickActionItem[] = [
       {
-        label: isFirstColFrozen ? 'Unfreeze First Column' : 'Freeze First Column',
+        label: isFirstColFrozen ? t('table.unfreezeFirstCol') : t('table.freezeFirstCol'),
         icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><path d="M3 9h6"/><path d="M3 15h6"/></svg>`,
         action: () => {
           flushPendingTableDispatch()

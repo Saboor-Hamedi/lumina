@@ -39,6 +39,7 @@ import {
   type RecordingDraftMeta
 } from './utils/recorderTypes'
 import { WebcamTrackRecorder } from './utils/webcamOverlay'
+import { useI18n } from '../../core/i18n'
 import './css/recorder.css'
 
 const LuminaRecordingReviewModal = React.lazy(() => import('./LuminaRecordingReviewModal'))
@@ -92,6 +93,7 @@ function formatCaptureError(err: unknown): string {
 }
 
 export const LuminaRecordingDock: React.FC = () => {
+  const { t } = useI18n()
   const isOpen = useRecorderStore((s) => s.isOpen)
   const status = useRecorderStore((s) => s.status)
   const elapsedMs = useRecorderStore((s) => s.elapsedMs)
@@ -859,7 +861,7 @@ export const LuminaRecordingDock: React.FC = () => {
                 aria-label="Stop recording"
               >
                 <Square size={11} fill="currentColor" />
-                <span>Stop</span>
+                <span>{t('recorder.stop')}</span>
               </button>
             </div>
           ) : null}
@@ -881,7 +883,7 @@ export const LuminaRecordingDock: React.FC = () => {
             <div className="lumina-recorder-menu-head">
               <div className="lumina-recorder-title">
                 <Video size={13} />
-                <span>Screen Recorder</span>
+                <span>{t('recorder.title')}</span>
               </div>
               <div className="lumina-recorder-header-actions">
                 <button
@@ -991,7 +993,7 @@ export const LuminaRecordingDock: React.FC = () => {
                   aria-pressed={webcam.enabled}
                 >
                   {webcam.enabled ? <Camera size={13} /> : <CameraOff size={13} />}
-                  <span>Webcam</span>
+                  <span>{t('recorder.webcam')}</span>
                 </button>
               </div>
 
@@ -1058,7 +1060,7 @@ export const LuminaRecordingDock: React.FC = () => {
                 disabled={status === 'selecting'}
               >
                 <Video size={14} />
-                <span>{status === 'selecting' ? 'Choose Window…' : 'Start Recording'}</span>
+                <span>{status === 'selecting' ? 'Choose Window…' : t('recorder.start')}</span>
               </button>
 
               <input

@@ -2,6 +2,7 @@ import React, { useState, useCallback } from 'react'
 import { Heart } from 'lucide-react'
 import ToolTip from '../../components/atoms/ToolTip'
 import LuminaSupportModal from './LuminaSupportModal'
+import { useI18n } from '../../core/i18n'
 import './css/support.css'
 
 export interface LuminaSupportButtonProps {
@@ -14,6 +15,7 @@ export type DonateButtonProps = LuminaSupportButtonProps
  * Keeps the entire support/donation flow isolated inside `features/support/`.
  */
 export const LuminaSupportButton: React.FC<LuminaSupportButtonProps> = ({ className = '' }) => {
+  const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
 
   const handleOpen = useCallback((e: React.MouseEvent) => {
@@ -27,7 +29,7 @@ export const LuminaSupportButton: React.FC<LuminaSupportButtonProps> = ({ classN
 
   return (
     <>
-      <ToolTip text="Support Lumina — Donate" position="top">
+      <ToolTip text={t('support.donateTooltip')} position="top">
         <button
           type="button"
           className={`status-bar-btn status-bar-donate-btn${isOpen ? ' active' : ''}${className ? ` ${className}` : ''}`}
@@ -37,7 +39,7 @@ export const LuminaSupportButton: React.FC<LuminaSupportButtonProps> = ({ classN
           aria-expanded={isOpen}
         >
           <Heart size={11.5} className="status-bar-donate-icon" />
-          <span>Donate</span>
+          <span>{t('support.donate')}</span>
         </button>
       </ToolTip>
 

@@ -27,6 +27,7 @@ import { useWorkspaceStore, GRAPH_TAB_ID } from '../../core/store/workspaceStore
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useResizable } from './utils/useResizable'
 import { useKeyboardShortcuts } from '../../core/shortcuts'
+import { useI18n } from '../../core/i18n'
 import { summarizeNotes } from '../AI/services/summarizeNotes'
 
 import './css/fileExplorer.css'
@@ -115,6 +116,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
   const [isPositionReady, setIsPositionReady] = useState(false)
 
   // Workspace store subscriptions
+  const { t } = useI18n()
   const snippets = (useWorkspaceStore((state: any) => state.notes) || []) as any[]
   const folders = (useWorkspaceStore((state: any) => state.folders) || []) as string[]
   const folderColors = (useWorkspaceStore((state: any) => state.folderColors) || {}) as Record<
@@ -794,10 +796,10 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
         <div className="explorer-tab-bar" role="tablist" aria-label="Explorer sections">
           {(
             [
-              { id: 'notes', label: 'Notes', icon: FileText, count: sectionCounts.notes },
-              { id: 'canvases', label: 'Canvas', icon: LayoutDashboard, count: sectionCounts.canvases },
-              { id: 'pdfs', label: 'PDF', icon: BookOpen, count: sectionCounts.pdfs },
-              { id: 'images', label: 'Images', icon: ImageIcon, count: imagesCount }
+              { id: 'notes', label: t('explorer.tab.notes'), icon: FileText, count: sectionCounts.notes },
+              { id: 'canvases', label: t('explorer.tab.canvas'), icon: LayoutDashboard, count: sectionCounts.canvases },
+              { id: 'pdfs', label: t('explorer.tab.pdf'), icon: BookOpen, count: sectionCounts.pdfs },
+              { id: 'images', label: t('explorer.tab.images'), icon: ImageIcon, count: imagesCount }
             ] as const
           ).map((tab) => {
             const Icon = tab.icon

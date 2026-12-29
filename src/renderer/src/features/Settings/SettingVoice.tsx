@@ -4,9 +4,11 @@ import Toggle from '../../components/toggle'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { hasLuminaProAuth } from '../../core/luminaProClient'
 import { formatBytes, useHexVoiceStore } from '../voice/hooks/hexVoice'
+import { useI18n } from '../../core/i18n'
 
 export const SettingVoice: React.FC = () => {
   const { settings, updateSetting } = useSettingsStore()
+  const { t } = useI18n()
 
   const status = useHexVoiceStore((s) => s.status)
   const loading = useHexVoiceStore((s) => s.loading)
@@ -43,19 +45,19 @@ export const SettingVoice: React.FC = () => {
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Voice</h2>
+          <h2 className="settings-pane-title">{t('settings.voice.title')}</h2>
           <p className="settings-pane-subtitle">
-            Local offline dictation and Lumina AI fallback preferences.
+            {t('settings.voice.subtitle')}
           </p>
         </div>
       </div>
 
       <section>
-        <h3>Local Dictation (Hex)</h3>
+        <h3>{t('settings.voice.section.local')}</h3>
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Engine Status</div>
+            <div className="row-label">{t('settings.voice.engineStatus')}</div>
             <div className="row-hint">
               {progressMsg || error || `${statusText} · Free & offline. Uninstall only removes Lumina's copy.`}
             </div>
@@ -82,10 +84,10 @@ export const SettingVoice: React.FC = () => {
                 {busy === 'install'
                   ? progressPct !== null
                     ? `${progressPct}%`
-                    : 'Installing...'
+                    : t('settings.voice.installing')
                   : status?.systemFound
-                    ? 'Install Copy'
-                    : 'Install'}
+                    ? t('settings.voice.installCopy')
+                    : t('settings.voice.install')}
               </button>
             ) : (
               <button
@@ -105,7 +107,7 @@ export const SettingVoice: React.FC = () => {
                 }}
               >
                 {busy === 'uninstall' ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
-                {busy === 'uninstall' ? 'Removing...' : 'Uninstall'}
+                {busy === 'uninstall' ? t('settings.voice.removing') : t('settings.voice.uninstall')}
               </button>
             )}
           </div>
@@ -137,8 +139,8 @@ export const SettingVoice: React.FC = () => {
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Use Local Dictation</div>
-            <div className="row-hint">Falls back automatically to Lumina AI when off or unavailable.</div>
+            <div className="row-label">{t('settings.voice.useLocal')}</div>
+            <div className="row-hint">{t('settings.voice.useLocalHint')}</div>
           </div>
           <Toggle
             checked={Boolean(settings.useHexVoice)}
@@ -148,22 +150,22 @@ export const SettingVoice: React.FC = () => {
       </section>
 
       <section style={{ marginTop: '20px' }}>
-        <h3>Dictation</h3>
+        <h3>{t('settings.voice.section.dictation')}</h3>
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Lumina AI Fallback</div>
-            <div className="row-hint">Used when local dictation is off or unavailable.</div>
+            <div className="row-label">{t('settings.voice.aiFallback')}</div>
+            <div className="row-hint">{t('settings.voice.aiFallbackHint')}</div>
           </div>
           <span style={{ fontSize: '12px', opacity: 0.85, flexShrink: 0, color: hasCloudFallback ? '#4ade80' : '#f87171' }}>
-            {hasCloudFallback ? 'Ready' : 'Not configured'}
+            {hasCloudFallback ? t('settings.voice.ready') : t('settings.voice.notConfigured')}
           </span>
         </div>
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Review Voice in Composer</div>
-            <div className="row-hint">Insert transcripts to review before sending.</div>
+            <div className="row-label">{t('settings.ai.reviewVoice')}</div>
+            <div className="row-hint">{t('settings.voice.reviewVoiceHint')}</div>
           </div>
           <Toggle
             checked={!(settings.voiceAutoSend ?? false)}

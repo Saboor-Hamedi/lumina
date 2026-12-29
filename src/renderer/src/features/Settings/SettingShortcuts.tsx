@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X, Pencil, Check, RotateCcw, Lock } from 'lucide-react'
 import { useShortcutManager, formatDisplayCombo } from './hook/useShortcutManager'
 import { useSettingsStore } from '../../core/store/SettingStore'
+import { useI18n } from '../../core/i18n'
 
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent)
 
@@ -26,6 +27,7 @@ function formatKeycapLabel(rawKey: string): string {
  * crisp side-by-side keycaps, pixel-aligned action slots, and inline recording.
  */
 export const SettingShortcuts: React.FC = () => {
+  const { t } = useI18n()
   const {
     filterQuery,
     setFilterQuery,
@@ -89,9 +91,9 @@ export const SettingShortcuts: React.FC = () => {
       {/* Native Pane Header */}
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Keyboard Shortcuts</h2>
+          <h2 className="settings-pane-title">{t('settings.shortcuts.title')}</h2>
           <p className="settings-pane-subtitle">
-            Click any binding to rebind it. Press Enter to save, Backspace to reset, or Esc to cancel.
+            {t('settings.shortcuts.subtitle')}
           </p>
         </div>
         {hasAnyCustom && (
@@ -109,7 +111,7 @@ export const SettingShortcuts: React.FC = () => {
               title="Restore all shortcuts to their default bindings"
             >
               <RotateCcw size={12} />
-              <span>Reset All</span>
+              <span>{t('settings.shortcuts.resetAll')}</span>
             </button>
           </div>
         )}
@@ -123,7 +125,7 @@ export const SettingShortcuts: React.FC = () => {
             ref={searchInputRef}
             type="text"
             className="shortcuts-search-input"
-            placeholder="Find a shortcut by name or key combination..."
+            placeholder={t('settings.shortcuts.searchPlaceholder')}
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
           />
@@ -181,7 +183,7 @@ export const SettingShortcuts: React.FC = () => {
                       <div className={`shortcut-row-label${item.isDanger ? ' is-danger' : ''}`}>
                         <span className="shortcut-row-title">{item.label}</span>
                         {item.isCustom && !isEditingThis && (
-                          <span className="shortcut-custom-badge">Modified</span>
+                          <span className="shortcut-custom-badge">{t('settings.shortcuts.modified')}</span>
                         )}
                       </div>
 
@@ -194,7 +196,7 @@ export const SettingShortcuts: React.FC = () => {
                               type="text"
                               readOnly
                               value={formatDisplayCombo(recordingDisplay)}
-                              placeholder="Press keys..."
+                              placeholder={t('settings.shortcuts.pressKeys')}
                             />
                             <button
                               type="button"
@@ -226,7 +228,7 @@ export const SettingShortcuts: React.FC = () => {
                             </button>
                           </div>
                           {isTaken && (
-                            <span className="shortcut-taken-hint">Already assigned</span>
+                            <span className="shortcut-taken-hint">{t('settings.shortcuts.alreadyAssigned')}</span>
                           )}
                         </div>
                       ) : (

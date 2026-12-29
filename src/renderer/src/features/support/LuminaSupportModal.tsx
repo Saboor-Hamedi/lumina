@@ -17,6 +17,7 @@ import {
   openDonateUrl
 } from './utils/donateConfig'
 import { generateQrMatrix } from './utils/qrCode'
+import { useI18n } from '../../core/i18n'
 import './css/support.css'
 
 export type SupportModalTab = 'donate' | 'subscription'
@@ -65,6 +66,7 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
   onClose,
   initialTab = 'donate'
 }) => {
+  const { t } = useI18n()
   const [activeTab, setActiveTab] = useState<SupportModalTab>(initialTab)
   const [amount, setAmount] = useState<number>(DONATE_DEFAULT_AMOUNT)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -210,7 +212,7 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
     () => [
       {
         id: 'paypal' as const,
-        label: `Donate $${amount} via PayPal`,
+        label: t('support.donateViaPaypal', { amount }),
         meta: 'paypal.me/saboor10',
         className: 'donate-action-paypal',
         icon: <Heart size={15} />,
@@ -239,7 +241,7 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
         copyAria: 'Copy Saweria donation link'
       }
     ],
-    [amount]
+    [amount, t]
   )
 
   if (!isOpen) return null
@@ -256,7 +258,7 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
       {/* Clean Minimal Header Strip (tabs + close only) */}
       <div className="donate-shell-header">
         <span id="lumina-donate-title" className="support-sr-only">
-          Support Lumina
+          {t('support.title')}
         </span>
         <div className="support-mode-tabs" role="tablist" aria-label="Support mode">
           <button
@@ -268,7 +270,7 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
             data-testid="support-tab-subscription"
           >
             <Sparkles size={11} />
-            <span>Subscription</span>
+            <span>{t('support.tab.subscription')}</span>
           </button>
           <button
             type="button"
@@ -279,14 +281,14 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
             data-testid="support-tab-donate"
           >
             <Heart size={11} />
-            <span>Donate</span>
+            <span>{t('support.tab.donate')}</span>
           </button>
         </div>
         <button
           type="button"
           className="donate-close-btn"
           onClick={onClose}
-          aria-label="Close donate dialog"
+          aria-label={t('support.closeDialog')}
           data-testid="donate-close-btn"
         >
           <X size={14} />
@@ -339,7 +341,7 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
 
           <div className="donate-qr-meta support-qr-hero-meta">
             <p id="lumina-donate-desc" className="donate-subtitle" style={{ textAlign: 'center' }}>
-              Scan to support Lumina — free, open source, and local-first.
+              {t('support.scanSubtitle')}
             </p>
             <div className="donate-qr-tabs support-qr-hero-tabs" role="tablist" aria-label="QR link provider">
                 <button
@@ -374,7 +376,13 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
                 </button>
               </div>
 
-              <p className="donate-qr-caption">{QR_CAPTIONS[qrProvider]}</p>
+              <p className="donate-qr-caption">
+                {qrProvider === 'paypal'
+                  ? t('support.qr.paypal')
+                  : qrProvider === 'bmc'
+                    ? t('support.qr.bmc')
+                    : t('support.qr.saweria')}
+              </p>
 
               <ul className="donate-pillars">
                 {SUPPORT_PILLARS.map((pillar) => (
@@ -395,9 +403,9 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
         <section className="donate-island donate-island-pay">
           <div className="donate-amount-section">
             <div className="donate-amount-header">
-              <span className="donate-section-label">Choose an amount (USD)</span>
+              <span className="donate-section-label">{t('support.chooseAmount')}</span>
               <span className="donate-coffee-equiv">
-                ≈ {coffeeCount} {coffeeCount === 1 ? 'coffee' : 'coffees'}
+                ≈ {coffeeCount} {coffeeCount === 1 ? t('support.coffee') : t('support.coffees')}
               </span>
             </div>
 
@@ -491,7 +499,7 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
                   className={`donate-copy-btn${copiedProvider === item.id ? ' is-copied' : ''}`}
                   onClick={() => handleCopyLink(item.id)}
                   aria-label={item.copyAria}
-                  title={copiedProvider === item.id ? 'Copied!' : item.copyAria}
+                  title={copiedProvider === item.id ? t('common.copied') : item.copyAria}
                   data-testid={item.copyTestId}
                 >
                   {copiedProvider === item.id ? <Check size={14} /> : <Copy size={14} />}
@@ -508,26 +516,25 @@ export const LuminaSupportModal: React.FC<LuminaSupportModalProps> = ({
       <div className="donate-footer">
         {activeTab === 'subscription' ? (
           <span className="donate-footer-note">
-            Lumina is free forever · Optional Pro unlocks built-in AI capacity
+            {t('support.footerSub')}
           </span>
         ) : openedProvider ? (
           <span className="donate-thank-you" role="status" data-testid="donate-thank-you">
             <Check size={13} />
             <span>
-              Thank you for supporting Lumina! Opened {getProviderLabel(openedProvider)} in your
-              browser.
+              {t('support.thankYou', { provider: getProviderLabel(openedProvider) })}
             </span>
           </span>
         ) : copiedProvider ? (
           <span className="donate-thank-you" role="status" data-testid="donate-copied-status">
             <Check size={13} />
             <span>
-              Copied {getProviderLabel(copiedProvider, amount)} link to clipboard.
+              {t('support.copiedLink', { provider: getProviderLabel(copiedProvider, amount) })}
             </span>
           </span>
         ) : (
           <span className="donate-footer-note">
-            Opens securely in your browser · Min ${DONATE_MIN_AMOUNT}, up to ${DONATE_MAX_AMOUNT}
+            {t('support.footerDonate', { min: DONATE_MIN_AMOUNT, max: DONATE_MAX_AMOUNT })}
           </span>
         )}
       </div>

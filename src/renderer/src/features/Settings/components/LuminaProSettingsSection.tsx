@@ -11,6 +11,7 @@ import {
   X
 } from 'lucide-react'
 import SettingSelect from './SettingSelect'
+import { useI18n } from '../../../core/i18n'
 import {
   computeLuminaPercentRemaining,
   createLuminaProCheckout,
@@ -45,6 +46,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
   selectedModel,
   onSelectModel
 }) => {
+  const { t } = useI18n()
   const [status, setStatus] = useState<LuminaProStatus | null>(null)
   const [loadingStatus, setLoadingStatus] = useState(false)
   const [startingCheckout, setStartingCheckout] = useState(false)
@@ -273,10 +275,10 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
             <div className="row-label">
               {planLabel === 'Pro'
-                ? 'Lumina Pro'
+                ? t('sub.plan.pro')
                 : planLabel === 'Free'
-                  ? 'Free Account'
-                  : 'Guest Trial'}
+                  ? t('sub.plan.free')
+                  : t('sub.plan.guest')}
             </div>
             <span
               style={{
@@ -286,7 +288,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 fontVariantNumeric: 'tabular-nums'
               }}
             >
-              {status ? `${percentRemaining}% remaining` : 'Checking…'}
+              {status ? t('sub.remainingPct', { pct: percentRemaining }) : t('common.checking')}
             </span>
           </div>
 
@@ -317,7 +319,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
           </div>
 
           <div className="row-hint" style={{ marginTop: '6px' }}>
-            Ready out of the box — no API key needed.
+            {t('sub.readyOutOfBox')}
           </div>
         </div>
 
@@ -330,7 +332,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
             title="Refresh Lumina AI balance"
           >
             <RefreshCw size={12} className={loadingStatus ? 'spin' : ''} />
-            <span>{loadingStatus ? 'Checking…' : 'Refresh'}</span>
+            <span>{loadingStatus ? t('common.checking') : t('common.refresh')}</span>
           </button>
 
           {isProActive && (
@@ -339,7 +341,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
               style={{ cursor: 'default' }}
             >
               <Check size={12} />
-              <span>Active</span>
+              <span>{t('sub.active')}</span>
             </span>
           )}
         </div>
@@ -362,12 +364,10 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
             <div style={{ flex: 1, minWidth: '200px' }}>
               <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
-                Upgrade to Lumina Pro
+                {t('sub.upgradeTitle')}
               </div>
               <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.5, marginTop: '2px' }}>
-                Get expanded monthly capacity for Lumina Fast &amp; Reasoning. Pay securely by Card,
-                Apple Pay, or Google Pay — unlocks automatically with no license key to paste, and
-                you can cancel anytime.
+                {t('sub.upgradeDesc')}
               </div>
             </div>
 
@@ -379,7 +379,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 disabled={startingCheckout}
               >
                 <Sparkles size={12} />
-                <span>{startingCheckout ? 'Opening…' : 'Upgrade in Browser'}</span>
+                <span>{startingCheckout ? t('sub.opening') : t('sub.upgradeBrowser')}</span>
               </button>
               <button
                 type="button"
@@ -389,7 +389,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 title="Show QR code to pay on your phone"
               >
                 <QrCode size={12} />
-                <span>Pay on Phone</span>
+                <span>{t('sub.payOnPhone')}</span>
               </button>
             </div>
           </div>
@@ -418,11 +418,10 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
               />
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>
-                  Scan with your phone camera to pay
+                  {t('sub.scanToPay')}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-                  Supports Apple Pay, Google Pay, and Card. Waiting for confirmation — Lumina Pro
-                  will activate here automatically the moment payment completes.
+                  {t('sub.scanToPayHint')}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '2px' }}>
                   <button
@@ -431,7 +430,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                     onClick={() => openCheckoutUrl(checkoutUrl)}
                   >
                     <ExternalLink size={11} />
-                    <span>Open Checkout Link</span>
+                    <span>{t('sub.openCheckoutLink')}</span>
                   </button>
                   <button
                     type="button"
@@ -439,7 +438,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                     onClick={() => setCheckoutUrl(null)}
                   >
                     <X size={11} />
-                    <span>Hide QR</span>
+                    <span>{t('sub.hideQr')}</span>
                   </button>
                 </div>
               </div>
@@ -451,11 +450,11 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
       {/* Email-Only Account (Sign In / Restore / Logout) */}
       <div className="settings-row" style={{ marginTop: '12px' }}>
         <div className="row-info">
-          <div className="row-label">Account Email</div>
+          <div className="row-label">{t('sub.accountEmail')}</div>
           <div className="row-hint">
             {signedInEmail
-              ? `Signed in as ${signedInEmail}`
-              : 'Sign in with email to unlock higher free usage or restore your Pro plan on any device.'}
+              ? t('sub.signedInAs', { email: signedInEmail })
+              : t('sub.signInSettingsHint')}
           </div>
         </div>
 
@@ -468,7 +467,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
               title="Sign out of this account on this device"
             >
               <LogOut size={12} />
-              <span>Log out</span>
+              <span>{t('sub.logout')}</span>
             </button>
           ) : (
             <button
@@ -481,7 +480,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
               }}
             >
               <LogIn size={12} />
-              <span>{showSignIn ? 'Cancel' : 'Sign in with Email'}</span>
+              <span>{showSignIn ? t('common.cancel') : t('sub.signInWithEmail')}</span>
             </button>
           )}
         </div>
@@ -523,7 +522,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 disabled={authBusy || !emailInput.trim()}
               >
                 <Mail size={12} />
-                <span>{authBusy ? 'Sending…' : 'Send Code'}</span>
+                <span>{authBusy ? t('sub.sending') : t('sub.sendCode')}</span>
               </button>
             </form>
           ) : (
@@ -537,8 +536,8 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 required
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 8))}
-                placeholder="Enter verification code"
-                aria-label="Verification code"
+                placeholder={t('sub.enterCode')}
+                aria-label={t('sub.verificationCode')}
                 className="settings-secret-input"
                 style={{ flex: 1, minWidth: '160px', letterSpacing: '0.12em' }}
                 disabled={authBusy}
@@ -549,7 +548,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 disabled={authBusy || otpCode.trim().length < 6}
               >
                 <Check size={12} />
-                <span>{authBusy ? 'Verifying…' : 'Verify & Sign In'}</span>
+                <span>{authBusy ? t('sub.verifying') : t('sub.verifySignIn')}</span>
               </button>
               <button
                 type="button"
@@ -561,7 +560,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 }}
                 disabled={authBusy}
               >
-                <span>Change email</span>
+                <span>{t('sub.changeEmail')}</span>
               </button>
             </form>
           )}
@@ -589,9 +588,9 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
       {/* Managed Model Selector */}
       <div className="settings-row" style={{ marginTop: '12px' }}>
         <div className="row-info">
-          <div className="row-label">Lumina AI Model</div>
+          <div className="row-label">{t('sub.aiModel')}</div>
           <div className="row-hint">
-            Fast for everyday writing and edits; Reasoning for deeper multi-step analysis.
+            {t('sub.aiModelHint')}
           </div>
         </div>
         <SettingSelect

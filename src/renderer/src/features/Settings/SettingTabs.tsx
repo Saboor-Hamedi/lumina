@@ -1,10 +1,12 @@
 import React, { useState, useMemo } from 'react'
 import { Folder, Palette, Film, Keyboard, Sparkles, Mic, Brain, Bot, Plug, SlidersHorizontal, RefreshCw, Sliders, Bell, Search, X } from 'lucide-react'
 import type { SettingTabsProps, SettingsTabId } from './types'
+import { useI18n, type TranslationKey } from '../../core/i18n'
 
 export interface TabItem {
   id: SettingsTabId
   label: string
+  labelKey: TranslationKey
   icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>
   keywords: string[]
   dividerAfter?: boolean
@@ -14,19 +16,19 @@ export interface TabItem {
  * Clean, senior-designed tabs configuration with search keywords for instant Settings filtering.
  */
 export const SETTINGS_TABS: TabItem[] = [
-  { id: 'workspace', label: 'Workspace', icon: Folder, keywords: ['vault', 'folder', 'location', 'recent', 'switch', 'project'] },
-  { id: 'look-and-feel', label: 'Look & Feel', icon: Palette, keywords: ['theme', 'font', 'size', 'caret', 'cursor', 'sound', 'typing', 'opacity', 'modern', 'islands', 'accent', 'color'] },
-  { id: 'media', label: 'Media', icon: Film, keywords: ['media', 'link', 'link cards', 'youtube', 'video', 'player', 'browser', 'thumbnail', 'grid', 'columns', 'embed', 'preview'] },
-  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, keywords: ['keybinding', 'hotkey', 'keyboard', 'ctrl', 'cmd', 'alt', 'switch workspace'], dividerAfter: true },
-  { id: 'assistant', label: 'AI Assistant', icon: Sparkles, keywords: ['deepseek', 'openai', 'anthropic', 'claude', 'ollama', 'api key', 'model', 'voice', 'quick send', 'provider'] },
-  { id: 'voice', label: 'Voice', icon: Mic, keywords: ['voice', 'hex', 'dictation', 'local', 'offline', 'free', 'whisper', 'parakeet', 'transcribe', 'stt', 'mic', 'uninstall'] },
-  { id: 'memory', label: 'AI Memory', icon: Brain, keywords: ['profile', 'facts', 'preferences', 'identity', 'remember'] },
-  { id: 'bot', label: 'Bot', icon: Bot, keywords: ['telegram', 'bot', 'token', 'remote', 'mobile', 'chat', 'api', 'polling'] },
-  { id: 'mcp', label: 'Apps', icon: Plug, keywords: ['apps', 'service', 'mcp', 'model context protocol', 'claude', 'claude desktop', 'antigravity', 'codex'] },
-  { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal, keywords: ['graph', 'startup', 'devtools', 'developer', 'reset', 'spotlight', 'global shortcut'] },
-  { id: 'notifications', label: 'Notifications', icon: Bell, keywords: ['toast', 'alert', 'save', 'auto-save', 'autosave', 'position', 'duration', 'top', 'bottom'] },
-  { id: 'meta', label: 'Meta', icon: Sliders, keywords: ['metadata', 'cover', 'inline', 'header', 'properties'] },
-  { id: 'update', label: 'Updates', icon: RefreshCw, keywords: ['version', 'release', 'download', 'changelog', 'check'] }
+  { id: 'workspace', label: 'Workspace', labelKey: 'settings.tab.workspace', icon: Folder, keywords: ['vault', 'folder', 'location', 'recent', 'switch', 'project'] },
+  { id: 'look-and-feel', label: 'Look & Feel', labelKey: 'settings.tab.lookAndFeel', icon: Palette, keywords: ['theme', 'language', 'bahasa', 'persian', 'farsi', 'locale', 'font', 'size', 'caret', 'cursor', 'sound', 'typing', 'opacity', 'modern', 'islands', 'accent', 'color'] },
+  { id: 'media', label: 'Media', labelKey: 'settings.tab.media', icon: Film, keywords: ['media', 'link', 'link cards', 'youtube', 'video', 'player', 'browser', 'thumbnail', 'grid', 'columns', 'embed', 'preview'] },
+  { id: 'shortcuts', label: 'Shortcuts', labelKey: 'settings.tab.shortcuts', icon: Keyboard, keywords: ['keybinding', 'hotkey', 'keyboard', 'ctrl', 'cmd', 'alt', 'switch workspace'], dividerAfter: true },
+  { id: 'assistant', label: 'AI Assistant', labelKey: 'settings.tab.assistant', icon: Sparkles, keywords: ['deepseek', 'openai', 'anthropic', 'claude', 'ollama', 'api key', 'model', 'voice', 'quick send', 'provider'] },
+  { id: 'voice', label: 'Voice', labelKey: 'settings.tab.voice', icon: Mic, keywords: ['voice', 'hex', 'dictation', 'local', 'offline', 'free', 'whisper', 'parakeet', 'transcribe', 'stt', 'mic', 'uninstall'] },
+  { id: 'memory', label: 'AI Memory', labelKey: 'settings.tab.memory', icon: Brain, keywords: ['profile', 'facts', 'preferences', 'identity', 'remember'] },
+  { id: 'bot', label: 'Bot', labelKey: 'settings.tab.bot', icon: Bot, keywords: ['telegram', 'bot', 'token', 'remote', 'mobile', 'chat', 'api', 'polling'] },
+  { id: 'mcp', label: 'Apps', labelKey: 'settings.tab.mcp', icon: Plug, keywords: ['apps', 'service', 'mcp', 'model context protocol', 'claude', 'claude desktop', 'antigravity', 'codex'] },
+  { id: 'advanced', label: 'Advanced', labelKey: 'settings.tab.advanced', icon: SlidersHorizontal, keywords: ['graph', 'startup', 'devtools', 'developer', 'reset', 'spotlight', 'global shortcut'] },
+  { id: 'notifications', label: 'Notifications', labelKey: 'settings.tab.notifications', icon: Bell, keywords: ['toast', 'alert', 'save', 'auto-save', 'autosave', 'position', 'duration', 'top', 'bottom'] },
+  { id: 'meta', label: 'Meta', labelKey: 'settings.tab.meta', icon: Sliders, keywords: ['metadata', 'cover', 'inline', 'header', 'properties'] },
+  { id: 'update', label: 'Updates', labelKey: 'settings.tab.update', icon: RefreshCw, keywords: ['version', 'release', 'download', 'changelog', 'check'] }
 ]
 
 /** Tab IDs in navigational order */
@@ -41,6 +43,7 @@ export const SettingTabs: React.FC<SettingTabsProps> = ({
   setActiveTab,
   isOpen = true
 }) => {
+  const { t } = useI18n()
   const [searchQuery, setSearchQuery] = useState('')
 
   const visibleTabs = useMemo(() => {
@@ -49,9 +52,10 @@ export const SettingTabs: React.FC<SettingTabsProps> = ({
     return SETTINGS_TABS.filter(
       (tab) =>
         tab.label.toLowerCase().includes(q) ||
+        t(tab.labelKey).toLowerCase().includes(q) ||
         tab.keywords.some((kw) => kw.includes(q))
     )
-  }, [searchQuery])
+  }, [searchQuery, t])
 
   return (
     <aside
@@ -63,8 +67,8 @@ export const SettingTabs: React.FC<SettingTabsProps> = ({
         <input
           type="text"
           className="settings-secret-input settings-sidebar-search-input"
-          placeholder="Search settings..."
-          aria-label="Search settings"
+          placeholder={t('settings.searchPlaceholder')}
+          aria-label={t('settings.searchPlaceholder')}
           value={searchQuery}
           onChange={(e) => {
             const val = e.target.value
@@ -106,14 +110,14 @@ export const SettingTabs: React.FC<SettingTabsProps> = ({
                 role="button"
               >
                 <Icon size={14} style={{ flexShrink: 0 }} />
-                <span>{tab.label}</span>
+                <span>{t(tab.labelKey)}</span>
               </button>
               {!searchQuery && tab.dividerAfter && <div className="settings-sidebar-divider" />}
             </React.Fragment>
           )
         })}
         {visibleTabs.length === 0 && (
-          <div className="settings-sidebar-empty">No matching settings</div>
+          <div className="settings-sidebar-empty">{t('settings.noMatches')}</div>
         )}
       </div>
     </aside>

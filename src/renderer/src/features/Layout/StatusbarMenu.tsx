@@ -21,6 +21,7 @@ import React, { useMemo } from 'react'
 import { Check } from 'lucide-react'
 import ContextMenu from '../modals/ContextMenu'
 import type { StatusBarItemMeta } from './StatusBar'
+import { useI18n } from '../../core/i18n'
 
 export interface StatusbarMenuProps {
   /** Viewport X coordinate where the menu should open. */
@@ -48,6 +49,7 @@ export const StatusbarMenu: React.FC<StatusbarMenuProps> = ({
   onToggle,
   onClose
 }) => {
+  const { t } = useI18n()
   const options = useMemo(() => {
     const opts: any[] = [
       {
@@ -55,19 +57,19 @@ export const StatusbarMenu: React.FC<StatusbarMenuProps> = ({
         type: 'custom',
         render: () => (
           <div className="status-bar-menu-header">
-            <span className="status-bar-menu-title">Status Bar</span>
-            <span className="status-bar-menu-hint">Toggle items</span>
+            <span className="status-bar-menu-title">{t('statusbar.title')}</span>
+            <span className="status-bar-menu-hint">{t('statusbar.toggleItems')}</span>
           </div>
         )
       }
     ]
 
     // Preserve registry order while grouping items by their menu section.
-    const groups: { name: string; items: StatusBarItemMeta[] }[] = []
+    const groups: { name: string; label: string; items: StatusBarItemMeta[] }[] = []
     for (const item of items) {
       let group = groups.find((g) => g.name === item.menuGroup)
       if (!group) {
-        group = { name: item.menuGroup, items: [] }
+        group = { name: item.menuGroup, label: t(item.menuGroupKey), items: [] }
         groups.push(group)
       }
       group.items.push(item)
@@ -77,12 +79,12 @@ export const StatusbarMenu: React.FC<StatusbarMenuProps> = ({
       if (groupIndex > 0) {
         opts.push({ id: `__div-${group.name}`, type: 'divider' })
       }
-      opts.push({ id: `__sec-${group.name}`, type: 'section', label: group.name })
+      opts.push({ id: `__sec-${group.name}`, type: 'section', label: group.label })
       for (const item of group.items) {
         const active = isVisible(item.id)
         opts.push({
           id: item.id,
-          label: item.label,
+          label: t(item.labelKey),
           icon: active ? (
             <Check size={14} className="menu-check" />
           ) : (
@@ -97,7 +99,7 @@ export const StatusbarMenu: React.FC<StatusbarMenuProps> = ({
     })
 
     return opts
-  }, [items, isVisible, shortcutFor, onToggle])
+  }, [items, isVisible, shortcutFor, onToggle, t])
 
   return <ContextMenu x={x} y={y} options={options} onClose={onClose} />
 }

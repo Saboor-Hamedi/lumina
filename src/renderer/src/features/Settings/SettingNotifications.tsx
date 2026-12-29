@@ -6,20 +6,21 @@ import {
   type NotificationDuration
 } from '../../core/store/SettingStore'
 import Toggle from '../../components/toggle'
+import { useI18n, type TranslationKey } from '../../core/i18n'
 
-const DURATION_OPTIONS: Array<{ id: NotificationDuration; label: string; hint: string }> = [
-  { id: 'short', label: 'Short', hint: '1.5s' },
-  { id: 'medium', label: 'Medium', hint: '3s' },
-  { id: 'long', label: 'Long', hint: '5s' }
+const DURATION_OPTIONS: Array<{ id: NotificationDuration; labelKey: TranslationKey; hint: string }> = [
+  { id: 'short', labelKey: 'settings.notif.short', hint: '1.5s' },
+  { id: 'medium', labelKey: 'settings.notif.medium', hint: '3s' },
+  { id: 'long', labelKey: 'settings.notif.long', hint: '5s' }
 ]
 
-const POSITION_OPTIONS: Array<{ id: NotificationPosition; label: string }> = [
-  { id: 'top-left', label: 'Top Left' },
-  { id: 'top-center', label: 'Top Center' },
-  { id: 'top-right', label: 'Top Right' },
-  { id: 'bottom-left', label: 'Bottom Left' },
-  { id: 'bottom-center', label: 'Bottom Center' },
-  { id: 'bottom-right', label: 'Bottom Right' }
+const POSITION_OPTIONS: Array<{ id: NotificationPosition; labelKey: TranslationKey }> = [
+  { id: 'top-left', labelKey: 'settings.notif.pos.topLeft' },
+  { id: 'top-center', labelKey: 'settings.notif.pos.topCenter' },
+  { id: 'top-right', labelKey: 'settings.notif.pos.topRight' },
+  { id: 'bottom-left', labelKey: 'settings.notif.pos.bottomLeft' },
+  { id: 'bottom-center', labelKey: 'settings.notif.pos.bottomCenter' },
+  { id: 'bottom-right', labelKey: 'settings.notif.pos.bottomRight' }
 ]
 
 /**
@@ -29,6 +30,7 @@ const POSITION_OPTIONS: Array<{ id: NotificationPosition; label: string }> = [
  */
 export const SettingNotifications: React.FC = () => {
   const { settings, updateSetting } = useSettingsStore()
+  const { t } = useI18n()
 
   const enabled = settings.notificationsEnabled ?? true
   const position: NotificationPosition = settings.notificationPosition || 'bottom-center'
@@ -55,9 +57,9 @@ export const SettingNotifications: React.FC = () => {
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Notifications</h2>
+          <h2 className="settings-pane-title">{t('settings.notif.title')}</h2>
           <p className="settings-pane-subtitle">
-            Control when and where Lumina notifications appear.
+            {t('settings.notif.subtitle')}
           </p>
         </div>
         <button
@@ -68,17 +70,17 @@ export const SettingNotifications: React.FC = () => {
           title="Preview notification at current position"
         >
           <Bell size={12} />
-          <span>Preview</span>
+          <span>{t('settings.notif.preview')}</span>
         </button>
       </div>
 
       {/* Master Toggle */}
       <section>
-        <h3>General</h3>
+        <h3>{t('settings.notif.section.general')}</h3>
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Enable Notifications</div>
-            <div className="row-hint">Show floating pill notifications across the workspace.</div>
+            <div className="row-label">{t('settings.notif.enable')}</div>
+            <div className="row-hint">{t('settings.notif.enableHint')}</div>
           </div>
           <Toggle
             checked={enabled}
@@ -88,8 +90,8 @@ export const SettingNotifications: React.FC = () => {
 
         <div className="settings-row" style={{ opacity: enabled ? 1 : 0.45, pointerEvents: enabled ? 'auto' : 'none' }}>
           <div className="row-info">
-            <div className="row-label">Display Duration</div>
-            <div className="row-hint">How long each notification pill remains visible.</div>
+            <div className="row-label">{t('settings.notif.duration')}</div>
+            <div className="row-hint">{t('settings.notif.durationHint')}</div>
           </div>
           <div className="settings-segmented-control" role="radiogroup" aria-label="Notification duration">
             {DURATION_OPTIONS.map((opt) => (
@@ -101,7 +103,7 @@ export const SettingNotifications: React.FC = () => {
                 className={`settings-segmented-btn${duration === opt.id ? ' active' : ''}`}
                 onClick={() => updateSetting('notificationDuration', opt.id)}
               >
-                <span>{opt.label}</span>
+                <span>{t(opt.labelKey)}</span>
                 <span className="settings-segmented-hint">{opt.hint}</span>
               </button>
             ))}
@@ -111,7 +113,7 @@ export const SettingNotifications: React.FC = () => {
 
       {/* Visual 6-Position Placement Picker */}
       <section style={{ marginTop: '24px', opacity: enabled ? 1 : 0.45, pointerEvents: enabled ? 'auto' : 'none' }}>
-        <h3>Position</h3>
+        <h3>{t('settings.notif.section.position')}</h3>
         <div className="settings-notif-pos-grid" role="radiogroup" aria-label="Notification position">
           {POSITION_OPTIONS.map((opt) => {
             const isSelected = position === opt.id
@@ -147,7 +149,7 @@ export const SettingNotifications: React.FC = () => {
                     <span className="settings-notif-pos-pill-bar" />
                   </span>
                 </span>
-                <span className="settings-notif-pos-label">{opt.label}</span>
+                <span className="settings-notif-pos-label">{t(opt.labelKey)}</span>
               </button>
             )
           })}
@@ -156,11 +158,11 @@ export const SettingNotifications: React.FC = () => {
 
       {/* Saving & Save Notifications */}
       <section style={{ marginTop: '24px' }}>
-        <h3>Saving</h3>
+        <h3>{t('settings.notif.section.saving')}</h3>
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Auto-Save</div>
-            <div className="row-hint">Save note changes automatically as you type.</div>
+            <div className="row-label">{t('settings.notif.autoSave')}</div>
+            <div className="row-hint">{t('settings.notif.autoSaveHint')}</div>
           </div>
           <Toggle
             checked={autoSave}
@@ -170,8 +172,8 @@ export const SettingNotifications: React.FC = () => {
 
         <div className="settings-row" style={{ opacity: enabled ? 1 : 0.45, pointerEvents: enabled ? 'auto' : 'none' }}>
           <div className="row-info">
-            <div className="row-label">Save Notification</div>
-            <div className="row-hint">Show a notification when saving notes with Ctrl + S.</div>
+            <div className="row-label">{t('settings.notif.saveNotif')}</div>
+            <div className="row-hint">{t('settings.notif.saveNotifHint')}</div>
           </div>
           <Toggle
             checked={notifyOnNoteSave}
@@ -182,11 +184,11 @@ export const SettingNotifications: React.FC = () => {
 
       {/* Per-Category Toggles */}
       <section style={{ marginTop: '24px', opacity: enabled ? 1 : 0.45, pointerEvents: enabled ? 'auto' : 'none' }}>
-        <h3>Events</h3>
+        <h3>{t('settings.notif.section.events')}</h3>
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Settings Saved</div>
-            <div className="row-hint">Confirm whenever you change any setting in Preferences.</div>
+            <div className="row-label">{t('settings.notif.settingsSaved')}</div>
+            <div className="row-hint">{t('settings.notif.settingsSavedHint')}</div>
           </div>
           <Toggle
             checked={notifyOnSettingSave}
@@ -196,8 +198,8 @@ export const SettingNotifications: React.FC = () => {
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">App Updates</div>
-            <div className="row-hint">Notify when a new Lumina release is available or ready to install.</div>
+            <div className="row-label">{t('settings.notif.appUpdates')}</div>
+            <div className="row-hint">{t('settings.notif.appUpdatesHint')}</div>
           </div>
           <Toggle
             checked={notifyOnUpdates}
@@ -207,8 +209,8 @@ export const SettingNotifications: React.FC = () => {
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Workspace &amp; Notes</div>
-            <div className="row-hint">Notify on clipboard copies, exports, and workspace actions.</div>
+            <div className="row-label">{t('settings.notif.workspaceNotes')}</div>
+            <div className="row-hint">{t('settings.notif.workspaceNotesHint')}</div>
           </div>
           <Toggle
             checked={notifyOnWorkspaceEvents}

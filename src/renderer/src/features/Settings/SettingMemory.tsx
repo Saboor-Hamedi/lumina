@@ -2,6 +2,7 @@ import React from 'react'
 import { User, Heart, Brain, Trash2, Plus, RefreshCw, Check, Edit2, X } from 'lucide-react'
 import { useMemorySettings } from './hook/useMemorySettings'
 import type { FactItem } from './types'
+import { useI18n } from '../../core/i18n'
 
 /**
  * SettingMemory Component
@@ -9,6 +10,7 @@ import type { FactItem } from './types'
  * stored in Lumina's local cognitive memory graph.
  */
 export const SettingMemory: React.FC = () => {
+  const { t } = useI18n()
   const {
     memory,
     isLoading,
@@ -43,9 +45,9 @@ export const SettingMemory: React.FC = () => {
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">AI Memory Profile</h2>
+          <h2 className="settings-pane-title">{t('settings.memory.title')}</h2>
           <p className="settings-pane-subtitle">
-            Persistent context, preferences, and identity.
+            {t('settings.memory.subtitle')}
           </p>
         </div>
         <div className="settings-pane-actions">
@@ -56,7 +58,7 @@ export const SettingMemory: React.FC = () => {
             className="btn btn-secondary"
           >
             <RefreshCw size={12} className={isLoading ? 'pulse-opacity' : ''} />
-            <span>Refresh</span>
+            <span>{t('common.refresh')}</span>
           </button>
           <button
             type="button"
@@ -74,7 +76,7 @@ export const SettingMemory: React.FC = () => {
             }
           >
             <Trash2 size={12} />
-            <span>{isConfirmingReset ? 'Confirm Reset?' : 'Reset All'}</span>
+            <span>{isConfirmingReset ? t('settings.memory.confirmReset') : t('settings.memory.resetAll')}</span>
           </button>
         </div>
       </div>
@@ -84,7 +86,7 @@ export const SettingMemory: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
           <User size={14} style={{ color: 'var(--text-accent, #a78bfa)' }} />
           <h3 style={{ margin: 0, fontSize: '12px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-            User Identity
+            {t('settings.memory.section.identity')}
           </h3>
         </div>
 
@@ -93,8 +95,8 @@ export const SettingMemory: React.FC = () => {
             {/* User Name */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
               <div className="row-info" style={{ flex: 1, minWidth: '160px' }}>
-                <div className="row-label">Your Name</div>
-                <div className="row-hint">Display name used in conversation.</div>
+                <div className="row-label">{t('settings.memory.yourName')}</div>
+                <div className="row-hint">{t('settings.memory.yourNameHint')}</div>
               </div>
               <input
                 type="text"
@@ -109,8 +111,8 @@ export const SettingMemory: React.FC = () => {
             {/* Role / Occupation */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '10px', borderTop: '1px solid var(--border-dim)' }}>
               <div className="row-info">
-                <div className="row-label">Role / Occupation</div>
-                <div className="row-hint">Tailors explanations and complexity to your background.</div>
+                <div className="row-label">{t('settings.memory.role')}</div>
+                <div className="row-hint">{t('settings.memory.roleHint')}</div>
               </div>
               <textarea
                 className="settings-select"
@@ -134,8 +136,8 @@ export const SettingMemory: React.FC = () => {
             {/* Bio / Context */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '10px', borderTop: '1px solid var(--border-dim)' }}>
               <div className="row-info">
-                <div className="row-label">Bio / Context</div>
-                <div className="row-hint">Key background details, current projects, or focus areas.</div>
+                <div className="row-label">{t('settings.memory.bio')}</div>
+                <div className="row-hint">{t('settings.memory.bioHint')}</div>
               </div>
               <textarea
                 className="settings-select"
@@ -160,18 +162,18 @@ export const SettingMemory: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', height: '18px', fontSize: '11px', color: 'var(--text-muted, #94a3b8)' }}>
               {saveStatus === 'saving' && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', opacity: 0.8 }}>
-                  Saving...
+                  {t('settings.memory.saving')}
                 </span>
               )}
               {saveStatus === 'saved' && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#22c55e' }}>
                   <Check size={12} />
-                  Saved automatically
+                  {t('settings.memory.savedAuto')}
                 </span>
               )}
               {saveStatus === 'error' && (
                 <span role="alert" style={{ color: '#ef4444' }}>
-                  Could not save changes
+                  {t('settings.memory.saveError')}
                 </span>
               )}
             </div>
@@ -184,11 +186,11 @@ export const SettingMemory: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
           <Heart size={14} style={{ color: '#ec4899' }} />
           <h3 style={{ margin: 0, fontSize: '13px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-            User Preferences ({memory.preferences.length})
+            {t('settings.memory.section.prefs')} ({memory.preferences.length})
           </h3>
         </div>
         <p style={{ fontSize: '11px', color: 'var(--text-muted, #94a3b8)', marginTop: '0', marginBottom: '10px' }}>
-          Custom instructions, tone, and answer formatting.
+          {t('settings.memory.prefsHint')}
         </p>
 
         <div className="settings-block" style={{ padding: '16px', background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px' }}>
@@ -197,7 +199,7 @@ export const SettingMemory: React.FC = () => {
               type="text"
               className="settings-select"
               style={{ flex: 1, textAlign: 'left', padding: '6px 10px' }}
-              placeholder="Add a preference (e.g. 'Prefers concise responses with code examples')"
+              placeholder={t('settings.memory.addPrefPlaceholder')}
               value={newPref}
               onChange={(e) => setNewPref(e.target.value)}
             />
@@ -208,13 +210,13 @@ export const SettingMemory: React.FC = () => {
               style={{ height: '30px', padding: '0 12px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
               <Plus size={12} />
-              <span>Add</span>
+              <span>{t('common.add')}</span>
             </button>
           </form>
 
           {memory.preferences.length === 0 ? (
             <div style={{ fontSize: '12px', color: 'var(--text-muted, #94a3b8)', fontStyle: 'italic', padding: '6px 0' }}>
-              No preferences recorded yet.
+              {t('settings.memory.noPrefs')}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -339,11 +341,11 @@ export const SettingMemory: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
           <Brain size={14} style={{ color: 'var(--text-accent, #a78bfa)' }} />
           <h3 style={{ margin: 0, fontSize: '13px', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-            Learned Facts & Knowledge ({memory.facts.length})
+            {t('settings.memory.section.facts')} ({memory.facts.length})
           </h3>
         </div>
         <p style={{ fontSize: '11px', color: 'var(--text-muted, #94a3b8)', marginTop: '0', marginBottom: '10px' }}>
-          Context, constraints, and project background.
+          {t('settings.memory.factsHint')}
         </p>
 
         <div className="settings-block" style={{ padding: '16px', background: 'var(--bg-card)', border: '1px solid var(--border-card)', borderRadius: '10px' }}>
@@ -352,7 +354,7 @@ export const SettingMemory: React.FC = () => {
               type="text"
               className="settings-select"
               style={{ flex: 1, textAlign: 'left', padding: '6px 10px' }}
-              placeholder="Add a fact (e.g. 'Working on thesis on character education')"
+              placeholder={t('settings.memory.addFactPlaceholder')}
               value={newFact}
               onChange={(e) => setNewFact(e.target.value)}
             />
@@ -363,13 +365,13 @@ export const SettingMemory: React.FC = () => {
               style={{ height: '30px', padding: '0 12px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
             >
               <Plus size={12} />
-              <span>Add</span>
+              <span>{t('common.add')}</span>
             </button>
           </form>
 
           {memory.facts.length === 0 ? (
             <div style={{ fontSize: '12px', color: 'var(--text-muted, #94a3b8)', fontStyle: 'italic', padding: '6px 0' }}>
-              No learned facts recorded yet.
+              {t('settings.memory.noFacts')}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

@@ -4,6 +4,7 @@ import { useSettingsStore } from '../../core/store/SettingStore'
 import { resolveLinkCardSettings } from '../links/linkCardConfig'
 import Toggle from '../../components/toggle'
 import SettingSelect, { type SettingSelectOption } from './components/SettingSelect'
+import { useI18n } from '../../core/i18n'
 
 const LINK_STYLE_OPTIONS: SettingSelectOption[] = [
   { value: 'strip', label: 'Smart Strip (Default)' },
@@ -41,6 +42,7 @@ const THUMBNAIL_POSITION_OPTIONS: SettingSelectOption[] = [
  * Subscribes only to media keys so changes apply instantaneously without reloading unrelated panes.
  */
 export const SettingMedia: React.FC = () => {
+  const { t } = useI18n()
   const {
     linkCardsEnabled,
     linkCardStyle,
@@ -93,22 +95,22 @@ export const SettingMedia: React.FC = () => {
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Media</h2>
+          <h2 className="settings-pane-title">{t('settings.media.title')}</h2>
           <p className="settings-pane-subtitle">
-            Customize rich link cards and YouTube playback.
+            {t('settings.media.subtitle')}
           </p>
         </div>
       </div>
 
       {/* Link & YouTube Preview Cards */}
       <section>
-        <h3>Link &amp; YouTube Cards</h3>
+        <h3>{t('settings.media.section.cards')}</h3>
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Rich Link Preview Cards</div>
+            <div className="row-label">{t('settings.media.richCards')}</div>
             <div className="row-hint">
-              Render standalone website and YouTube URLs as interactive cards in the editor.
+              {t('settings.media.richCardsHint')}
             </div>
           </div>
           <Toggle
@@ -125,79 +127,79 @@ export const SettingMedia: React.FC = () => {
         >
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Link Style</div>
+              <div className="row-label">{t('settings.media.linkStyle')}</div>
               <div className="row-hint">
-                Choose between the ultra-tight Smart Strip, compact Card, or Minimal bar.
+                {t('settings.media.linkStyleHint')}
               </div>
             </div>
             <SettingSelect
               value={linkCardCfg.linkCardStyle}
               options={LINK_STYLE_OPTIONS}
               onChange={(val) => updateSetting('linkCardStyle', val)}
-              ariaLabel="Link Style"
+              ariaLabel={t('settings.media.linkStyle')}
             />
           </div>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Grid Columns</div>
+              <div className="row-label">{t('settings.media.gridColumns')}</div>
               <div className="row-hint">
-                Arrange consecutive standalone links into 1, 2, or 3 side-by-side cards.
+                {t('settings.media.gridColumnsHint')}
               </div>
             </div>
             <SettingSelect
               value={String(linkCardCfg.linkCardColumns)}
               options={GRID_COLUMN_OPTIONS}
               onChange={(val) => updateSetting('linkCardColumns', Number(val))}
-              ariaLabel="Grid Columns"
+              ariaLabel={t('settings.media.gridColumns')}
             />
           </div>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Card Width</div>
-              <div className="row-hint">Horizontal span of link cards across the editor.</div>
+              <div className="row-label">{t('settings.media.cardWidth')}</div>
+              <div className="row-hint">{t('settings.media.cardWidthHint')}</div>
             </div>
             <SettingSelect
               value={linkCardCfg.linkCardWidth}
               options={CARD_WIDTH_OPTIONS}
               onChange={(val) => updateSetting('linkCardWidth', val)}
-              ariaLabel="Card Width"
+              ariaLabel={t('settings.media.cardWidth')}
             />
           </div>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Card Size</div>
-              <div className="row-hint">Vertical density and thumbnail scale.</div>
+              <div className="row-label">{t('settings.media.cardSize')}</div>
+              <div className="row-hint">{t('settings.media.cardSizeHint')}</div>
             </div>
             <SettingSelect
               value={linkCardCfg.linkCardSize}
               options={CARD_SIZE_OPTIONS}
               onChange={(val) => updateSetting('linkCardSize', val)}
-              ariaLabel="Card Size"
+              ariaLabel={t('settings.media.cardSize')}
             />
           </div>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Thumbnail Position</div>
+              <div className="row-label">{t('settings.media.thumbPos')}</div>
               <div className="row-hint">
-                Placement for website preview images and YouTube thumbnails.
+                {t('settings.media.thumbPosHint')}
               </div>
             </div>
             <SettingSelect
               value={linkCardCfg.linkCardThumbnailPosition}
               options={THUMBNAIL_POSITION_OPTIONS}
               onChange={(val) => updateSetting('linkCardThumbnailPosition', val)}
-              ariaLabel="Thumbnail Position"
+              ariaLabel={t('settings.media.thumbPos')}
             />
           </div>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Show Description</div>
-              <div className="row-hint">Display page summary or short path inside cards.</div>
+              <div className="row-label">{t('settings.media.showDesc')}</div>
+              <div className="row-hint">{t('settings.media.showDescHint')}</div>
             </div>
             <Toggle
               checked={linkCardCfg.linkCardShowDescription}
@@ -209,13 +211,13 @@ export const SettingMedia: React.FC = () => {
 
       {/* Playback */}
       <section>
-        <h3>Playback</h3>
+        <h3>{t('settings.media.section.playback')}</h3>
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">YouTube Borderless Player</div>
+            <div className="row-label">{t('settings.media.ytModal')}</div>
             <div className="row-hint">
-              Open YouTube video links in an in-app 16:9 cinema modal instead of the system browser.
+              {t('settings.media.ytModalHint')}
             </div>
           </div>
           <Toggle

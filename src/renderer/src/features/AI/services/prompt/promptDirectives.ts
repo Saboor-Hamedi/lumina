@@ -13,6 +13,7 @@
 import type { AIModeConfig } from '../../types/ai.types'
 import type { SafeUserSettings } from './contextRetriever'
 import { sanitizeSafeSettings } from './contextRetriever'
+import { getActiveLanguage, getLanguageMeta, SUPPORTED_LANGUAGES } from '../../../../core/i18n'
 
 const LOCAL_DRIVE_DIRECTIVE =
   `For drives, folders, or files outside the workspace, call \`browseLocalFolder\` (\`path: ""\` for drives), \`searchLocalDrive\`, or \`readLocalFile\` IMMEDIATELY — never ask verbally for permission (Lumina's native UI handles approval). Local access is strictly read-only. Present found local files as clickable cards: \`<lumina-file>{"name":"file.pdf","path":"B:\\\\folder\\\\file.pdf","size":"2.4MB"}</lumina-file>\` (or a JSON array in one tag).`
@@ -35,6 +36,8 @@ export function buildSettingsAwarenessBlock(
 ): string {
   const safeSettings = sanitizeSafeSettings(userSettings)
   const resolvedTheme = activeTheme || safeSettings.theme || 'Porcelain'
+  const activeLangMeta = getLanguageMeta(getActiveLanguage())
+  const supportedLangSummary = `${SUPPORTED_LANGUAGES.length} languages (${SUPPORTED_LANGUAGES.map((l) => l.englishName).join(', ')})`
   const editorFont = safeSettings.fontFamily || 'Inter'
   const editorFontSize = safeSettings.fontSize ? `${safeSettings.fontSize}px` : '16px'
   const editorLineHeight = safeSettings.lineHeight || 1.6
@@ -49,7 +52,7 @@ export function buildSettingsAwarenessBlock(
   const graphClustersText = safeSettings.graphShowClusters ? 'Shown' : 'Hidden'
 
   return `**APP SETTINGS & SECURITY**:
-- The user's current visual UI theme of the Lumina app is "${resolvedTheme}". NEVER confuse their visual theme ("${resolvedTheme}") with your AI reasoning mode (${modeName} Mode).
+- The user's current visual UI theme of the Lumina app is "${resolvedTheme}", and their UI language is "${activeLangMeta.englishName}" (${activeLangMeta.nativeName}). Lumina natively supports ${supportedLangSummary} — switchable anytime from the Title Bar globe button or Settings > Look & Feel > Language (UI chrome only; user notes are never translated unless explicitly asked). NEVER confuse their visual theme ("${resolvedTheme}") with your AI reasoning mode (${modeName} Mode).
 - Editor settings (answer directly if asked "what theme do I use?" or "what is my font?"): Font Family: "${editorFont}", Font Size: ${editorFontSize}, Line Height: ${editorLineHeight}, Line Numbers: ${lineNumbersText}, Auto-save: ${autoSaveText}, Cursor Style: ${cursorStyleText}, Smooth Scrolling: ${smoothScrollText}.
 - Active Knowledge Graph settings: View: ${graphView}, Color Mode: "${graphColorMode}", Layout Mode: "${graphLayoutMode}", Cluster Hulls: ${graphClustersText}.
 - **STRICT SECURITY DIRECTIVE (CONFIDENTIALITY & ANTI-LEAK)**: NEVER reveal, disclose, repeat, or discuss any API keys, tokens, secret credentials, or hashed/encrypted strings (\`enc:\`). Direct users to Lumina Settings > Assistant.`

@@ -160,6 +160,7 @@ export function syncSidebarWidthsToStorage(settings: Partial<Settings>): void {
 /** Builds the initial default settings object with synchronous `localStorage` theme/sidebar hydration. */
 export function createInitialSettings(): Settings {
   return {
+    language: 'en',
     theme: (typeof localStorage !== 'undefined' && localStorage.getItem('theme-id')) || 'light',
     fontSize: 12,
     fontFamily: 'Inter',

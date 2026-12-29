@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import ToolTip from '../../components/atoms/ToolTip'
 import LuminaSupportModal from '../support/LuminaSupportModal'
+import { useI18n } from '../../core/i18n'
 import {
   computeLuminaPercentRemaining,
   fetchLuminaProStatus,
@@ -19,6 +20,7 @@ import {
  * and email sign-in / logout).
  */
 const StatusBarPlanButton: React.FC = () => {
+  const { t } = useI18n()
   const [status, setStatus] = useState<LuminaProStatus | null>(() => getCachedLuminaProStatus())
   const [isOpen, setIsOpen] = useState(false)
 
@@ -78,8 +80,8 @@ const StatusBarPlanButton: React.FC = () => {
   const pct = computeLuminaPercentRemaining(status)
   const isPro = label === 'Pro'
   const tooltipText = status
-    ? `Lumina AI (${label}) · ${pct}% remaining — Click to manage or upgrade`
-    : 'Lumina AI — Click to view plan or upgrade'
+    ? t('statusbar.planTooltip', { plan: label, pct })
+    : t('statusbar.planTooltipDefault')
 
   return (
     <>

@@ -3,6 +3,7 @@ import { SlidersHorizontal, Share2, RotateCcw } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import Toggle from '../../components/toggle'
 import { LuminaSlider } from '../../components/atoms/LuminaSlider'
+import { useI18n } from '../../core/i18n'
 
 type AdvancedSubTab = 'system' | 'graph'
 
@@ -13,6 +14,7 @@ type AdvancedSubTab = 'system' | 'graph'
  */
 export const SettingAdvanced: React.FC = () => {
   const { settings, updateSetting, resetToDefaults } = useSettingsStore()
+  const { t } = useI18n()
   const [activeSubTab, setActiveSubTab] = useState<AdvancedSubTab>('system')
   const isMac = typeof navigator !== 'undefined' && navigator.userAgent.toLowerCase().includes('mac')
 
@@ -25,9 +27,9 @@ export const SettingAdvanced: React.FC = () => {
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Advanced</h2>
+          <h2 className="settings-pane-title">{t('settings.adv.title')}</h2>
           <p className="settings-pane-subtitle">
-            System integration, graph visualizer, and developer tools.
+            {t('settings.adv.subtitle')}
           </p>
         </div>
       </div>
@@ -42,7 +44,7 @@ export const SettingAdvanced: React.FC = () => {
           onClick={() => setActiveSubTab('system')}
         >
           <SlidersHorizontal size={13} />
-          <span>System & Dev</span>
+          <span>{t('settings.adv.subtab.system')}</span>
         </button>
         <button
           type="button"
@@ -52,7 +54,7 @@ export const SettingAdvanced: React.FC = () => {
           onClick={() => setActiveSubTab('graph')}
         >
           <Share2 size={13} />
-          <span>Graph</span>
+          <span>{t('settings.adv.subtab.graph')}</span>
         </button>
       </div>
 
@@ -60,12 +62,12 @@ export const SettingAdvanced: React.FC = () => {
         {/* System & Developer Options */}
         <div style={{ display: activeSubTab === 'system' ? 'block' : 'none' }}>
           <section>
-            <h3>System Integration</h3>
+            <h3>{t('settings.adv.section.system')}</h3>
 
             <div className="settings-row">
               <div className="row-info">
-                <div className="row-label">Launch Lumina on Startup</div>
-                <div className="row-hint">Start Lumina silently in background on boot.</div>
+                <div className="row-label">{t('settings.adv.launchStartup')}</div>
+                <div className="row-hint">{t('settings.adv.launchStartupHint')}</div>
               </div>
               <Toggle
                 checked={settings.launchOnStartup === true}
@@ -75,9 +77,9 @@ export const SettingAdvanced: React.FC = () => {
 
             <div className="settings-row">
               <div className="row-info">
-                <div className="row-label">Global Spotlight Shortcut</div>
+                <div className="row-label">{t('settings.adv.globalSpotlight')}</div>
                 <div className="row-hint">
-                  Summon the Command Palette globally from any desktop application.
+                  {t('settings.adv.globalSpotlightHint')}
                 </div>
               </div>
               <span className="shortcut-keycaps-group">
@@ -93,11 +95,11 @@ export const SettingAdvanced: React.FC = () => {
           </section>
 
           <section style={{ marginTop: '28px' }}>
-            <h3>Developer Options</h3>
+            <h3>{t('settings.adv.section.dev')}</h3>
             <div className="settings-row">
               <div className="row-info">
-                <div className="row-label">Enable Developer Tools</div>
-                <div className="row-hint">Allow opening DevTools (F12) in production.</div>
+                <div className="row-label">{t('settings.adv.devTools')}</div>
+                <div className="row-hint">{t('settings.adv.devToolsHint')}</div>
               </div>
               <Toggle
                 checked={settings.enableDevTools ?? true}
@@ -107,9 +109,9 @@ export const SettingAdvanced: React.FC = () => {
 
             <div className="settings-row">
               <div className="row-info">
-                <div className="row-label">Reset Settings to Default</div>
+                <div className="row-label">{t('settings.adv.resetTitle')}</div>
                 <div className="row-hint">
-                  Restore default theme, typography, and layout preferences.
+                  {t('settings.adv.resetHint')}
                 </div>
               </div>
               <button
@@ -118,7 +120,7 @@ export const SettingAdvanced: React.FC = () => {
                 onClick={() => void resetToDefaults()}
               >
                 <RotateCcw size={12} />
-                <span>Reset Settings</span>
+                <span>{t('settings.adv.resetBtn')}</span>
               </button>
             </div>
           </section>
@@ -127,11 +129,11 @@ export const SettingAdvanced: React.FC = () => {
         {/* Graph Visualization Options */}
         <div style={{ display: activeSubTab === 'graph' ? 'block' : 'none' }}>
           <section>
-            <h3>Graph Visualization</h3>
+            <h3>{t('settings.adv.section.graph')}</h3>
             <div className="settings-row">
               <div className="row-info">
-                <div className="row-label">Node Size</div>
-                <div className="row-hint">Adjust node radius multiplier.</div>
+                <div className="row-label">{t('settings.adv.nodeSize')}</div>
+                <div className="row-hint">{t('settings.adv.nodeSizeHint')}</div>
               </div>
               <div className="range-wrap">
                 <LuminaSlider
@@ -149,8 +151,8 @@ export const SettingAdvanced: React.FC = () => {
 
             <div className="settings-row">
               <div className="row-info">
-                <div className="row-label">Show Node Texts</div>
-                <div className="row-hint">Display note labels on graph nodes.</div>
+                <div className="row-label">{t('settings.adv.showNodeTexts')}</div>
+                <div className="row-hint">{t('settings.adv.showNodeTextsHint')}</div>
               </div>
               <Toggle
                 checked={settings.graphShowTexts !== false && (settings.graphShowTexts as unknown) !== 'false'}
@@ -160,8 +162,8 @@ export const SettingAdvanced: React.FC = () => {
 
             <div className="settings-row">
               <div className="row-info">
-                <div className="row-label">Graph Accent Color</div>
-                <div className="row-hint">Primary color theme for knowledge nodes.</div>
+                <div className="row-label">{t('settings.adv.graphAccent')}</div>
+                <div className="row-hint">{t('settings.adv.graphAccentHint')}</div>
               </div>
               <div className="color-picker-row" style={{ display: 'flex', gap: '12px' }}>
                 {['#40bafa', '#14b8a6', '#f59e0b', '#ec4899', '#8b5cf6'].map((color) => {

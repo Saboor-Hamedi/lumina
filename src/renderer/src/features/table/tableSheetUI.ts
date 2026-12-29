@@ -5,6 +5,7 @@ import type { EditorView } from '@codemirror/view'
 import { icons } from './tableIcons'
 import { tableColumnDivider } from './tableResize'
 import { TABLE_CONFIG } from './tableConfig'
+import { t } from '../../core/i18n'
 
 type SheetWrap = HTMLElement & {
   __getCoords?: (cell: HTMLTableCellElement) => { r: number; c: number }
@@ -38,7 +39,7 @@ export function setupTableSheetUI(wrap: SheetWrap, view: EditorView): () => void
   const gutter = document.createElement('div'); gutter.className = 'cm-table-sheet-gutter'
   const corner = document.createElement('button'); corner.type = 'button'; corner.className = 'cm-table-sheet-corner'
   corner.setAttribute('aria-label', 'Select entire table')
-  corner.setAttribute('data-lumina-tooltip', 'Select all cells')
+  corner.setAttribute('data-lumina-tooltip', t('table.selectAll'))
   corner.addEventListener('click', (event) => {
     event.preventDefault()
     event.stopPropagation()

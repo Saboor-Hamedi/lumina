@@ -23,6 +23,7 @@ import {
   syncSidebarWidthsToStorage
 } from './SettingStoreDefaults'
 import type { Settings, SettingStoreGet, SettingStoreSet } from './SettingStoreTypes'
+import { applyLanguageDomAttributes } from '../i18n'
 
 const LINK_CARD_SETTING_KEYS = new Set([
   'linkCardsEnabled',
@@ -72,6 +73,9 @@ function applySettingDomSideEffects(keys: string[], settings: Settings): void {
 
   if (keySet.has('theme') && settings.theme) {
     root.setAttribute('data-theme', settings.theme)
+  }
+  if (keySet.has('language')) {
+    applyLanguageDomAttributes(settings.language)
   }
   if (keySet.has('modernUi')) {
     root.setAttribute('data-modern-ui', String(Boolean(settings.modernUi)))
@@ -130,6 +134,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
             root.style.setProperty('--font-editor', mergedSettings.fontFamily)
             root.style.setProperty('--font-size-editor', `${mergedSettings.fontSize}px`)
             applyCaretDomAttributes(mergedSettings)
+            applyLanguageDomAttributes(mergedSettings.language)
           }
 
           if (api && typeof api.onSettingsChanged === 'function') {
@@ -153,6 +158,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
                     root.style.setProperty('--font-editor', updatedParams.fontFamily)
                     root.style.setProperty('--font-size-editor', `${updatedParams.fontSize}px`)
                     applyCaretDomAttributes(updatedParams)
+                    applyLanguageDomAttributes(updatedParams.language)
                   }
                 } catch (err) {
                   console.error('[SettingStore] Error applying external settings:', err)

@@ -29,6 +29,25 @@
   -webkit-user-select: text !important;
 }
 
+/* Natural per-line bidi: Persian/Arabic lines flow RTL, English lines flow LTR,
+   regardless of app UI language, without ever altering user note text. */
+.cm-content .cm-line {
+  unicode-bidi: plaintext;
+}
+
+/* Keep fenced code blocks & inline code strictly LTR even inside Persian UI */
+.cm-content .cm-line:has(.cm-codeblock),
+.cm-content .cm-line.cm-codeblock,
+.cm-atomic-inline-code,
+.cm-inline-code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+html[data-ui-dir='rtl'] .cm-content {
+  font-family: var(--font-editor, 'Inter'), 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif !important;
+}
+
 /* Maintain exact font size and editor font family for inline code elements */
 .cm-atomic-inline-code,
 .cm-line .cm-atomic-inline-code,

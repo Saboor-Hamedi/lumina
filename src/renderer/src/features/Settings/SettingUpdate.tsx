@@ -10,6 +10,7 @@ import { useUpdateStore } from '../../core/store/UpdateSetting'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { useAppVersion } from './hook/useAppVersion'
 import { PulseLoader } from '../../components/PulseLoader'
+import { useI18n } from '../../core/i18n'
 
 /**
  * SettingUpdate Component
@@ -18,6 +19,7 @@ import { PulseLoader } from '../../components/PulseLoader'
  */
 export const SettingUpdate: React.FC = () => {
   const { status, progress, updateInfo, error, download, install, check } = useUpdateStore()
+  const { t } = useI18n()
   const appVersion = useAppVersion()
 
   const isChecking = status === 'checking'
@@ -56,9 +58,9 @@ export const SettingUpdate: React.FC = () => {
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Updates</h2>
+          <h2 className="settings-pane-title">{t('settings.update.title')}</h2>
           <p className="settings-pane-subtitle">
-            Manage application updates and view release notes.
+            {t('settings.update.subtitle')}
           </p>
         </div>
       </div>
@@ -71,13 +73,13 @@ export const SettingUpdate: React.FC = () => {
               <span className="value-badge">v{appVersion || '2.1.1'}</span>
             </div>
             <div className="row-hint">
-              {isChecking && 'Checking GitHub release servers for newer versions...'}
-              {isAvailable && `A new version (v${updateInfo?.version || 'new'}) is ready to download.`}
+              {isChecking && t('settings.update.checking')}
+              {isAvailable && t('settings.update.available', { version: updateInfo?.version || 'new' })}
               {isDownloading &&
                 `Downloading update... ${Math.round(progress?.percent || 0)}% (${formatBytes(progress?.transferred)} of ${formatBytes(progress?.total)})`}
-              {isReady && 'Update downloaded. Restart Lumina to complete installation.'}
+              {isReady && t('settings.update.ready')}
               {isError && errorMessage}
-              {isUpToDate && !isChecking && 'You are running the latest version of Lumina.'}
+              {isUpToDate && !isChecking && t('settings.update.upToDate')}
             </div>
           </div>
 
@@ -105,7 +107,7 @@ export const SettingUpdate: React.FC = () => {
             {isChecking ? (
               <>
                 <PulseLoader size="xs" inline delayMs={0} message="" tone="current" />
-                <span>Checking...</span>
+                <span>{t('settings.update.checkingBtn')}</span>
               </>
             ) : isDownloading ? (
               <>
@@ -115,17 +117,17 @@ export const SettingUpdate: React.FC = () => {
             ) : isReady ? (
               <>
                 <ArrowUpCircle size={13} />
-                <span>Restart &amp; Install</span>
+                <span>{t('settings.update.restartBtn')}</span>
               </>
             ) : isAvailable ? (
               <>
                 <Download size={13} />
-                <span>Download v{updateInfo?.version || 'Update'}</span>
+                <span>{t('settings.update.downloadBtn', { version: updateInfo?.version || 'Update' })}</span>
               </>
             ) : (
               <>
                 <RefreshCw size={13} />
-                <span>Check for Updates</span>
+                <span>{t('settings.update.checkBtn')}</span>
               </>
             )}
           </button>
@@ -133,8 +135,8 @@ export const SettingUpdate: React.FC = () => {
 
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Release Notes &amp; Changelog</div>
-            <div className="row-hint">Read what changed in recent releases.</div>
+            <div className="row-label">{t('settings.update.releaseNotes')}</div>
+            <div className="row-hint">{t('settings.update.releaseNotesHint')}</div>
           </div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
             <button
@@ -153,7 +155,7 @@ export const SettingUpdate: React.FC = () => {
               }}
             >
               <Sparkles size={12} />
-              <span>What&apos;s New</span>
+              <span>{t('settings.update.whatsNew')}</span>
             </button>
             <button
               type="button"
@@ -169,7 +171,7 @@ export const SettingUpdate: React.FC = () => {
               }}
             >
               <ExternalLink size={12} />
-              <span>View on GitHub</span>
+              <span>{t('settings.update.viewGithub')}</span>
             </button>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { Palette, Type, MousePointer, Check, RotateCcw } from 'lucide-react'
 import { getTheme } from '../theme/hooks/themeDefinitions'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useFontSettings } from '../../core/hooks/useFontSettings'
+import { SUPPORTED_LANGUAGES, useI18n, type AppLanguage } from '../../core/i18n'
 import Toggle from '../../components/toggle'
 import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 import SettingSelect, { type SettingSelectOption } from './components/SettingSelect'
@@ -22,6 +23,11 @@ const CARET_STYLE_OPTIONS: SettingSelectOption[] = [
   { value: 'block', label: 'Block' },
   { value: 'sharp', label: 'Sharp Line' }
 ]
+
+const LANGUAGE_OPTIONS: SettingSelectOption[] = SUPPORTED_LANGUAGES.map((l) => ({
+  value: l.code,
+  label: l.nativeName === l.englishName ? l.nativeName : `${l.nativeName} (${l.englishName})`
+}))
 
 const PRESET_PALETTE: readonly string[] = [
   '#2563eb',
@@ -141,6 +147,7 @@ export interface SettingLookAndFeelProps {
 type LookSubTab = 'appearance' | 'typography' | 'cursor'
 
 export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTheme }) => {
+  const { language, setLanguage, t } = useI18n()
   const { settings, updateSetting, resetToDefaults } = useSettingsStore()
   const currentThemeAccent = getTheme(settings.theme || 'light').colors['--text-accent'] || '#0284c7'
   const themeColors = getTheme(settings.theme || 'light').colors
@@ -178,9 +185,9 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">Look & Feel</h2>
+          <h2 className="settings-pane-title">{t('settings.look.title')}</h2>
           <p className="settings-pane-subtitle">
-            Theme accents, typography styles, cursor physics, and sound preferences.
+            {t('settings.look.subtitle')}
           </p>
         </div>
         <div className="settings-pane-actions">
@@ -188,10 +195,10 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
             type="button"
             className="shortcuts-reset-all-btn"
             onClick={() => void resetToDefaults()}
-            title="Reset settings to default"
+            data-lumina-tooltip={t('common.resetDefaults')}
           >
             <RotateCcw size={12} />
-            <span>Reset to Defaults</span>
+            <span>{t('common.resetDefaults')}</span>
           </button>
         </div>
       </div>
@@ -206,7 +213,7 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
           onClick={() => setActiveSubTab('appearance')}
         >
           <Palette size={13} />
-          <span>Theme & Accent</span>
+          <span>{t('settings.look.subtab.appearance')}</span>
         </button>
         <button
           type="button"
@@ -216,7 +223,7 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
           onClick={() => setActiveSubTab('typography')}
         >
           <Type size={13} />
-          <span>Typography</span>
+          <span>{t('settings.look.subtab.typography')}</span>
         </button>
         <button
           type="button"
@@ -226,29 +233,42 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
           onClick={() => setActiveSubTab('cursor')}
         >
           <MousePointer size={13} />
-          <span>Cursor & Sound</span>
+          <span>{t('settings.look.subtab.cursor')}</span>
         </button>
       </div>
 
       {/* ── Sub-Tab 1: Appearance & Accent ── */}
       <div style={{ display: activeSubTab === 'appearance' ? 'block' : 'none' }}>
         <section>
-          <h3>Appearance</h3>
+          <h3>{t('settings.look.section.appearance')}</h3>
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Base Theme</div>
-              <div className="row-hint">Color themes and palette gallery.</div>
+              <div className="row-label">{t('language.label')}</div>
+              <div className="row-hint">{t('language.hint')}</div>
+            </div>
+            <SettingSelect
+              value={language}
+              options={LANGUAGE_OPTIONS}
+              ariaLabel={t('language.label')}
+              onChange={(val) => setLanguage(val as AppLanguage)}
+            />
+          </div>
+
+          <div className="settings-row">
+            <div className="row-info">
+              <div className="row-label">{t('settings.look.baseTheme')}</div>
+              <div className="row-hint">{t('settings.look.baseThemeHint')}</div>
             </div>
             <button className="btn btn-secondary" onClick={handleOpenTheme} type="button">
               <Palette size={13} style={{ color: 'var(--text-accent)' }} />
-              <span>Theme Gallery</span>
+              <span>{t('settings.look.themeGallery')}</span>
             </button>
           </div>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Theme Accent Color</div>
-              <div className="row-hint">Custom highlight color.</div>
+              <div className="row-label">{t('settings.look.accentColor')}</div>
+              <div className="row-hint">{t('settings.look.accentColorHint')}</div>
             </div>
             <div className="caret-color-controls">
               <InlineColorPicker
@@ -266,11 +286,11 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
       {/* ── Sub-Tab 2: Typography & Fonts ── */}
       <div style={{ display: activeSubTab === 'typography' ? 'block' : 'none' }}>
         <section>
-          <h3>Typography</h3>
+          <h3>{t('settings.look.section.typography')}</h3>
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Font Family</div>
-              <div className="row-hint">Font face used across note editing surfaces.</div>
+              <div className="row-label">{t('settings.look.fontFamily')}</div>
+              <div className="row-hint">{t('settings.look.fontFamilyHint')}</div>
             </div>
             <SettingSelect
               value={editorFontFamily || settings.fontFamily || 'Inter'}
@@ -279,14 +299,14 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
                 updateSetting('fontFamily', val)
                 updateEditorFontFamily(val)
               }}
-              ariaLabel="Font Family"
+              ariaLabel={t('settings.look.fontFamily')}
             />
           </div>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Font Size</div>
-              <div className="row-hint">Text scale in pixels.</div>
+              <div className="row-label">{t('settings.look.fontSize')}</div>
+              <div className="row-hint">{t('settings.look.fontSizeHint')}</div>
             </div>
             <div className="range-wrap">
               <LuminaSlider
@@ -310,24 +330,24 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
       {/* ── Sub-Tab 3: Cursor & Sound ── */}
       <div style={{ display: activeSubTab === 'cursor' ? 'block' : 'none' }}>
         <section>
-          <h3>Caret & Cursor</h3>
+          <h3>{t('settings.look.section.caret')}</h3>
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Caret Style</div>
-              <div className="row-hint">Cursor animation shape and behavior.</div>
+              <div className="row-label">{t('settings.look.caretStyle')}</div>
+              <div className="row-hint">{t('settings.look.caretStyleHint')}</div>
             </div>
             <SettingSelect
               value={caretStyle || 'smooth'}
               options={CARET_STYLE_OPTIONS}
               onChange={(val) => updateCaretStyle(val)}
-              ariaLabel="Caret Style"
+              ariaLabel={t('settings.look.caretStyle')}
             />
           </div>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Caret Width</div>
-              <div className="row-hint">Cursor thickness (1px to 10px).</div>
+              <div className="row-label">{t('settings.look.caretWidth')}</div>
+              <div className="row-hint">{t('settings.look.caretWidthHint')}</div>
             </div>
             <div className="range-wrap">
               <LuminaSlider
@@ -349,8 +369,8 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Caret Color</div>
-              <div className="row-hint">Custom cursor color. Leave empty for theme accent.</div>
+              <div className="row-label">{t('settings.look.caretColor')}</div>
+              <div className="row-hint">{t('settings.look.caretColorHint')}</div>
             </div>
             <div className="caret-color-controls">
               <InlineColorPicker
@@ -365,12 +385,12 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
         </section>
 
         <section style={{ marginTop: '28px' }}>
-          <h3>Interface & Behavior</h3>
+          <h3>{t('settings.look.section.interface')}</h3>
 
           <div className="settings-row">
             <div className="row-info">
-              <div className="row-label">Mechanical Keyboard Sound</div>
-              <div className="row-hint">Play tactile mechanical audio feedback when typing.</div>
+              <div className="row-label">{t('settings.look.typeSound')}</div>
+              <div className="row-hint">{t('settings.look.typeSoundHint')}</div>
             </div>
             <Toggle
               checked={settings.typeSound || false}
@@ -381,8 +401,8 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
           {settings.typeSound && (
             <div className="settings-row" style={{ animation: 'fadeIn 0.2s ease-out' }}>
               <div className="row-info">
-                <div className="row-label">Typing Volume</div>
-                <div className="row-hint">Sound effects volume level.</div>
+                <div className="row-label">{t('settings.look.typeVolume')}</div>
+                <div className="row-hint">{t('settings.look.typeVolumeHint')}</div>
               </div>
               <div className="range-wrap">
                 <LuminaSlider

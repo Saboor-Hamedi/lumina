@@ -21,6 +21,7 @@ import {
   type TelegramBotSettings
 } from '../bot'
 import { ApiKeyInput } from './components/ApiKeyInput'
+import { useI18n } from '../../core/i18n'
 import './css/settingBot.css'
 
 const STATUS_META = {
@@ -35,6 +36,7 @@ const STATUS_META = {
  * Clean, spacious Telegram Bot configuration persisted in `app_config.json`.
  */
 export const SettingBot: React.FC = () => {
+  const { t } = useI18n()
   const rawBot = useSettingsStore((s) => s.settings.telegramBot as TelegramBotSettings | undefined)
   const updateSetting = useSettingsStore((s) => s.updateSetting)
   const bot: TelegramBotSettings = { ...DEFAULT_TELEGRAM_BOT_SETTINGS, ...(rawBot ?? {}) }
@@ -102,7 +104,7 @@ export const SettingBot: React.FC = () => {
         <div className="bot-title-group">
           <div className="bot-title-line">
             <h2 className="settings-pane-title" style={{ margin: 0 }}>
-              Bot
+              {t('settings.bot.title')}
             </h2>
             <span
               className="bot-status-pill"
@@ -114,7 +116,7 @@ export const SettingBot: React.FC = () => {
             </span>
           </div>
           <p className="settings-pane-subtitle" style={{ margin: 0 }}>
-            Control notes, diagrams, and attachments from your private Telegram bot.
+            {t('settings.bot.subtitle')}
           </p>
         </div>
 
@@ -127,7 +129,7 @@ export const SettingBot: React.FC = () => {
             data-testid="bot-test-btn"
           >
             {testing ? <Loader2 size={13} className="spin" /> : <CheckCircle2 size={13} />}
-            <span>{testing ? 'Testing…' : 'Test'}</span>
+            <span>{testing ? t('settings.bot.testing') : t('settings.bot.test')}</span>
           </button>
 
           <button
@@ -140,12 +142,12 @@ export const SettingBot: React.FC = () => {
             {isRunning ? (
               <>
                 <Square size={12} />
-                <span>Stop</span>
+                <span>{t('settings.bot.stop')}</span>
               </>
             ) : (
               <>
                 <Play size={12} />
-                <span>Connect</span>
+                <span>{t('settings.bot.connect')}</span>
               </>
             )}
           </button>
@@ -169,15 +171,15 @@ export const SettingBot: React.FC = () => {
       {/* Compact at-a-glance status strip */}
       <div className="bot-stats-strip">
         <div className="bot-stat-chip">
-          <span className="bot-stat-label">Privacy</span>
+          <span className="bot-stat-label">{t('settings.bot.privacy')}</span>
           <span className="bot-stat-value" style={{ color: privacyColor }}>
             {privacyLabel}
           </span>
         </div>
         <div className="bot-stat-chip">
-          <span className="bot-stat-label">Reminders</span>
+          <span className="bot-stat-label">{t('settings.bot.reminders')}</span>
           <span className="bot-stat-value">
-            {remindersCount === 0 ? 'None' : `${remindersCount} active`}
+            {remindersCount === 0 ? t('settings.bot.none') : `${remindersCount} active`}
           </span>
         </div>
       </div>
@@ -188,9 +190,9 @@ export const SettingBot: React.FC = () => {
 
         <div className="bot-row">
           <div className="bot-row-info">
-            <div className="bot-row-label">Auto-Connect on Startup</div>
+            <div className="bot-row-label">{t('settings.bot.autoConnect')}</div>
             <div className="bot-row-hint">
-              Runs free long-polling while Lumina is open. Chat memory persists automatically.
+              {t('settings.bot.autoConnectHint')}
             </div>
           </div>
           <label className="lumina-switch">
@@ -206,7 +208,7 @@ export const SettingBot: React.FC = () => {
 
         <div className="bot-row bot-row-stack">
           <div className="bot-row-info">
-            <div className="bot-row-label">Bot API Token</div>
+            <div className="bot-row-label">{t('settings.bot.apiToken')}</div>
             <div className="bot-row-hint">
               Create via <strong>@BotFather</strong> → <code>/newbot</code>. Encrypted at rest (
               <code>enc:v1:</code>).
@@ -225,7 +227,7 @@ export const SettingBot: React.FC = () => {
 
         <div className="bot-row bot-row-stack">
           <div className="bot-row-info">
-            <div className="bot-row-label">Allowed User IDs</div>
+            <div className="bot-row-label">{t('settings.bot.allowedUsers')}</div>
             <div className="bot-row-hint">
               Comma-separated numeric Telegram IDs. Send <code>/id</code> to your bot to find yours.
             </div>
@@ -243,13 +245,13 @@ export const SettingBot: React.FC = () => {
 
       {/* Behavior & Privacy card */}
       <section className="bot-card">
-        <h3 className="bot-card-title">Behavior &amp; Privacy</h3>
+        <h3 className="bot-card-title">{t('settings.bot.section.behavior')}</h3>
 
         <div className="bot-row">
           <div className="bot-row-info">
-            <div className="bot-row-label">AI Replies</div>
+            <div className="bot-row-label">{t('settings.bot.aiReplies')}</div>
             <div className="bot-row-hint">
-              Answer messages with your active AI provider and workspace tools.
+              {t('settings.bot.aiRepliesHint')}
             </div>
           </div>
           <label className="lumina-switch">
@@ -272,7 +274,7 @@ export const SettingBot: React.FC = () => {
                   color: lockActive ? '#f59e0b' : hasAllowlist ? '#22c55e' : 'var(--text-muted)'
                 }}
               />
-              <span>Strict Privacy Lock</span>
+              <span>{t('settings.bot.strictPrivacy')}</span>
             </div>
             <div className="bot-row-hint">
               {lockActive
@@ -295,10 +297,10 @@ export const SettingBot: React.FC = () => {
           <div className="bot-row-info">
             <div className="bot-row-label">
               <Clock size={14} style={{ color: 'var(--text-muted)' }} />
-              <span>Daily Digest</span>
+              <span>{t('settings.bot.dailyDigest')}</span>
             </div>
             <div className="bot-row-hint">
-              Send a daily summary of recent notes &amp; upcoming reminders at your local time.
+              {t('settings.bot.dailyDigestHint')}
             </div>
           </div>
           <div className="bot-digest-controls">
@@ -337,7 +339,7 @@ export const SettingBot: React.FC = () => {
               transition: 'transform 140ms ease'
             }}
           />
-          <span>Commands &amp; Attachments</span>
+          <span>{t('settings.bot.commandsTitle')}</span>
         </button>
 
         {showCommands && (
@@ -382,7 +384,7 @@ export const SettingBot: React.FC = () => {
                 transition: 'transform 140ms ease'
               }}
             />
-            <span>Activity Log</span>
+            <span>{t('settings.bot.activityLog')}</span>
             {logs.length > 0 && (
               <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 500 }}>
                 ({logs.length})
@@ -397,7 +399,7 @@ export const SettingBot: React.FC = () => {
               onClick={clearLogs}
             >
               <Trash2 size={12} />
-              <span>Clear</span>
+              <span>{t('common.clear')}</span>
             </button>
           )}
         </div>
@@ -405,7 +407,7 @@ export const SettingBot: React.FC = () => {
         {showLogs && (
           <div className="bot-disclosure-body bot-log-list">
             {logs.length === 0 ? (
-              <span>No bot activity yet.</span>
+              <span>{t('settings.bot.noActivity')}</span>
             ) : (
               logs.map((entry) => (
                 <div

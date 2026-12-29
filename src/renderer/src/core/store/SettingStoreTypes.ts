@@ -16,6 +16,7 @@ import type {
   LinkCardWidth
 } from '../../features/links/linkCardConfig'
 import type { TelegramBotSettings } from '../../features/bot/botTypes'
+import type { AppLanguage } from '../i18n/types'
 
 export interface SidebarSectionCollapsedState {
   pinned: boolean
@@ -67,6 +68,8 @@ export type NotificationDuration = 'short' | 'medium' | 'long'
 
 export interface Settings {
   editorScrollPositions?: Record<string, { top: number; left: number; anchor: number; offset: number; updatedAt: number }>
+  /** Active Lumina interface language (persisted globally in app_config.json; never alters user note text). */
+  language?: AppLanguage
   theme: string
   fontSize: number
   fontFamily: string

@@ -8,6 +8,7 @@ import { discoverGeminiChatModels } from '../AI/providers/LuminaGeminiProvider'
 import { discoverOpenRouterModels } from '../AI/providers/OpenRouterProvider'
 import { OpenRouterSettingsSection } from './components/OpenRouterSettingsSection'
 import { LuminaProSettingsSection } from './components/LuminaProSettingsSection'
+import { useI18n } from '../../core/i18n'
 
 interface ApiKeyInputProps {
   value: string
@@ -113,6 +114,7 @@ function getOllamaBaseUrl(rawUrl: string): string {
  */
 export const SettingAssistant: React.FC = () => {
   const { settings, updateSetting, updateSettings } = useSettingsStore()
+  const { t } = useI18n()
 
   const [ollamaModels, setOllamaModels] = useState<string[]>([])
   const [isLoadingOllama, setIsLoadingOllama] = useState<boolean>(false)
@@ -374,19 +376,19 @@ export const SettingAssistant: React.FC = () => {
     <div className="settings-pane">
       <div className="settings-pane-header">
         <div className="settings-pane-header-info">
-          <h2 className="settings-pane-title">AI Assistant</h2>
+          <h2 className="settings-pane-title">{t('settings.ai.title')}</h2>
           <p className="settings-pane-subtitle">
-            Model providers and API credentials.
+            {t('settings.ai.subtitle')}
           </p>
         </div>
       </div>
 
       <section>
-        <h3>Active Intelligence Provider</h3>
+        <h3>{t('settings.ai.section.provider')}</h3>
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Primary AI Brain</div>
-            <div className="row-hint">Choose which model powers chat and smart features.</div>
+            <div className="row-label">{t('settings.ai.primaryBrain')}</div>
+            <div className="row-hint">{t('settings.ai.primaryBrainHint')}</div>
           </div>
           <SettingSelect
             value={settings.activeProvider || 'deepseek'}
@@ -767,11 +769,11 @@ export const SettingAssistant: React.FC = () => {
 
       {/* Local & Voice Features */}
       <section style={{ marginTop: '32px' }}>
-        <h3>Local &amp; Voice Features</h3>
+        <h3>{t('settings.ai.localAndVoice')}</h3>
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Smart Search (learns as you write)</div>
-            <div className="row-hint">Improve answers using your notes.</div>
+            <div className="row-label">{t('settings.ai.smartSearch')}</div>
+            <div className="row-hint">{t('settings.ai.smartSearchHint')}</div>
           </div>
           <Toggle
             checked={settings.enableLocalAI ?? true}
@@ -780,8 +782,8 @@ export const SettingAssistant: React.FC = () => {
         </div>
         <div className="settings-row">
           <div className="row-info">
-            <div className="row-label">Review Voice in Composer</div>
-            <div className="row-hint">When ON, formatted voice transcripts are inserted into the Composer to review. When OFF, they send directly to AI.</div>
+            <div className="row-label">{t('settings.ai.reviewVoice')}</div>
+            <div className="row-hint">{t('settings.ai.reviewVoiceHint')}</div>
           </div>
           <Toggle
             checked={!(settings.voiceAutoSend ?? false)}
