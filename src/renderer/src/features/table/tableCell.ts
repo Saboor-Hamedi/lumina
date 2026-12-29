@@ -6,6 +6,8 @@ import { ImageWidget } from '../media'
 import { TableAutocomplete } from './tableAutocomplete'
 import { openCellMenu, cellColIndex, cellRowIndex } from './tableMenu'
 import { readModelFromDom } from './tableModel'
+import { isTableFormula } from './tableFormula'
+import { spliceTableOptions } from './tableOptions'
 import { parseCellInline, type TableInlineToken } from './tableParser'
 import { icons } from './tableIcons'
 import { applyColumnSort } from './tableSort'
@@ -251,7 +253,7 @@ export function makeCellMark(text: string): HTMLSpanElement {
 // outer editor's cursor-inside-link unfold for every inline mark.
 export function renderCellSourceDecorated(source: HTMLElement): void {
   const raw = source.parentElement?.dataset.raw ?? ''
-  if (raw.trimStart().startsWith('=')) {
+  if (isTableFormula(raw)) {
     source.textContent = raw
     return
   }
@@ -904,7 +906,7 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       const hasExistingMarks = Boolean(source.querySelector('.cm-atomic-mark'))
       // Immediately decorate when typing a closing Markdown delimiter (`==`, `**`, `*`, `_`, `~~`, `` ` ``, `]]`, `)`)
       // or when editing/deleting inside an existing inline mark so highlights & bold render live without needing to blur.
-      const shouldDecorateNow = !source.textContent?.trimStart().startsWith('=') &&
+      const shouldDecorateNow = !isTableFormula(source.textContent ?? '') &&
         (/[=*_~`\])]/.test(data) || (isDeleting && hasExistingMarks))
       commit(shouldDecorateNow)
       if (!shouldDecorateNow) {
@@ -1021,7 +1023,7 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
 
   const handleSurroundOrPairKey = (event: KeyboardEvent): boolean => {
     if (event.ctrlKey || event.metaKey || event.altKey) return false
-    if (source.textContent?.trimStart().startsWith('=') || event.key === '=') return false
+    if (isTableFormula(source.textContent ?? '') || event.key === '=') return false
     const pair = SURROUND_PAIRS[event.key]
     if (!pair) return false
 
@@ -1411,34 +1413,20 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
           const { from } = findCurrentTableRange(view, wrap) || { from: 0 }
 
           if (rowEmpty) {
-            // Delete this empty row
+            // Delete this empty row cleanly with options/heights in sync
+            spliceTableOptions(m.options, 'row', rowIdx, 1, 0)
             m.rows.splice(rowIdx, 1)
-            dispatchModel(view, wrap, m)
+            if (m.rowHeights?.length) m.rowHeights.splice(rowIdx, 1)
 
-            // Move caret to the very last cell of the row above
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                const tables = Array.from(view.dom.querySelectorAll('.cm-atomic-table'))
-                const target = tables.find((t) => {
-                  const r = findCurrentTableRange(view, t)
-                  return r && r.from === from
-                })
-                if (target) {
-                  const allRows = target.querySelectorAll('tr')
-                  const targetTr = allRows[Math.max(0, rowIdx)]
-                  if (targetTr) {
-                    const newCells = targetTr.querySelectorAll<HTMLElement>(
-                      '.cm-atomic-table-cell-source'
-                    )
-                    const lastCell = newCells[newCells.length - 1]
-                    if (lastCell) {
-                      lastCell.focus()
-                      placeCaretAtEnd(lastCell)
-                    }
-                  }
-                }
-              })
-            })
+            // If the row above is also empty, land on its first cell so repeated Backspace
+            // deletes consecutive empty rows smoothly (one keystroke per row).
+            const aboveRow = rowIdx > 0 ? m.rows[rowIdx - 1] : null
+            const aboveEmpty = aboveRow ? aboveRow.every((c) => !c || c.trim() === '') : false
+            const focusInfo = rowIdx > 0
+              ? { isHeader: false, rowIdx: rowIdx - 1, colIdx: aboveEmpty ? 0 : Math.max(0, m.header.length - 1) }
+              : { isHeader: true, rowIdx: 0, colIdx: Math.max(0, m.header.length - 1) }
+
+            dispatchModel(view, wrap, m, focusInfo)
             return
           } else {
             // Row is not empty: move caret to the last cell of the row above
@@ -1450,7 +1438,7 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
               )
               const lastCell = newCells[newCells.length - 1]
               if (lastCell) {
-                lastCell.focus()
+                lastCell.focus({ preventScroll: true })
                 placeCaretAtEnd(lastCell)
               }
             }
@@ -1754,7 +1742,7 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       if (target instanceof Element && target.closest('button, input, textarea, select')) return
       if (target instanceof Node && source.contains(target)) return
       event.preventDefault()
-      source.focus()
+      source.focus({ preventScroll: true })
       placeCaretAtEnd(source)
       updateActiveMarkForSource(source)
     },

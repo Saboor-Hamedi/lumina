@@ -1136,7 +1136,11 @@ const videoFenceKeymap = Prec.high(
         if (!sel.empty) return false
         const doc = view.state.doc
         const line = doc.lineAt(sel.head)
-        if (parseVideoFenceHeader(line.text).isOpen) {
+        if (
+          parseVideoFenceHeader(line.text).isOpen &&
+          sel.head > line.from &&
+          sel.head <= line.from + 3
+        ) {
           const closeNo = findEmptyVideoClosingFenceLine(doc, line.number)
           if (closeNo > 0) {
             const closeLine = doc.line(closeNo)
@@ -1147,7 +1151,11 @@ const videoFenceKeymap = Prec.high(
             return true
           }
         }
-        if (VIDEOS_FENCE_CLOSE_RE.test(line.text.trim())) {
+        if (
+          VIDEOS_FENCE_CLOSE_RE.test(line.text.trim()) &&
+          sel.head > line.from &&
+          sel.head <= line.from + 3
+        ) {
           const openNo = findEmptyVideoOpeningFenceLine(doc, line.number)
           if (openNo > 0) {
             const openLine = doc.line(openNo)

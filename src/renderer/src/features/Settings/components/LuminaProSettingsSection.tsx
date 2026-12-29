@@ -178,7 +178,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
       const res = await sendLuminaEmailOtp(trimmed)
       if (!mountedRef.current) return
       setOtpSentTo(res.email)
-      setAuthMsg(`We sent a 6-digit code to ${res.email}.`)
+      setAuthMsg(`We sent a verification code to ${res.email}.`)
     } catch (err: any) {
       if (!mountedRef.current) return
       setErrorMsg(
@@ -523,7 +523,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 disabled={authBusy || !emailInput.trim()}
               >
                 <Mail size={12} />
-                <span>{authBusy ? 'Sending…' : 'Send 6-Digit Code'}</span>
+                <span>{authBusy ? 'Sending…' : 'Send Code'}</span>
               </button>
             </form>
           ) : (
@@ -536,8 +536,8 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
                 inputMode="numeric"
                 required
                 value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 6))}
-                placeholder="Enter 6-digit code"
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 8))}
+                placeholder="Enter verification code"
                 aria-label="Verification code"
                 className="settings-secret-input"
                 style={{ flex: 1, minWidth: '160px', letterSpacing: '0.12em' }}

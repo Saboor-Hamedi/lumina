@@ -2,6 +2,9 @@ import React, { useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { ChatPreBlock } from './components/LuminaChatPreBlock'
+import { ChatInlineCode } from './components/LuminaChatInlineCode'
+import { preprocessMathMarkdown } from './utils/chatKatex'
 import { GripVertical, X, Check, Copy } from 'lucide-react'
 import { PulseLoader } from '../../components/PulseLoader'
 import {
@@ -148,8 +151,11 @@ const InlineLumina: React.FC<InlineLuminaProps> = ({
           <>
             <div className="inline-lumina-response-compact">
               <div className="inline-lumina-response-content">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {response || '*Thinking...*'}
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{ pre: ChatPreBlock as any, code: ChatInlineCode as any }}
+                >
+                  {response ? preprocessMathMarkdown(response) : '*Thinking...*'}
                 </ReactMarkdown>
               </div>
             </div>

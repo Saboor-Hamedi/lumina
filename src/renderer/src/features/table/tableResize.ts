@@ -12,13 +12,20 @@ type ResizeTarget = {
 
 const MIN_COLUMN_WIDTH = TABLE_CONFIG.minColumnWidth
 const MIN_ROW_HEIGHT = TABLE_CONFIG.minRowHeight
-const RESIZE_ZONE = TABLE_CONFIG.resizeGripZone
+const RESIZE_ZONE = TABLE_CONFIG.resizeGripZone + 2
 
-/**
- * Read the scroll container's *content-box* width, excluding scrollbar
- * gutters. With `scrollbar-gutter: stable both-edges`, this value is
- * invariant across overflow transitions — safe to cache for a drag.
- */
+/** Resolve a divider from either adjacent cell before selection handles the pointer. */
+export function tableColumnDivider(target: Element, x: number, table: HTMLTableElement): HTMLTableCellElement | null {
+  if (target.closest('button, input, textarea, select')) return null
+  const cell = target.closest<HTMLTableCellElement>('th, td')
+  if (!cell || cell.closest('table') !== table || cell.parentElement?.classList.contains('cm-table-empty-row')) return null
+  const rect = cell.getBoundingClientRect()
+  if (Math.abs(x - rect.right) <= RESIZE_ZONE) return cell
+  const previous = cell.previousElementSibling as HTMLTableCellElement | null
+  return previous && Math.abs(x - rect.left) <= RESIZE_ZONE ? previous : null
+}
+
+/** Read the available scrollport width, excluding padding and scrollbars. */
 function getContainerContentWidth(scrollContainer: HTMLElement | null): number {
   if (!scrollContainer) return 0
   const cs = getComputedStyle(scrollContainer)
@@ -43,7 +50,9 @@ export function redistributeColumnWidths(
 ): number[] {
   if (!widths?.length) return widths
   const scrollContainer = wrap?.querySelector<HTMLElement>('.cm-table-scroll-container')
-  const containerWidth = getContainerContentWidth(scrollContainer)
+  // The sheet gutter occupies 34px beside the cells, so distribute deleted
+  // column widths across the actual grid area rather than the full scrollport.
+  const containerWidth = Math.max(minColW, getContainerContentWidth(scrollContainer) - 34)
   if (!containerWidth) return widths
 
   const total = widths.reduce((s, w) => s + w, 0)
@@ -87,20 +96,18 @@ function applyWidths(table: HTMLTableElement, widths: number[]): void {
 /**
  * Compute a new width vector for the entire table.
  *
- * Normal drag (columnIndex ≥ 0):
- *   Pair-wise resize — dragging column `columnIndex`'s right border
- *   steals space from/gives space to column `columnIndex + 1`.
- *   `widths[columnIndex] + widths[columnIndex + 1]` is conserved, so
- *   the table's total width stays fixed and unrelated columns do not move.
- *   The slack-fill is intentionally skipped here so
- *   only the two adjacent columns change — no other column moves.
- *
+ * Resizing a shared divider changes only its adjacent pair and keeps the
+ * grid width fixed. A one-column table can grow or shrink on its own.
  */
 function computeWidthVector(initialWidths: number[], columnIndex: number, delta: number): number[] {
   const n = initialWidths.length
   const next = [...initialWidths]
 
   if (columnIndex >= 0 && columnIndex < n) {
+    if (n === 1) {
+      next[0] = Math.max(MIN_COLUMN_WIDTH, Math.round(initialWidths[0] + delta))
+      return next
+    }
     const rightNeighbor = columnIndex + 1
 
     if (rightNeighbor < n) {
@@ -120,8 +127,14 @@ function computeWidthVector(initialWidths: number[], columnIndex: number, delta:
       return next
     }
 
-    // Only-column or last-column edge — just clamp (graceful fallback).
-    next[columnIndex] = Math.max(MIN_COLUMN_WIDTH, Math.round(initialWidths[columnIndex] + delta))
+    // The final edge resizes the last two columns as a pair so the table
+    // keeps its right edge aligned with the scrollport.
+    const left = columnIndex - 1
+    const pairTotal = initialWidths[left] + initialWidths[columnIndex]
+    const newRight = Math.max(MIN_COLUMN_WIDTH,
+      Math.min(pairTotal - MIN_COLUMN_WIDTH, Math.round(initialWidths[columnIndex] + delta)))
+    next[left] = pairTotal - newRight
+    next[columnIndex] = newRight
     return next
   }
 
@@ -145,6 +158,24 @@ export function setupTableColResizing(
   let frozenInitialWidths: number[] = [] // column widths at drag start
   let latestWidths: number[] | null = null // last applied vector, for commit
   let latestCoordinate: number | null = null
+  table.querySelectorAll<HTMLElement>('.cm-table-column-resize-edge').forEach((edge) => edge.remove())
+  table.querySelectorAll<HTMLTableCellElement>('thead th').forEach((header) => {
+    const edge = document.createElement('div')
+    edge.className = 'cm-table-column-resize-edge'
+    edge.setAttribute('aria-hidden', 'true')
+    header.appendChild(edge)
+  })
+  const syncResizeEdges = () => {
+    const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th'))
+    headers.forEach((header) => {
+      if (header.querySelector(':scope > .cm-table-column-resize-edge')) return
+      const edge = document.createElement('div')
+      edge.className = 'cm-table-column-resize-edge'
+      edge.setAttribute('aria-hidden', 'true')
+      header.appendChild(edge)
+    })
+  }
+  wrap.addEventListener('table-model-updated', syncResizeEdges)
 
   const setResizeCursor = (type: 'column' | 'row' | null) => {
     wrap.classList.toggle('is-column-resize-hover', type === 'column')
@@ -160,12 +191,7 @@ export function setupTableColResizing(
     if (!cell || cell.closest('table') !== table) return null
     const row = cell.parentElement as HTMLTableRowElement
     if (row.classList.contains('cm-table-empty-row')) return null
-    const rect = cell.getBoundingClientRect()
-    // Resolve the shared divider from either side without scanning the table.
-    const leftCell = cell.previousElementSibling as HTMLTableCellElement | null
-    const divider = Math.abs(event.clientX - rect.right) <= RESIZE_ZONE && cell.nextElementSibling
-      ? cell
-      : leftCell && Math.abs(event.clientX - rect.left) <= RESIZE_ZONE ? leftCell : null
+    const divider = tableColumnDivider(target, event.clientX, table)
     if (divider) {
       return { type: 'column', index: divider.cellIndex, size: divider.getBoundingClientRect().width, cell: divider }
     }
@@ -221,6 +247,7 @@ export function setupTableColResizing(
     resizeType = target.type
     resizeIndex = target.index ?? -1
     activeRow = target.row || null
+    target.cell?.classList.add('cm-table-resizing-column')
     startCoordinate = resizeType === 'column' ? event.clientX : event.clientY
     latestCoordinate = startCoordinate
     startSize = target.size
@@ -264,6 +291,7 @@ export function setupTableColResizing(
 
   const onMouseUp = () => {
     if (!resizeType) return
+    table.querySelector('.cm-table-resizing-column')?.classList.remove('cm-table-resizing-column')
     // Flush any pending rAF so the final widths land before commit.
     if (rafId) {
       cancelAnimationFrame(rafId)
@@ -310,10 +338,77 @@ export function setupTableColResizing(
     document.body.classList.remove('is-global-resizing')
     document.body.style.cursor = ''
     setResizeCursor(null)
+    table.querySelector('.cm-table-resizing-column')?.classList.remove('cm-table-resizing-column')
+  }
+
+  const measureAutoFitWidth = (colIndex: number): number => {
+    const scrollContainer = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
+    const maxAutoWidth = Math.max(420, Math.round((getContainerContentWidth(scrollContainer) - 34) * 0.65))
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    let best = MIN_COLUMN_WIDTH + 24
+
+    const measureCellText = (cell: HTMLTableCellElement, isHeader: boolean) => {
+      if (cell.classList.contains('cm-table-merged-covered') || cell.colSpan > 1) return
+      const source = cell.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
+      const text = (source?.dataset.formulaValue ?? source?.textContent ?? cell.textContent ?? '').trim()
+      if (!text) return
+      const cs = getComputedStyle(source ?? cell)
+      if (ctx) {
+        ctx.font = `${cs.fontWeight || (isHeader ? '600' : '400')} ${cs.fontSize || '14px'} ${cs.fontFamily || 'sans-serif'}`
+      }
+      const lines = text.split(/\r?\n/)
+      let widest = 0
+      for (const line of lines) {
+        const w = ctx ? ctx.measureText(line).width : line.length * 8.5
+        if (w > widest) widest = w
+      }
+      // Account for cell padding + header grip/sort controls
+      const extra = isHeader ? 62 : 28
+      best = Math.max(best, Math.ceil(widest + extra))
+    }
+
+    const headCell = table.tHead?.rows[0]?.cells[colIndex]
+    if (headCell) measureCellText(headCell, true)
+
+    const bodyRows = table.tBodies[0]?.rows ?? []
+    const limit = Math.min(bodyRows.length, 500)
+    for (let r = 0; r < limit; r++) {
+      const row = bodyRows[r]
+      if (row.classList.contains('cm-table-empty-row') || row.classList.contains('cm-table-column-filtered')) continue
+      const cell = row.cells[colIndex]
+      if (cell) measureCellText(cell, false)
+    }
+
+    return Math.max(MIN_COLUMN_WIDTH, Math.min(maxAutoWidth, best))
+  }
+
+  const onDoubleClick = (event: MouseEvent): void => {
+    if (!onCommit) return
+    const eventTarget = event.target
+    if (!(eventTarget instanceof Element) || !eventTarget.closest('.cm-table-scroll-container')) return
+    const divider = tableColumnDivider(eventTarget, event.clientX, table)
+    if (!divider) return
+
+    event.preventDefault()
+    event.stopPropagation()
+
+    const colIndex = divider.cellIndex
+    const headers = Array.from(table.querySelectorAll<HTMLTableCellElement>('thead th'))
+    if (colIndex < 0 || colIndex >= headers.length) return
+
+    const widths = headers.map((th) => Math.max(MIN_COLUMN_WIDTH, Math.round(th.getBoundingClientRect().width)))
+    widths[colIndex] = measureAutoFitWidth(colIndex)
+    applyWidths(table, widths)
+    wrap.dataset.columnWidths = widths.join(',')
+    const model = readModelFromDom(wrap)
+    model.columnWidths = widths
+    onCommit(model)
   }
 
   wrap.addEventListener('mousemove', onMouseMove)
   wrap.addEventListener('mousedown', onMouseDown)
+  wrap.addEventListener('dblclick', onDoubleClick)
   const onMouseLeave = () => {
     if (!resizeType) setResizeCursor(null)
   }
@@ -325,11 +420,14 @@ export function setupTableColResizing(
   return () => {
     wrap.removeEventListener('mousemove', onMouseMove)
     wrap.removeEventListener('mousedown', onMouseDown)
+    wrap.removeEventListener('dblclick', onDoubleClick)
     window.removeEventListener('mousemove', onDrag)
     window.removeEventListener('mouseup', onMouseUp)
     window.removeEventListener('blur', onMouseUp)
     if (rafId) cancelAnimationFrame(rafId)
     wrap.removeEventListener('mouseleave', onMouseLeave)
+    wrap.removeEventListener('table-model-updated', syncResizeEdges)
+    table.querySelectorAll('.cm-table-column-resize-edge').forEach((edge) => edge.remove())
     setResizeCursor(null)
     if (resizeType) {
       wrap.classList.remove('is-resizing-table')

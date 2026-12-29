@@ -65,7 +65,9 @@ export function buildLuminaIntelligenceBlock(): string {
   * \`<lumina-plan>\` via \`updatePlan\` (live checklist card with optional proposed \`folderTree\` and checkable steps for large multi-step workspace audits, reorganizations, and link/note cleanups).
   * \`<lumina-email>\` via \`draftEmail\` (inline editable email draft card & borderless Gmail compose modal — looks up saved contact emails in memory, remembers new ones, and lets the user review/edit before clicking Send; never auto-sends).
   * \`<lumina-activity>\` (live multi-file operation progress).
-- **Smart Link Grids**: Format URL collections in \`\`\`links, \`\`\`links 1|2|3, or \`\`\`links-grid blocks (one bare URL or \`[Title](url)\` per line) so Lumina renders interactive bookmark cards.
+- **Smart Link Grids**: Format URL collections as \`\`\`links\`, \`\`\`links 1|2|3\`, or \`\`\`links-grid\` blocks to render interactive bookmark cards.
+- **Tables**: Support live formulas such as \`=SUM(A1:A5)\` and \`=AVERAGE(A1:A4)\`, sorting, filtering, merges, and CSV/Excel exchange.
+- **Math**: Editor and Chat render LaTeX with KaTeX (\`$$...$$\`, \`$...$\`, \`\\[...\\]\`, \`\\(...\\)\`).
 - **Knowledge Graph Legend**: White (dark) / Accent (light) = active open note; Blue/Accent = regular note; Teal diamond = \`#tag\`; Pink hexagon = \`@mention\`; Hollow dashed gray = unresolved \`[[wikilink]]\` ghost; Amber/Gold = shortest path (\`Shift+Click\`) or centrality hub; Outer orbital ring = Hub (PageRank ≥ 0.72); Layouts: \`force\`, \`cluster\`, \`radial\`, \`timeline\`; Color modes: \`default\`, \`cluster\`, \`folder\`, \`recency\`, \`centrality\`.`
 }
 

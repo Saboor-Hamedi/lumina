@@ -1,7 +1,7 @@
 export type ColumnType = 'text' | 'number' | 'date' | 'checkbox' | 'link'
 export type CellMerge = { r: number; c: number; rows: number; cols: number }
 export type ColorRule = { column: number; operator: 'gt' | 'lt' | 'eq' | 'contains'; value: string; color: 'green' | 'amber' | 'red' }
-export type TableOptions = { types?: ColumnType[]; merges?: CellMerge[]; rules?: ColorRule[] }
+export type TableOptions = { types?: ColumnType[]; merges?: CellMerge[]; rules?: ColorRule[]; freezeFirstColumn?: boolean }
 
 const types = new Set(['text', 'number', 'date', 'checkbox', 'link'])
 export function parseTableOptions(encoded: string, rows: number, cols: number): TableOptions {
@@ -22,12 +22,13 @@ export function parseTableOptions(encoded: string, rows: number, cols: number): 
     if (Array.isArray(value.rules)) result.rules = value.rules.filter((r: ColorRule) => r && Number.isInteger(r.column) &&
       r.column >= 0 && r.column < cols && ['gt', 'lt', 'eq', 'contains'].includes(r.operator) &&
       ['green', 'amber', 'red'].includes(r.color) && typeof r.value === 'string')
+    if (value.freezeFirstColumn === true) result.freezeFirstColumn = true
     return result
   } catch { return {} }
 }
 
 export function encodeTableOptions(options: TableOptions | undefined): string {
-  if (!options || (!options.types?.some((t) => t !== 'text') && !options.merges?.length && !options.rules?.length)) return ''
+  if (!options || (!options.types?.some((t) => t !== 'text') && !options.merges?.length && !options.rules?.length && !options.freezeFirstColumn)) return ''
   return encodeURIComponent(JSON.stringify(options)).replace(/-/g, '%2D')
 }
 

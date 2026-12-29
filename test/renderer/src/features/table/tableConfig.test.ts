@@ -33,6 +33,6 @@ describe('TABLE_CONFIG', () => {
       copiedNotice: 1500
     })
     expect(TABLE_CONFIG.parser).toEqual({ growthThreshold: 8192, tickBudgetMs: 30 })
-    expect(TABLE_CONFIG.resizeGripZone).toBe(10)
+    expect(TABLE_CONFIG.resizeGripZone).toBe(5)
   })
 })

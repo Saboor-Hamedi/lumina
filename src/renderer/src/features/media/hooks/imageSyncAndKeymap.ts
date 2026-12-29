@@ -370,23 +370,7 @@ export const imageFenceAutoCloseKeymap = Prec.high(
 
         const curLine = doc.lineAt(sel.head)
 
-        // Case 1: Cursor is on an empty line inside an empty fence (```[lang]\n|\n```)
-        if (curLine.text.trim() === '' && curLine.number > 1 && curLine.number < doc.lines) {
-          const openLineNo = findEmptyOpeningFenceLine(doc, curLine.number)
-          const closeLineNo = findEmptyClosingFenceLine(doc, curLine.number)
-          if (openLineNo !== -1 && closeLineNo !== -1) {
-            const openLine = doc.line(openLineNo)
-            const closeLine = doc.line(closeLineNo)
-            view.dispatch({
-              changes: { from: openLine.from, to: closeLine.to, insert: '' },
-              selection: { anchor: openLine.from },
-              effects: closeImageSourceEffect.of(null)
-            })
-            return true
-          }
-        }
-
-        // Case 2: Cursor is breaking the opening ``` (e.g. ```| after backspacing "images") of an empty fence
+        // Case 1: Cursor is breaking the opening ``` (e.g. ```| after backspacing the language name) of an empty fence
         if (
           ANY_FENCE_OPEN_RE.test(curLine.text.trim()) &&
           sel.head > curLine.from &&
@@ -404,7 +388,7 @@ export const imageFenceAutoCloseKeymap = Prec.high(
           }
         }
 
-        // Case 4: Cursor is breaking the closing ``` of an empty fence
+        // Case 2: Cursor is breaking the closing ``` of an empty fence
         if (
           IMAGES_FENCE_CLOSE_RE.test(curLine.text.trim()) &&
           sel.head > curLine.from &&

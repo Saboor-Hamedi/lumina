@@ -177,7 +177,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
       if (!mountedRef.current) return
       setOtpSentTo(res.email)
       setResendCooldown(30)
-      setAuthMsg(`We sent a 6-digit code to ${res.email}.`)
+      setAuthMsg(`We sent a verification code to ${res.email}.`)
     } catch (err: any) {
       if (!mountedRef.current) return
       setErrorMsg(
@@ -536,8 +536,8 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   inputMode="numeric"
                   required
                   value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 6))}
-                  placeholder="6-digit code"
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D+/g, '').slice(0, 8))}
+                  placeholder="Verification code"
                   aria-label="Verification code"
                   className="sub-otp-input sub-otp-code"
                   disabled={authBusy}

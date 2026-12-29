@@ -24,6 +24,21 @@
   opacity: 0.75;
 }
 
+.cm-table-ui-footer-stats {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-accent, #818cf8);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  white-space: nowrap;
+}
+
+.cm-table-ui-footer-stats[hidden] {
+  display: none;
+}
+
 .cm-table-ui-footer-spacer {
   flex: 1;
 }

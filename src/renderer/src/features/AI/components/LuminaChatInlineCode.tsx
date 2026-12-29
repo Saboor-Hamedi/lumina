@@ -1,5 +1,7 @@
 import React from 'react'
 import { ChatLink } from './LuminaChatLink'
+import { ChatMathInline } from './LuminaChatMath'
+import { decodeInlineMathToken } from '../utils/chatKatex'
 import { resolveWorkspaceEntity } from '../services/entityResolver'
 
 export interface ChatInlineCodeProps extends React.HTMLAttributes<HTMLElement> {
@@ -14,6 +16,12 @@ export interface ChatInlineCodeProps extends React.HTMLAttributes<HTMLElement> {
 export const ChatInlineCode: React.FC<ChatInlineCodeProps> = React.memo(
   ({ className, children, ...props }) => {
     const textContent = String(children || '').trim()
+
+    // Render preprocessed inline KaTeX math (`$...$` / `\(...\)`)
+    const inlineMath = decodeInlineMathToken(textContent)
+    if (inlineMath !== null) {
+      return <ChatMathInline latex={inlineMath} />
+    }
 
     // If the model wrapped a wikilink, folder link, or markdown link in backticks, render it as a clickable link
     const linkMatch = textContent.match(/^\[(.*?)\]\(((?:wikilink:|folder:|note:|https?:)[^)]+)\)$/)

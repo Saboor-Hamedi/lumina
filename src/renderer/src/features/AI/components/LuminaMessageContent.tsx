@@ -21,6 +21,7 @@ import {
   parseMessageSections,
   parseMessageBlocks
 } from '../services/chatMarkdownParser'
+import { preprocessMathMarkdown } from '../utils/chatKatex'
 
 export { processMarkdownContent, parseMessageSections, parseMessageBlocks }
 
@@ -39,6 +40,7 @@ function splitStreamingMarkdownChunks(markdown: string): string[] {
   let current: string[] = []
   let inFence = false
   let fenceChar = ''
+  let inMathBlock = false
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
@@ -57,7 +59,18 @@ function splitStreamingMarkdownChunks(markdown: string): string[] {
       continue
     }
 
-    if (!inFence && trimmed === '' && current.length > 0) {
+    if (!inFence) {
+      if (trimmed.startsWith('$$')) {
+        const rest = trimmed.slice(2)
+        if (!rest.includes('$$')) inMathBlock = !inMathBlock
+      } else if (trimmed.startsWith('\\[')) {
+        if (!trimmed.includes('\\]')) inMathBlock = true
+      } else if (inMathBlock && trimmed.includes('\\]')) {
+        inMathBlock = false
+      }
+    }
+
+    if (!inFence && !inMathBlock && trimmed === '' && current.length > 0) {
       // Split on blank line outside fenced blocks (keep tables/lists intact only while contiguous)
       const prevLine = current[current.length - 1]?.trimStart() || ''
       const nextLine = lines[i + 1]?.trimStart() || ''
@@ -148,7 +161,10 @@ const luminaUrlTransform = (url: string): string => {
 
 const MarkdownChunk: React.FC<{ content: string; components: any }> = React.memo(
   ({ content, components }) => {
-    const processed = useMemo(() => processMarkdownContent(content), [content])
+    const processed = useMemo(
+      () => preprocessMathMarkdown(processMarkdownContent(content)),
+      [content]
+    )
     return (
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}

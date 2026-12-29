@@ -3,13 +3,14 @@
 
 .cm-atomic-table .cm-table-merged-anchor { vertical-align: middle; }
 
-.cm-atomic-table .cm-atomic-table-cell-source[data-formula-value]:not(:focus) {
+.cm-atomic-table .cm-atomic-table-cell-source[data-formula-value]:not(.is-formula-editing) {
   font-size: 0 !important;
+  caret-color: transparent;
   line-height: 21px !important;
   min-height: 37px;
 }
-.cm-atomic-table .cm-atomic-table-cell-source[data-formula-value]:not(:focus) > * { display: none; }
-.cm-atomic-table .cm-atomic-table-cell-source[data-formula-value]:not(:focus)::after {
+.cm-atomic-table .cm-atomic-table-cell-source[data-formula-value]:not(.is-formula-editing) > * { display: none; }
+.cm-atomic-table .cm-atomic-table-cell-source[data-formula-value]:not(.is-formula-editing)::after {
   content: attr(data-formula-value);
   font-size: 13px;
   line-height: 21px;
@@ -47,25 +48,203 @@
 @media (prefers-reduced-motion: reduce) {
   .cm-atomic-table .cm-table-drag-preview { transition: none; }
 }
-.cm-atomic-table td[data-row-label] { position: relative; }
+.cm-atomic-table .cm-table-scroll-container:has(> .cm-table-sheet-gutter) > table {
+  margin-left: 34px !important;
+  width: calc(100% - 34px) !important;
+  min-width: calc(100% - 34px) !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
 .cm-atomic-table th[data-column-label] { position: sticky; top: 0; }
-.cm-atomic-table th[data-column-label]::before,
-.cm-atomic-table td[data-row-label]::before {
+.cm-atomic-table th[data-column-label]::before {
+  content: attr(data-column-label);
   position: absolute;
-  left: 5px;
-  top: 9px;
-  font-size: 10px;
-  line-height: 16px;
-  font-weight: 400;
+  inset: 0 0 auto;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel));
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11px;
+  font-weight: 500;
   color: var(--text-muted);
-  opacity: .7;
   pointer-events: none;
   user-select: none;
 }
-.cm-atomic-table th[data-column-label]::before { content: attr(data-column-label); }
-.cm-atomic-table td[data-row-label]::before { content: attr(data-row-label); }
-.cm-atomic-table th[data-column-label] > .cm-atomic-table-cell-source,
-.cm-atomic-table td[data-row-label] > .cm-atomic-table-cell-source { padding-left: 25px !important; }
+.cm-atomic-table th[data-column-label] > .cm-atomic-table-cell-source { padding-top: 27px !important; }
+.cm-atomic-table th.cm-table-sheet-active::before {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 14%, var(--bg-panel));
+}
+.cm-table-sheet-gutter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  z-index: 4;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border-subtle);
+  box-sizing: border-box;
+}
+.cm-table-sheet-corner, .cm-table-sheet-row {
+  box-sizing: border-box;
+  width: 100%;
+  background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel));
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.cm-table-sheet-corner { position: sticky; top: 0; z-index: 1; }
+.cm-table-sheet-row {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-weight: 500;
+  line-height: 1;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cm-table-sheet-row[hidden] { display: none !important; }
+.cm-table-sheet-row:hover, .cm-table-sheet-row.cm-table-sheet-active {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 14%, var(--bg-panel));
+}
+.cm-table-formula-bar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 7px;
+  height: 29px;
+  min-height: 29px;
+  max-height: 29px;
+  padding: 2px 7px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.cm-table-formula-address {
+  min-width: 43px;
+  padding: 3px 5px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  border-right: 1px solid var(--border-subtle);
+}
+.cm-table-formula-fx { font-style: italic; opacity: .8; }
+.cm-table-formula-input {
+  flex: 1;
+  min-width: 40px;
+  padding: 3px 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  outline: none;
+}
+.cm-table-formula-input:focus { border-color: var(--text-accent); background: var(--bg-input, var(--bg-panel)); }
+.cm-table-formula-status {
+  color: var(--text-muted);
+  font-size: 11px;
+  max-width: 180px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+}
+.cm-table-formula-suggestions {
+  position: absolute;
+  top: 100%;
+  left: 56px;
+  min-width: 190px;
+  padding: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  box-shadow: var(--elev-popover, 0 6px 20px #0003);
+}
+.cm-table-formula-suggestions[hidden] { display: none; }
+.cm-table-formula-suggestions button {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-main);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.cm-table-formula-suggestions button.active,
+.cm-table-formula-suggestions button:hover { background: var(--bg-hover); }
+.cm-table-filter-popover {
+  position: fixed;
+  z-index: 1000002;
+  width: min(290px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: var(--bg-panel);
+  color: var(--text-main);
+  box-shadow: var(--elev-popover, 0 8px 28px #0003);
+  font-size: 12px;
+}
+.cm-table-filter-heading { font-size: 14px; font-weight: 550; }
+.cm-table-filter-popover label, .cm-table-filter-field { display: flex; flex-direction: column; gap: 5px; color: var(--text-muted); }
+.cm-table-filter-popover input, .cm-table-filter-choose {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--bg-input, var(--bg-app));
+  color: var(--text-main);
+  font: inherit;
+}
+.cm-table-filter-choose { text-align: left; cursor: pointer; }
+.cm-table-filter-columns {
+  max-height: 150px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+}
+.cm-table-filter-columns[hidden] { display: none; }
+.cm-table-filter-columns button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  text-align: left;
+  cursor: pointer;
+}
+.cm-table-filter-columns button:hover, .cm-table-filter-columns button:focus-visible { background: var(--bg-hover); }
+.cm-table-filter-actions { display: flex; justify-content: space-between; gap: 8px; }
+.cm-table-filter-actions button {
+  padding: 5px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+}
+.cm-table-filter-actions button[type="submit"] { background: var(--text-accent); color: var(--bg-app); }
 .cm-atomic-table .cm-table-formula-reference {
   background: color-mix(in srgb, var(--text-accent) 15%, transparent) !important;
   box-shadow: inset 0 0 0 1px var(--text-accent);
@@ -86,3 +265,324 @@
 }
 .cm-atomic-table .cm-table-ui-footer-count,
 .cm-atomic-table .cm-table-ui-footer-words { font-size: 10px; font-weight: 400; }
+
+/* Sheet controls stay visually secondary to the data. */
+.cm-atomic-table .cm-table-sheet-corner,
+.cm-atomic-table .cm-table-sheet-row,
+.cm-atomic-table th[data-column-label]::before {
+  background: color-mix(in srgb, var(--text-main) 3%, var(--bg-panel));
+  color: var(--text-muted);
+}
+.cm-atomic-table .cm-table-sheet-row:hover,
+.cm-atomic-table .cm-table-sheet-row.cm-table-sheet-active,
+.cm-atomic-table th.cm-table-sheet-active::before {
+  background: color-mix(in srgb, var(--text-accent) 10%, var(--bg-panel));
+  color: var(--text-accent);
+}
+.cm-atomic-table td.cm-table-sheet-current,
+.cm-atomic-table th.cm-table-sheet-current {
+  box-shadow: inset 0 0 0 1px var(--text-accent) !important;
+}
+.cm-atomic-table td.cm-table-cell-selected:not(.cm-table-sheet-current),
+.cm-atomic-table th.cm-table-cell-selected:not(.cm-table-sheet-current) {
+  background: color-mix(in srgb, var(--text-accent) 9%, var(--bg-panel)) !important;
+}
+.cm-atomic-table .cm-table-formula-bar {
+  gap: 5px;
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--text-main) 2%, var(--bg-panel));
+}
+.cm-atomic-table .cm-table-formula-address {
+  min-width: 39px;
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 550;
+}
+.cm-atomic-table .cm-table-formula-fx { color: var(--text-muted); padding: 0 3px; }
+.cm-atomic-table .cm-table-formula-input:focus {
+  border-color: color-mix(in srgb, var(--text-accent) 55%, var(--border-subtle));
+}
+.cm-atomic-table .cm-table-formula-input[aria-invalid="true"] { border-color: #cf655a; }
+.cm-atomic-table .cm-table-formula-status:not(:empty) { color: #cf655a; }
+.cm-table-formula-suggestions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cm-table-suggestion-name { font-weight: 550; }
+.cm-table-suggestion-detail { color: var(--text-muted); font-size: 11px; }
+.cm-table-filter-popover { gap: 10px; padding: 12px; }
+.cm-table-filter-heading { font-size: 13px; font-weight: 550; }
+.cm-table-filter-popover input:focus-visible,
+.cm-table-filter-popover button:focus-visible,
+.cm-table-sheet-row:focus-visible {
+  outline: 1px solid var(--text-accent);
+  outline-offset: 1px;
+}
+.cm-table-filter-columns { padding: 3px; }
+.cm-table-filter-columns button { border-radius: 3px; padding: 5px 7px; }
+.cm-table-filter-columns button[aria-pressed="true"] {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 10%, var(--bg-panel));
+}
+.cm-table-filter-preview, .cm-table-filter-list-empty { color: var(--text-muted); font-size: 11px; }
+.cm-table-filter-list-empty { padding: 7px; }
+.cm-table-filter-column-search[hidden] { display: none; }
+.cm-table-filter-actions { border-top: 1px solid var(--border-subtle); padding-top: 9px; }
+.cm-table-filter-actions button:not([type="submit"]) { border-color: transparent; color: var(--text-muted); }
+.cm-table-filter-actions button:hover { filter: brightness(.94); }
+.cm-atomic-table .is-filter-active {
+  color: var(--text-accent) !important;
+  background: color-mix(in srgb, var(--text-accent) 10%, transparent) !important;
+}
+
+/* Keep editing inside the column's bounds, even for long heading names. */
+.cm-atomic-table th[data-column-label] > .cm-atomic-table-cell-source {
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: pre !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  text-overflow: ellipsis;
+}
+.cm-atomic-table th[data-column-label] > .cm-atomic-table-cell-source:focus {
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-overflow: clip;
+  scrollbar-width: none;
+}
+.cm-atomic-table .cm-table-scroll-container {
+  overflow-anchor: none;
+  scrollbar-gutter: auto;
+  scrollbar-width: none !important;
+  scrollbar-color: color-mix(in srgb, var(--text-muted) 45%, transparent) transparent;
+}
+.cm-atomic-table .cm-table-scroll-container::-webkit-scrollbar {
+  display: none !important;
+  width: 8px !important;
+  height: 8px !important;
+}
+.cm-atomic-table .cm-table-scroll-container.cm-table-overflow-x,
+.cm-atomic-table .cm-table-scroll-container.cm-table-overflow-y { scrollbar-width: thin !important; }
+.cm-atomic-table .cm-table-scroll-container.cm-table-overflow-x::-webkit-scrollbar,
+.cm-atomic-table .cm-table-scroll-container.cm-table-overflow-y::-webkit-scrollbar { display: block !important; }
+.cm-atomic-table .cm-table-scroll-container::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-muted) 40%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 8px;
+}
+.cm-atomic-table .cm-table-scroll-container::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--text-muted) 65%, transparent);
+}
+.cm-atomic-table .cm-table-formula-address {
+  border: 0;
+  border-right: 1px solid var(--border-subtle);
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+.cm-atomic-table .cm-table-formula-address:hover,
+.cm-atomic-table .cm-table-formula-address:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text-accent);
+}
+.cm-atomic-table .cm-table-jump-input {
+  width: 56px;
+  padding: 3px 4px;
+  border: 1px solid var(--text-accent);
+  background: var(--bg-input, var(--bg-panel));
+  color: var(--text-main);
+  font: inherit;
+  text-align: center;
+}
+.cm-atomic-table .cm-table-jump-input[hidden],
+.cm-atomic-table .cm-table-formula-address[hidden] { display: none; }
+.cm-atomic-table .cm-table-jump-input[aria-invalid="true"] { border-color: #cf655a; }
+
+/* Sheet coordinates are quiet navigation guides. */
+.cm-atomic-table th[data-column-label]::before,
+.cm-atomic-table .cm-table-sheet-row,
+.cm-atomic-table .cm-table-sheet-corner {
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .025em;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--text-main) 4%, var(--bg-panel));
+}
+.cm-atomic-table th.cm-table-sheet-active::before,
+.cm-atomic-table .cm-table-sheet-row.cm-table-sheet-active {
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 12%, var(--bg-panel));
+}
+
+
+/* Keep sheet guides attached to the scrollport without JavaScript transforms. */
+.cm-atomic-table .cm-table-sheet-gutter {
+  position: sticky;
+  top: auto;
+  left: 0;
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  border: 0;
+  background: transparent;
+  z-index: 5;
+  pointer-events: none;
+}
+.cm-atomic-table .cm-table-sheet-corner {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  padding: 0;
+  box-sizing: border-box;
+  pointer-events: auto;
+  cursor: pointer;
+  border-right: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--text-main) 4%, var(--bg-panel));
+  transition: background-color 120ms ease;
+}
+.cm-atomic-table .cm-table-sheet-corner::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 0 7px 7px;
+  border-color: transparent transparent color-mix(in srgb, var(--text-muted) 42%, transparent) transparent;
+  transition: border-color 120ms ease;
+}
+.cm-atomic-table .cm-table-sheet-corner:hover,
+.cm-atomic-table .cm-table-sheet-corner:focus-visible {
+  background: color-mix(in srgb, var(--text-accent) 12%, var(--bg-panel));
+  outline: none;
+}
+.cm-atomic-table .cm-table-sheet-corner:hover::after,
+.cm-atomic-table .cm-table-sheet-corner:focus-visible::after {
+  border-color: transparent transparent var(--text-accent) transparent;
+}
+
+/* Freeze First Column (pins Column A next to the 34px row gutter) */
+.cm-atomic-table.cm-table-freeze-first-col thead th:first-child {
+  position: sticky;
+  left: 34px;
+  z-index: 4;
+  background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel)) !important;
+}
+.cm-atomic-table.cm-table-freeze-first-col tbody tr:not(.cm-table-empty-row) > td:first-child {
+  position: sticky;
+  left: 34px;
+  z-index: 3;
+}
+.cm-atomic-table.cm-table-freeze-first-col tbody tr:not(.cm-table-empty-row) > td:first-child:not(.cm-table-cell-selected):not(.cm-table-cell-active):not([data-rule-color]) {
+  background: var(--bg-app, #18181b) !important;
+}
+.cm-atomic-table.cm-table-freeze-first-col .cm-table-scroll-container.cm-table-scrolled-x thead th:first-child,
+.cm-atomic-table.cm-table-freeze-first-col .cm-table-scroll-container.cm-table-scrolled-x tbody tr:not(.cm-table-empty-row) > td:first-child {
+  border-right: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16)) !important;
+  box-shadow: 4px 0 8px -4px rgba(0, 0, 0, 0.28);
+}
+.cm-atomic-table .cm-table-sheet-row {
+  pointer-events: auto;
+  border-right: 1px solid var(--border-subtle);
+  padding-right: 8px;
+}
+.cm-atomic-table .cm-table-gutter-grip {
+  position: absolute;
+  left: auto;
+  right: 1px;
+  transform: none;
+  width: 11px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  pointer-events: none;
+  z-index: 2;
+}
+.cm-atomic-table .cm-table-gutter-grip svg { width: 9px; height: 12px; }
+.cm-atomic-table .cm-table-sheet-gutter:hover .cm-table-gutter-grip,
+.cm-atomic-table .cm-table-gutter-grip:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cm-atomic-table .cm-table-column-grip {
+  top: 1px;
+  left: 3px;
+  height: 19px;
+  width: 15px;
+  transform: none;
+  border-radius: 3px;
+  opacity: .45;
+  transition: opacity 120ms ease, background-color 120ms ease;
+}
+.cm-atomic-table th:hover .cm-table-column-grip,
+.cm-atomic-table th:focus-within .cm-table-column-grip { opacity: .9; }
+.cm-atomic-table th:has(.cm-table-column-grip) .cm-atomic-table-cell-source { padding-left: 26px !important; }
+.cm-atomic-table .cm-atomic-table-cell-source:empty::before { content: none !important; }
+.cm-atomic-table th { position: relative; }
+.cm-atomic-table .cm-table-column-resize-edge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 7;
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+}
+.cm-atomic-table .cm-table-column-resize-edge:hover::after,
+.cm-atomic-table .cm-table-column-resize-edge:active::after,
+.cm-atomic-table th.cm-table-resizing-column .cm-table-column-resize-edge::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 2px;
+  width: 1px;
+  background: var(--text-accent);
+  opacity: .38;
+}
+.cm-atomic-table th.cm-table-resizing-column .cm-table-column-resize-edge::after { opacity: .7; }
+.cm-table-drop-marker {
+  position: fixed;
+  pointer-events: none;
+  z-index: 100001;
+  background: var(--text-accent);
+  opacity: .9;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 18%, transparent);
+}
+.cm-table-drop-marker.is-column { width: 2px; }
+.cm-table-drop-marker.is-row { height: 2px; }
+.cm-atomic-table .cm-table-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: auto;
+}
+.cm-atomic-table .cm-table-footer-actions button {
+  padding: 2px 5px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cm-atomic-table .cm-table-footer-actions button:hover,
+.cm-atomic-table .cm-table-footer-actions button:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+.cm-atomic-table .cm-table-ui-footer:has(.cm-table-footer-actions) { pointer-events: auto; flex-wrap: wrap; }

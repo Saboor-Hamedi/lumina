@@ -24,6 +24,13 @@ export function createTableFooterDOM(model: TableModel): HTMLDivElement {
   wordSpan.textContent = formatWords(countWords(model))
   footer.appendChild(wordSpan)
 
+  // Live selection summary (shown only when 2+ cells are selected)
+  const statsSpan = document.createElement('span')
+  statsSpan.className = 'cm-table-ui-footer-stats'
+  statsSpan.setAttribute('aria-live', 'polite')
+  statsSpan.hidden = true
+  footer.appendChild(statsSpan)
+
   // Spacer
   const spacer = document.createElement('span')
   spacer.className = 'cm-table-ui-footer-spacer'
@@ -56,6 +63,55 @@ export function updateTableFooterCount(dom: HTMLElement, model: TableModel): voi
   if (wordSpan) wordSpan.textContent = formatWords(countWords(model))
 }
 
+function parseNumericCell(raw: string): number | null {
+  const cleaned = raw.trim().replace(/^[$€£¥]\s*/, '').replace(/,/g, '')
+  if (!cleaned) return null
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? n : null
+}
+
+function formatStatNumber(n: number): string {
+  if (Math.abs(n) >= 1e9 || (n !== 0 && Math.abs(n) < 1e-4)) return n.toPrecision(4)
+  return Number.isInteger(n) ? n.toLocaleString() : Number(n.toFixed(2)).toLocaleString()
+}
+
+/**
+ * Updates live selection summary (Count / Sum / Avg) in the footer when 2+ cells are selected.
+ */
+export function updateTableFooterSelectionStats(
+  dom: HTMLElement,
+  cells: Iterable<HTMLTableCellElement>
+): void {
+  const statsSpan = dom.querySelector<HTMLElement>('.cm-table-ui-footer-stats')
+  if (!statsSpan) return
+  const list = Array.from(cells)
+  if (list.length < 2) {
+    statsSpan.hidden = true
+    statsSpan.textContent = ''
+    return
+  }
+
+  let nonEmpty = 0
+  const nums: number[] = []
+  for (const cell of list) {
+    const source = cell.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
+    const raw = (source?.dataset.formulaValue ?? cell.dataset.raw ?? source?.textContent ?? '').trim()
+    if (!raw) continue
+    nonEmpty++
+    const n = parseNumericCell(raw)
+    if (n !== null) nums.push(n)
+  }
+
+  if (nums.length > 0) {
+    const sum = nums.reduce((a, b) => a + b, 0)
+    const avg = sum / nums.length
+    statsSpan.textContent = `Count ${nums.length} · Sum ${formatStatNumber(sum)} · Avg ${formatStatNumber(avg)}`
+  } else {
+    statsSpan.textContent = `${list.length} selected${nonEmpty ? ` · ${nonEmpty} filled` : ''}`
+  }
+  statsSpan.hidden = false
+}
+
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
 function formatCount(rowCount: number, colCount: number): string {
@@ -83,3 +139,38 @@ function countWords(model: TableModel): number {
   return n
 }
 import type { TableModel } from './tableModel'
+import type { EditorView } from '@codemirror/view'
+import { readModelFromDom } from './tableModel'
+import { dispatchModel, flushPendingTableDispatch } from './tableShared'
+import { spliceTableOptions } from './tableOptions'
+
+export function addTableFooterActions(footer: HTMLElement, wrap: HTMLElement, view: EditorView): void {
+  if (view.state.readOnly) return
+  const actions = document.createElement('div'); actions.className = 'cm-table-footer-actions'
+  for (const axis of ['row', 'column'] as const) {
+    const button = document.createElement('button'); button.type = 'button'
+    button.textContent = axis === 'row' ? '+ Row' : '+ Column'
+    button.setAttribute('aria-label', `Add ${axis}`)
+    button.addEventListener('click', () => {
+      if (!wrap.isConnected) return
+      flushPendingTableDispatch()
+      const model = readModelFromDom(wrap)
+      if (axis === 'row') {
+        spliceTableOptions(model.options, 'row', model.rows.length, 0, 1)
+        model.rows.push(model.header.map(() => ''))
+        if (model.rowHeights?.length) model.rowHeights.push(28)
+        dispatchModel(view, wrap, model, { isHeader: false, rowIdx: model.rows.length - 1, colIdx: 0 })
+      } else {
+        const col = model.header.length
+        spliceTableOptions(model.options, 'column', col, 0, 1)
+        model.alignments ??= Array(col).fill('')
+        model.header.push(''); model.alignments.push('')
+        model.rows.forEach((row) => row.push(''))
+        if (model.columnWidths?.length) model.columnWidths.push(110)
+        dispatchModel(view, wrap, model, { isHeader: true, rowIdx: 0, colIdx: col })
+      }
+    })
+    actions.appendChild(button)
+  }
+  footer.appendChild(actions)
+}

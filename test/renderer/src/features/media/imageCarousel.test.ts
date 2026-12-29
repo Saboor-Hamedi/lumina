@@ -363,7 +363,7 @@ describe('imageWidgetExtension opt-in carousel & columns grouping', () => {
     expect(view.state.doc.toString()).toContain('![G1A](.lumina/assets/g1-a.png)')
   })
 
-  it('deletes both opening and closing ``` together on Backspace for empty ```images and ```links fences', () => {
+  it('keeps empty ```images and ```links fences intact on inner-line Backspace, and deletes both ``` when backspacing the opening delimiter', () => {
     for (const lang of ['images', 'links']) {
       const doc = ['Above', `\`\`\`${lang}`, '', '```', 'Below'].join('\n')
       const midPos = `Above\n\`\`\`${lang}\n`.length
@@ -376,6 +376,15 @@ describe('imageWidgetExtension opt-in carousel & columns grouping', () => {
         })
       })
 
+      // Inner empty line Backspace must NOT nuke the whole fence
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })
+      )
+      expect(view.state.doc.toString()).toContain(`\`\`\`${lang}`)
+
+      // Backspacing through the opening ``` delimiter cleans up the empty fence pair
+      const openFencePos = `Above\n\`\`\``.length
+      view.dispatch({ selection: { anchor: openFencePos } })
       view.contentDOM.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })
       )

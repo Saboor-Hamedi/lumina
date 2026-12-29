@@ -1,9 +1,10 @@
-import { calculateTableFormulas, columnName } from './tableFormula'
+import { calculateTableFormulas, columnName, describeFormulaError, isTableFormula } from './tableFormula'
 import { encodeTableOptions, type ColumnType, type ColorRule } from './tableOptions'
 import { readModelFromDom, type TableModel } from './tableModel'
 import { dispatchModel, openTableLink } from './tableShared'
 import type { EditorView } from '@codemirror/view'
 import { setupFormulaRangePicking } from './tableFormulaInteraction'
+import { setupTableSheetUI } from './tableSheetUI'
 
 const matchesRule = (raw: string, rule: ColorRule) => {
   if (rule.operator === 'contains') return raw.toLowerCase().includes(rule.value.toLowerCase())
@@ -18,7 +19,7 @@ const presentationSignatures = new WeakMap<HTMLElement, string>()
 export function applyTablePresentation(wrap: HTMLElement, model: TableModel): void {
   const table = wrap.querySelector('table')
   if (!table) return
-  const hasFormulas = model.rows.some((row) => row.some((value) => value.trimStart().startsWith('=')))
+  const hasFormulas = model.rows.some((row) => row.some(isTableFormula))
   const encoded = encodeTableOptions(model.options)
   const needsValues = hasFormulas || Boolean(model.options?.rules?.length || model.options?.types?.some((t) => t !== 'text'))
   const signature = `${model.header.length}:${model.rows.length}:${encoded}:${needsValues ? JSON.stringify(model.rows) : ''}`
@@ -26,6 +27,7 @@ export function applyTablePresentation(wrap: HTMLElement, model: TableModel): vo
   presentationSignatures.set(wrap, signature)
   if (encoded) wrap.dataset.tableOptions = encoded
   else delete wrap.dataset.tableOptions
+  wrap.classList.toggle('cm-table-freeze-first-col', Boolean(model.options?.freezeFirstColumn))
   const rows = Array.from(table.tBodies[0]?.rows ?? []).filter((row) => !row.classList.contains('cm-table-empty-row'))
   const headers = Array.from(table.tHead?.rows[0]?.cells ?? [])
   const formulas = hasFormulas ? calculateTableFormulas(model) : new Map<string, string>()
@@ -50,15 +52,23 @@ export function applyTablePresentation(wrap: HTMLElement, model: TableModel): vo
       const formula = formulas.get(`${r}:${c}`)
       if (formula !== undefined) source.dataset.formulaValue = formula
       else delete source.dataset.formulaValue
+      const error = formula ? describeFormulaError(formula, raw) : ''
+      if (error) {
+        source.dataset.formulaError = 'true'
+        source.setAttribute('data-lumina-tooltip', error)
+      } else if (source.dataset.formulaError) {
+        delete source.dataset.formulaError
+        source.removeAttribute('data-lumina-tooltip')
+      }
     }
-    const invalid = raw && !raw.startsWith('=') && (type === 'number' ? !Number.isFinite(Number(raw))
+    const invalid = raw && !isTableFormula(raw) && (type === 'number' ? !Number.isFinite(Number(raw))
       : type === 'date' ? !/^\d{4}-\d{2}-\d{2}$/.test(raw) || !Number.isFinite(Date.parse(raw))
       : type === 'link' ? !/^https?:\/\//i.test(raw) : false)
     cell.classList.toggle('is-invalid-cell', Boolean(invalid))
     const rule = rules.find((rule) => rule.column === c && matchesRule(formulas.get(`${r}:${c}`) ?? raw, rule))
     if (rule) cell.dataset.ruleColor = rule.color
     let checkbox = cell.querySelector<HTMLButtonElement>(':scope > .cm-table-checkbox')
-    if (type === 'checkbox' && !raw.startsWith('=')) {
+    if (type === 'checkbox' && !isTableFormula(raw)) {
       if (!checkbox) {
         checkbox = document.createElement('button')
         checkbox.type = 'button'; checkbox.className = 'cm-table-checkbox'; checkbox.setAttribute('role', 'checkbox')
@@ -99,7 +109,11 @@ export function applyTableFilter(wrap: HTMLElement, model?: TableModel): void {
   const column = Number(wrap.dataset.filterColumn ?? -1)
   const query = (wrap.dataset.filterQuery ?? '').toLowerCase()
   const rows = Array.from(wrap.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.cm-table-empty-row)'))
-  const visible = rows.map((row) => column < 0 || !query || (row.cells[column]?.dataset.raw ?? '').toLowerCase().includes(query))
+  const visible = rows.map((row) => {
+    const cell = row.cells[column]
+    const value = cell?.querySelector<HTMLElement>('[data-formula-value]')?.dataset.formulaValue ?? cell?.dataset.raw ?? ''
+    return column < 0 || !query || value.toLowerCase().includes(query)
+  })
   const options = model?.options ?? (wrap.dataset.tableOptions ? readModelFromDom(wrap).options : undefined)
   for (const merge of options?.merges ?? []) {
     if (visible.slice(merge.r, merge.r + merge.rows).some(Boolean)) {
@@ -112,6 +126,7 @@ export function applyTableFilter(wrap: HTMLElement, model?: TableModel): void {
 
 export function setupTablePresentationActions(wrap: HTMLElement, view: EditorView): () => void {
   const cleanupPicking = view.state.readOnly ? () => {} : setupFormulaRangePicking(wrap)
+  const cleanupSheet = setupTableSheetUI(wrap, view)
   const change = (event: MouseEvent) => {
     if (!(event.target instanceof Element)) return
     const link = event.target.closest('.cm-table-open-link')
@@ -133,5 +148,5 @@ export function setupTablePresentationActions(wrap: HTMLElement, view: EditorVie
     dispatchModel(view, wrap, model)
   }
   wrap.addEventListener('click', change)
-  return () => { cleanupPicking(); wrap.removeEventListener('click', change) }
+  return () => { cleanupPicking(); cleanupSheet(); wrap.removeEventListener('click', change) }
 }

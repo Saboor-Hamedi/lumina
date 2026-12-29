@@ -2,6 +2,25 @@
 
 ## Editor and navigation updates
 
+- **Editor Table Sheet Polish & Non-Blocking Popovers**:
+  - Fixed table left-offset alignment (`margin-left: 34px` beside the sticky row-number gutter) and removed the 34px right-side gap and doubled right border.
+  - Added double-click column divider auto-fit, minimum column width guard for wide 4+ column tables, clickable top-left **Select All** corner cell, live footer selection stats (`Count · Sum · Avg` on multi-cell selection), and a persisted **Freeze First Column** toggle in the table `⋯` menu.
+  - Expanded table formulas with `COUNT`, `COUNTA`, `MEDIAN`, `ROUND`, and `IF` (`=`, `>`, `<`, `>=`, `<=`, `<>`, `!=`) plus updated formula bar autocomplete.
+  - Replaced blocking native `<dialog>` modals for **Formulas** and **Column Settings** with sleek, non-blocking Lumina floating popovers (click-to-copy formula cheat sheet, segmented pill selectors for column types and highlight rules, inline color swatches, and `data-lumina-tooltip` tooltips).
+- Table resizing keeps total grid width stable at the last divider, and column dividers show their active resize target. Keyboard shortcuts select an entire row with Shift+Space or column with Ctrl/Cmd+Space. The final cell border meets the table edge.
+
+- Table column dividers have a dedicated resize target. Dragging columns previews the insertion edge and uses consistent center based drop positions. Scrollbars appear only when content overflows.
+
+- Table row guides stay attached during horizontal scrolling. Drag grips no longer show tooltips or sit in editable cells, and compact footer actions add rows and columns.
+
+- Double-clicking a calculated cell opens its formula in the formula bar. Table coordinates and settings dialogs have quieter styling. Sidebar visibility is restored before the first paint on refresh.
+
+- Column headings stay on one line while editing, table geometry is preserved during text edits, and wide tables expose slim scrollbars. Click the cell address to jump to a cell.
+
+- Editor tables use a softer sheet selection, compact formula suggestions, and a searchable column picker. Row filters preview matches and include calculated values.
+
+- Table sheets now have separate column and row headers, a formula bar, and an anchored filter popover. Selecting a formula keeps its result visible. Use the formula bar, F2, or double-click to edit.
+- Formula errors explain common causes, including missing brackets, invalid references, and circular calculations. Row and column header dragging supports range selection.
 - Table formulas keep their plain text while editing. Visible column letters and row numbers support selecting formula references by clicking or dragging through cells.
 - Table headers and footers use more compact styling.
 - The command palette opens below the title bar. Settings use compact names and a single results list.

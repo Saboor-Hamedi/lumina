@@ -17,6 +17,7 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
   const scroll = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')!
   let drag: Drag | null = null
   let preview: HTMLElement | null = null
+  let marker: HTMLElement | null = null
   let frame = 0
   let paintFrame = 0
   let pointer = 0
@@ -42,12 +43,13 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
       handle.dataset.index = String(index)
       handle.disabled = view.state.readOnly || locked
       handle.setAttribute('aria-label', `Move ${axis} ${index + 1}. Use ${axis === 'row' ? 'up or down' : 'left or right'} arrow keys.`)
-      handle.title = locked ? 'Clear the filter and split merged cells to move items' : `Drag to move ${axis}`
+      handle.removeAttribute('title')
+      handle.removeAttribute('data-tooltip')
+      handle.removeAttribute('data-lumina-tooltip')
     }
     const hs = headers()
     hs.forEach((cell, index) => add(cell, 'column', index, hs.length))
-    const rs = rows()
-    rs.forEach((row, index) => { if (row.cells[0]) add(row.cells[0], 'row', index, rs.length) })
+    // Row grips live in the sheet gutter, outside the editable cells.
   }
 
   const move = (axis: Axis, from: number, to: number) => {
@@ -75,6 +77,7 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
   }
 
   const clearPaint = (keepPreview = false) => {
+    marker?.remove(); marker = null
     wrap.querySelectorAll<HTMLElement>('.cm-table-drag-shift, .cm-table-drag-origin').forEach((el) => {
       el.classList.remove('cm-table-drag-shift', 'cm-table-drag-origin')
       el.style.removeProperty('--cm-table-drag-offset')
@@ -102,13 +105,33 @@ export function setupTableReordering(wrap: HTMLElement, view: EditorView): () =>
     if (!drag?.moved) return
     const { axis, from, bounds } = drag
     const scrollOffset = axis === 'column' ? scroll.scrollLeft : scroll.scrollTop
-    // Use the original layout so animated cells cannot move the hit targets.
-    // Each target's leading and trailing halves select its insertion edge.
-    const coordinate = pointer + scrollOffset
-    const edge = bounds.findIndex((bound) => coordinate < bound.start + bound.size / 2)
-    const insertion = edge < 0 ? bounds.length : edge
-    const to = Math.max(0, Math.min(bounds.length - 1, insertion > from ? insertion - 1 : insertion))
+    // Track the dragged item's center, independent of which edge its grip is on.
+    // Frozen bounds keep animated cells from shifting the hit targets.
+    const coordinate = pointer + scrollOffset - drag.grabOffset + bounds[from].size / 2
+    let to = bounds.reduce((count, bound, index) =>
+      count + Number(index !== from && coordinate >= bound.start + bound.size / 2), 0)
+    const viewport = scroll.getBoundingClientRect()
+    const atStart = axis === 'column' ? scroll.scrollLeft <= 0 : scroll.scrollTop <= 0
+    const atEnd = axis === 'column' ? scroll.scrollLeft + scroll.clientWidth >= scroll.scrollWidth - 1
+      : scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 1
+    if (atStart && pointer <= (axis === 'column' ? viewport.left + 34 : viewport.top + 22)) to = 0
+    else if (atEnd && pointer >= (axis === 'column' ? viewport.right - 4 : viewport.bottom - 4)) to = bounds.length - 1
     drag.to = to
+    if (to !== from) {
+      if (!marker) {
+        marker = document.createElement('div'); marker.className = `cm-table-drop-marker is-${axis}`
+        marker.setAttribute('aria-hidden', 'true'); document.body.appendChild(marker)
+      }
+      const edge = to > from ? bounds[to].start + bounds[to].size : bounds[to].start
+      const position = edge - scrollOffset
+      if (axis === 'column') {
+        marker.style.left = `${Math.max(viewport.left + 34, Math.min(viewport.right - 2, position))}px`
+        marker.style.top = `${viewport.top}px`; marker.style.height = `${viewport.height}px`
+      } else {
+        marker.style.top = `${Math.max(viewport.top, Math.min(viewport.bottom - 2, position))}px`
+        marker.style.left = `${viewport.left}px`; marker.style.width = `${viewport.width}px`
+      }
+    } else { marker?.remove(); marker = null }
     if (!preview) createPreview(axis, from)
     if (to !== paintedTarget) {
       wrap.classList.add(`is-reordering-${axis}s`)

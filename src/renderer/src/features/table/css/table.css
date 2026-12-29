@@ -5,6 +5,7 @@
 @import './tableresizecell.css';
 @import './tabletoolbar.css';
 @import './tablemenu.css';
+@import './tablepopovers.css';
 
 /* ─── Table Formatting Toolbar is imported from tabletoolbar.css ─── */
 
@@ -742,7 +743,7 @@
   outline: none !important;
 }
 
-.cm-atomic-table td:hover:not(:focus-within):not(.cm-table-cell-selected) {
+.cm-atomic-table:not(.cm-table-keyboard-nav) td:hover:not(:focus-within):not(.cm-table-cell-selected) {
   background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel)) !important;
 }
 

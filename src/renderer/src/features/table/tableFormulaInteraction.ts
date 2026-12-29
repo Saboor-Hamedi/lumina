@@ -1,4 +1,4 @@
-import { columnName } from './tableFormula'
+import { columnName, isTableFormula } from './tableFormula'
 
 export function setupFormulaRangePicking(wrap: HTMLElement): () => void {
   let finish: ((cancel?: boolean) => void) | null = null
@@ -6,17 +6,32 @@ export function setupFormulaRangePicking(wrap: HTMLElement): () => void {
     if (event.button !== 0 || !(event.target instanceof Element)) return
     const source = document.activeElement as HTMLElement | null
     const cell = event.target.closest<HTMLTableCellElement>('tbody td')
-    if (!source?.classList.contains('cm-atomic-table-cell-source') || !wrap.contains(source) ||
+    const bar = source instanceof HTMLInputElement && source.classList.contains('cm-table-formula-input') ? source : null
+    if (!source || (!bar && (!source.classList.contains('cm-atomic-table-cell-source') ||
+      !source.classList.contains('is-formula-editing'))) || !wrap.contains(source) ||
       !cell || !wrap.contains(cell) || source.closest('td') === cell) return
-    const raw = source.textContent ?? ''
+    const raw = bar ? bar.value : source.textContent ?? ''
     const selection = window.getSelection()
-    if (!raw.trimStart().startsWith('=') || !selection?.rangeCount || !source.contains(selection.anchorNode)) return
-    const range = selection.getRangeAt(0)
-    if (!source.contains(range.endContainer)) return
-    const prefix = range.cloneRange()
-    prefix.selectNodeContents(source); prefix.setEnd(range.startContainer, range.startOffset)
-    let start = prefix.toString().length
-    let end = start + range.toString().length
+    if (!isTableFormula(raw)) return
+    let start: number, end: number
+    if (bar) {
+      start = bar.selectionStart ?? raw.length; end = bar.selectionEnd ?? start
+    } else {
+      if (!selection?.rangeCount || !source.contains(selection.anchorNode)) return
+      const range = selection.getRangeAt(0)
+      if (!source.contains(range.endContainer)) return
+      const prefix = range.cloneRange()
+      prefix.selectNodeContents(source); prefix.setEnd(range.startContainer, range.startOffset)
+      start = prefix.toString().length; end = start + range.toString().length
+    }
+    const setText = (value: string, offset: number) => {
+      if (bar) { bar.value = value; bar.setSelectionRange(offset, offset); return }
+      source.textContent = value
+      if (!source.firstChild || !selection) return
+      const caret = document.createRange()
+      caret.setStart(source.firstChild, Math.min(offset, value.length)); caret.collapse(true)
+      selection.removeAllRanges(); selection.addRange(caret)
+    }
     // Replace a reference under the caret when editing an existing formula.
     if (start === end) {
       const before = /[A-Za-z]+[1-9]\d*(?::[A-Za-z]+[1-9]\d*)?$/.exec(raw.slice(0, start))
@@ -38,10 +53,7 @@ export function setupFormulaRangePicking(wrap: HTMLElement): () => void {
       const c1 = Math.min(firstCol, lastCol), c2 = Math.max(firstCol, lastCol)
       const a = columnName(c1) + (r1 + 1), b = columnName(c2) + (r2 + 1)
       const ref = a === b ? a : a + ':' + b
-      source.textContent = raw.slice(0, start) + ref + raw.slice(end)
-      const caret = document.createRange()
-      caret.setStart(source.firstChild!, start + ref.length); caret.collapse(true)
-      selection.removeAllRanges(); selection.addRange(caret)
+      setText(raw.slice(0, start) + ref + raw.slice(end), start + ref.length)
       cells: for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
         if (marked.length >= 5000) break cells
         const el = rows[r]?.cells[c]
@@ -67,12 +79,7 @@ export function setupFormulaRangePicking(wrap: HTMLElement): () => void {
       marked.forEach((el) => el.classList.remove('cm-table-formula-reference'))
       finish = null
       if (cancel) {
-        source.textContent = raw
-        if (source.firstChild) {
-          const caret = document.createRange()
-          caret.setStart(source.firstChild, Math.min(start, raw.length))
-          caret.collapse(true); selection.removeAllRanges(); selection.addRange(caret)
-        }
+        setText(raw, Math.min(start, raw.length))
         return
       }
       source.dispatchEvent(new Event('input', { bubbles: true }))

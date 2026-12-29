@@ -254,6 +254,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
         rowDeleteCount > 1 ? `Delete ${rowDeleteCount} Rows` : 'Delete Row',
         icons.delete,
         () => {
+          wrap.__clearSelectionVisuals?.()
           const m = readModelFromDom(wrap)
           if (targetRow >= 0 && targetRow < m.rows.length) {
             spliceTableOptions(m.options, 'row', targetRow, rowDeleteCount, 0)
@@ -396,6 +397,7 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
       colDeleteCount > 1 ? `Delete ${colDeleteCount} Columns` : 'Delete Column',
       icons.delete,
       () => {
+        wrap.__clearSelectionVisuals?.()
         const m = readModelFromDom(wrap)
         if (targetCol >= 0 && targetCol < m.header.length) {
           // Always keep at least 1 column — capping deleteCount ensures
@@ -496,8 +498,9 @@ export function openCellMenu(view: EditorView, cell: HTMLElement, x: number, y: 
   const items = []
 
   const cellRange = selection ?? { minR: row, maxR: row, minC: targetCol, maxC: targetCol }
-  items.push(createItem('Formula help…', icons.settings, showTableFormulaHelp))
-  items.push(createItem('Column type and highlighting…', icons.settings, () => openColumnSettings(view, wrap, targetCol)))
+  const anchor = { x, y }
+  items.push(createItem('Formula help…', icons.settings, () => showTableFormulaHelp(wrap, anchor)))
+  items.push(createItem('Column type and highlighting…', icons.settings, () => openColumnSettings(view, wrap, targetCol, anchor)))
   items.push(createItem('Merge selected cells', icons.column, () => mergeTableCells(view, wrap, cellRange), {
     disabled: cellRange.minR < 0 || (cellRange.minR === cellRange.maxR && cellRange.minC === cellRange.maxC)
   }))

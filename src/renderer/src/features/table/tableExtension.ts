@@ -31,7 +31,7 @@ import { setupTableReordering } from './tableDragDrop'
 import { encodeTableOptions } from './tableOptions'
 import { applyTablePresentation, setupTablePresentationActions } from './tablePresentation'
 import { createTableHeaderDOM } from './tableHeader'
-import { createTableFooterDOM, updateTableFooterCount } from './tableFooter'
+import { createTableFooterDOM, updateTableFooterCount, addTableFooterActions } from './tableFooter'
 
 import { parseTable, serializeTable, readModelFromDom, getCellSource } from './tableModel'
 import {
@@ -104,7 +104,13 @@ function tableStartFrom(doc: TableDocument, startLine: TableLineInfo): number {
   return from
 }
 
+const geometrySignatures = new WeakMap<HTMLTableElement, string>()
+
 function applyTableGeometry(table: HTMLTableElement, model: TableModel): void {
+  // Typing changes the model, but must not reset the widths of every cell.
+  const signature = JSON.stringify([model.header.length, model.rows.length, model.columnWidths,
+    model.rowHeights, model.headerHeight, model.options?.merges])
+  if (geometrySignatures.get(table) === signature) return
   const header = table.querySelector<HTMLElement>('thead tr')
   if (header) {
     if (model.headerHeight) header.style.height = `${model.headerHeight}px`
@@ -135,7 +141,7 @@ function applyTableGeometry(table: HTMLTableElement, model: TableModel): void {
     table.style.removeProperty('width')
     table.style.setProperty(
       'min-width',
-      `max(100%, ${columnCount * TABLE_CONFIG.minGeneratedColumnWidth}px)`,
+      `max(calc(100% - 34px), ${columnCount * (columnCount <= 3 ? TABLE_CONFIG.minColumnWidth : TABLE_CONFIG.minGeneratedColumnWidth)}px)`,
       'important'
     )
     Array.from(table.querySelectorAll<HTMLTableRowElement>('tr')).forEach((row) => {
@@ -164,6 +170,7 @@ function applyTableGeometry(table: HTMLTableElement, model: TableModel): void {
       if (row instanceof HTMLElement) row.style.removeProperty('height')
     })
   }
+  geometrySignatures.set(table, signature)
 }
 
 export function findCurrentTableRange(view: EditorView, dom: Element): TableWidgetRange | null {
@@ -300,11 +307,15 @@ export function scrollCellIntoView(
   }
 
   // Horizontal scroll adjustment (ensure cell/cursor is within visible columns)
-  if (cellRect.right > containerRect.right) {
-    const diff = cellRect.right - containerRect.right + TABLE_CONFIG.scrollOffset.horizontal
+  const visibleLeft = containerRect.left + 34
+  const visibleRight = containerRect.left + scrollContainer.clientWidth
+  if (cellRect.width > visibleRight - visibleLeft) {
+    if (Math.abs(cellRect.left - visibleLeft) > 1) scrollContainer.scrollLeft += cellRect.left - visibleLeft
+  } else if (cellRect.right > visibleRight) {
+    const diff = cellRect.right - visibleRight + TABLE_CONFIG.scrollOffset.horizontal
     scrollContainer.scrollLeft += diff
-  } else if (cellRect.left < containerRect.left) {
-    const diff = containerRect.left - cellRect.left + TABLE_CONFIG.scrollOffset.horizontal
+  } else if (cellRect.left < visibleLeft) {
+    const diff = visibleLeft - cellRect.left + TABLE_CONFIG.scrollOffset.horizontal
     scrollContainer.scrollLeft -= diff
   }
 }
@@ -407,7 +418,7 @@ export class TableWidget extends WidgetType {
       if (cell) {
         const innerSource = cell.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
         if (innerSource) {
-          innerSource.focus()
+          innerSource.focus({ preventScroll: true })
           placeCaretAtEnd(innerSource)
           updateActiveMarkForSource(innerSource)
         }
@@ -545,7 +556,9 @@ export class TableWidget extends WidgetType {
     applyTablePresentation(wrap, this.model)
     ;(wrap as HTMLElement & { __cleanupPresentation?: () => void }).__cleanupPresentation = setupTablePresentationActions(wrap, view)
 
-    wrap.appendChild(createTableFooterDOM(this.model))
+    const footer = createTableFooterDOM(this.model)
+    addTableFooterActions(footer, wrap, view)
+    wrap.appendChild(footer)
 
     setupTableFormattingToolbar()
     setupTableSelection(wrap, view)
@@ -779,6 +792,7 @@ export class TableWidget extends WidgetType {
     return true
   }
   destroy(dom: HTMLElement): void {
+    dom.dispatchEvent(new Event('table-disposed'))
     const wrap = dom as any
     wrap.__cleanupPresentation?.()
     if (typeof wrap.__cleanupReorder === 'function') {
@@ -872,6 +886,9 @@ export function dispatchModel(
 
   const next = serializeTable(nextModel)
   if (view.state.sliceDoc(range.from, range.to) === next) return
+  if (explicitFocusInfo) {
+    ;(wrap as HTMLElement & { __clearSelectionVisuals?: () => void }).__clearSelectionVisuals?.()
+  }
   lastTableTypingCell = null
   view.dispatch({
     changes: { from: range.from, to: range.to, insert: next },
@@ -917,6 +934,8 @@ export function dispatchModel(
               if (scrollContainer) scrollCellIntoView(scrollContainer, targetCell)
               targetCell.focus({ preventScroll: true })
               placeCaretAtEnd(targetCell)
+              const td = targetCell.closest<HTMLTableCellElement>('th, td')
+              if (td) target.dispatchEvent(new CustomEvent('table-cell-activated', { detail: td }))
             }
           }
         }
@@ -1024,8 +1043,9 @@ export function moveCellFocus(
       const thead = wrap.querySelector<HTMLTableRowElement>('thead tr')
       const colCount = thead ? thead.querySelectorAll('th').length : 1
       const currentCol = cellColIndex(cell)
+      const isLastCol = currentCol >= colCount - 1
       const focusCol =
-        Math.abs(dir) === 1 ? 0 : Math.max(0, currentCol >= 0 ? currentCol : idx % colCount)
+        Math.abs(dir) === 1 || isLastCol ? 0 : Math.max(0, currentCol >= 0 ? currentCol : idx % colCount)
       appendRow(view, wrap, focusCol)
     } else {
       // jump out below safely

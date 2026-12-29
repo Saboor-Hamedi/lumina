@@ -139,6 +139,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
                   const active = get().settings
                   const updatedParams = mergeSettingsWithDefaults(active, newSettings)
                   set({ settings: updatedParams })
+                  if (newSettings.sidebar || newSettings.rightSidebar) syncSidebarWidthsToStorage(updatedParams)
 
                   if (typeof document !== 'undefined') {
                     const root = document.documentElement
@@ -245,6 +246,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
     applySettingDomSideEffects([key, ...Object.keys(extraUpdates)], get().settings)
 
     if (typeof localStorage !== 'undefined') {
+      if (key === 'sidebar' || key === 'rightSidebar') syncSidebarWidthsToStorage({ [key]: value })
       if (key === 'modernUi') localStorage.setItem('lumina_modern_ui', String(Boolean(value)))
       if (key === 'deepSeekKey') {
         if (value) localStorage.setItem('lumina_deepseek_key', String(value))

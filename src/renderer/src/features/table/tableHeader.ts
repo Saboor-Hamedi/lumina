@@ -96,7 +96,16 @@ export function createTableHeaderDOM(
   filterBtn.type = 'button'; filterBtn.className = 'cm-table-quick-add'
   filterBtn.setAttribute('aria-label', 'Filter rows'); filterBtn.setAttribute('data-tooltip', 'Filter rows')
   filterBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>'
-  filterBtn.addEventListener('click', () => openTableFilter(wrap))
+  filterBtn.setAttribute('aria-expanded', 'false')
+  filterBtn.setAttribute('data-lumina-tooltip', 'Filter rows')
+  const syncFilterButton = () => {
+    const active = Boolean(wrap.dataset.filterQuery)
+    filterBtn.classList.toggle('is-filter-active', active)
+    filterBtn.setAttribute('aria-pressed', String(active))
+  }
+  wrap.addEventListener('table-filter-updated', syncFilterButton)
+  syncFilterButton()
+  filterBtn.addEventListener('click', () => openTableFilter(wrap, filterBtn))
   rightGroup.appendChild(filterBtn)
 
   rightGroup.appendChild(createTableViewModeToggleDOM(view, wrap, model))

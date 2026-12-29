@@ -131,7 +131,7 @@ describe('Command Palette & Settings Discovery System', () => {
       />
     )
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole('combobox') as HTMLInputElement
     expect(input.value).toBe('>')
     expect(input.placeholder).toBe('Search settings and commands...')
     expect(document.querySelector('.palette-count-pill')).not.toBeNull()
@@ -154,7 +154,7 @@ describe('Command Palette & Settings Discovery System', () => {
       />
     )
 
-    const input = screen.getByRole('textbox') as HTMLInputElement
+    const input = screen.getByRole('combobox') as HTMLInputElement
     fireEvent.change(input, { target: { value: 'Auto-Save' } })
 
     await waitFor(() => {
@@ -176,7 +176,7 @@ describe('Command Palette & Settings Discovery System', () => {
       />
     )
 
-    const input = screen.getByRole('textbox')
+    const input = screen.getByRole('combobox')
     fireEvent.change(input, { target: { value: '>Zen' } })
 
     await waitFor(() => {
@@ -325,7 +325,7 @@ describe('Command Palette & Settings Discovery System', () => {
       />
     )
 
-    const input = screen.getByRole('textbox')
+    const input = screen.getByRole('combobox')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
 
     const items = document.querySelectorAll('.palette-item')

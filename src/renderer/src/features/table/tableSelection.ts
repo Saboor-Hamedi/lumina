@@ -2,6 +2,8 @@ import { placeCaretAtEnd, flushPendingTableDispatch } from './tableShared'
 import type { EditorView } from '@codemirror/view'
 import { undo, redo } from '@codemirror/commands'
 import { pasteTableGrid, copyTableRange, updateSelectedTableCells } from './tableGrid'
+import { tableColumnDivider } from './tableResize'
+import { updateTableFooterSelectionStats } from './tableFooter'
 
 type GridSelection = { minR: number; maxR: number; minC: number; maxC: number }
 type TableSelectionWrapper = HTMLElement & {
@@ -59,6 +61,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     selectedCells.forEach((cell) => cell.classList.remove('cm-table-cell-selected'))
     selectedCells.clear()
     hasSelection = false
+    updateTableFooterSelectionStats(wrap, [])
   }
 
   function renderSelection() {
@@ -103,6 +106,8 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
       if (!nextCells.has(cell)) cell.classList.remove('cm-table-cell-selected')
     })
     selectedCells = nextCells
+    updateTableFooterSelectionStats(wrap, selectedCells)
+    wrap.dispatchEvent(new CustomEvent('table-cell-activated', { detail: endCell }))
   }
 
   // Use capture phase on document to guarantee we see the mousedown before any child
@@ -112,6 +117,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     if (!(target instanceof Element)) return
     if (e.button !== 0) return // Only left-clicks start selection
     if (target.closest('button, input, textarea, select')) return
+    if (!view.state.readOnly && table && tableColumnDivider(target, e.clientX, table)) return
     if (wrap.style.cursor === 'col-resize' || wrap.style.cursor === 'row-resize') return
     if (target.closest('.cm-table-drag-handle')) return // Don't conflict with table column/row reorder handles
     if (!wrap.contains(target)) return // Handled by the window mousedown for outside clicks
@@ -135,6 +141,10 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
   let lastMouseX = 0
   let lastMouseY = 0
   let autoscrollRaf: number | null = null
+  let selectionFrame = 0
+  const scheduleSelection = () => {
+    if (!selectionFrame) selectionFrame = requestAnimationFrame(() => { selectionFrame = 0; renderSelection() })
+  }
 
   function checkAutoscroll(): void {
     autoscrollRaf = null
@@ -183,8 +193,14 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     const rect = cell.getBoundingClientRect()
     const headerHeight = table?.tHead?.getBoundingClientRect().height ?? 0
     const top = bounds.top + (cell.tagName === 'TH' ? 0 : headerHeight)
-    if (rect.left < bounds.left) scroller.scrollLeft -= bounds.left - rect.left
-    else if (rect.right > bounds.right) scroller.scrollLeft += rect.right - bounds.right
+    const frozenOffset = wrap.classList.contains('cm-table-freeze-first-col') && cell.cellIndex > 0
+      ? (table?.tHead?.rows[0]?.cells[0]?.getBoundingClientRect().width ?? 0)
+      : 0
+    const left = bounds.left + 34 + frozenOffset
+    const right = bounds.left + scroller.clientWidth
+    if (rect.width > right - left) scroller.scrollLeft += rect.left - left
+    else if (rect.left < left) scroller.scrollLeft -= left - rect.left
+    else if (rect.right > right) scroller.scrollLeft += rect.right - right
     if (rect.top < top) scroller.scrollTop -= top - rect.top
     else if (rect.bottom > bounds.bottom) scroller.scrollTop += rect.bottom - bounds.bottom
   }
@@ -222,13 +238,14 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     }
 
     wrap.focus({ preventScroll: true })
-    renderSelection()
+    scheduleSelection()
     
     if (!autoscrollRaf) autoscrollRaf = requestAnimationFrame(checkAutoscroll)
   }
   window.addEventListener('mousemove', handleWindowMousemove)
 
   const handleWindowMouseup = () => {
+    if (selectionFrame) { cancelAnimationFrame(selectionFrame); selectionFrame = 0; renderSelection() }
     isDragging = false
     wrap.classList.remove('cm-table-selecting')
     if (autoscrollRaf) {
@@ -364,6 +381,34 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     if (!source) return
     const cell = source.closest<HTMLTableCellElement>('th, td')
     if (!cell) return
+    const coordinates = getCoords(cell)
+    if (e.code === 'Space' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (coordinates.r < 0) return
+      const row = table?.tBodies[0]?.rows[coordinates.r]
+      if (!row?.cells.length) return
+      e.preventDefault(); e.stopPropagation()
+      startCell = row.cells[0]
+      endCell = row.cells[row.cells.length - 1]
+      isDragging = false
+      renderSelection()
+      revealCell(endCell)
+      wrap.focus({ preventScroll: true })
+      window.getSelection()?.removeAllRanges()
+      return
+    }
+    if (e.code === 'Space' && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      const headers = table?.tHead?.rows[0]
+      if (!headers?.cells[coordinates.c]) return
+      e.preventDefault(); e.stopPropagation()
+      startCell = headers.cells[coordinates.c]
+      endCell = table?.tBodies[0]?.rows.item(table.tBodies[0].rows.length - 1)?.cells[coordinates.c] ?? startCell
+      isDragging = false
+      renderSelection()
+      revealCell(endCell)
+      wrap.focus({ preventScroll: true })
+      window.getSelection()?.removeAllRanges()
+      return
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault()
       e.stopPropagation()
@@ -440,6 +485,7 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
   }
 
   const cleanup = () => {
+    if (selectionFrame) cancelAnimationFrame(selectionFrame)
     document.removeEventListener('mousedown', handleDocMousedown, true)
     window.removeEventListener('mousemove', handleWindowMousemove)
     window.removeEventListener('mouseup', handleWindowMouseup)

@@ -21,8 +21,6 @@ export function setupTableInsertion(wrap: TableInsertWrapper, view: EditorView):
   const rowInsertHandle = document.createElement('div')
   rowInsertHandle.className = 'cm-table-insert-marker cm-table-insert-marker-row'
   rowInsertHandle.setAttribute('aria-label', 'Add row')
-  rowInsertHandle.setAttribute('data-tooltip', 'Add row')
-  rowInsertHandle.setAttribute('data-tooltip-pos', 'right')
   rowInsertHandle.innerHTML = plusIcon
   rowInsertHandle.style.position = 'absolute'
   rowInsertHandle.style.display = 'flex'
@@ -43,8 +41,6 @@ export function setupTableInsertion(wrap: TableInsertWrapper, view: EditorView):
   const colInsertHandle = document.createElement('div')
   colInsertHandle.className = 'cm-table-insert-marker cm-table-insert-marker-col'
   colInsertHandle.setAttribute('aria-label', 'Add column')
-  colInsertHandle.setAttribute('data-tooltip', 'Add column')
-  colInsertHandle.setAttribute('data-tooltip-pos', 'bottom')
   colInsertHandle.innerHTML = plusIcon
   colInsertHandle.style.position = 'absolute'
   colInsertHandle.style.display = 'flex'

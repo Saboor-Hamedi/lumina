@@ -1,0 +1,273 @@
+/* ============================================================================
+ * Project Structure Standard: features/table/css/tablepopovers.css
+ * Non-blocking Lumina floating popovers for Table Formulas & Column Settings.
+ * ============================================================================ */
+
+.cm-table-tool-popover {
+  position: fixed;
+  z-index: 1000002;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 12px;
+  gap: 10px;
+  background: var(--bg-surface, var(--bg-panel));
+  border: 1px solid var(--border-strong, var(--border-subtle));
+  border-radius: 10px;
+  box-shadow: var(--elev-popover, 0 10px 28px rgba(0, 0, 0, 0.24));
+  color: var(--text-main);
+  font-size: 12px;
+  animation: tablePopoverIn 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cm-table-tool-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cm-table-tool-popover-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cm-table-tool-popover-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.cm-table-tool-popover-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-table-tool-popover-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.cm-table-tool-popover-close:hover,
+.cm-table-tool-popover-close:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text-main);
+  outline: none;
+}
+
+.cm-table-tool-popover-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cm-table-tool-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.cm-table-formula-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cm-table-formula-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease;
+}
+
+.cm-table-formula-row:hover,
+.cm-table-formula-row:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.cm-table-formula-row-label {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cm-table-formula-row code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  color: var(--text-accent);
+  background: color-mix(in srgb, var(--text-accent) 9%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.cm-table-formula-row.is-copied code {
+  color: #22a06b;
+  background: color-mix(in srgb, #22a06b 14%, transparent);
+}
+
+.cm-table-col-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cm-table-tool-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cm-table-tool-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.cm-table-pill-group {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text-main) 5%, var(--bg-app));
+  border: 1px solid var(--border-subtle);
+}
+
+.cm-table-pill-btn {
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.cm-table-pill-btn:hover {
+  color: var(--text-main);
+}
+
+.cm-table-pill-btn[aria-pressed="true"] {
+  background: var(--bg-surface, var(--bg-panel));
+  color: var(--text-accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.cm-table-rule-detail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.cm-table-rule-detail[hidden] {
+  display: none;
+}
+
+.cm-table-tool-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-app, var(--bg-input));
+  color: var(--text-main);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.cm-table-tool-input:focus {
+  border-color: var(--text-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 16%, transparent);
+}
+
+.cm-table-color-swatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.cm-table-color-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 110ms ease, box-shadow 110ms ease;
+}
+
+.cm-table-color-swatch.is-green { background: #22a06b; }
+.cm-table-color-swatch.is-amber { background: #e5a000; }
+.cm-table-color-swatch.is-red { background: #dc5050; }
+
+.cm-table-color-swatch:hover {
+  transform: scale(1.1);
+}
+
+.cm-table-color-swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--bg-panel), 0 0 0 3.5px var(--text-main);
+}
+
+.cm-table-tool-error {
+  font-size: 11px;
+  color: #cf655a;
+}
+
+.cm-table-tool-error:empty {
+  display: none;
+}
+
+.cm-table-tool-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}

@@ -13,6 +13,8 @@ import {
 import hljs from '../../../core/code/hljsCore'
 import { LuminaFolderTree, isAsciiTree } from './luminaFolderTree'
 import { LuminaSiteBadge } from './LuminaSiteBadge'
+import { ChatMathBlock } from './LuminaChatMath'
+import { BLOCK_MATH_LANG } from '../utils/chatKatex'
 import { useIsMarkdownStreaming } from './LuminaMessageContent'
 import ToolTip from '../../../components/atoms/ToolTip'
 import {
@@ -369,7 +371,7 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
     (/<!doctype\s+html/i.test(codeString) || /<html[\s>]/i.test(codeString))
 
   const highlightedHtml = useMemo(() => {
-    if (isMermaid || isTree || isDelete || parsedChatLinks || parsedDemoSite || isCollapsed) return ''
+    if (lang === BLOCK_MATH_LANG || isMermaid || isTree || isDelete || parsedChatLinks || parsedDemoSite || isCollapsed) return ''
     // Skip expensive synchronous hljs tokenization during active streaming or on huge code blocks
     // so the main thread never freezes while typing or scrolling.
     if (isStreaming || isLargeCode) {
@@ -415,6 +417,10 @@ export const ChatPreBlock: React.FC<ChatPreBlockProps> = React.memo(({ children,
     } finally {
       setRunningHtml(false)
     }
+  }
+
+  if (lang === BLOCK_MATH_LANG) {
+    return <ChatMathBlock latex={codeString} />
   }
 
   if (isMermaid) {

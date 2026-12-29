@@ -143,6 +143,12 @@ export function mergeSettingsWithDefaults(base: Settings, incoming: Partial<Sett
 /** Mirrors sidebar widths to `localStorage` so subsequent launches hydrate without flicker. */
 export function syncSidebarWidthsToStorage(settings: Partial<Settings>): void {
   if (typeof localStorage === 'undefined') return
+  if (typeof settings.sidebar?.isLeftOpen === 'boolean') {
+    localStorage.setItem('lumina_left_sidebar_open', String(settings.sidebar.isLeftOpen))
+  }
+  if (typeof settings.rightSidebar?.isRightOpen === 'boolean') {
+    localStorage.setItem('lumina_right_sidebar_open', String(settings.rightSidebar.isRightOpen))
+  }
   if (typeof settings.sidebar?.width === 'number') {
     localStorage.setItem('lumina_left_sidebar_width', String(settings.sidebar.width))
   }
@@ -253,11 +259,11 @@ export function createInitialSettings(): Settings {
     // Sidebars geometry & state (hydrate width synchronously for zero-jump first paint)
     sidebar: {
       width: readCachedSidebarWidth('lumina_left_sidebar_width', 130, 600, 220),
-      isLeftOpen: true
+      isLeftOpen: typeof localStorage === 'undefined' || localStorage.getItem('lumina_left_sidebar_open') !== 'false'
     },
     rightSidebar: {
       width: readCachedSidebarWidth('lumina_right_sidebar_width', 130, 750, 220),
-      isRightOpen: false
+      isRightOpen: typeof localStorage !== 'undefined' && localStorage.getItem('lumina_right_sidebar_open') === 'true'
     },
 
     // Component Visibility & Zen Mode Defaults

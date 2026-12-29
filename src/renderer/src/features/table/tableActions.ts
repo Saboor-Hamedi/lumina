@@ -1,5 +1,5 @@
 import { serializeTable, readModelFromDom } from './tableModel'
-import { findCurrentTableRange, dispatchModel } from './tableShared'
+import { findCurrentTableRange, dispatchModel, flushPendingTableDispatch } from './tableShared'
 import { TABLE_CONFIG } from './tableConfig'
 import type { EditorView } from '@codemirror/view'
 import type { TableModel } from './tableModel'
@@ -234,8 +234,22 @@ export function createTableQuickActionsDOM(
     dropdown.style.left = `${Math.max(10, Math.min(rect.right - 240, window.innerWidth - 250))}px`
 
     const currentModel = readModelFromDom(wrap)
+    const isFirstColFrozen = Boolean(currentModel.options?.freezeFirstColumn)
 
     const items: QuickActionItem[] = [
+      {
+        label: isFirstColFrozen ? 'Unfreeze First Column' : 'Freeze First Column',
+        icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><path d="M3 9h6"/><path d="M3 15h6"/></svg>`,
+        action: () => {
+          flushPendingTableDispatch()
+          const next = readModelFromDom(wrap)
+          next.options ??= {}
+          if (next.options.freezeFirstColumn) delete next.options.freezeFirstColumn
+          else next.options.freezeFirstColumn = true
+          dispatchModel(view, wrap, next)
+        }
+      },
+      { type: 'separator' },
       {
         label: 'Copy as Plain Text',
         icon: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`,
