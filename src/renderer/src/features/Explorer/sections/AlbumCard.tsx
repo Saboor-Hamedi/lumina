@@ -5,6 +5,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react'
 import { Folder } from 'lucide-react'
+import { useI18n } from '../../../core/i18n'
 import { ImageThumb } from './ImageCard'
 
 export interface AlbumCardProps {
@@ -130,6 +131,7 @@ export interface NewAlbumCardProps {
 }
 
 export const NewAlbumCard: React.FC<NewAlbumCardProps> = ({ onCreate, onCancel }) => {
+  const { t } = useI18n()
   const [name, setName] = useState('')
   const submittedRef = useRef(false)
 
@@ -153,7 +155,7 @@ export const NewAlbumCard: React.FC<NewAlbumCardProps> = ({ onCreate, onCancel }
           type="text"
           autoFocus
           className="explorer-album-rename-input"
-          placeholder="Album name…"
+          placeholder={t('explorer.albumNamePlaceholder')}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {

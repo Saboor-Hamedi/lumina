@@ -51,6 +51,7 @@ import {
 } from '../../media/hooks/editorDropIndicator'
 import { openImageLightbox } from '../../../core/mermaid/imageLightbox'
 import { openVideoLightbox } from '../../media/videos/videoLightbox'
+import { useI18n } from '../../../core/i18n'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { requestConfirm } from '../../modals/Confirm'
 import ContextMenu, { type ContextMenuOption } from '../../modals/ContextMenu'
@@ -87,6 +88,7 @@ export interface ImagesSectionProps {
 
 export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
   ({ fullHeight = true, onCountChange, onClearRootFocus }) => {
+    const { t } = useI18n()
     const [items, setItems] = useState<WorkspaceImageItem[]>([])
     const [selectedPaths, setSelectedPaths] = useState<Set<string>>(() => new Set())
     const [multiSelectActive, setMultiSelectActive] = useState(false)
@@ -914,7 +916,7 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
               type="button"
               className="explorer-album-back-btn"
               data-image-album-drop="__root__"
-              data-lumina-tooltip="Back to all albums · Drop image here to move out"
+              data-lumina-tooltip={t('explorer.backToAlbums')}
               onClick={() => setActiveAlbum(null)}
             >
               <ArrowLeft size={12} strokeWidth={2.2} />
@@ -923,15 +925,17 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
             </button>
           ) : (
             <span className="explorer-images-topbar-count">
-              {items.length} {items.length === 1 ? 'item' : 'items'}
+              {items.length === 1
+                ? t('explorer.itemCountSingle', { count: items.length })
+                : t('explorer.itemCountPlural', { count: items.length })}
             </span>
           )}
           <div className="explorer-images-topbar-actions">
             <button
               type="button"
               className={`explorer-images-icon-btn ${searchOpen || searchQuery ? 'is-active' : ''}`}
-              data-lumina-tooltip="Search media"
-              aria-label="Search media"
+              data-lumina-tooltip={t('explorer.searchAllMedia')}
+              aria-label={t('explorer.searchAllMedia')}
               onClick={() => {
                 setSearchOpen((v) => {
                   if (v) setSearchQuery('')
@@ -944,8 +948,8 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
             <button
               type="button"
               className="explorer-images-icon-btn"
-              data-lumina-tooltip={gridCols === 2 ? 'Compact 3-column grid' : 'Comfortable 2-column grid'}
-              aria-label="Toggle grid density"
+              data-lumina-tooltip={gridCols === 2 ? t('explorer.compactGrid') : t('explorer.comfortableGrid')}
+              aria-label={gridCols === 2 ? t('explorer.compactGrid') : t('explorer.comfortableGrid')}
               onClick={toggleGridCols}
             >
               {gridCols === 2 ? <Grid3x3 size={12} /> : <Grid2x2 size={12} />}
@@ -954,8 +958,8 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
               <button
                 type="button"
                 className="explorer-images-icon-btn"
-                data-lumina-tooltip="New album"
-                aria-label="New album"
+                data-lumina-tooltip={t('explorer.newAlbum')}
+                aria-label={t('explorer.newAlbum')}
                 onClick={() => setIsCreatingAlbum(true)}
               >
                 <FolderPlus size={12} />
@@ -964,12 +968,14 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
             <button
               type="button"
               className="explorer-images-import-btn"
-              data-lumina-tooltip={activeAlbum ? `Import into "${activeAlbum}"` : 'Import images'}
-              aria-label="Import images"
+              data-lumina-tooltip={
+                activeAlbum ? t('explorer.importIntoAlbum', { album: activeAlbum }) : t('explorer.importImages')
+              }
+              aria-label={t('explorer.importImages')}
               onClick={(e) => void handleImportImages(e)}
             >
               <Plus size={11} strokeWidth={2.2} />
-              <span>Import</span>
+              <span>{t('explorer.import')}</span>
             </button>
           </div>
         </div>
@@ -982,7 +988,7 @@ export const ImagesSection: React.FC<ImagesSectionProps> = React.memo(
                 type="text"
                 autoFocus
                 className="explorer-images-search-input"
-                placeholder="Search all media…"
+                placeholder={t('explorer.searchAllMedia')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {

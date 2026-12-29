@@ -29,18 +29,16 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
   const filteredLanguages = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return SUPPORTED_LANGUAGES
-    return SUPPORTED_LANGUAGES.filter(
-      (l) =>
-        l.nativeName.toLowerCase().includes(q) ||
-        l.englishName.toLowerCase().includes(q) ||
-        l.code.toLowerCase().includes(q) ||
-        l.shortCode.toLowerCase().includes(q)
-    )
+    const tokens = q.split(/\s+/).filter(Boolean)
+    return SUPPORTED_LANGUAGES.filter((l) => {
+      const haystack = `${l.nativeName} ${l.englishName} ${l.code} ${l.shortCode}`.toLowerCase()
+      return tokens.every((tok) => haystack.includes(tok))
+    })
   }, [query])
 
   useEffect(() => {
     setActiveIdx(0)
-  }, [query, open])
+  }, [query])
 
   useEffect(() => {
     if (!open) setQuery('')
@@ -145,7 +143,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
                     } else if (e.key === 'Enter' && filteredLanguages[activeIdx]) {
                       e.preventDefault()
                       setLanguage(filteredLanguages[activeIdx].code)
-                      setOpen(false)
+                      requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }))
                     }
                   }}
                   placeholder={t('common.search') + '...'}
@@ -180,7 +178,9 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
                     onMouseEnter={() => setActiveIdx(idx)}
                     onClick={() => {
                       setLanguage(item.code)
-                      setOpen(false)
+                      if (showSearch) {
+                        requestAnimationFrame(() => searchRef.current?.focus({ preventScroll: true }))
+                      }
                     }}
                   >
                     <span className="titlebar-lang-item-flag">

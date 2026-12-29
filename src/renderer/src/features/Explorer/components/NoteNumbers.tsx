@@ -10,6 +10,7 @@
 
 import React, { useState, useRef } from 'react'
 import ToolTip from '../../../components/atoms/ToolTip'
+import { useI18n } from '../../../core/i18n'
 import WorkspaceStat from './WorkspaceStat'
 
 export interface NoteNumbersProps {
@@ -19,20 +20,22 @@ export interface NoteNumbersProps {
 }
 
 export const NoteNumbers: React.FC<NoteNumbersProps> = ({ count = 0, total, isQueryActive }) => {
+  const { t } = useI18n()
   const [isStatsOpen, setIsStatsOpen] = useState(false)
   const badgeRef = useRef<HTMLButtonElement | null>(null)
 
   if (count === undefined && total === undefined) return null
 
-  const label = count === 1 ? 'Note' : 'Notes'
   const text =
     isQueryActive && total !== undefined
-      ? `${count} of ${total} ${label}`
-      : `${count} ${label}`
+      ? `${count} / ${total} ${t('explorer.tab.notes')}`
+      : count === 1
+        ? t('explorer.noteCountSingle', { count })
+        : t('explorer.noteCountPlural', { count })
 
   return (
     <div className="relative inline-block" style={{ position: 'relative' }}>
-      <ToolTip text={isQueryActive ? text : 'View Workspace Details'} position="bottom">
+      <ToolTip text={isQueryActive ? text : t('explorer.viewWorkspaceDetails')} position="bottom">
         <button
           ref={badgeRef}
           type="button"

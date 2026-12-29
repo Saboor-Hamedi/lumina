@@ -13,6 +13,7 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react'
 import { Calendar as CalendarIcon, Timer as TimerIcon, Hourglass, Bell, User } from 'lucide-react'
 import { useCurrentUser } from '../../core/hooks/useCurrentUser'
+import { useI18n } from '../../core/i18n'
 import { useSettingStore } from '../../core/store/SettingStore'
 import { CalendarTab } from './CalendarTab'
 import { TimerTab } from './TimerTab'
@@ -69,6 +70,7 @@ const LiveClock: React.FC = memo(() => {
 LiveClock.displayName = 'LiveClock'
 
 export const CalendarDropdown: React.FC<CalendarDropdownProps> = memo(({ isOpen, onClose }) => {
+  const { t, language } = useI18n()
   const [activeTab, setActiveTab] = useState<CalendarSubTab>('calendar')
   const [imgError, setImgError] = useState<boolean>(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -127,7 +129,18 @@ export const CalendarDropdown: React.FC<CalendarDropdownProps> = memo(({ isOpen,
   if (!isOpen) return null
 
   const now = new Date()
-  const dateSubtitle = `${FULL_DAY_NAMES[now.getDay()]}, ${MONTH_NAMES[now.getMonth()]} ${now.getDate()}`
+  const intlLocale = language === 'prs' ? 'fa-AF' : language
+  const dateSubtitle = (() => {
+    try {
+      return new Intl.DateTimeFormat(intlLocale, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric'
+      }).format(now)
+    } catch {
+      return `${FULL_DAY_NAMES[now.getDay()]}, ${MONTH_NAMES[now.getMonth()]} ${now.getDate()}`
+    }
+  })()
   const displayName = (() => {
     if (!isLoggedIn || !user) return 'Lumina'
     if (user.name && user.name.trim()) {
@@ -195,7 +208,7 @@ export const CalendarDropdown: React.FC<CalendarDropdownProps> = memo(({ isOpen,
           onClick={() => setActiveTab('calendar')}
         >
           <CalendarIcon size={12} strokeWidth={1.75} />
-          <span>Calendar</span>
+          <span>{t('calendar.tab.calendar')}</span>
         </button>
 
         <button
@@ -206,7 +219,7 @@ export const CalendarDropdown: React.FC<CalendarDropdownProps> = memo(({ isOpen,
           onClick={() => setActiveTab('timer')}
         >
           <TimerIcon size={12} strokeWidth={1.75} />
-          <span>Timer</span>
+          <span>{t('calendar.tab.timer')}</span>
         </button>
 
         <button
@@ -217,7 +230,7 @@ export const CalendarDropdown: React.FC<CalendarDropdownProps> = memo(({ isOpen,
           onClick={() => setActiveTab('countdown')}
         >
           <Hourglass size={12} strokeWidth={1.75} />
-          <span>Countdown</span>
+          <span>{t('calendar.tab.countdown')}</span>
         </button>
 
         <button
@@ -228,7 +241,7 @@ export const CalendarDropdown: React.FC<CalendarDropdownProps> = memo(({ isOpen,
           onClick={() => setActiveTab('alarm')}
         >
           <Bell size={12} strokeWidth={1.75} />
-          <span>Alarms</span>
+          <span>{t('calendar.tab.alarms')}</span>
         </button>
       </div>
 

@@ -934,13 +934,15 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
             {activeExplorerTab === 'notes' && (
               <div className="explorer-images-topbar">
                 <span className="explorer-images-topbar-count">
-                  {`${sectionCounts.notes} ${sectionCounts.notes === 1 ? 'note' : 'notes'}`}
+                  {sectionCounts.notes === 1
+                    ? t('explorer.noteCountSingle', { count: sectionCounts.notes })
+                    : t('explorer.noteCountPlural', { count: sectionCounts.notes })}
                 </span>
                 <button
                   type="button"
                   className="explorer-images-import-btn"
-                  data-lumina-tooltip="Create new note"
-                  aria-label="New note"
+                  data-lumina-tooltip={t('explorer.createNewNote')}
+                  aria-label={t('explorer.createNewNote')}
                   onClick={(e) => {
                     e.stopPropagation()
                     setCreating({ type: 'file', parentId: '' })
@@ -948,7 +950,7 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <Plus size={11} strokeWidth={2.2} />
-                  <span>New</span>
+                  <span>{t('explorer.new')}</span>
                 </button>
               </div>
             )}

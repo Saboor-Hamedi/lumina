@@ -15,6 +15,15 @@ export interface LanguageFlagProps {
 }
 
 const FLAG_BODIES: Record<string, React.ReactNode> = {
+  // Afghanistan (Dari)
+  prs: (
+    <>
+      <rect width="8" height="18" fill="#111111" />
+      <rect x="8" width="8" height="18" fill="#D32011" />
+      <rect x="16" width="8" height="18" fill="#007A36" />
+      <circle cx="12" cy="9" r="2.1" fill="none" stroke="#F4D03F" strokeWidth="0.9" />
+    </>
+  ),
   // United States (English)
   en: (
     <>
@@ -239,16 +248,6 @@ const FLAG_BODIES: Record<string, React.ReactNode> = {
       <rect width="10" height="10" fill="#0D5EAF" />
       <rect x="4" width="2" height="10" fill="#FFF" />
       <rect y="4" width="10" height="2" fill="#FFF" />
-    </>
-  ),
-  // Israel (Hebrew)
-  he: (
-    <>
-      <rect width="24" height="18" fill="#FFFFFF" />
-      <rect y="2" width="24" height="2.4" fill="#0038B8" />
-      <rect y="13.6" width="24" height="2.4" fill="#0038B8" />
-      <polygon points="12,5.6 14.8,10.5 9.2,10.5" fill="none" stroke="#0038B8" strokeWidth="1" />
-      <polygon points="12,12.4 14.8,7.5 9.2,7.5" fill="none" stroke="#0038B8" strokeWidth="1" />
     </>
   ),
   // Czechia (Czech)

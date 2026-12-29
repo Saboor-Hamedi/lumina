@@ -23,6 +23,7 @@ import {
   Square
 } from 'lucide-react'
 import { useSettingStore } from '../../core/store/SettingStore'
+import { useI18n } from '../../core/i18n'
 import {
   MONTH_NAMES,
   SHORT_MONTH_NAMES,
@@ -39,8 +40,25 @@ type PickerMode = 'days' | 'months' | 'years'
 const EMPTY_EVENTS: readonly CalendarEvent[] = []
 
 export const CalendarTab: React.FC = memo(() => {
+  const { t, language } = useI18n()
   const todayKey = useMemo(() => getTodayKey(), [])
   const nowObj = useMemo(() => new Date(), [])
+  const intlLocale = language === 'prs' ? 'fa-AF' : language
+
+  const { monthNames, shortMonthNames, dayNames } = useMemo(() => {
+    try {
+      const fullMonthFmt = new Intl.DateTimeFormat(intlLocale, { month: 'long' })
+      const shortMonthFmt = new Intl.DateTimeFormat(intlLocale, { month: 'short' })
+      const shortDayFmt = new Intl.DateTimeFormat(intlLocale, { weekday: 'short' })
+      const months = Array.from({ length: 12 }, (_, m) => fullMonthFmt.format(new Date(2024, m, 1)))
+      const shortMonths = Array.from({ length: 12 }, (_, m) => shortMonthFmt.format(new Date(2024, m, 1)))
+      // 2024-01-07 is Sunday (index 0)
+      const days = Array.from({ length: 7 }, (_, d) => shortDayFmt.format(new Date(2024, 0, 7 + d)).slice(0, 3))
+      return { monthNames: months, shortMonthNames: shortMonths, dayNames: days }
+    } catch {
+      return { monthNames: MONTH_NAMES, shortMonthNames: SHORT_MONTH_NAMES, dayNames: DAY_NAMES }
+    }
+  }, [intlLocale])
 
   const [viewYear, setViewYear] = useState<number>(() => nowObj.getFullYear())
   const [viewMonth, setViewMonth] = useState<number>(() => nowObj.getMonth())
@@ -213,7 +231,7 @@ export const CalendarTab: React.FC = memo(() => {
 
   const headerLabel =
     pickerMode === 'days'
-      ? `${MONTH_NAMES[viewMonth]} ${viewYear}`
+      ? `${monthNames[viewMonth]} ${viewYear}`
       : pickerMode === 'months'
         ? `${viewYear}`
         : `${yearWindowStart} – ${yearWindowStart + 11}`
@@ -241,7 +259,7 @@ export const CalendarTab: React.FC = memo(() => {
 
         <div className="calender-nav-actions">
           <button type="button" className="calender-today-pill" onClick={handleJumpToday}>
-            Today
+            {t('calendar.today')}
           </button>
           <button type="button" className="calender-icon-btn" onClick={handlePrev} aria-label="Previous">
             <ChevronLeft size={14} />
@@ -255,7 +273,7 @@ export const CalendarTab: React.FC = memo(() => {
       {/* Mode 1: 3x4 Months Grid (Date Range + Task Count) */}
       {pickerMode === 'months' && (
         <div className="calender-picker-grid">
-          {SHORT_MONTH_NAMES.map((mName, idx) => {
+          {shortMonthNames.map((mName, idx) => {
             const daysCount = new Date(viewYear, idx + 1, 0).getDate()
             const ymKey = `${viewYear}-${pad2(idx + 1)}`
             const count = monthTaskCounts.get(ymKey) || 0
@@ -297,8 +315,8 @@ export const CalendarTab: React.FC = memo(() => {
       {pickerMode === 'days' && (
         <>
           <div className="calender-grid-header">
-            {DAY_NAMES.map((d) => (
-              <div key={d} className="calender-grid-th">
+            {dayNames.map((d, idx) => (
+              <div key={`${d}-${idx}`} className="calender-grid-th">
                 {d}
               </div>
             ))}
@@ -327,7 +345,11 @@ export const CalendarTab: React.FC = memo(() => {
 
           <div className="calender-events-section">
             <div className="calender-events-header">
-              <span>{showAllUpcoming ? 'All Pending Tasks' : `Tasks · ${selectedDateStr}`}</span>
+              <span>
+                {showAllUpcoming
+                  ? t('calendar.allPendingTasks')
+                  : t('calendar.tasksForDate', { date: selectedDateStr })}
+              </span>
               <button
                 type="button"
                 onClick={() => setShowAllUpcoming((v) => !v)}
@@ -341,7 +363,9 @@ export const CalendarTab: React.FC = memo(() => {
                   padding: 0
                 }}
               >
-                {showAllUpcoming ? 'Selected Day' : `All (${events.filter((e) => !e.completed).length})`}
+                {showAllUpcoming
+                  ? t('calendar.selectedDay')
+                  : t('calendar.allCount', { count: events.filter((e) => !e.completed).length })}
               </button>
             </div>
 
@@ -350,7 +374,7 @@ export const CalendarTab: React.FC = memo(() => {
                 <input
                   type="text"
                   className="calender-input"
-                  placeholder="Add note or task..."
+                  placeholder={t('calendar.addTaskPlaceholder')}
                   value={newEventText}
                   onChange={(e) => setNewEventText(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleAddEvent()}
@@ -369,7 +393,7 @@ export const CalendarTab: React.FC = memo(() => {
             <div className="calender-list">
               {displayedEvents.length === 0 ? (
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center', padding: '6px 0' }}>
-                  {showAllUpcoming ? 'No pending tasks' : 'No tasks for this day'}
+                  {showAllUpcoming ? t('calendar.noPendingTasks') : t('calendar.noTasksForDay')}
                 </div>
               ) : (
                 displayedEvents.map((item) => (

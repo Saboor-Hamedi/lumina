@@ -13,6 +13,7 @@ import React, { useState, useEffect, useCallback, memo } from 'react'
 import { createPortal } from 'react-dom'
 import { Calendar, Bell } from 'lucide-react'
 import ToolTip from '../../components/atoms/ToolTip'
+import { useI18n } from '../../core/i18n'
 import { calendarEngine } from './utils/calendarEngine'
 import { CalendarDropdown } from './CalendarDropdown'
 import './css/calendar.css'
@@ -24,6 +25,7 @@ interface CalendarAlertDetail {
 }
 
 export const CalendarToggle: React.FC = memo(() => {
+  const { t } = useI18n()
   const [isOpen, setIsOpen] = useState<boolean>(false)
   const [hasActive, setHasActive] = useState<boolean>(false)
   const [currentAlert, setCurrentAlert] = useState<CalendarAlertDetail | null>(null)
@@ -72,12 +74,12 @@ export const CalendarToggle: React.FC = memo(() => {
 
   return (
     <div className="calender-titlebar-container">
-      <ToolTip text="Calendar & Timers" position="bottom">
+      <ToolTip text={t('calendar.tooltip')} position="bottom">
         <button
           type="button"
           className={`calender-titlebar-btn${isOpen ? ' active' : ''}`}
           onClick={handleToggle}
-          aria-label="Calendar, Timer and Alarms"
+          aria-label={t('calendar.tooltip')}
           aria-expanded={isOpen}
         >
           <Calendar size={14} strokeWidth={1.75} />

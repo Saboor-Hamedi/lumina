@@ -33,6 +33,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
 import type { Snippet } from '../../../core/editor/types'
+import { useI18n } from '../../../core/i18n'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { requestConfirm } from '../../modals/Confirm'
 import ContextMenu, { type ContextMenuOption } from '../../modals/ContextMenu'
@@ -98,6 +99,7 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
     onNewCanvas,
     onClearRootFocus
   }) => {
+    const { t } = useI18n()
     const [savedOrder, setSavedOrder] = useState<string[] | null>(
       () => useSettingsStore.getState().settings?.canvasOrder ?? null
     )
@@ -537,7 +539,7 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
               type="button"
               className="explorer-album-back-btn"
               data-canvas-album-drop="__root__"
-              data-lumina-tooltip="Back to all canvases · Drop canvas here to move out"
+              data-lumina-tooltip={t('explorer.backToCanvases')}
               onClick={() => setActiveAlbum(null)}
             >
               <ArrowLeft size={12} strokeWidth={2.2} />
@@ -546,15 +548,17 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
             </button>
           ) : (
             <span className="explorer-images-topbar-count">
-              {orderedEntries.length} {orderedEntries.length === 1 ? 'canvas' : 'canvases'}
+              {orderedEntries.length === 1
+                ? t('explorer.canvasCountSingle', { count: orderedEntries.length })
+                : t('explorer.canvasCountPlural', { count: orderedEntries.length })}
             </span>
           )}
           <div className="explorer-images-topbar-actions">
             <button
               type="button"
               className={`explorer-images-icon-btn ${searchOpen || searchQuery ? 'is-active' : ''}`}
-              data-lumina-tooltip="Search canvases"
-              aria-label="Search canvases"
+              data-lumina-tooltip={t('explorer.searchAllCanvases')}
+              aria-label={t('explorer.searchAllCanvases')}
               onClick={() => {
                 setSearchOpen((v) => {
                   if (v) setSearchQuery('')
@@ -567,8 +571,8 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
             <button
               type="button"
               className="explorer-images-icon-btn"
-              data-lumina-tooltip={gridCols === 2 ? 'Compact 3-column grid' : 'Comfortable 2-column grid'}
-              aria-label="Toggle canvas grid density"
+              data-lumina-tooltip={gridCols === 2 ? t('explorer.compactGrid') : t('explorer.comfortableGrid')}
+              aria-label={gridCols === 2 ? t('explorer.compactGrid') : t('explorer.comfortableGrid')}
               onClick={toggleGridCols}
             >
               {gridCols === 2 ? <Grid3x3 size={12} /> : <Grid2x2 size={12} />}
@@ -577,8 +581,8 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
               <button
                 type="button"
                 className="explorer-images-icon-btn"
-                data-lumina-tooltip="New canvas folder"
-                aria-label="New canvas folder"
+                data-lumina-tooltip={t('explorer.newCanvasFolder')}
+                aria-label={t('explorer.newCanvasFolder')}
                 onClick={() => setIsCreatingAlbum(true)}
               >
                 <FolderPlus size={12} />
@@ -587,15 +591,15 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
             <button
               type="button"
               className="explorer-images-import-btn"
-              data-lumina-tooltip="Create new canvas"
-              aria-label="New canvas"
+              data-lumina-tooltip={t('explorer.createNewCanvas')}
+              aria-label={t('explorer.createNewCanvas')}
               onClick={(e) => {
                 e.stopPropagation()
                 onNewCanvas()
               }}
             >
               <Plus size={11} strokeWidth={2.2} />
-              <span>New</span>
+              <span>{t('explorer.new')}</span>
             </button>
           </div>
         </div>
@@ -608,7 +612,7 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
                 type="text"
                 autoFocus
                 className="explorer-images-search-input"
-                placeholder="Search all canvases…"
+                placeholder={t('explorer.searchAllCanvases')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -682,10 +686,10 @@ export const CanvasesSection: React.FC<CanvasesSectionProps> = React.memo(
               !showAlbumsAtRoot && (
                 <div className="explorer-section-empty">
                   {activeAlbum
-                    ? 'Empty folder · Drag canvases here'
+                    ? t('explorer.emptyCanvasFolder')
                     : searchQuery.trim()
-                      ? 'No matching canvases'
-                      : 'No canvases yet'}
+                      ? t('explorer.noMatchingCanvases')
+                      : t('explorer.noCanvasesYet')}
                 </div>
               )
             ) : (

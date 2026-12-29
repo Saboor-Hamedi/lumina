@@ -34,6 +34,7 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy } from '@dnd-kit/sortable'
 import type { Snippet } from '../../../core/editor/types'
+import { useI18n } from '../../../core/i18n'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { requestConfirm } from '../../modals/Confirm'
 import ContextMenu, { type ContextMenuOption } from '../../modals/ContextMenu'
@@ -93,6 +94,7 @@ export const PdfsSection: React.FC<PdfsSectionProps> = React.memo(
     onImportPdfs,
     onClearRootFocus
   }) => {
+    const { t } = useI18n()
     const [savedOrder, setSavedOrder] = useState<string[] | null>(
       () => useSettingsStore.getState().settings?.pdfOrder ?? null
     )
@@ -533,7 +535,7 @@ export const PdfsSection: React.FC<PdfsSectionProps> = React.memo(
               type="button"
               className="explorer-album-back-btn"
               data-pdf-album-drop="__root__"
-              data-lumina-tooltip="Back to all PDFs · Drop PDF here to move out"
+              data-lumina-tooltip={t('explorer.backToPdfs')}
               onClick={() => setActiveAlbum(null)}
             >
               <ArrowLeft size={12} strokeWidth={2.2} />
@@ -542,15 +544,17 @@ export const PdfsSection: React.FC<PdfsSectionProps> = React.memo(
             </button>
           ) : (
             <span className="explorer-images-topbar-count">
-              {orderedEntries.length} {orderedEntries.length === 1 ? 'PDF' : 'PDFs'}
+              {orderedEntries.length === 1
+                ? t('explorer.pdfCountSingle', { count: orderedEntries.length })
+                : t('explorer.pdfCountPlural', { count: orderedEntries.length })}
             </span>
           )}
           <div className="explorer-images-topbar-actions">
             <button
               type="button"
               className={`explorer-images-icon-btn ${searchOpen || searchQuery ? 'is-active' : ''}`}
-              data-lumina-tooltip="Search PDFs"
-              aria-label="Search PDFs"
+              data-lumina-tooltip={t('explorer.searchAllPdfs')}
+              aria-label={t('explorer.searchAllPdfs')}
               onClick={() => {
                 setSearchOpen((v) => {
                   if (v) setSearchQuery('')
@@ -563,8 +567,8 @@ export const PdfsSection: React.FC<PdfsSectionProps> = React.memo(
             <button
               type="button"
               className="explorer-images-icon-btn"
-              data-lumina-tooltip={gridCols === 2 ? 'Compact 3-column grid' : 'Comfortable 2-column grid'}
-              aria-label="Toggle PDF grid density"
+              data-lumina-tooltip={gridCols === 2 ? t('explorer.compactGrid') : t('explorer.comfortableGrid')}
+              aria-label={gridCols === 2 ? t('explorer.compactGrid') : t('explorer.comfortableGrid')}
               onClick={toggleGridCols}
             >
               {gridCols === 2 ? <Grid3x3 size={12} /> : <Grid2x2 size={12} />}
@@ -573,8 +577,8 @@ export const PdfsSection: React.FC<PdfsSectionProps> = React.memo(
               <button
                 type="button"
                 className="explorer-images-icon-btn"
-                data-lumina-tooltip="New PDF folder"
-                aria-label="New PDF folder"
+                data-lumina-tooltip={t('explorer.newPdfFolder')}
+                aria-label={t('explorer.newPdfFolder')}
                 onClick={() => setIsCreatingAlbum(true)}
               >
                 <FolderPlus size={12} />
@@ -583,15 +587,15 @@ export const PdfsSection: React.FC<PdfsSectionProps> = React.memo(
             <button
               type="button"
               className="explorer-images-import-btn"
-              data-lumina-tooltip="Import PDF files"
-              aria-label="Import PDFs"
+              data-lumina-tooltip={t('explorer.importPdfs')}
+              aria-label={t('explorer.importPdfs')}
               onClick={(e) => {
                 e.stopPropagation()
                 void onImportPdfs()
               }}
             >
               <Plus size={11} strokeWidth={2.2} />
-              <span>Import</span>
+              <span>{t('explorer.import')}</span>
             </button>
           </div>
         </div>
@@ -604,7 +608,7 @@ export const PdfsSection: React.FC<PdfsSectionProps> = React.memo(
                 type="text"
                 autoFocus
                 className="explorer-images-search-input"
-                placeholder="Search all PDFs…"
+                placeholder={t('explorer.searchAllPdfs')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -678,10 +682,10 @@ export const PdfsSection: React.FC<PdfsSectionProps> = React.memo(
               !showAlbumsAtRoot && (
                 <div className="explorer-section-empty">
                   {activeAlbum
-                    ? 'Empty folder · Drag PDFs here'
+                    ? t('explorer.emptyPdfFolder')
                     : searchQuery.trim()
-                      ? 'No matching PDFs'
-                      : 'No PDF documents yet'}
+                      ? t('explorer.noMatchingPdfs')
+                      : t('explorer.noPdfsYet')}
                 </div>
               )
             ) : (

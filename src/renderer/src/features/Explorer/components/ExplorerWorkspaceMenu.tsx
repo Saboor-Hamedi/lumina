@@ -22,6 +22,7 @@ import {
   Palette
 } from 'lucide-react'
 import ContextMenu, { type ContextMenuOption } from '../../modals/ContextMenu'
+import { useI18n } from '../../../core/i18n'
 
 export interface ExplorerWorkspaceMenuProps {
   /** Viewport coordinates (right edge of the sidebar + gap) when open; null when closed. */
@@ -46,31 +47,32 @@ export const ExplorerWorkspaceMenu: React.FC<ExplorerWorkspaceMenuProps> = ({
   onRefresh,
   onCollapseAll
 }) => {
+  const { t } = useI18n()
   const options = useMemo<ContextMenuOption[]>(
     () => [
       {
         id: 'new-folder',
-        label: 'New Folder',
+        label: t('explorer.newFolder'),
         icon: <FolderPlus size={14} />,
         onClick: onNewFolder
       },
       {
         id: 'new-canvas',
-        label: 'New Canvas',
+        label: t('explorer.newCanvas'),
         icon: <Shapes size={14} />,
         onClick: () => window.dispatchEvent(new CustomEvent('trigger-new-canvas'))
       },
       { id: 'div-1', type: 'divider' },
       {
         id: 'refresh-explorer',
-        label: isLoading ? 'Refreshing…' : 'Refresh Explorer',
+        label: isLoading ? t('explorer.refreshing') : t('explorer.refreshExplorer'),
         icon: <RefreshCw size={14} />,
         disabled: Boolean(isLoading),
         onClick: onRefresh
       },
       {
         id: 'collapse-all',
-        label: 'Collapse All Folders',
+        label: t('explorer.collapseAllFolders'),
         icon: <FoldVertical size={14} />,
         onClick: onCollapseAll
       },
@@ -95,12 +97,12 @@ export const ExplorerWorkspaceMenu: React.FC<ExplorerWorkspaceMenuProps> = ({
       },
       {
         id: 'open-themes',
-        label: 'Themes',
+        label: t('settings.look.themeGallery'),
         icon: <Palette size={14} />,
         onClick: () => window.dispatchEvent(new CustomEvent('open-theme-modal'))
       }
     ],
-    [isLoading, onCollapseAll, onNewFolder, onRefresh]
+    [isLoading, onCollapseAll, onNewFolder, onRefresh, t]
   )
 
   if (!anchor) return null

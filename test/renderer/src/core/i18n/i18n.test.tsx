@@ -19,16 +19,18 @@ describe('Lumina auto-discovered i18n system', () => {
     applyLanguageDomAttributes('en')
   })
 
-  it('auto-discovers all 28 locale files and enforces 100% key parity with English', () => {
+  it('auto-discovers all 28 locale files with Dari first, excludes Hebrew, and enforces 100% key parity with English', () => {
     const codes = SUPPORTED_LANGUAGES.map((l) => l.code)
+    expect(codes[0]).toBe('prs')
+    expect(codes).not.toContain('he')
     expect(codes).toEqual(
       expect.arrayContaining([
-        'en', 'id', 'fa', 'ar', 'es', 'de', 'zh', 'fr', 'ja', 'ko', 'pt', 'tr',
+        'prs', 'en', 'id', 'fa', 'ar', 'es', 'de', 'zh', 'fr', 'ja', 'ko', 'pt', 'tr',
         'ru', 'hi', 'it', 'vi', 'nl', 'ur', 'pl', 'uk', 'th', 'sv', 'ms',
-        'el', 'he', 'cs', 'ro', 'bn'
+        'el', 'cs', 'ro', 'bn'
       ])
     )
-    expect(SUPPORTED_LANGUAGES.length).toBeGreaterThanOrEqual(28)
+    expect(SUPPORTED_LANGUAGES.length).toBe(28)
 
     const enKeys = Object.keys(en).sort()
     const allDicts = getAllLocaleDictionaries()
@@ -43,6 +45,7 @@ describe('Lumina auto-discovered i18n system', () => {
   })
 
   it('normalizes locale codes safely and falls back to English for unknown inputs', () => {
+    expect(normalizeAppLanguage('prs-AF')).toBe('prs')
     expect(normalizeAppLanguage('en-US')).toBe('en')
     expect(normalizeAppLanguage('id-ID')).toBe('id')
     expect(normalizeAppLanguage('fa-IR')).toBe('fa')
@@ -61,7 +64,6 @@ describe('Lumina auto-discovered i18n system', () => {
     expect(normalizeAppLanguage('sv-SE')).toBe('sv')
     expect(normalizeAppLanguage('ms-MY')).toBe('ms')
     expect(normalizeAppLanguage('el-GR')).toBe('el')
-    expect(normalizeAppLanguage('he-IL')).toBe('he')
     expect(normalizeAppLanguage('cs-CZ')).toBe('cs')
     expect(normalizeAppLanguage('ro-RO')).toBe('ro')
     expect(normalizeAppLanguage('bn-BD')).toBe('bn')
@@ -95,12 +97,15 @@ describe('Lumina auto-discovered i18n system', () => {
     expect(t('graph.filters', undefined, 'fa')).toBe('فیلترها')
     expect(t('palette.searchCommands', undefined, 'fa')).toBe('جستجوی تنظیمات و دستورات...')
     expect(t('settings.mcp.connected', undefined, 'el')).toBe('Συνδεδεμένο')
-    expect(t('settings.mcp.connected', undefined, 'he')).toBe('מחובר')
+    expect(t('settings.mcp.connected', undefined, 'prs')).toBe('وصل شد')
+    expect(t('explorer.import', undefined, 'fa')).toBe('وارد کردن')
+    expect(t('calendar.tab.calendar', undefined, 'fa')).toBe('تقویم')
+    expect(t('calendar.today', undefined, 'prs')).toBe('امروز')
     expect(t('settings.mcp.connected', undefined, 'cs')).toBe('Připojeno')
     expect(t('settings.mcp.connected', undefined, 'ro')).toBe('Conectat')
     expect(t('settings.mcp.connected', undefined, 'bn')).toBe('সংযুক্ত')
 
-    applyLanguageDomAttributes('he')
+    applyLanguageDomAttributes('prs')
     expect(document.documentElement.getAttribute('data-ui-dir')).toBe('rtl')
 
     applyLanguageDomAttributes('de')
@@ -108,7 +113,7 @@ describe('Lumina auto-discovered i18n system', () => {
     expect(document.documentElement.getAttribute('data-ui-dir')).toBe('ltr')
   })
 
-  it('switches languages and filters cleanly via TitleBar LanguageSwitcher', () => {
+  it('switches languages, filters robustly, and keeps the LanguageSwitcher menu open while switching', () => {
     render(<LanguageSwitcher />)
     const btn = screen.getByTestId('titlebar-language-btn')
     expect(btn).toHaveTextContent('EN')
@@ -116,18 +121,25 @@ describe('Lumina auto-discovered i18n system', () => {
     fireEvent.click(btn)
     expect(screen.getByTestId('titlebar-language-menu')).toBeInTheDocument()
 
-    // Search filters the 7+ languages cleanly
+    // Search filters cleanly and clicking a language keeps the dropdown open
     const searchInput = screen.getByRole('textbox')
     fireEvent.change(searchInput, { target: { value: '中文' } })
     fireEvent.click(screen.getByRole('menuitemradio', { name: /简体中文/i }))
     expect(useSettingsStore.getState().settings.language).toBe('zh')
     expect(document.documentElement.lang).toBe('zh')
     expect(btn).toHaveTextContent('ZH')
+    expect(screen.getByTestId('titlebar-language-menu')).toBeInTheDocument()
 
-    fireEvent.click(btn)
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /العربية/i }))
-    expect(useSettingsStore.getState().settings.language).toBe('ar')
+    // Clearing search lets user immediately preview another language without reopening
+    fireEvent.change(searchInput, { target: { value: 'dari' } })
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /دری/i }))
+    expect(useSettingsStore.getState().settings.language).toBe('prs')
     expect(document.documentElement.getAttribute('data-ui-dir')).toBe('rtl')
-    expect(btn).toHaveTextContent('AR')
+    expect(btn).toHaveTextContent('DR')
+    expect(screen.getByTestId('titlebar-language-menu')).toBeInTheDocument()
+
+    // Escape closes the dropdown
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByTestId('titlebar-language-menu')).not.toBeInTheDocument()
   })
 })

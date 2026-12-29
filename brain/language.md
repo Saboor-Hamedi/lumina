@@ -19,38 +19,38 @@ Switching Lumina's app language **only changes Lumina's interface chrome** (titl
 
 | # | Code | Native Name | English Name | Direction |
 | :-: | :--- | :--- | :--- | :-: |
-| 1 | `en` | English | English | LTR |
-| 2 | `id` | Bahasa Indonesia | Indonesian | LTR |
-| 3 | `fa` | فارسی | Persian | RTL |
-| 4 | `ar` | العربية | Arabic | RTL |
-| 5 | `es` | Español | Spanish | LTR |
-| 6 | `de` | Deutsch | German | LTR |
-| 7 | `zh` | 简体中文 | Chinese (Simplified) | LTR |
-| 8 | `fr` | Français | French | LTR |
-| 9 | `ja` | 日本語 | Japanese | LTR |
-| 10 | `ko` | 한국어 | Korean | LTR |
-| 11 | `pt` | Português | Portuguese | LTR |
-| 12 | `tr` | Türkçe | Turkish | LTR |
-| 13 | `ru` | Русский | Russian | LTR |
-| 14 | `hi` | हिन्दी | Hindi | LTR |
-| 15 | `it` | Italiano | Italian | LTR |
-| 16 | `vi` | Tiếng Việt | Vietnamese | LTR |
-| 17 | `nl` | Nederlands | Dutch | LTR |
-| 18 | `ur` | اردو | Urdu | RTL |
-| 19 | `pl` | Polski | Polish | LTR |
-| 20 | `uk` | Українська | Ukrainian | LTR |
-| 21 | `th` | ไทย | Thai | LTR |
-| 22 | `sv` | Svenska | Swedish | LTR |
-| 23 | `ms` | Bahasa Melayu | Malay | LTR |
-| 24 | `el` | Ελληνικά | Greek | LTR |
-| 25 | `he` | עברית | Hebrew | RTL |
+| 1 | `prs` | دری | Dari | RTL |
+| 2 | `en` | English | English | LTR |
+| 3 | `id` | Bahasa Indonesia | Indonesian | LTR |
+| 4 | `fa` | فارسی | Persian | RTL |
+| 5 | `ar` | العربية | Arabic | RTL |
+| 6 | `es` | Español | Spanish | LTR |
+| 7 | `de` | Deutsch | German | LTR |
+| 8 | `zh` | 简体中文 | Chinese (Simplified) | LTR |
+| 9 | `fr` | Français | French | LTR |
+| 10 | `ja` | 日本語 | Japanese | LTR |
+| 11 | `ko` | 한국어 | Korean | LTR |
+| 12 | `pt` | Português | Portuguese | LTR |
+| 13 | `tr` | Türkçe | Turkish | LTR |
+| 14 | `ru` | Русский | Russian | LTR |
+| 15 | `hi` | हिन्दी | Hindi | LTR |
+| 16 | `it` | Italiano | Italian | LTR |
+| 17 | `vi` | Tiếng Việt | Vietnamese | LTR |
+| 18 | `nl` | Nederlands | Dutch | LTR |
+| 19 | `ur` | اردو | Urdu | RTL |
+| 20 | `pl` | Polski | Polish | LTR |
+| 21 | `uk` | Українська | Ukrainian | LTR |
+| 22 | `th` | ไทย | Thai | LTR |
+| 23 | `sv` | Svenska | Swedish | LTR |
+| 24 | `ms` | Bahasa Melayu | Malay | LTR |
+| 25 | `el` | Ελληνικά | Greek | LTR |
 | 26 | `cs` | Čeština | Czech | LTR |
 | 27 | `ro` | Română | Romanian | LTR |
 | 28 | `bn` | বাংলা | Bengali | LTR |
 
 ## How Users Switch Languages
 
-1. **Title Bar Language Switcher**: Click the compact country flag + language code button (`EN`, `ID`, `FA`, etc.) in the top Title Bar to open a searchable, keyboard-navigable dropdown of all 28 languages.
+1. **Title Bar Language Switcher**: Click the compact country flag + language code button (`DR`, `EN`, `ID`, `FA`, etc.) in the top Title Bar to open a searchable, keyboard-navigable dropdown of all 28 languages. Clicking a language or pressing `Enter` switches live while keeping the dropdown open and cursor focused in the search box so users can preview multiple languages effortlessly (`Esc` or click outside closes it).
 2. **Settings → Look & Feel → Theme & Accent**: Select any language from the **Language** dropdown.
 3. **Persistence**: The selected language is saved globally in `app_config.json` (`language` in `APP_CONFIG_ONLY_KEYS`), so it persists across restarts and workspaces without touching vault files.
 
