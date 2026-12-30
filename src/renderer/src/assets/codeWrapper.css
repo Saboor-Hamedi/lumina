@@ -6,11 +6,11 @@
 .code-block-widget-header {
   margin: 0 !important;
   width: 100% !important;
-  height: 24px;
-  background: var(--bg-panel, rgba(0, 0, 0, 0.15));
-  border: 1px solid var(--border-dim);
+  height: 26px;
+  background: color-mix(in srgb, var(--bg-panel) 78%, var(--bg-editor));
+  border: 1px solid color-mix(in srgb, var(--border-color) 62%, transparent);
   border-bottom: none !important;
-  border-radius: 5px 5px 0 0;
+  border-radius: 8px 8px 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -59,9 +59,9 @@
 }
 
 .code-block-widget-header .mermaid-edit-btn:hover {
-  color: var(--accent-color, var(--text-accent));
+  color: var(--text-main);
   background: var(--bg-hover, rgba(255, 255, 255, 0.08));
-  border-color: var(--border-color, var(--border-dim));
+  border-color: color-mix(in srgb, var(--border-color) 75%, transparent);
 }
 
 .cm-line.cm-atomic-fenced-code {
@@ -70,9 +70,9 @@
   max-width: 100% !important;
   margin: 0 !important;
   display: block !important;
-  padding: 2px 10px !important;
+  padding: 2px 12px !important;
   line-height: 1.6 !important;
-  background: var(--bg-panel, rgba(0, 0, 0, 0.15)) !important;
+  background: color-mix(in srgb, var(--bg-panel) 78%, var(--bg-editor)) !important;
   box-shadow: none !important;
   font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', monospace) !important;
   font-variant-ligatures: normal !important;
@@ -80,8 +80,8 @@
   text-rendering: optimizeLegibility !important;
   font-size: 13px !important;
   color: var(--text-main, #d4d4d4);
-  border-left: 1px solid var(--border-dim) !important;
-  border-right: 1px solid var(--border-dim) !important;
+  border-left: 1px solid color-mix(in srgb, var(--border-color) 62%, transparent) !important;
+  border-right: 1px solid color-mix(in srgb, var(--border-color) 62%, transparent) !important;
   cursor: text !important;
   user-select: text !important;
 }

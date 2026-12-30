@@ -58,6 +58,7 @@ export function createTableViewModeToggleDOM(
     if (panel) panel.hidden = true
     sourceBtn.classList.remove('active')
     sourceBtn.setAttribute('aria-expanded', 'false')
+    tableBtn.classList.add('active')
   }
 
   function ensurePanel() {
@@ -127,6 +128,7 @@ export function createTableViewModeToggleDOM(
     textarea.style.height = `${Math.min(320, textarea.scrollHeight)}px`
     sourceBtn.classList.add('active')
     sourceBtn.setAttribute('aria-expanded', 'true')
+    tableBtn.classList.remove('active')
     textarea.focus({ preventScroll: true })
   })
   return container

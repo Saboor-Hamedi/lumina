@@ -80,7 +80,6 @@ export const MetaActionBar: React.FC<MetaActionBarProps> = React.memo(
         if (!target) return
         if (
           containerRef.current?.contains(target) ||
-          target.closest('.meta-compact-menu-portal') ||
           target.closest('.meta-graph-popover-portal')
         ) {
           return

@@ -62,30 +62,109 @@
   opacity: 1;
 }
 
-/* Task list checkbox styling */
+/* Signature Lumina custom task checkbox (accessible native input, zero DOM changes) */
 .markdown-editor .cm-atomic-task-checkbox,
 .cm-atomic-task-checkbox {
-  display: inline-block !important;
-  width: 14px !important;
-  height: 14px !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: clamp(13px, calc(var(--font-size-editor, 16px) * 0.96), 20px) !important;
+  height: clamp(13px, calc(var(--font-size-editor, 16px) * 0.96), 20px) !important;
   margin: 0 8px 0 0 !important;
   padding: 0 !important;
-  vertical-align: -2px !important;
-  accent-color: var(--text-accent, #40bafa);
+  vertical-align: -0.16em !important;
+  border-radius: 5.5px !important;
+  border: 1.5px solid color-mix(in srgb, var(--text-muted) 56%, transparent) !important;
+  background: color-mix(in srgb, var(--bg-panel, transparent) 40%, transparent) !important;
   cursor: pointer;
-  border-radius: 3px;
-  transition: transform 0.12s ease;
+  flex-shrink: 0;
+  box-sizing: border-box !important;
+  outline: none !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-main) 5%, transparent);
+  transition:
+    background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms ease,
+    transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.cm-atomic-task-checkbox:hover {
-  transform: scale(1.08);
+.cm-atomic-task-checkbox::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 68%;
+  height: 68%;
+  background: var(--bg-editor, #ffffff);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.4l3.1 3.1L12.8 4.8' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.2 8.4l3.1 3.1L12.8 4.8' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0;
+  transform: scale(0.45) rotate(-8deg);
+  transition:
+    opacity 130ms ease,
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
 }
 
-/* Completed task line styling */
+.cm-atomic-task-checkbox:hover:not(:checked) {
+  border-color: color-mix(in srgb, var(--text-accent, var(--text-main)) 78%, var(--text-main)) !important;
+  background: color-mix(in srgb, var(--text-accent, var(--text-main)) 10%, transparent) !important;
+  transform: scale(1.06);
+}
+
+.cm-atomic-task-checkbox:checked {
+  background: var(--text-accent, var(--accent-color, #8b5cf6)) !important;
+  border-color: var(--text-accent, var(--accent-color, #8b5cf6)) !important;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--text-accent, var(--accent-color, #8b5cf6)) 34%, transparent);
+  animation: luminaCheckboxPop 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cm-atomic-task-checkbox:checked::after {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.cm-atomic-task-checkbox:checked:hover {
+  filter: brightness(1.08);
+  transform: scale(1.06);
+}
+
+.cm-atomic-task-checkbox:focus-visible {
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--text-accent, var(--accent-color)) 32%, transparent) !important;
+}
+
+.cm-atomic-task-checkbox:active {
+  transform: scale(0.92);
+}
+
+@keyframes luminaCheckboxPop {
+  0% {
+    transform: scale(0.88);
+  }
+  55% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-atomic-task-checkbox,
+  .cm-atomic-task-checkbox::after {
+    transition: none;
+    animation: none !important;
+  }
+}
+
+/* Completed task line styling — calm fade while keeping checkmark crisp */
 .cm-line.cm-atomic-task-done {
   color: var(--text-faint, #666666) !important;
   text-decoration: line-through;
-  opacity: 0.7;
+  text-decoration-color: color-mix(in srgb, var(--text-faint, #666666) 65%, transparent);
 }
 
 /* Ordered list numerals & alphanumeric markers (1., 1-, a), a-, a.) */

@@ -81,7 +81,10 @@
 .title-bar:hover .title-right,
 .title-bar:hover .title-active-note,
 .title-bar:focus-within .title-left,
-.title-bar:focus-within .title-right {
+.title-bar:focus-within .title-right,
+.title-bar:has(.ws-switcher-dropdown) .title-left,
+.title-bar:has(.is-open) .title-left,
+.title-bar:has(.is-open) .title-right {
   opacity: 1;
 }
 

@@ -21,7 +21,7 @@
 }
 
 .cm-table-drop-indicator {
-  background: var(--text-accent, #2196f3);
+  background: var(--text-muted, var(--text-main));
 }
 
 .cm-table-dragging * {

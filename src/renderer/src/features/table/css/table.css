@@ -177,15 +177,16 @@
   height: 20px !important;
   padding: 0 7px !important;
   background: transparent !important;
-  border: none !important;
+  border: 1px solid transparent !important;
   color: var(--text-muted, #71717a) !important;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  transition: all 0.15s ease;
+  transition: background-color 120ms ease, color 120ms ease;
   box-shadow: none !important;
+  box-sizing: border-box !important;
   outline: none;
 }
 
@@ -197,9 +198,9 @@
 .cm-table-view-btn.active {
   background: var(--bg-card, var(--bg-app)) !important;
   color: var(--text-main) !important;
-  border: 1px solid var(--border-dim, transparent) !important;
-  box-shadow: 0 1px 2px var(--shadow-soft, rgba(0, 0, 0, 0.12)) !important;
-  font-weight: 600 !important;
+  border-color: transparent !important;
+  box-shadow: 0 1px 2px var(--shadow-soft, rgba(0, 0, 0, 0.14)) !important;
+  font-weight: 500 !important;
 }
 
 .cm-table-view-btn svg {
@@ -208,7 +209,7 @@
 
 .cm-table-view-btn.active svg {
   opacity: 1;
-  color: var(--text-accent, var(--text-main)) !important;
+  color: var(--text-main) !important;
 }
 
 /* Smooth inline links inside table cells (supports hover preview dropdown without column overflow) */
@@ -237,18 +238,16 @@
   border-bottom-color: var(--text-accent);
 }
 
-/* Table Markdown Source Container & Editor */
+/* Table Markdown Source Container & Editor — borderless & rock-steady (zero shake) */
 .cm-table-source-container {
   width: 100%;
   box-sizing: border-box;
-  background: var(--bg-app, #18181b) !important;
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-  border-top: none;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  padding: 6px 10px;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0;
+  padding: 8px 12px;
   margin: 0;
-  animation: tableSourceFadeIn 0.15s ease-out;
+  animation: none !important;
 }
 
 .cm-table-source-container[hidden] {
@@ -274,11 +273,16 @@
 }
 
 .cm-table-source-actions button {
-  color: var(--text-accent);
+  color: var(--text-muted);
   background: transparent;
   border: 0;
   padding: 4px 6px;
   cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.cm-table-source-actions button:hover {
+  color: var(--text-main);
 }
 
 @keyframes tableSourceFadeIn {
@@ -297,14 +301,14 @@
   margin: 0;
   padding: 2px 0;
   min-height: 24px;
-  background: var(--bg-app, #18181b) !important;
-  border: none;
-  outline: none;
+  border: none !important;
+  outline: none !important;
   resize: none;
   font-family: var(--font-mono, 'JetBrains Mono', 'Fira Code', monospace);
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-main, #e2e8f0);
+  background: transparent !important;
   tab-size: 2;
   white-space: pre;
   overflow-x: auto;
@@ -401,16 +405,16 @@
   padding: 4px 12px;
   font-size: 11px;
   font-weight: 600;
-  border-radius: 2px !important;
-  border: none;
-  background: color-mix(in srgb, var(--text-accent) 16%, var(--bg-panel));
+  border-radius: 5px !important;
+  border: 1px solid var(--border-strong, var(--border-color));
+  background: color-mix(in srgb, var(--text-main) 10%, var(--bg-panel));
   color: var(--text-main);
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 
 .cm-table-rename-save-btn:hover {
-  background: color-mix(in srgb, var(--text-accent) 24%, var(--bg-panel));
+  background: color-mix(in srgb, var(--text-main) 16%, var(--bg-panel));
 }
 
 .cm-table-actions-container {
@@ -444,7 +448,7 @@
 .cm-table-rename-save-btn:focus-visible,
 .cm-table-rename-cancel-btn:focus-visible,
 .cm-table-empty-add-btn:focus-visible {
-  outline: 2px solid var(--text-accent);
+  outline: 1.5px solid var(--border-strong, var(--text-muted));
   outline-offset: 2px;
 }
 
@@ -685,9 +689,9 @@
   border-radius: 6px;
   background: var(--bg-card, rgba(255, 255, 255, 0.06));
   border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.12));
-  color: var(--text-accent, #6366f1);
+  color: var(--text-main);
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -695,9 +699,9 @@
 
 .cm-table-empty-add-btn:hover,
 .cm-table-empty-add-btn:focus-visible {
-  background: color-mix(in srgb, var(--text-accent) 14%, var(--bg-panel));
+  background: color-mix(in srgb, var(--text-main) 10%, var(--bg-panel));
   color: var(--text-main);
-  border-color: var(--text-accent, #6366f1);
+  border-color: var(--border-strong, var(--border-color));
 }
 
 .cm-table-empty-add-btn:active {
@@ -709,10 +713,10 @@
   animation: none;
 }
 
-/* Grid selection is painted on the cells, without a second border layer. */
+/* Grid selection is painted neutrally on cells, without loud accent borders. */
 .cm-atomic-table th.cm-table-cell-selected,
 .cm-atomic-table td.cm-table-cell-selected {
-  background: color-mix(in srgb, var(--text-accent, #6366f1) 13%, var(--bg-panel)) !important;
+  background: color-mix(in srgb, var(--text-main) 9%, var(--bg-panel)) !important;
   box-shadow: none !important;
   outline: none !important;
 }
@@ -722,7 +726,7 @@
 .cm-atomic-table td:focus-within,
 .cm-atomic-table th.cm-table-cell-active,
 .cm-atomic-table td.cm-table-cell-active {
-  background: color-mix(in srgb, var(--text-accent) 8%, var(--bg-panel)) !important;
+  background: color-mix(in srgb, var(--text-main) 6%, var(--bg-panel)) !important;
   box-shadow: none !important;
   outline: none !important;
 }
