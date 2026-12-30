@@ -23,7 +23,7 @@ const GraphHoverCard: React.FC<GraphHoverCardProps> = React.memo(({ node, snippe
 
   if (!node) return null
 
-  const title = (node.title || node.name || node.id || '').replace(/[*"']/g, '')
+  const title = (node.label || node.title || node.name || node.id || '').replace(/[*"']/g, '')
   const linkCount = node.linkCount || 0
   const isGhost = node.group === 'ghost'
   const isTag = node.group === 'tag'

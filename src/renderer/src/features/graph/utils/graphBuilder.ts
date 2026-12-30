@@ -354,6 +354,7 @@ export const findSuggestedBridges = (
     if (!vecA) continue
     for (let j = i + 1; j < realNodes.length; j++) {
       const b = realNodes[j]
+      if (a.snippetId === b.snippetId) continue
       if (linked.has(`${a.id}|${b.id}`)) continue
       const vecB = normalized.get(b.id)
       if (!vecB || vecB.length !== vecA.length) continue
