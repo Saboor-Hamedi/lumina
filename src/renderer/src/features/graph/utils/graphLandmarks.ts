@@ -32,6 +32,28 @@ export interface GraphLandmark {
 const STORAGE_KEY = 'lumina-graph-landmarks-v1'
 const MAX_LANDMARKS = 12
 
+function isValidView2D(v: any): v is GraphLandmark2D {
+  return Boolean(
+    v &&
+      Number.isFinite(v.x) &&
+      Number.isFinite(v.y) &&
+      Number.isFinite(v.zoom) &&
+      v.zoom > 0
+  )
+}
+
+function isValidView3D(v: any): v is GraphLandmark3D {
+  return Boolean(
+    v &&
+      Number.isFinite(v.x) &&
+      Number.isFinite(v.y) &&
+      Number.isFinite(v.z) &&
+      Number.isFinite(v.targetX) &&
+      Number.isFinite(v.targetY) &&
+      Number.isFinite(v.targetZ)
+  )
+}
+
 export function loadGraphLandmarks(): GraphLandmark[] {
   if (typeof localStorage === 'undefined') return []
   try {
@@ -39,10 +61,14 @@ export function loadGraphLandmarks(): GraphLandmark[] {
     if (!raw) return []
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (item): item is GraphLandmark =>
-        Boolean(item && typeof item.id === 'string' && typeof item.name === 'string')
-    )
+    return parsed
+      .filter((item): item is GraphLandmark => {
+        if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') return false
+        if (item.mode === '2d') return isValidView2D(item.view2d)
+        if (item.mode === '3d') return isValidView3D(item.view3d)
+        return false
+      })
+      .slice(0, MAX_LANDMARKS)
   } catch {
     return []
   }
@@ -67,25 +93,27 @@ export function captureCurrentLandmark(
   name: string
 ): GraphLandmark | null {
   if (!graphRef) return null
-  const cleanName = name.trim() || (is3DMode ? '3D View' : '2D View')
+  const cleanName = name.trim().slice(0, 48) || (is3DMode ? '3D View' : '2D View')
 
   if (is3DMode) {
     try {
       const camera = graphRef.camera?.()
       const controls = graphRef.controls?.()
       if (!camera?.position) return null
+      const view3d: GraphLandmark3D = {
+        x: Number(camera.position.x) || 0,
+        y: Number(camera.position.y) || 0,
+        z: Number(camera.position.z) || 0,
+        targetX: Number(controls?.target?.x) || 0,
+        targetY: Number(controls?.target?.y) || 0,
+        targetZ: Number(controls?.target?.z) || 0
+      }
+      if (!isValidView3D(view3d)) return null
       return {
         id: createLandmarkId(),
         name: cleanName,
         mode: '3d',
-        view3d: {
-          x: Number(camera.position.x) || 0,
-          y: Number(camera.position.y) || 0,
-          z: Number(camera.position.z) || 0,
-          targetX: Number(controls?.target?.x) || 0,
-          targetY: Number(controls?.target?.y) || 0,
-          targetZ: Number(controls?.target?.z) || 0
-        },
+        view3d,
         createdAt: Date.now()
       }
     } catch {

@@ -115,9 +115,9 @@ export class GraphCanvasErrorBoundary extends React.Component<
               style={{
                 padding: '6px 14px',
                 borderRadius: '6px',
-                border: '1px solid var(--text-accent, #7b9bb8)',
-                background: 'var(--text-accent, #7b9bb8)',
-                color: '#0f172a',
+                border: '1px solid color-mix(in srgb, var(--text-accent, #7b9bb8) 55%, transparent)',
+                background: 'color-mix(in srgb, var(--text-accent, #7b9bb8) 14%, transparent)',
+                color: 'var(--text-accent, #7b9bb8)',
                 fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer'

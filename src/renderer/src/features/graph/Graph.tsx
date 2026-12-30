@@ -125,10 +125,21 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const frameContextRef = useRef<Graph2DFrameContext>({ viewportBounds: null, placedLabels: [] })
   const timelapseRef = useRef<TimelapseRefState>({ active: false, progress: 1 })
+  const creatingGhostsRef = useRef<Set<string>>(new Set())
+  const landmarkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   timelapseRef.current.active = isTimeTravelOpen
   if (!isTimePlaying) {
     timelapseRef.current.progress = timelineProgress
   }
+
+  useEffect(() => {
+    return () => {
+      if (landmarkTimerRef.current) {
+        clearTimeout(landmarkTimerRef.current)
+        landmarkTimerRef.current = null
+      }
+    }
+  }, [])
 
   // Debounce hover card slightly so fast mouse sweeps never flicker
   useEffect(() => {

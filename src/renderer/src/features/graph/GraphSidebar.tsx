@@ -527,110 +527,59 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
 
         {/* Saved Camera Landmarks */}
         {onSaveLandmark && (
-          <div className="nexus-sidebar-section" style={{ marginTop: '10px' }}>
-            <div className="nexus-sidebar-section-header" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Bookmark size={11} />
-              <span>Pinned Views</span>
+          <div className="nexus-card-section">
+            <div className="nexus-section-header">
+              <span className="nexus-section-title" style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <Bookmark size={11} />
+                Pinned Views
+              </span>
             </div>
             <form
+              className="nexus-landmark-form"
               onSubmit={(e) => {
                 e.preventDefault()
                 const label = landmarkName.trim() || `${is3DMode ? '3D' : '2D'} View ${landmarks.length + 1}`
                 onSaveLandmark(label)
                 setLandmarkName('')
               }}
-              style={{ display: 'flex', gap: '6px', marginTop: '6px' }}
             >
               <input
                 type="text"
+                className="nexus-landmark-input"
                 value={landmarkName}
                 onChange={(e) => setLandmarkName(e.target.value)}
                 placeholder="Pin current view..."
                 aria-label="Landmark name"
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  padding: '4px 8px',
-                  fontSize: '11px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
-                  background: 'var(--bg-surface, rgba(255,255,255,0.04))',
-                  color: 'var(--text-main, inherit)',
-                  outline: 'none'
-                }}
+                maxLength={48}
               />
               <button
                 type="submit"
+                className="nexus-landmark-add"
                 aria-label="Pin current view"
                 title="Pin current view"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: '26px',
-                  height: '26px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
-                  background: 'var(--bg-surface, rgba(255,255,255,0.06))',
-                  color: 'var(--text-main, inherit)',
-                  cursor: 'pointer'
-                }}
               >
                 <Plus size={12} />
               </button>
             </form>
             {landmarks.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '8px' }}>
+              <div className="nexus-landmark-list">
                 {landmarks.map((lm) => (
-                  <div
-                    key={lm.id}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '3px 6px',
-                      borderRadius: '5px',
-                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.1))',
-                      background: 'var(--bg-surface, rgba(255,255,255,0.04))',
-                      fontSize: '11px',
-                      maxWidth: '100%'
-                    }}
-                  >
+                  <div key={lm.id} className="nexus-landmark-pill">
                     <button
                       type="button"
+                      className="nexus-landmark-jump"
                       onClick={() => onJumpLandmark?.(lm)}
                       title={`Jump to ${lm.name} (${lm.mode.toUpperCase()})`}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: 0,
-                        color: 'var(--text-main, inherit)',
-                        fontSize: '11px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}
                     >
-                      <span style={{ opacity: 0.55, fontSize: '9px', textTransform: 'uppercase' }}>
-                        {lm.mode}
-                      </span>
-                      <span>{lm.name}</span>
+                      <span className="nexus-landmark-mode">{lm.mode}</span>
+                      <span className="nexus-landmark-name">{lm.name}</span>
                     </button>
                     {onDeleteLandmark && (
                       <button
                         type="button"
+                        className="nexus-landmark-del"
                         onClick={() => onDeleteLandmark(lm.id)}
                         aria-label={`Delete landmark ${lm.name}`}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          padding: 0,
-                          color: 'var(--text-muted, #94a3b8)',
-                          cursor: 'pointer',
-                          display: 'inline-flex',
-                          alignItems: 'center'
-                        }}
                       >
                         <X size={10} />
                       </button>

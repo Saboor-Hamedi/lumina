@@ -514,3 +514,118 @@
   color: var(--text-accent);
   font-weight: 600;
 }
+
+.nexus-landmark-form {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.nexus-landmark-input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.1));
+  background: color-mix(in srgb, var(--bg-panel, #18181b) 60%, transparent);
+  color: var(--text-main);
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.nexus-landmark-input:focus {
+  border-color: color-mix(in srgb, var(--text-accent, #7b9bb8) 65%, transparent);
+}
+
+.nexus-landmark-add {
+  flex: 0 0 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.1));
+  background: var(--bg-panel, transparent);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.nexus-landmark-add:hover {
+  color: var(--text-accent);
+  border-color: color-mix(in srgb, var(--text-accent, #7b9bb8) 55%, transparent);
+  background: color-mix(in srgb, var(--text-accent, #7b9bb8) 10%, transparent);
+}
+
+.nexus-landmark-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.nexus-landmark-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 3px 6px;
+  min-width: 0;
+  border-radius: 5px;
+  border: 1px solid var(--border-dim, rgba(255, 255, 255, 0.08));
+  background: transparent;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.nexus-landmark-pill:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.05));
+  border-color: color-mix(in srgb, var(--text-accent, #7b9bb8) 40%, transparent);
+}
+
+.nexus-landmark-jump {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 10.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nexus-landmark-mode {
+  flex-shrink: 0;
+  opacity: 0.52;
+  font-size: 8.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.nexus-landmark-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nexus-landmark-del {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0.65;
+  transition: opacity 0.12s ease, color 0.12s ease;
+}
+
+.nexus-landmark-del:hover {
+  opacity: 1;
+  color: var(--text-main);
+}
