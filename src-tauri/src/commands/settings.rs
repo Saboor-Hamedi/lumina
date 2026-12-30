@@ -48,6 +48,7 @@ const WORKSPACE_STATE_KEYS: &[&str] = &[
     "lastSnippetId",
     "splitLayout",
     "editorScrollPositions",
+    "graphLandmarks",
 ];
 
 // ──────────────────────────────────────────────────────────────────────────────

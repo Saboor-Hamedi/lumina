@@ -29,7 +29,7 @@ export interface GraphLandmark {
   createdAt: number
 }
 
-const STORAGE_KEY = 'lumina-graph-landmarks-v1'
+const SETTINGS_KEY = 'graphLandmarks'
 const MAX_LANDMARKS = 12
 
 function isValidView2D(v: any): v is GraphLandmark2D {
@@ -54,32 +54,38 @@ function isValidView3D(v: any): v is GraphLandmark3D {
   )
 }
 
-export function loadGraphLandmarks(): GraphLandmark[] {
-  if (typeof localStorage === 'undefined') return []
+function sanitizeLandmarks(raw: unknown): GraphLandmark[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((item): item is GraphLandmark => {
+      if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') return false
+      if (item.mode === '2d') return isValidView2D(item.view2d)
+      if (item.mode === '3d') return isValidView3D(item.view3d)
+      return false
+    })
+    .slice(0, MAX_LANDMARKS)
+}
+
+/** Loads workspace-scoped graph landmarks from `<app_data_dir>/app_config.json`. */
+export async function loadGraphLandmarks(): Promise<GraphLandmark[]> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed
-      .filter((item): item is GraphLandmark => {
-        if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') return false
-        if (item.mode === '2d') return isValidView2D(item.view2d)
-        if (item.mode === '3d') return isValidView3D(item.view3d)
-        return false
-      })
-      .slice(0, MAX_LANDMARKS)
+    const getSetting = (window as any)?.api?.getSetting
+    if (typeof getSetting !== 'function') return []
+    const raw = await getSetting(SETTINGS_KEY)
+    return sanitizeLandmarks(raw)
   } catch {
     return []
   }
 }
 
-export function saveGraphLandmarks(landmarks: GraphLandmark[]): void {
-  if (typeof localStorage === 'undefined') return
+/** Saves workspace-scoped graph landmarks into `<app_data_dir>/app_config.json`. */
+export async function saveGraphLandmarks(landmarks: GraphLandmark[]): Promise<void> {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(landmarks.slice(0, MAX_LANDMARKS)))
+    const saveSetting = (window as any)?.api?.saveSetting
+    if (typeof saveSetting !== 'function') return
+    await saveSetting(SETTINGS_KEY, sanitizeLandmarks(landmarks))
   } catch {
-    // Ignore quota or storage errors in restricted contexts
+    // Ignore IPC persistence errors in restricted or test contexts
   }
 }
 

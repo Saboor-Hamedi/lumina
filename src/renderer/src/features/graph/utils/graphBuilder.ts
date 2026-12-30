@@ -103,6 +103,7 @@ export const buildGraphData = (
     let match: RegExpExecArray | null
     while ((match = wikiRegex.exec(code)) !== null) {
       const targetTitle = match[1].trim()
+      if (!targetTitle) continue
       const targetKey = normalizeWikilinkTarget(targetTitle)
 
       // If target doesn't exist as a node yet (Ghost Node), create it
@@ -125,6 +126,17 @@ export const buildGraphData = (
       pushUniqueLink(sourceId, targetNode.id, 1)
     }
 
+    const ensureEntityNode = (rawId: string, group: 'tag' | 'mention'): GraphNode => {
+      const lowerKey = rawId.toLowerCase()
+      const existing = nodeMapLower.get(lowerKey)
+      if (existing) return existing
+      const entityNode: GraphNode = { id: rawId, group, val: 1, label: rawId }
+      nodeMap.set(rawId, entityNode)
+      nodeMapLower.set(lowerKey, entityNode)
+      nodes.push(entityNode)
+      return entityNode
+    }
+
     // 2.5 Parse Metadata Tags (from snippet.tags)
     if (snippet.tags) {
       const rawTags: unknown[] = Array.isArray(snippet.tags)
@@ -135,12 +147,8 @@ export const buildGraphData = (
       const tags = rawTags.map((t) => String(t).trim()).filter(Boolean)
       tags.forEach((tag) => {
         const tagId = tag.startsWith('#') ? tag : `#${tag}` // Prefix with hash
-        if (!nodeMap.has(tagId)) {
-          const tagNode: GraphNode = { id: tagId, group: 'tag', val: 1, label: tagId }
-          nodeMap.set(tagId, tagNode)
-          nodes.push(tagNode)
-        }
-        pushUniqueLink(sourceId, tagId, 0.5)
+        const tagNode = ensureEntityNode(tagId, 'tag')
+        pushUniqueLink(sourceId, tagNode.id, 0.5)
       })
     }
 
@@ -150,28 +158,13 @@ export const buildGraphData = (
 
     let inlineMatch: RegExpExecArray | null
     while ((inlineMatch = tagRegex.exec(code)) !== null) {
-      const tagId = inlineMatch[1]
-      if (!nodeMap.has(tagId)) {
-        const tagNode: GraphNode = { id: tagId, group: 'tag', val: 1, label: tagId }
-        nodeMap.set(tagId, tagNode)
-        nodes.push(tagNode)
-      }
-      pushUniqueLink(sourceId, tagId, 0.5)
+      const tagNode = ensureEntityNode(inlineMatch[1], 'tag')
+      pushUniqueLink(sourceId, tagNode.id, 0.5)
     }
 
     while ((inlineMatch = mentionRegex.exec(code)) !== null) {
-      const mentionId = inlineMatch[1]
-      if (!nodeMap.has(mentionId)) {
-        const mentionNode: GraphNode = {
-          id: mentionId,
-          group: 'mention',
-          val: 1,
-          label: mentionId
-        }
-        nodeMap.set(mentionId, mentionNode)
-        nodes.push(mentionNode)
-      }
-      pushUniqueLink(sourceId, mentionId, 0.5)
+      const mentionNode = ensureEntityNode(inlineMatch[1], 'mention')
+      pushUniqueLink(sourceId, mentionNode.id, 0.5)
     }
   })
 

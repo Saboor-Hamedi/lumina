@@ -112,7 +112,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
   const [focusRootId, setFocusRootId] = useState<string | null>(null)
   const [focusHistory, setFocusHistory] = useState<string[]>([])
   const [focusHops, setFocusHops] = useState<1 | 2>(1)
-  const [landmarks, setLandmarks] = useState<GraphLandmark[]>(() => loadGraphLandmarks())
+  const [landmarks, setLandmarks] = useState<GraphLandmark[]>([])
   const [spotlightFilter, setSpotlightFilter] = useState<'all' | 'hubs' | 'orphans'>('all')
   const [pathStartId, setPathStartId] = useState<string | null>(null)
   const [pathEndId, setPathEndId] = useState<string | null>(null)
@@ -133,6 +133,16 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
   if (!isTimePlaying) {
     timelapseRef.current.progress = timelineProgress
   }
+
+  useEffect(() => {
+    let cancelled = false
+    void loadGraphLandmarks().then((loaded) => {
+      if (!cancelled) setLandmarks(loaded)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     return () => {

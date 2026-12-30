@@ -636,6 +636,15 @@ export const drawNode = (
       ctx.lineWidth = Math.max(0.4, 0.7 / Math.max(0.6, Math.sqrt(globalScale)))
       ctx.stroke()
     }
+
+    // Crisp transit-map center pinpoint on focal or shortest-path anchor nodes
+    if (!isDimmed && (isFocusRoot || isPathNode) && drawR >= 2.5) {
+      ctx.globalAlpha = baseAlpha
+      ctx.beginPath()
+      ctx.arc(nx, ny, Math.max(0.9, drawR * 0.28), 0, 2 * Math.PI, false)
+      ctx.fillStyle = palette.isLight ? '#0f172a' : '#f8fafc'
+      ctx.fill()
+    }
     ctx.fillStyle = nodeFillColor
   }
 
