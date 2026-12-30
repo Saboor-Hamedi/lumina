@@ -80,7 +80,11 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   isTimeTravelOpen = false,
   onToggleTimeTravel,
   spotlightFilter = 'all',
-  onChangeSpotlightFilter
+  onChangeSpotlightFilter,
+  landmarks = [],
+  onSaveLandmark,
+  onJumpLandmark,
+  onDeleteLandmark
 }) => {
   const toggleHandler = onToggleExpand || onClose
   const { settings, updateSetting } = useSettingsStore()
@@ -93,6 +97,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   }
 
   const [localSearchQuery, setLocalSearchQuery] = useState(searchQuery || '')
+  const [landmarkName, setLandmarkName] = useState('')
 
   useEffect(() => {
     const timer = setTimeout(() => {
