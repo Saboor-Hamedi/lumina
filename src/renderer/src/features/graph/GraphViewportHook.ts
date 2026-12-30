@@ -326,30 +326,10 @@ export function useGraphViewportAndTimelapse({
     graphRef
   ])
 
-  // Track viewport size with 2D camera center compensation when sidebars resize
+  // Track viewport size cleanly when sidebars resize without pushing the camera left
   useEffect(() => {
     if (isOpen === false) return
     let rafId = 0
-
-    const compensateCamera = (oldW: number, oldH: number, newW: number, newH: number) => {
-      if (is3DMode || !graphRef.current) return
-      const fg = graphRef.current
-      if (typeof fg.centerAt !== 'function' || typeof fg.zoom !== 'function') return
-      const k = fg.zoom()
-      if (!Number.isFinite(k) || k <= 0) return
-      const currentCenter = fg.centerAt()
-      if (!currentCenter || !Number.isFinite(currentCenter.x) || !Number.isFinite(currentCenter.y))
-        return
-      const dx = (newW - oldW) / (2 * k)
-      const dy = (newH - oldH) / (2 * k)
-      if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
-        requestAnimationFrame(() => {
-          try {
-            graphRef.current?.centerAt?.(currentCenter.x + dx, currentCenter.y + dy, 0)
-          } catch {}
-        })
-      }
-    }
 
     const syncDimensions = () => {
       const targetEl = bodyRef.current || containerRef.current
@@ -363,7 +343,6 @@ export function useGraphViewportAndTimelapse({
       if (nextW !== prev.width || nextH !== prev.height) {
         dimensionsRef.current = { width: nextW, height: nextH }
         setDimensions({ width: nextW, height: nextH })
-        compensateCamera(prev.width, prev.height, nextW, nextH)
       }
     }
 
@@ -429,11 +408,6 @@ export function useGraphViewportAndTimelapse({
               graphRef.current.zoomToFit(400, 50)
             } else if (!is3DMode && graphRef.current.zoomToFit) {
               graphRef.current.zoomToFit(400, 50)
-              setTimeout(() => {
-                if (graphRef.current && graphRef.current.zoom() > 1.5) {
-                  graphRef.current.zoom(1.5, 400)
-                }
-              }, 450)
             }
           }
         }, 100)

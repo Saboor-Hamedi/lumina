@@ -524,6 +524,7 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
   )
 
   const workerRef = useRef<Worker | null>(null)
+  const hasFittedInitialTickRef = useRef(false)
 
   useEffect(() => {
     if (fgRef.current) {
@@ -569,7 +570,6 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       }
     })
 
-    let hasFittedInitialTick = false
     workerRef.current.onmessage = (e) => {
       const { type, positions } = e.data
       if (type === 'TICK' && fgRef.current && props.graphData.nodes) {
@@ -584,8 +584,8 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
         if (props.isOpen !== false && !isResizing) {
           fgRef.current.d3ReheatSimulation()
         }
-        if (!hasFittedInitialTick && props.graphData.nodes.length > 0) {
-          hasFittedInitialTick = true
+        if (!hasFittedInitialTickRef.current && props.graphData.nodes.length > 0) {
+          hasFittedInitialTickRef.current = true
           props.setIsEngineReady(true)
           requestAnimationFrame(() => {
             fgRef.current?.zoomToFit?.(300, 60)

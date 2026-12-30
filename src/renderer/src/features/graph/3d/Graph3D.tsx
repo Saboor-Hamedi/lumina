@@ -44,6 +44,7 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     useImperativeHandle(ref, () => internalRef.current)
 
     const reheatTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+    const hasInitCameraRef = useRef(false)
     const layoutModeRef = useRef<GraphLayoutMode>(layoutMode)
     layoutModeRef.current = layoutMode
 
@@ -262,7 +263,8 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
         })
       })
 
-      if (fg.cameraPosition) {
+      if (fg.cameraPosition && !hasInitCameraRef.current) {
+        hasInitCameraRef.current = true
         const camDist = Math.min(1200, Math.max(320, Math.sqrt(Math.max(1, graphData.nodes.length)) * 85))
         setTimeout(() => fg.cameraPosition({ z: camDist }, { x: 0, y: 0, z: 0 }, 0), 100)
       }
