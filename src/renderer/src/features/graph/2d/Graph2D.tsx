@@ -19,6 +19,12 @@ import {
   type ClusterInfo,
   type GraphLayoutMode
 } from '../utils/graphAnalytics'
+import {
+  drawAdaptiveDotGrid,
+  drawNebulaGlows,
+  getClusterEdgeColor,
+  getLinkCurvature
+} from '../utils/graphAtmosphere'
 
 export interface Graph2DFrameContext {
   viewportBounds: ViewportBounds | null
@@ -176,8 +182,10 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             if (visibilitySlider <= 0) return false
             if (scale < 1.2 && visibilitySlider < 0.5) return false
           } else {
-            if ((window as any)._luminaGlobalScale && (window as any)._luminaGlobalScale < 0.8) {
-              const threshold = 1.5 / (window as any)._luminaGlobalScale
+            const scale = (window as any)._luminaGlobalScale
+            if (scale && scale < 0.8) {
+              const isLargeGraph = graphData.nodes.length > 150
+              const threshold = (isLargeGraph ? 2.4 : 1.5) / scale
               const weight = (link.source.val || 1) + (link.target.val || 1)
               if (weight < threshold) return false
             }
@@ -185,6 +193,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 
           return true
         }}
+        linkCurvature={getLinkCurvature}
         linkColor={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
@@ -211,6 +220,9 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 
           if (isActive) {
             const highlightOpacity = settings.graphLinkHighlightOpacity ?? 0.85
+            if (showClusters) {
+              return getClusterEdgeColor(link, highlightOpacity, rgb)
+            }
             return `rgba(${rgb}, ${highlightOpacity})`
           }
 
@@ -222,6 +234,11 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           if (hoverNode || selectedSnippet || shortestPathEdgeKeys) {
             const dimOpacity = settings.graphLinkDimOpacity ?? 0.04
             return `rgba(${rgb}, ${dimOpacity})`
+          }
+
+          if (showClusters) {
+            const baseAlpha = graphData.nodes.length > 200 ? 0.2 : 0.28
+            return getClusterEdgeColor(link, baseAlpha, rgb)
           }
 
           return defaultLineColor || `rgba(${rgb}, 0.25)`
@@ -239,10 +256,14 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             selectedSnippet &&
             (link.source.snippetId === selectedSnippet.id ||
               link.target.snippetId === selectedSnippet.id)
-          if (isHoverConnected || isSelectedConnected) return 0.55
+          if (isHoverConnected || isSelectedConnected) return 0.65
 
           const isGhost = link.source.group === 'ghost' || link.target.group === 'ghost'
-          return isGhost ? 0.1 : 0.22
+          if (isGhost) return 0.1
+          if (link.type === 'semantic') return 0.14
+          const srcVal = typeof link.source === 'object' ? link.source.val || 1 : 1
+          const tgtVal = typeof link.target === 'object' ? link.target.val || 1 : 1
+          return srcVal + tgtVal >= 10 ? 0.28 : 0.2
         }}
         linkDirectionalArrowLength={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
@@ -341,6 +362,14 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 
           const palette = getCanvasThemePalette()
 
+          // Subtle adaptive world-space dot grid (bounded dot count, zero per-frame allocations)
+          drawAdaptiveDotGrid(
+            ctx,
+            frameContextRef?.current?.viewportBounds ?? null,
+            globalScale,
+            palette.isLight
+          )
+
           // Render lightweight geometric layout guides (Radial rings / Timeline axis)
           drawLayoutGuides(
             ctx,
@@ -365,6 +394,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
               }
             }
             if (cachedHullsRef.current.hulls.length > 0) {
+              drawNebulaGlows(ctx, cachedHullsRef.current.hulls, palette.isLight, globalScale)
               drawClusterHulls(ctx, cachedHullsRef.current.hulls, globalScale, palette.isLight)
             }
           }

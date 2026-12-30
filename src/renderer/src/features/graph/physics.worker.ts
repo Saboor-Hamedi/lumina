@@ -13,6 +13,7 @@ type LayoutMode = 'force' | 'cluster' | 'radial' | 'timeline'
 
 let simulation: Simulation<any, any> | undefined
 let nodes: any[] = []
+let nodeById = new Map<string, any>()
 let links: any[] = []
 let positionsBuffer: Float32Array
 let isBufferLocked = false
@@ -38,7 +39,7 @@ function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
       })
     })
 
-    ;(sim.force('charge') as any)?.strength(baseCharge * 0.75 * (currentSettings.repelForce || 1))
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.75 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
     sim.force(
       'x',
@@ -66,7 +67,7 @@ function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
       })
     })
 
-    ;(sim.force('charge') as any)?.strength(baseCharge * 0.45 * (currentSettings.repelForce || 1))
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.45 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
     sim.force(
       'x',
@@ -82,7 +83,7 @@ function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
   if (mode === 'timeline') {
     // Chronological stream left -> right by normalized timestamp
     const spanX = Math.min(1200, Math.max(420, nodeCount * 14))
-    ;(sim.force('charge') as any)?.strength(baseCharge * 0.4 * (currentSettings.repelForce || 1))
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.4 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
     sim.force(
       'x',
@@ -93,7 +94,7 @@ function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
   }
 
   // Default 'force' galaxy layout
-  ;(sim.force('charge') as any)?.strength(baseCharge * (currentSettings.repelForce || 1))
+  ;(sim.force('charge') as any)?.strength(baseCharge * (currentSettings.repelForce ?? 1))
   sim.force('center', forceCenter(0, 0))
   sim.force('x', forceX(0).strength(centerStrength))
   sim.force('y', forceY(0).strength(centerStrength))
@@ -104,9 +105,15 @@ self.onmessage = (e: MessageEvent) => {
 
   if (type === 'INIT') {
     nodes = payload.nodes.map((n: any) => ({ ...n }))
+    nodeById = new Map()
+    for (let i = 0; i < nodes.length; i++) {
+      nodeById.set(nodes[i].id, nodes[i])
+    }
     links = payload.links.map((l: any) => ({
       source: typeof l.source === 'object' ? l.source.id : l.source,
-      target: typeof l.target === 'object' ? l.target.id : l.target
+      target: typeof l.target === 'object' ? l.target.id : l.target,
+      value: typeof l.value === 'number' ? l.value : 1,
+      type: l.type
     }))
     currentSettings = payload.settings || {}
     currentLayoutMode = (payload.layoutMode as LayoutMode) || 'force'
@@ -121,15 +128,15 @@ self.onmessage = (e: MessageEvent) => {
       .force(
         'charge',
         forceManyBody()
-          .strength(baseCharge * (currentSettings.repelForce || 1))
+          .strength(baseCharge * (currentSettings.repelForce ?? 1))
           .distanceMax(1000)
       )
       .force(
         'link',
         forceLink(links)
           .id((d: any) => d.id)
-          .distance((link: any) => (nodeCount <= 8 ? 60 : 30) + ((link.weight || 1) * 2))
-          .strength(0.1 * (currentSettings.linkForce || 1))
+          .distance((link: any) => (nodeCount <= 8 ? 60 : 30) + ((link.value ?? 1) * 8))
+          .strength(0.1 * (currentSettings.linkForce ?? 1))
       )
       .force('collide', forceCollide().radius(15).iterations(1))
       .force('center', forceCenter(0, 0))
@@ -170,7 +177,7 @@ self.onmessage = (e: MessageEvent) => {
   } else if (type === 'UPDATE_SETTINGS') {
     if (!simulation) return
     currentSettings = payload.settings || currentSettings
-    ;(simulation.force('link') as any)?.strength(0.1 * (currentSettings.linkForce || 1))
+    ;(simulation.force('link') as any)?.strength(0.1 * (currentSettings.linkForce ?? 1))
     applyLayoutForces(simulation, currentLayoutMode)
     simulation.alpha(1).restart()
   } else if (type === 'RELEASE_BUFFER') {
@@ -181,7 +188,7 @@ self.onmessage = (e: MessageEvent) => {
   } else if (type === 'DRAG_START') {
     if (simulation) simulation.alphaTarget(0.3).restart()
   } else if (type === 'DRAG') {
-    const node = nodes.find((n) => n.id === payload.id)
+    const node = nodeById.get(payload.id)
     if (node) {
       node.fx = payload.x
       node.fy = payload.y
@@ -189,7 +196,7 @@ self.onmessage = (e: MessageEvent) => {
       node.y = payload.y
     }
   } else if (type === 'DRAG_END') {
-    const node = nodes.find((n) => n.id === payload.id)
+    const node = nodeById.get(payload.id)
     if (node) {
       if (payload.isCentral) {
         node.fx = null

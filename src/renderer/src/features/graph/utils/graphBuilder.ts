@@ -80,6 +80,16 @@ export const buildGraphData = (
     }
   })
 
+  // Track directed/undirected edge keys so duplicate mentions in one note don't inflate mass or stack curves
+  const seenLinks = new Set<string>()
+  const pushUniqueLink = (source: string, target: string, value: number) => {
+    if (!source || !target || source === target) return
+    const key = `${source}|${target}`
+    if (seenLinks.has(key)) return
+    seenLinks.add(key)
+    links.push({ source, target, value })
+  }
+
   // 2. Parse Links
   safeSnippets.forEach((snippet) => {
     const sourceId = snippet.title || 'Untitled'
@@ -111,12 +121,8 @@ export const buildGraphData = (
         targetNode = nodeMapLower.get(targetKey)!
       }
 
-      // Create Link
-      links.push({
-        source: sourceId,
-        target: targetNode.id,
-        value: 1
-      })
+      // Create Link (deduplicated, no self-loops)
+      pushUniqueLink(sourceId, targetNode.id, 1)
     }
 
     // 2.5 Parse Metadata Tags (from snippet.tags)
@@ -134,7 +140,7 @@ export const buildGraphData = (
           nodeMap.set(tagId, tagNode)
           nodes.push(tagNode)
         }
-        links.push({ source: sourceId, target: tagId, value: 0.5 })
+        pushUniqueLink(sourceId, tagId, 0.5)
       })
     }
 
@@ -150,7 +156,7 @@ export const buildGraphData = (
         nodeMap.set(tagId, tagNode)
         nodes.push(tagNode)
       }
-      links.push({ source: sourceId, target: tagId, value: 0.5 })
+      pushUniqueLink(sourceId, tagId, 0.5)
     }
 
     while ((inlineMatch = mentionRegex.exec(code)) !== null) {
@@ -165,7 +171,7 @@ export const buildGraphData = (
         nodeMap.set(mentionId, mentionNode)
         nodes.push(mentionNode)
       }
-      links.push({ source: sourceId, target: mentionId, value: 0.5 })
+      pushUniqueLink(sourceId, mentionId, 0.5)
     }
   })
 
@@ -229,12 +235,14 @@ export const buildSemanticLinks = (
   }
 
   // 2. Pre-index existing links into a Set for O(1) lookups
-  // This eliminates the deadly links.some() array traversal inside the O(N^2) inner loop
+  // Handles both string IDs and d3-force mutated GraphNode objects
   const linkSet = new Set<string>()
   for (let i = 0; i < links.length; i++) {
     const l = links[i]
-    linkSet.add(`${l.source}|${l.target}`)
-    linkSet.add(`${l.target}|${l.source}`)
+    const s = typeof l.source === 'object' ? l.source.id : l.source
+    const t = typeof l.target === 'object' ? l.target.id : l.target
+    linkSet.add(`${s}|${t}`)
+    linkSet.add(`${t}|${s}`)
   }
 
   // 3. Ultra-fast inner loop

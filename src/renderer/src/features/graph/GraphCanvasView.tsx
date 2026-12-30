@@ -19,9 +19,15 @@ import {
   makeUndirectedEdgeKey,
   type GraphLayoutMode
 } from './utils/graphAnalytics'
+import {
+  getClusterEdgeColor,
+  getLinkCurvature,
+  getSharedGlowTexture
+} from './utils/graphAtmosphere'
 
 const sharedSphereGeometry = new THREE.SphereGeometry(1, 8, 8)
 const materialCache: Record<string, THREE.MeshBasicMaterial> = {}
+const haloMaterialCache: Record<string, THREE.SpriteMaterial> = {}
 
 /** Returns a cached Three.js material for a node color so 3D renders avoid material churn. */
 const getMaterial = (color: string) => {
@@ -33,6 +39,23 @@ const getMaterial = (color: string) => {
     })
   }
   return materialCache[color]
+}
+
+/** Returns a cached additive glow SpriteMaterial backed by one shared radial texture. */
+const getHaloMaterial = (color: string): THREE.SpriteMaterial | null => {
+  const tex = getSharedGlowTexture()
+  if (!tex) return null
+  if (!haloMaterialCache[color]) {
+    haloMaterialCache[color] = new THREE.SpriteMaterial({
+      map: tex,
+      color,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  }
+  return haloMaterialCache[color]
 }
 
 export interface GraphCanvasViewProps {
@@ -113,10 +136,30 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
         nodeThreeObject={(node: any) => {
           const base = node.val ? Math.min(10, Math.max(3, Math.sqrt(node.val) * 2.8)) : 3
           const r = base * graphNodeSize + 3
-          const mesh = new THREE.Mesh(sharedSphereGeometry, getMaterial(nodeColorFn(node)))
+          const color = nodeColorFn(node)
+          const mesh = new THREE.Mesh(sharedSphereGeometry, getMaterial(color))
           mesh.scale.set(r, r, r)
+
+          // Soft zero-post-processing bloom halo on hub/important nodes only
+          const isHub =
+            (node.pageRank ?? 0) >= 0.45 ||
+            (node.linkCount ?? 0) >= 3 ||
+            (node.val ?? 0) >= 4
+          if (isHub) {
+            const haloMat = getHaloMaterial(color)
+            if (haloMat) {
+              const group = new THREE.Group()
+              group.add(mesh)
+              const halo = new THREE.Sprite(haloMat)
+              const haloScale = r * 4.4
+              halo.scale.set(haloScale, haloScale, 1)
+              group.add(halo)
+              return group
+            }
+          }
           return mesh
         }}
+        linkCurvature={getLinkCurvature}
         linkVisibility={(link: any) => {
           if (!(window as any)._luminaIsDragging) return true
           return link.source === hoverNode || link.target === hoverNode
@@ -146,6 +189,9 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           if (hoverNode || selectedSnippet || shortestPath) {
             const dimOpacity = settings.graphLinkDimOpacity ?? 0.04
             return `rgba(${themeColors.rgb}, ${dimOpacity})`
+          }
+          if (showClusters) {
+            return getClusterEdgeColor(link, 0.34, themeColors.rgb)
           }
           return defaultLineColor
         }}

@@ -232,18 +232,37 @@ export function drawClusterHulls(
     ctx.fillStyle = `rgba(${hull.rgb}, ${fillAlpha})`
     ctx.fill()
 
-    ctx.lineWidth = Math.max(0.6, 1.2 / Math.max(0.3, globalScale))
+    ctx.lineWidth = Math.max(0.6, 1.15 / Math.max(0.3, globalScale))
     ctx.strokeStyle = `rgba(${hull.rgb}, ${strokeAlpha})`
+    if (typeof ctx.setLineDash === 'function') {
+      ctx.setLineDash(hull.nodeCount <= 4 ? [3 / Math.max(0.4, globalScale), 2.5 / Math.max(0.4, globalScale)] : [])
+    }
     ctx.stroke()
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([])
 
-    // Draw floating cluster title when zoomed out / medium zoom
-    if (globalScale >= 0.2 && globalScale <= 2.4 && hull.label) {
-      const fontSize = Math.max(5, Math.min(14, 11 / Math.max(0.45, Math.sqrt(globalScale))))
+    // Draw crisp uppercase territory title when zoomed out / medium zoom
+    if (globalScale >= 0.18 && globalScale <= 2.4 && hull.label) {
+      const fontSize = Math.max(5, Math.min(13, 10.5 / Math.max(0.45, Math.sqrt(globalScale))))
+      const text = hull.label.toUpperCase()
       ctx.font = `600 ${fontSize}px Inter, sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
+      if (typeof ctx.measureText === 'function' && typeof ctx.fillRect === 'function') {
+        const padX = fontSize * 0.55
+        const padY = fontSize * 0.28
+        const w = ctx.measureText(text).width + padX * 2
+        const h = fontSize + padY * 2
+        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.55)' : 'rgba(10, 12, 20, 0.52)'
+        if (typeof ctx.roundRect === 'function') {
+          ctx.beginPath()
+          ctx.roundRect(hull.centroidX - w / 2, hull.centroidY - h / 2, w, h, h * 0.45)
+          ctx.fill()
+        } else {
+          ctx.fillRect(hull.centroidX - w / 2, hull.centroidY - h / 2, w, h)
+        }
+      }
       ctx.fillStyle = `rgba(${hull.rgb}, ${labelAlpha})`
-      ctx.fillText(hull.label, hull.centroidX, hull.centroidY)
+      ctx.fillText(text, hull.centroidX, hull.centroidY)
     }
   }
 

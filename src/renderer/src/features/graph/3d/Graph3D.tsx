@@ -4,6 +4,7 @@ const ForceGraph3D = ForceGraph3DRaw as any
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { forceCollide } from 'd3-force-3d'
 import type { GraphLayoutMode } from '../utils/graphAnalytics'
+import { createStarfieldPoints } from '../utils/graphAtmosphere'
 
 export interface Graph3DProps {
   graphData: {
@@ -357,10 +358,24 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       }
     }
 
+    let attachedStarfield: any = null
+
     const tryAttach = (attemptsLeft: number) => {
-      const renderer = internalRef.current?.renderer?.()
+      const fg = internalRef.current
+      const renderer = fg?.renderer?.()
       if (renderer) {
         attachedRenderer = renderer
+      }
+      const scene = fg?.scene?.()
+      if (scene && !attachedStarfield && typeof scene.getObjectByName === 'function') {
+        const existing = scene.getObjectByName('lumina-starfield')
+        if (existing) {
+          attachedStarfield = existing
+        } else {
+          const stars = createStarfieldPoints(480)
+          scene.add(stars)
+          attachedStarfield = stars
+        }
       }
       const domEl = renderer?.domElement as HTMLElement | undefined
       if (domEl) {
@@ -384,6 +399,16 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       // prevents killing the live WebGL context while still freeing GPU memory on real unmount.
       const renderer = attachedRenderer ?? internalRef.current?.renderer?.()
       if (renderer && renderer.domElement?.isConnected !== true) {
+        if (attachedStarfield) {
+          try {
+            attachedStarfield.parent?.remove?.(attachedStarfield)
+            attachedStarfield.geometry?.dispose?.()
+            attachedStarfield.material?.dispose?.()
+          } catch {
+            // Ignore starfield cleanup errors during teardown
+          }
+          attachedStarfield = null
+        }
         try {
           renderer.dispose?.()
           if (typeof renderer.forceContextLoss === 'function') {
