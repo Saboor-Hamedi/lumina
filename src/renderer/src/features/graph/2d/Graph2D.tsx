@@ -546,7 +546,9 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
     }))
     const safeLinks = props.graphData.links.map((l: any) => ({
       source: typeof l.source === 'object' ? l.source.id : l.source,
-      target: typeof l.target === 'object' ? l.target.id : l.target
+      target: typeof l.target === 'object' ? l.target.id : l.target,
+      value: typeof l.value === 'number' ? l.value : 1,
+      type: l.type
     }))
 
     workerRef.current.postMessage({

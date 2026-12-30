@@ -124,12 +124,14 @@ self.onmessage = (e: MessageEvent) => {
     const baseCharge = nodeCount <= 8 ? -280 : -1100
     const centerStrength = nodeCount <= 8 ? 0.15 : (currentSettings.centerForce ?? 0.04)
 
+    const alphaDecay = nodeCount > 1000 ? 0.08 : nodeCount > 300 ? 0.06 : 0.05
+
     simulation = forceSimulation(nodes)
       .force(
         'charge',
         forceManyBody()
           .strength(baseCharge * (currentSettings.repelForce ?? 1))
-          .distanceMax(1200)
+          .distanceMax(nodeCount > 1000 ? 850 : 1200)
       )
       .force(
         'link',
@@ -142,16 +144,22 @@ self.onmessage = (e: MessageEvent) => {
       .force('center', forceCenter(0, 0))
       .force('x', forceX(0).strength(centerStrength))
       .force('y', forceY(0).strength(centerStrength))
-      .alphaDecay(0.05)
+      .alphaDecay(alphaDecay)
 
     if (currentLayoutMode !== 'force') {
       applyLayoutForces(simulation, currentLayoutMode)
     }
 
+    // Pre-warm off the main thread so the very first rendered frame is already settled
+    const warmupTicks = nodeCount <= 300 ? 36 : nodeCount <= 1500 ? 18 : 6
+    for (let t = 0; t < warmupTicks; t++) {
+      simulation.tick()
+    }
+
     positionsBuffer = new Float32Array(nodes.length * 2)
     isBufferLocked = false
 
-    simulation.on('tick', () => {
+    const emitPositions = () => {
       if (isBufferLocked) return
       isBufferLocked = true
 
@@ -161,7 +169,12 @@ self.onmessage = (e: MessageEvent) => {
       }
 
       ;(self.postMessage as any)({ type: 'TICK', positions: positionsBuffer }, [positionsBuffer.buffer])
-    })
+    }
+
+    // Send pre-warmed initial layout immediately
+    emitPositions()
+
+    simulation.on('tick', emitPositions)
   } else if (type === 'SET_LAYOUT') {
     if (!simulation) return
     currentLayoutMode = (payload?.layoutMode as LayoutMode) || 'force'

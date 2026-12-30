@@ -251,13 +251,44 @@ export function useGraphDataPipeline({
             n.x = savedPos.x
             n.y = savedPos.y
           } else {
-            const spread = nodes.length <= 10 ? 200 : 1000
-            n.x = (Math.random() - 0.5) * spread
-            n.y = (Math.random() - 0.5) * spread
-            n.z = (Math.random() - 0.5) * spread
+            // Defer unpositioned nodes to deterministic golden-angle placement below
+            n.x = undefined
+            n.y = undefined
+            n.z = undefined
           }
           return n
         })
+
+        // O(N log N) deterministic initial layout: hubs at center, leaves radiating out
+        // in a balanced 2D phyllotaxis spiral / 3D Fibonacci sphere (never a random rectangle).
+        const unpositioned = nextNodes.filter((n) => n.x === undefined || n.y === undefined)
+        if (unpositioned.length > 0) {
+          unpositioned.sort((a, b) => (b.val || 1) - (a.val || 1))
+          const GOLDEN_ANGLE = 2.399963229728653
+          const total = unpositioned.length
+          const spacing = total <= 12 ? 52 : total <= 150 ? 34 : 26
+          const maxRadius3D = Math.min(720, Math.max(180, Math.sqrt(total) * 32))
+
+          for (let i = 0; i < total; i++) {
+            const n = unpositioned[i]
+            const t = total === 1 ? 0 : i / (total - 1)
+            const r2d = spacing * Math.sqrt(i + 0.5)
+            const angle = i * GOLDEN_ANGLE
+            n.x = Math.cos(angle) * r2d
+            n.y = Math.sin(angle) * r2d
+
+            // 3D shell radius grows smoothly from center (hubs) to outer sphere (leaves)
+            const yNorm = 1 - 2 * t
+            const sinPhi = Math.sqrt(Math.max(0, 1 - yNorm * yNorm))
+            const r3d = maxRadius3D * Math.cbrt(0.15 + 0.85 * t)
+            n.z = r3d * yNorm
+            // Keep x/y balanced for 2D while preserving gentle depth spread
+            if (total > 12 && sinPhi > 0) {
+              n.x = (n.x + Math.cos(angle) * r3d * sinPhi * 0.25) * 0.85
+              n.y = (n.y + Math.sin(angle) * r3d * sinPhi * 0.25) * 0.85
+            }
+          }
+        }
 
         const nextLinks = links.map((l) => {
           const s = typeof l.source === 'object' ? l.source.id : l.source
