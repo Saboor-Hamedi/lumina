@@ -22,6 +22,7 @@ import '../../assets/toggle-theme.css'
 import Toggle from '../../components/toggle'
 import PerformancePanel from './PerformancePanel'
 import type { GraphColorMode, GraphLayoutMode } from './utils/graphAnalytics'
+import type { SuggestedBridge } from './utils/graphBuilder'
 import type { GraphLandmark } from './utils/graphLandmarks'
 import { useI18n } from '../../core/i18n'
 
@@ -54,6 +55,8 @@ export interface GraphSidebarProps {
   onSaveLandmark?: (name: string) => void
   onJumpLandmark?: (landmark: GraphLandmark) => void
   onDeleteLandmark?: (id: string) => void
+  suggestedBridges?: SuggestedBridge[]
+  onConnectBridge?: (bridge: SuggestedBridge) => void
 }
 
 const GraphSidebar: React.FC<GraphSidebarProps> = ({
@@ -84,7 +87,9 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   landmarks = [],
   onSaveLandmark,
   onJumpLandmark,
-  onDeleteLandmark
+  onDeleteLandmark,
+  suggestedBridges = [],
+  onConnectBridge
 }) => {
   const toggleHandler = onToggleExpand || onClose
   const { settings, updateSetting } = useSettingsStore()
@@ -593,6 +598,40 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Suggested Bridges (Missing Semantic Links) */}
+        {suggestedBridges.length > 0 && onConnectBridge && (
+          <div className="nexus-card-section">
+            <div className="nexus-section-header">
+              <span className="nexus-section-title">Suggested Bridges</span>
+            </div>
+            <div className="nexus-bridge-list">
+              {suggestedBridges.map((bridge) => (
+                <div
+                  key={`${bridge.sourceSnippetId}|${bridge.targetSnippetId}`}
+                  className="nexus-bridge-row"
+                >
+                  <span
+                    className="nexus-bridge-label"
+                    title={`${bridge.sourceTitle} ↔ ${bridge.targetTitle} (${Math.round(
+                      bridge.score * 100
+                    )}% match)`}
+                  >
+                    {bridge.sourceTitle} ↔ {bridge.targetTitle}
+                  </span>
+                  <button
+                    type="button"
+                    className="nexus-bridge-btn"
+                    onClick={() => onConnectBridge(bridge)}
+                    title={`Insert [[${bridge.targetTitle}]] into ${bridge.sourceTitle}`}
+                  >
+                    Link
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

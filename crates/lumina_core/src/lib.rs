@@ -12,7 +12,10 @@ pub mod updater;
 pub mod web_search;
 pub mod zip_util;
 
-pub use graph::{build_graph_data_impl, GraphData, GraphLink, GraphNode, NoteInput};
+pub use graph::{
+    build_graph_data_impl, build_rich_graph_data_impl, GraphData, GraphLink, GraphNode, NoteInput,
+    RichGraphData, RichGraphLink, RichGraphNode, RichNoteInput,
+};
 pub use openrouter_oauth::{
     build_openrouter_auth_url, build_openrouter_auth_url_for_callback, exchange_openrouter_code,
     generate_pkce_pair, generate_state_token, parse_callback_request_line, probe_openrouter_relay,

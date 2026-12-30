@@ -437,7 +437,7 @@ export const drawNode = (
     }
   }
 
-  const label = (node.id || '').replace(/[*"']/g, '')
+  const label = (node.label || node.id || '').replace(/[*"']/g, '')
   const isPathNode = Boolean(options?.isPathNode)
   const isFocusRoot = Boolean(options?.isFocusRoot)
   const isFocusDimmed = Boolean(options?.isFocusDimmed)

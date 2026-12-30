@@ -39,6 +39,7 @@ import {
   saveGraphLandmarks,
   type GraphLandmark
 } from './utils/graphLandmarks'
+import { findSuggestedBridges, type SuggestedBridge } from './utils/graphBuilder'
 import {
   getActiveThemeColors,
   useGraphThemeColors,
@@ -374,6 +375,32 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
       }
     },
     [onNavigate, rawGraphData.links, snippets]
+  )
+
+  const suggestedBridges = useMemo(() => {
+    if (isOpen === false) return []
+    return findSuggestedBridges(rawGraphData.nodes, rawGraphData.links, embeddingsCache, 5, 0.72)
+  }, [embeddingsCache, isOpen, rawGraphData.links, rawGraphData.nodes])
+
+  const handleConnectBridge = useCallback(
+    async (bridge: SuggestedBridge) => {
+      const sourceNote = snippets.find((sn) => sn.id === bridge.sourceSnippetId)
+      if (!sourceNote) return
+      const existingCode = String(sourceNote.code || '')
+      const targetWiki = `[[${bridge.targetTitle}]]`
+      if (existingCode.includes(targetWiki)) return
+      const suffix = existingCode.endsWith('\n') ? '' : '\n'
+      try {
+        await useWorkspaceStore.getState().saveNote({
+          ...sourceNote,
+          code: `${existingCode}${suffix}\nSee also: ${targetWiki}\n`,
+          timestamp: Date.now()
+        })
+      } catch (err) {
+        console.error('[Graph] Failed to insert suggested bridge link:', err)
+      }
+    },
+    [snippets]
   )
 
   /** Handles node click: Alt+Click focuses neighborhood, Shift+Click traces shortest path, Click navigates or creates from ghost. */
@@ -773,6 +800,8 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
         onSaveLandmark={handleSaveLandmark}
         onJumpLandmark={handleJumpLandmark}
         onDeleteLandmark={handleDeleteLandmark}
+        suggestedBridges={suggestedBridges}
+        onConnectBridge={handleConnectBridge}
         onToggleTimeTravel={(open) => {
           setIsTimeTravelOpen(open)
           if (open) {
