@@ -201,7 +201,7 @@ export const WorkspaceStat: React.FC<WorkspaceStatProps> = ({ isOpen, onClose, a
         </div>
 
         <div className="vault-stats-card">
-          <div className="vault-stats-card-icon" style={{ color: '#38bdf8' }}>
+          <div className="vault-stats-card-icon">
             <Image size={13} />
           </div>
           <div className="vault-stats-card-data">

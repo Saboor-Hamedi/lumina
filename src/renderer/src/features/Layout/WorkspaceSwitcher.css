@@ -8,6 +8,7 @@
   align-items: center;
   min-width: 0;
   max-width: 100%;
+  font-family: var(--font-editor, 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
   -webkit-app-region: no-drag;
   flex-shrink: 1;
 }
