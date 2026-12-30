@@ -44,4 +44,36 @@ Lumina's Knowledge Graph visualizes your entire workspace as an interactive 2D o
 - **Timeline**: Chronological horizontal axis from **Oldest** (left) to **Newest** (right) with date ticks.
 - **2D / 3D Toggle**: Switch between crisp Canvas 2D and interactive Three.js 3D.
 - **Time-Travel / Timelapse**: Replay the birth and growth of your workspace over time.
-- **Interactions**: Click to open a note, `Alt+Click` to toggle 1-hop / 2-hop focus isolation, `Shift+Click` two nodes to highlight the shortest conceptual path, or use Spotlight filters (**All**, **Hubs**, **Orphans**).
+- **Interactions**: Click to open a note, click an unresolved **Ghost node** to create it as a real Markdown note pre-populated with a `## Referenced by` backlink list, `Alt+Click` to toggle 1-hop / 2-hop focus isolation (with a `← Back` breadcrumb trail), `Shift+Click` two nodes to highlight the shortest conceptual path, or use Spotlight filters (**All**, **Hubs**, **Orphans**).
+
+## Visual Style & Performance Design
+
+- **Minimalist Editorial / Swiss Palette**: Uses muted, cohesive cluster tones (slate blue, sage, warm sand, dusty terracotta, muted iris, steel teal, soft clay, pale ochre, cool pewter, dusty rose) and quiet hairline curved edges in 2D (automatically switching to straight lines above 500 nodes for speed).
+- **Solid, Shaded 2D Nodes**: Every 2D node (note, hub, ghost, tag diamond, mention hexagon) paints a fully opaque backing disk first so edges never bleed inside, with subtle spherical shading on notes and solid muted slate fill + dashed rim on ghost notes.
+- **Smooth Semantic 3D Shapes**: Shared WebGL geometries (`SphereGeometry(1, 24, 24)` for notes/hubs, `OctahedronGeometry` for `#tag` diamonds, `IcosahedronGeometry` for `@mention`) with matte `MeshLambertMaterial` + subtle emissive fill, single-draw-call deterministic starfield, dark-mode `FogExp2` depth fade, and zero expensive `linkCurvature` in 3D.
+- **No Rectangle Spawn Flash**: Unpositioned nodes initialize on a deterministic golden-angle phyllotaxis spiral (2D) / Fibonacci sphere (3D) with hubs at the center, and `physics.worker.ts` pre-warms silently off the main thread before emitting the first frame.
+- **Ambient Energy Pulses**: When **Energy Pulses** is enabled in either 2D or 3D, particles flow along shortest paths (`3` amber orbs), hovered/selected links (`2` cluster-colored orbs), and hub-to-hub backbone highways (`1` subtle orb, or all non-ghost links when `<= 120` links). Turning Pulses off pauses idle 2D redraws to save CPU.
+- **Adaptive Dot Grid**: Bounded world-space architectural dot grid in 2D that doubles spacing on zoom-out (capped at 900 dots).
+
+## Actionable Workflows & Persistence
+
+- **Exploration Breadcrumbs**: `Alt+Click` navigation builds a session-only `focusHistory` stack (capped at 10) with a `← Back` button inside the Focus HUD pill.
+- **Instant Ghost-to-Note Creation**: Clicking a ghost node creates a real `.md` note with backlinks to every note that referenced it (guarded against duplicate clicks and existing titles).
+- **Pinned Views (Camera Landmarks)**: Save and restore up to 12 favorite 2D (`x, y, zoom`) or 3D (`position` + `target`) views inside the compact **216px 2-column Graph Sidebar**. Stored per workspace under `graphLandmarks` in `<app_data_dir>/app_config.json` (no separate config file).
+- **Suggested Bridges (Missing Links)**: Discovers up to 5 unlinked note pairs with high cosine similarity (`>= 0.72`, computed with pre-normalized `Float32Array` dot products and bounded to `<= 400` embedded notes) with one-click **`Link`** insertion (`See also: [[Target]]`).
+- **Contextual Hover Card**: Shows **Hub**, **Unresolved**, **Tag**, or **Mention** badges and action hints (including `Click to create note with backlinks` for ghosts).
+- **Duplicate-Title Safety**: Unique note titles keep their title as node ID for compatibility; duplicate titles across folders are cleanly disambiguated while displaying `node.label`.
+
+## Reliability & Architecture
+
+- **Scoped Canvas Error Boundary**: `GraphCanvasErrorBoundary` wraps only `<GraphCanvasView />` so a 2D or 3D canvas error never hides `GraphSidebar` or controls — users can retry or switch between 2D and 3D inline. (`GlobalErrorHandler` is unchanged.)
+- **Focused Modules**:
+  - `Graph.tsx` — shell composition (under 700 lines)
+  - `useGraphActions.ts` — landmarks, ghost creation, and Suggested Bridges with in-flight/timer guards
+  - `graphs.ts` & `utils/graphGuides.ts` — 2D node painting, cluster hulls, and radial/timeline layout guides
+  - `utils/graphAtmosphere.ts` — link curvature, cluster edge tinting, nebula glows, dot grid, and 3D starfield
+  - `utils/graphBuilder.ts` — deduplicated graph builder, duplicate-title disambiguation, and `findSuggestedBridges`
+  - `utils/graphLandmarks.ts` — validated `app_config.json` landmark persistence
+  - `physics.worker.ts` — off-thread `d3-force` worker with O(1) `nodeById` lookup, link weight preservation, and pre-warming
+  - `crates/lumina_core/src/graph.rs` — Rust core exposing both backward-compatible `build_graph_data` and full-parity `build_rich_graph_data` (ghosts, case-insensitive `#tag`/`@mention` dedup, duplicate-title safe IDs) via Tauri IPC (`build_rich_graph_data`).
+

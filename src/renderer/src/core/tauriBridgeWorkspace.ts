@@ -346,6 +346,7 @@ export function createWorkspaceBridge({
     searchNotes: (items: any[], query: string, limit = 40) =>
       invoke('search_notes', { items, query, limit }),
     buildGraphData: (notes: any[]) => invoke('build_graph_data', { notes }),
+    buildRichGraphData: (notes: any[]) => invoke('build_rich_graph_data', { notes }),
     getSearchStats: async () => ({ totalDocuments: 0 }),
     findSimilar: async () => [],
 

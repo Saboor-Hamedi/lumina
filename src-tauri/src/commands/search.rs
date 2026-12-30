@@ -2,8 +2,9 @@
 
 use super::common::{mark_internal_workspace_write, resolve_workspace_path, run_blocking};
 use lumina_core::{
-    build_graph_data_impl, ensure_not_workspace_root, safe_join_workspace, scan_vault_impl,
-    search_notes_impl, GraphData, NoteInput, SearchHit, SearchIndexItem,
+    build_graph_data_impl, build_rich_graph_data_impl, ensure_not_workspace_root,
+    safe_join_workspace, scan_vault_impl, search_notes_impl, GraphData, NoteInput, RichGraphData,
+    RichNoteInput, SearchHit, SearchIndexItem,
 };
 use std::fs;
 
@@ -55,6 +56,11 @@ pub async fn search_workspace(
 #[tauri::command]
 pub async fn build_graph_data(notes: Vec<NoteInput>) -> Result<GraphData, String> {
     run_blocking(move || Ok(build_graph_data_impl(&notes))).await
+}
+
+#[tauri::command]
+pub async fn build_rich_graph_data(notes: Vec<RichNoteInput>) -> Result<RichGraphData, String> {
+    run_blocking(move || Ok(build_rich_graph_data_impl(&notes))).await
 }
 
 #[tauri::command]

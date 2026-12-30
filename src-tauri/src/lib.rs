@@ -282,6 +282,7 @@ pub fn run() {
             search_notes,
             search_workspace,
             build_graph_data,
+            build_rich_graph_data,
             read_file_string,
             write_file_string,
             delete_file,

@@ -25,3 +25,11 @@
 - **Table Right Gap & Undo Shake**: Removed the leftover `calc(100% - 34px)` gutter offset and fixed-width locks, removed row-enter animations on undo, and eliminated the `Table`/`Source` active-border geometry shift.
 - **Draft Write Warning Spam**: Fixed base64 slicing after `;base64,` for MIME types containing commas and deduplicated warnings per recording session.
 - **i18n & Test Stability**: Fixed circular-import TDZ issues in `SettingStorePersistence`, aligned tests with the updated UI, and kept all 184 feature test files (1,307 tests) and `npm run typecheck` passing.
+
+## Knowledge Graph Upgrades
+
+- **2D & 3D Visual Overhaul**: Switched to a muted Swiss editorial cluster palette, curved hairline edges in 2D, solid opaque-backed shaded 2D balls (edges no longer bleed inside nodes), smooth `24×24` semantic 3D WebGL geometries (spheres, octahedron tag diamonds, icosahedron mentions) with matte `MeshLambertMaterial` + emissive fill, single-draw-call deterministic starfield, dark-mode `FogExp2` depth fade, and truncated long non-priority 2D labels.
+- **Instant Settled Open & Ambient Pulses**: Replaced random rectangular spawning with a deterministic golden-angle spiral (2D) / Fibonacci sphere (3D) plus off-thread `physics.worker.ts` pre-warming, O(1) `nodeById` drag lookups, and visible Energy Pulses along shortest paths, hovered/selected links, and hub highways in both 2D and 3D.
+- **Actionable Workflows & Error Isolation**: Added `GraphCanvasErrorBoundary` (keeps `GraphSidebar` alive if a canvas crashes), `Alt+Click` focus breadcrumbs (`← Back`), one-click Ghost-to-Note creation with backlinks, **Suggested Bridges** with one-click `[[wikilink]]` insertion, **Pinned Views (Camera Landmarks)** stored per workspace under `graphLandmarks` in `<app_data_dir>/app_config.json`, contextual hover-card badges/hints, and a compact `216px` 2-column Graph Sidebar.
+- **Model Safety & Rust Parity**: Deduplicated edges and skipped self-links / empty `[[ ]]` targets in `graphBuilder.ts`, unified `#tag`/`@mention` casing, disambiguated duplicate note titles, extracted `useGraphActions.ts` and `utils/graphGuides.ts` to keep files under 700 lines, and added `build_rich_graph_data_impl` + Tauri IPC command `build_rich_graph_data` in `lumina_core` (52 Rust tests passing).
+
