@@ -622,7 +622,41 @@ export const en = {
   'stats.storageMedia': 'STORAGE & MEDIA',
   'stats.textSize': 'Text Size',
   'stats.imagesMedia': 'Images & Media',
-  'explorer.expandAllSections': 'Expand All Sections'
+  'explorer.expandAllSections': 'Expand All Sections',
+
+  // AI Usage & Analytics
+  'analytics.title': 'AI Usage & Analytics',
+  'analytics.settingsSubtitle': 'Local token consumption, latency, and estimated cost for your active AI model.',
+  'analytics.totalTokens': 'Total Tokens',
+  'analytics.avgLatency': 'Avg Latency',
+  'analytics.estCost': 'Est. Cost',
+  'analytics.prompts': 'Prompts',
+  'analytics.promptShare': 'Prompt',
+  'analytics.completionShare': 'Completion',
+  'analytics.avgTokensPerPrompt': 'Avg Tokens / Prompt',
+  'analytics.avgCostPerPrompt': 'Avg Cost / Prompt',
+  'analytics.totalTime': 'Total Time',
+  'analytics.exportJson': 'Export JSON',
+  'analytics.exportTooltip': 'Copy usage telemetry JSON',
+  'analytics.reset': 'Reset',
+  'analytics.resetTooltip': 'Reset local usage counters',
+  'analytics.confirmReset': 'Confirm?',
+  'analytics.settings': 'Settings',
+  'analytics.openSettings': 'Open Usage Settings',
+  'analytics.openSettingsTooltip': 'Open full usage details in Settings',
+  'analytics.autoResetMonthly': 'Resets automatically every month.',
+  'analytics.autoResetOnDate': 'Resets automatically on {date}.',
+  'agent.style.title': 'Agent Typography',
+  'agent.style.subtitle': 'Customize font family, text size, and spacing for the AI Agent panel.',
+  'agent.style.fontFamily': 'Agent Font',
+  'agent.style.fontFamilyHint': 'Font used for agent responses and messages.',
+  'agent.style.fontSize': 'Font Size',
+  'agent.style.fontSizeHint': 'Base paragraph size (titles scale +2px bold).',
+  'agent.style.lineHeight': 'Line Height',
+  'agent.style.lineHeightHint': 'Vertical spacing between lines in agent responses.',
+  'agent.style.previewHeading': 'Heading Title',
+  'agent.style.previewSubheading': 'Sub-title',
+  'agent.style.previewBody': 'Clean, compact body text tailored for narrow agent panels.'
 } as const
 
 export type TranslationKey = keyof typeof en

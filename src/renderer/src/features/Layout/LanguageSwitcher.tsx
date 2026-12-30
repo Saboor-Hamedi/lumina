@@ -1,12 +1,12 @@
 /**
  * Project Structure Standard: features/Layout/LanguageSwitcher.tsx
- * Compact, zero-jank TitleBar language switcher popover (English, Bahasa Indonesia, Persian).
+ * Compact, zero-jank TitleBar language switcher popover supporting all installed locales.
  * Uses a portaled Islands menu so it never gets clipped by TitleBar or Backdrop framing.
  */
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Search, X } from 'lucide-react'
+import { Check, Loader2, Search, X } from 'lucide-react'
 import { SUPPORTED_LANGUAGES, useI18n, LanguageFlag } from '../../core/i18n'
 import ToolTip from '../../components/atoms/ToolTip'
 import './css/languageSwitcher.css'
@@ -16,13 +16,14 @@ export interface LanguageSwitcherProps {
 }
 
 export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ isHidden = false }) => {
-  const { language, meta, setLanguage, t } = useI18n()
+  const { language, meta, isLoading, setLanguage, t } = useI18n()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
   const btnRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const searchRef = useRef<HTMLInputElement | null>(null)
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 38, left: 0 })
 
   const showSearch = SUPPORTED_LANGUAGES.length > 6
@@ -39,6 +40,14 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
   useEffect(() => {
     setActiveIdx(0)
   }, [query])
+
+  useEffect(() => {
+    if (!open || !query) return
+    const el = itemRefs.current[activeIdx]
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' })
+    }
+  }, [activeIdx, open, query])
 
   useEffect(() => {
     if (!open) setQuery('')
@@ -102,9 +111,14 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={t('language.switchTooltip')}
+          aria-busy={isLoading || undefined}
           data-testid="titlebar-language-btn"
         >
-          <LanguageFlag code={meta.code} width={15} height={11} />
+          {isLoading ? (
+            <Loader2 size={12} className="titlebar-lang-spinner" aria-hidden="true" />
+          ) : (
+            <LanguageFlag code={meta.code} width={15} height={11} />
+          )}
           <span className="titlebar-lang-code">{meta.shortCode}</span>
         </button>
       </ToolTip>
@@ -134,12 +148,20 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   onKeyDown={(e) => {
+                    const count = filteredLanguages.length
+                    if (count === 0) return
                     if (e.key === 'ArrowDown') {
                       e.preventDefault()
-                      setActiveIdx((i) => Math.min(filteredLanguages.length - 1, i + 1))
+                      setActiveIdx((i) => (i + 1) % count)
                     } else if (e.key === 'ArrowUp') {
                       e.preventDefault()
-                      setActiveIdx((i) => Math.max(0, i - 1))
+                      setActiveIdx((i) => (i - 1 + count) % count)
+                    } else if (e.key === 'Home') {
+                      e.preventDefault()
+                      setActiveIdx(0)
+                    } else if (e.key === 'End') {
+                      e.preventDefault()
+                      setActiveIdx(count - 1)
                     } else if (e.key === 'Enter' && filteredLanguages[activeIdx]) {
                       e.preventDefault()
                       setLanguage(filteredLanguages[activeIdx].code)
@@ -171,6 +193,9 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
                 return (
                   <button
                     key={item.code}
+                    ref={(el) => {
+                      itemRefs.current[idx] = el
+                    }}
                     type="button"
                     role="menuitemradio"
                     aria-checked={isSelected}
@@ -193,7 +218,12 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = React.memo(({ i
                       )}
                     </span>
                     <span className="titlebar-lang-item-check" aria-hidden="true">
-                      {isSelected && <Check size={13} strokeWidth={2.4} />}
+                      {isSelected &&
+                        (isLoading ? (
+                          <Loader2 size={12} className="titlebar-lang-spinner" />
+                        ) : (
+                          <Check size={13} strokeWidth={2.4} />
+                        ))}
                     </span>
                   </button>
                 )

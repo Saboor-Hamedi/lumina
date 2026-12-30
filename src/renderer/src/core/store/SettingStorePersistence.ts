@@ -23,7 +23,7 @@ import {
   syncSidebarWidthsToStorage
 } from './SettingStoreDefaults'
 import type { Settings, SettingStoreGet, SettingStoreSet } from './SettingStoreTypes'
-import { applyLanguageDomAttributes } from '../i18n'
+import { applyLanguageDomAttributes, buildFontFamilyStack } from '../i18n'
 
 const LINK_CARD_SETTING_KEYS = new Set([
   'linkCardsEnabled',
@@ -65,6 +65,24 @@ function syncCaretToLocalStorage(cursorPatch: Record<string, any>): void {
   }
 }
 
+/** Applies agent chat typography CSS custom properties onto `:root`. */
+export function applyAgentTypographyDomAttributes(settings: Partial<Settings>): void {
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  const rawFamily = settings.agentFontFamily
+  if (rawFamily && rawFamily !== 'Inherit' && rawFamily !== 'System Default') {
+    root.style.setProperty('--font-agent', buildFontFamilyStack(rawFamily, false))
+  } else {
+    root.style.removeProperty('--font-agent')
+  }
+  const rawSize = Number(settings.agentFontSize)
+  const size = Number.isFinite(rawSize) && rawSize >= 10 && rawSize <= 20 ? rawSize : 12
+  root.style.setProperty('--font-size-agent', `${size}px`)
+  const rawLh = Number(settings.agentLineHeight)
+  const lh = Number.isFinite(rawLh) && rawLh >= 1.25 && rawLh <= 2.2 ? rawLh : 1.55
+  root.style.setProperty('--line-height-agent', String(lh))
+}
+
 /** Applies DOM side effects for a set of changed setting keys across single, batch, and external updates. */
 function applySettingDomSideEffects(keys: string[], settings: Settings): void {
   if (typeof document === 'undefined') return
@@ -81,10 +99,13 @@ function applySettingDomSideEffects(keys: string[], settings: Settings): void {
     root.setAttribute('data-modern-ui', String(Boolean(settings.modernUi)))
   }
   if (keySet.has('fontFamily') && settings.fontFamily) {
-    root.style.setProperty('--font-editor', settings.fontFamily)
+    root.style.setProperty('--font-editor', buildFontFamilyStack(settings.fontFamily, false))
   }
   if (keySet.has('fontSize') && settings.fontSize) {
     root.style.setProperty('--font-size-editor', `${settings.fontSize}px`)
+  }
+  if (keySet.has('agentFontFamily') || keySet.has('agentFontSize') || keySet.has('agentLineHeight')) {
+    applyAgentTypographyDomAttributes(settings)
   }
   if (keySet.has('cursor') || keySet.has('cursorStyle') || keySet.has('caretWidth')) {
     applyCaretDomAttributes(settings)
@@ -135,8 +156,9 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
             applyTheme(activeTheme)
             applyLinkCardDomAttributes(mergedSettings)
             root.setAttribute('data-modern-ui', String(Boolean(mergedSettings.modernUi)))
-            root.style.setProperty('--font-editor', mergedSettings.fontFamily)
+            root.style.setProperty('--font-editor', buildFontFamilyStack(mergedSettings.fontFamily, false))
             root.style.setProperty('--font-size-editor', `${mergedSettings.fontSize}px`)
+            applyAgentTypographyDomAttributes(mergedSettings)
             applyCaretDomAttributes(mergedSettings)
             applyLanguageDomAttributes(mergedSettings.language)
           }
@@ -159,8 +181,9 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
                     }
                     root.setAttribute('data-modern-ui', String(Boolean(updatedParams.modernUi)))
                     applyLinkCardDomAttributes(updatedParams)
-                    root.style.setProperty('--font-editor', updatedParams.fontFamily)
+                    root.style.setProperty('--font-editor', buildFontFamilyStack(updatedParams.fontFamily, false))
                     root.style.setProperty('--font-size-editor', `${updatedParams.fontSize}px`)
+                    applyAgentTypographyDomAttributes(updatedParams)
                     applyCaretDomAttributes(updatedParams)
                     applyLanguageDomAttributes(updatedParams.language)
                   }
@@ -195,7 +218,7 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
                 const root = document.documentElement
                 root.setAttribute('data-theme', mergedSettings.theme)
                 root.setAttribute('data-modern-ui', String(Boolean(mergedSettings.modernUi)))
-                root.style.setProperty('--font-editor', mergedSettings.fontFamily)
+                root.style.setProperty('--font-editor', buildFontFamilyStack(mergedSettings.fontFamily, false))
                 root.style.setProperty('--font-size-editor', `${mergedSettings.fontSize}px`)
                 applyCaretDomAttributes(mergedSettings)
               }

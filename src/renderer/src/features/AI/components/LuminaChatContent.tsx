@@ -151,6 +151,8 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
 
     const [showSessions, setShowSessions] = useState<boolean>(false)
     const [isWorkbenchOpen, setIsWorkbenchOpen] = useState<boolean>(false)
+    const headerAnalyticsAnchorRef = useRef<HTMLDivElement | null>(null)
+    const statusAnalyticsAnchorRef = useRef<HTMLButtonElement | null>(null)
     const virtuosoRef = useRef<VirtuosoHandle | null>(null)
     const { listRef, autoScrollRef, isAtBottom, setIsAtBottom, handleMessageScroll } = useChatScroll(
       chatMessages,
@@ -392,7 +394,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             </ToolTip>
           </div>
 
-          <div className="session-header-right" style={{ position: 'relative' }}>
+          <div ref={headerAnalyticsAnchorRef} className="session-header-right" style={{ position: 'relative' }}>
             <LuminaAgentSettingsMenu
               hasMessages={chatMessages.length > 0}
               activeSessionId={activeSessionId}
@@ -406,10 +408,6 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
                 if (activeSessionId) deleteSession(activeSessionId)
               }}
             />
-
-            {isWorkbenchOpen && (isModal || isSidebar) && (
-              <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
-            )}
 
             {headerEndAction}
           </div>
@@ -578,6 +576,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
               </ToolTip>
               <ToolTip text="AI Usage & Analytics" position="top">
                 <button
+                  ref={statusAnalyticsAnchorRef}
                   type="button"
                   className={`status-bar-btn${isWorkbenchOpen ? ' active' : ''}`}
                   onClick={() => setIsWorkbenchOpen((prev) => !prev)}
@@ -616,7 +615,11 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             </div>
 
             {isWorkbenchOpen && (
-              <LuminaAnalyticsDropdown onClose={() => setIsWorkbenchOpen(false)} />
+              <LuminaAnalyticsDropdown
+                anchorRef={statusAnalyticsAnchorRef}
+                placement="top-start"
+                onClose={() => setIsWorkbenchOpen(false)}
+              />
             )}
           </div>
         )}

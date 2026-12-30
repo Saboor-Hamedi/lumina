@@ -1,0 +1,143 @@
+/* AI Usage & Analytics section inside Settings -> AI Assistant */
+.ai-usage-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-usage-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-usage-settings-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ai-usage-settings-title-wrap h3 {
+  margin: 0;
+}
+
+.ai-usage-settings-icon {
+  color: var(--text-accent, #38bdf8);
+  flex-shrink: 0;
+}
+
+.ai-usage-model-badge {
+  font-size: 10.5px;
+  font-family: var(--font-mono, monospace);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-accent, #38bdf8) 12%, transparent);
+  color: var(--text-accent, #38bdf8);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-usage-settings-hint {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ai-usage-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .ai-usage-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ai-usage-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-panel, var(--bg-app));
+  border: 1px solid var(--border-subtle, var(--border-dim));
+}
+
+.ai-usage-kpi-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.ai-usage-kpi-value {
+  font-size: 15px;
+  font-weight: 650;
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+
+.ai-usage-breakdown-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg-panel, var(--bg-app));
+  border: 1px solid var(--border-subtle, var(--border-dim));
+}
+
+.ai-usage-bar-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-usage-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle, var(--border-dim));
+}
+
+@media (max-width: 720px) {
+  .ai-usage-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ai-usage-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.ai-usage-detail-row strong {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.ai-usage-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}

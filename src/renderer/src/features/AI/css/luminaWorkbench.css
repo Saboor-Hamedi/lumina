@@ -454,50 +454,78 @@
   color: var(--text-main, #f8fafc);
 }
 
-/* Sleek Analytics Dropdown Popover */
+/* Sleek Opaque Portaled Analytics Dropdown Popover */
 .lumina-analytics-dropdown {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  width: 290px;
-  background: var(--bg-card, var(--bg-panel));
-  border: 1px solid var(--border-card, var(--border-dim));
-  border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  padding: 10px 12px;
+  position: fixed;
+  width: 308px;
+  max-width: calc(100vw - 16px);
+  background: var(--bg-surface, var(--bg-panel, #1b1d27));
+  border: 1px solid var(--border-strong, var(--border-dim));
+  border-radius: 10px;
+  box-shadow: var(--elev-popover, 0 14px 36px rgba(0, 0, 0, 0.4));
+  padding: 11px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  z-index: 1000;
+  z-index: 1000000;
   font-family: var(--font-editor, inherit);
   box-sizing: border-box;
+  opacity: 1;
+  backdrop-filter: none;
+  animation: luminaAnalyticsFadeIn 120ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes luminaAnalyticsFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .analytics-dropdown-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
 }
 
 .analytics-header-left {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+
+.analytics-header-icon {
+  color: var(--text-accent, #38bdf8);
+  flex-shrink: 0;
+}
+
+.analytics-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .analytics-header-title {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-main);
+  white-space: nowrap;
 }
 
 .analytics-model-pill {
   font-size: 10px;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 4px;
-  background: rgba(56, 189, 248, 0.12);
+  background: color-mix(in srgb, var(--text-accent, #38bdf8) 14%, transparent);
   color: var(--text-accent, #38bdf8);
-  max-width: 110px;
+  max-width: 108px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -508,15 +536,16 @@
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  padding: 2px;
-  border-radius: 4px;
+  padding: 3px;
+  border-radius: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 110ms ease, color 110ms ease;
 }
 
 .analytics-close-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 9%, transparent));
   color: var(--text-main);
 }
 
@@ -530,8 +559,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 8px;
-  border-radius: 6px;
+  padding: 7px 9px;
+  border-radius: 7px;
   background: var(--bg-app);
   border: 1px solid var(--border-subtle, var(--border-dim));
 }
@@ -544,32 +573,34 @@
 }
 
 .analytics-metric-value {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--text-main);
   font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
 }
 
 .analytics-bar-section {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .analytics-bar-labels {
   display: flex;
   justify-content: space-between;
-  font-size: 9.5px;
+  font-size: 10px;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .analytics-progress-bar {
   display: flex;
-  height: 4px;
+  height: 5px;
   width: 100%;
-  border-radius: 2px;
+  border-radius: 999px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--text-main) 10%, transparent);
 }
 
 .analytics-progress-prompt {
@@ -587,30 +618,85 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--border-dim);
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, var(--border-dim));
+}
+
+.analytics-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .analytics-action-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 8px;
+  padding: 4px 8px;
   font-size: 10.5px;
-  border-radius: 4px;
-  border: 1px solid var(--border-dim);
-  background: transparent;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle, var(--border-dim));
+  background: var(--bg-app);
   color: var(--text-muted);
   cursor: pointer;
-  transition: all 0.12s ease;
+  white-space: nowrap;
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
 }
 
 .analytics-action-btn:hover {
-  background: var(--bg-hover, rgba(255, 255, 255, 0.06));
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 8%, transparent));
   color: var(--text-main);
+}
+
+.analytics-settings-btn {
+  color: var(--text-accent, #38bdf8);
+  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 35%, transparent);
+  background: color-mix(in srgb, var(--text-accent, #38bdf8) 10%, var(--bg-app));
+}
+
+.analytics-settings-btn:hover {
+  color: var(--text-accent, #38bdf8);
+  background: color-mix(in srgb, var(--text-accent, #38bdf8) 18%, var(--bg-app));
 }
 
 .analytics-action-btn.confirm-reset {
   color: #ef4444;
   border-color: #ef4444;
+}
+
+.analytics-auto-reset-note {
+  font-size: 10px;
+  color: var(--text-muted);
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--text-accent, #38bdf8) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-accent, #38bdf8) 18%, transparent);
+  line-height: 1.35;
+}
+
+.lumina-agent-settings-popover.is-usage-submenu {
+  width: 296px !important;
+  max-width: calc(100vw - 16px) !important;
+  padding: 10px 11px !important;
+  background: var(--bg-surface, var(--bg-panel, #1b1d27)) !important;
+  opacity: 1 !important;
+  backdrop-filter: none !important;
+}
+
+.lumina-agent-usage-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lumina-agent-usage-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lumina-agent-submenu-trigger {
+  display: flex;
+  align-items: center;
+  width: 100%;
 }

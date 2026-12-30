@@ -226,15 +226,16 @@
 }
 
 .chat-bubble {
-  font-family: var(--font-editor, 'Inter', system-ui, sans-serif);
-  font-size: var(--font-size-editor, 14px);
-  line-height: var(--line-height-editor, 1.6);
+  font-family: var(--font-agent, var(--font-editor, 'Inter', system-ui, sans-serif));
+  font-size: var(--font-size-agent, 12px);
+  font-weight: 400;
+  line-height: var(--line-height-agent, 1.55);
   word-wrap: break-word;
   overflow-wrap: anywhere;
   word-break: break-word;
   min-width: 0;
   color: var(--text-main);
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-radius: 8px;
   max-width: 100%;
   cursor: text;
@@ -258,13 +259,14 @@
   text-align: left;
   background: color-mix(in srgb, var(--bg-panel, var(--bg-hover)) 72%, transparent);
   border: 1px solid color-mix(in srgb, var(--border-dim, rgba(255, 255, 255, 0.08)) 80%, transparent);
-  border-radius: 12px;
-  padding: 8px 13px;
+  border-radius: 10px;
+  padding: 7px 11px;
   color: var(--text-main);
   box-shadow: none;
-  font-family: var(--font-editor, 'Inter', system-ui, sans-serif);
-  font-size: var(--font-size-editor, 14px);
-  line-height: var(--line-height-editor, 1.6);
+  font-family: var(--font-agent, var(--font-editor, 'Inter', system-ui, sans-serif));
+  font-size: var(--font-size-agent, 12px);
+  font-weight: 400;
+  line-height: var(--line-height-agent, 1.55);
 }
 
 [data-theme='light'] .user-message-inline,
@@ -277,27 +279,32 @@
 .chat-bubble.assistant {
   background: transparent;
   white-space: normal;
-  padding: 4px 6px;
+  padding: 3px 4px;
   width: 100%;
   box-sizing: border-box;
   color: var(--text-main);
-  font-family: var(--font-editor, 'Inter', system-ui, sans-serif);
-  font-size: var(--font-size-editor, 14px);
-  line-height: var(--line-height-editor, 1.6);
+  font-family: var(--font-agent, var(--font-editor, 'Inter', system-ui, sans-serif));
+  font-size: var(--font-size-agent, 12px);
+  font-weight: 400;
+  line-height: var(--line-height-agent, 1.55);
 }
 
 .is-sidebar-docked .chat-bubble.assistant {
-  padding: 4px 4px;
+  padding: 2px 2px;
 }
 
 .chat-bubble p {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   margin-top: 0;
-  line-height: var(--line-height-editor, 1.6);
+  font-size: var(--font-size-agent, 12px);
+  font-weight: 400;
+  line-height: var(--line-height-agent, 1.55);
 }
 
 .chat-bubble.assistant p {
-  line-height: var(--line-height-editor, 1.6);
+  font-size: var(--font-size-agent, 12px);
+  font-weight: 400;
+  line-height: var(--line-height-agent, 1.55);
 }
 
 .chat-bubble > *:first-child {
@@ -317,7 +324,7 @@
   padding: 0 !important;
   background: var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
   width: 100% !important;
-  margin: 14px 0 !important;
+  margin: 10px 0 !important;
   position: relative !important;
   display: block !important;
   box-sizing: border-box !important;
@@ -331,80 +338,74 @@
   display: none !important;
 }
 
-/* Headings — matched 1:1 to Editor.css typography hierarchy */
+/* Compact Agent Heading Hierarchy:
+ * Titles (h1, h2): bold 14px (agentFontSize + 2px)
+ * Sub-titles (h3–h6): bold 12px (agentFontSize)
+ * Body / Paragraphs: normal 12px (agentFontSize)
+ */
 .chat-bubble h1,
 .chat-bubble h2,
 .chat-bubble h3,
 .chat-bubble h4,
 .chat-bubble h5,
 .chat-bubble h6 {
-  font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif);
-  margin-top: 0.9em;
-  margin-bottom: 0.35em;
+  font-family: var(--font-agent, var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif));
   color: var(--text-main);
-}
-
-.chat-bubble h1 {
-  font-size: 1.625em;
-  font-weight: 700;
-  line-height: 1.28;
-  letter-spacing: -0.03em;
+  text-transform: none;
   border-bottom: none;
   padding-bottom: 0;
 }
 
-.chat-bubble h2 {
-  font-size: 1.28em;
-  font-weight: 650;
-  line-height: 1.34;
-  letter-spacing: -0.022em;
+.chat-bubble h1,
+.chat-bubble.assistant h1,
+.chat-bubble h2,
+.chat-bubble.assistant h2 {
+  font-size: calc(var(--font-size-agent, 12px) + 2px);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  margin-top: 12px;
+  margin-bottom: 4px;
 }
 
 .chat-bubble h3,
-.chat-bubble.assistant h3 {
-  font-size: 1.06em;
-  font-weight: 600;
-  line-height: 1.38;
-  letter-spacing: -0.012em;
-  text-transform: none;
-  color: var(--text-main);
-  margin-top: 12px;
-  margin-bottom: 4px;
-  border-bottom: none;
-}
-
+.chat-bubble.assistant h3,
 .chat-bubble h4,
-.chat-bubble.assistant h4 {
-  font-size: 0.9375em;
-  font-weight: 600;
-  line-height: 1.45;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--text-main);
-  margin-top: 10px;
-  margin-bottom: 4px;
-  border-bottom: none;
-}
-
+.chat-bubble.assistant h4,
 .chat-bubble h5,
-.chat-bubble h6 {
-  font-size: 0.875em;
-  font-weight: 550;
-  line-height: 1.5;
-  color: var(--text-main);
+.chat-bubble.assistant h5,
+.chat-bubble h6,
+.chat-bubble.assistant h6 {
+  font-size: var(--font-size-agent, 12px);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  margin-top: 9px;
+  margin-bottom: 3px;
 }
 
 /* Lists */
 .chat-bubble ul,
 .chat-bubble ol {
-  margin-top: 0.25em;
-  margin-bottom: 0.6em;
-  padding-left: 1.3em;
+  margin-top: 2px;
+  margin-bottom: 8px;
+  padding-left: 1.35em;
+}
+
+.chat-bubble ul ul,
+.chat-bubble ul ol,
+.chat-bubble ol ul,
+.chat-bubble ol ol {
+  margin-top: 2px;
+  margin-bottom: 2px;
+  padding-left: 1.2em;
 }
 
 .chat-bubble li {
   margin-bottom: 3px;
-  line-height: 1.6;
+  font-size: var(--font-size-agent, 12px);
+  font-weight: 400;
+  line-height: var(--line-height-agent, 1.55);
 }
 
 .chat-bubble li > p {
@@ -424,14 +425,65 @@
 
 .chat-bubble li:has(input[type='checkbox']) {
   list-style-type: none;
-  margin-left: -1.3em;
+  margin-left: -1.35em;
+}
+
+/* Compact, horizontally scrollable Markdown tables for narrow agent panels */
+.chat-bubble table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: calc(var(--font-size-agent, 12px) - 0.5px);
+  line-height: 1.45;
+  border-radius: 6px;
+}
+
+.chat-bubble thead {
+  background: color-mix(in srgb, var(--text-main) 5%, transparent);
+}
+
+.chat-bubble th,
+.chat-bubble td {
+  padding: 5px 8px;
+  border: 1px solid var(--border-subtle, var(--border-dim));
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.chat-bubble th {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.chat-bubble td {
+  font-weight: 400;
+  color: var(--text-main);
+}
+
+/* Inline & block elements scaled cleanly to agent typography */
+.chat-bubble del {
+  opacity: 0.72;
+  text-decoration: line-through;
+}
+
+.chat-bubble a {
+  color: var(--text-accent, #40bafa);
+  text-decoration: none;
+}
+
+.chat-bubble a:hover {
+  text-decoration: underline;
 }
 
 .chat-bubble img {
   max-width: 100%;
   height: auto;
   border-radius: 6px;
-  margin: 8px 0;
+  margin: 6px 0;
   border: 1px solid var(--border-subtle, var(--border-dim));
   display: block;
 }
@@ -442,24 +494,26 @@
   background: color-mix(in srgb, var(--text-main) 7%, transparent);
   border: none;
   border-radius: 4px;
-  padding: 1px 5px;
+  padding: 1px 4px;
   color: var(--text-main);
   display: inline-block;
   vertical-align: middle;
 }
 
+.chat-bubble blockquote,
 .chat-blockquote {
   margin: 6px 0 8px;
-  padding: 3px 0 3px 10px;
+  padding: 4px 8px 4px 10px;
   border-left: 2px solid var(--text-accent, #40bafa);
-  background: rgba(var(--text-accent-rgb, 64, 186, 250), 0.04);
+  background: color-mix(in srgb, var(--text-accent, #40bafa) 5%, transparent);
   border-radius: 0 4px 4px 0;
   color: var(--text-muted);
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-size: var(--font-size-agent, 12px);
+  line-height: var(--line-height-agent, 1.55);
   font-style: italic;
 }
 
+.chat-bubble blockquote p,
 .chat-blockquote p {
   margin: 0;
   color: inherit;

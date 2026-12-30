@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import {
   SUPPORTED_LANGUAGES,
   applyLanguageDomAttributes,
-  getAllLocaleDictionaries,
+  loadAllLocaleDictionaries,
   normalizeAppLanguage,
   t
 } from '@renderer/core/i18n'
@@ -19,7 +19,7 @@ describe('Lumina auto-discovered i18n system', () => {
     applyLanguageDomAttributes('en')
   })
 
-  it('auto-discovers all 28 locale files with Dari first, excludes Hebrew, and enforces 100% key parity with English', () => {
+  it('auto-discovers all 28 locale files with Dari first, excludes Hebrew, and enforces 100% key parity with English', async () => {
     const codes = SUPPORTED_LANGUAGES.map((l) => l.code)
     expect(codes[0]).toBe('prs')
     expect(codes).not.toContain('he')
@@ -33,7 +33,7 @@ describe('Lumina auto-discovered i18n system', () => {
     expect(SUPPORTED_LANGUAGES.length).toBe(28)
 
     const enKeys = Object.keys(en).sort()
-    const allDicts = getAllLocaleDictionaries()
+    const allDicts = await loadAllLocaleDictionaries()
     for (const meta of SUPPORTED_LANGUAGES) {
       const dict = allDicts[meta.code]
       expect(dict).toBeDefined()
@@ -71,7 +71,8 @@ describe('Lumina auto-discovered i18n system', () => {
     expect(normalizeAppLanguage(undefined)).toBe('en')
   })
 
-  it('translates UI keys and applies non-breaking DOM attributes for LTR and RTL', () => {
+  it('translates UI keys and applies non-breaking DOM attributes for LTR and RTL', async () => {
+    await loadAllLocaleDictionaries()
     expect(t('explorer.tab.notes', undefined, 'en')).toBe('Notes')
     expect(t('explorer.tab.notes', undefined, 'id')).toBe('Catatan')
     expect(t('explorer.tab.notes', undefined, 'fa')).toBe('یادداشت‌ها')

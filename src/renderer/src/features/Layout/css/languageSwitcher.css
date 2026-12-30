@@ -36,6 +36,20 @@
   line-height: 1;
 }
 
+.titlebar-lang-spinner {
+  flex-shrink: 0;
+  animation: titlebarLangSpin 0.8s linear infinite;
+}
+
+@keyframes titlebarLangSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .lumina-lang-flag {
   display: inline-block;
   flex-shrink: 0;

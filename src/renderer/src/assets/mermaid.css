@@ -1,3 +1,18 @@
+/* Mermaid Source mode reuses the exact `.cm-image-source-bar` / `.cm-image-source-line` chrome */
+.cm-mermaid-source-bar + .cm-line.cm-image-source-line {
+  border-top: none !important;
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
+}
+
+.mermaid-live-placeholder {
+  font-family: var(--font-ui, Inter, -apple-system, BlinkMacSystemFont, sans-serif);
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 12px 16px;
+  opacity: 0.8;
+}
+
 .cm-mermaid-widget {
   margin: 0;
   width: 100%;
@@ -103,28 +118,35 @@
 
 .cm-mermaid-widget .mermaid-scroll-wrap {
   width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow: auto;
   display: flex;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
+  justify-content: safe center;
   text-align: center;
-  padding: 14px 16px;
+  padding: 16px 18px;
   min-height: 76px;
-  max-height: 350px;
+  max-height: 452px;
   box-sizing: border-box;
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb, var(--border-strong)) transparent;
 }
 
-.cm-mermaid-widget .mermaid-scroll-wrap.is-rich-diagram {
-  max-height: 472px;
-  justify-content: center;
+.cm-mermaid-widget .mermaid-scroll-wrap.is-rich-diagram,
+.cm-mermaid-widget .mermaid-scroll-wrap.is-large-diagram {
+  max-height: 552px;
+  align-items: safe center;
   justify-content: safe center;
 }
 
 .cm-mermaid-widget .mermaid-scroll-wrap::-webkit-scrollbar {
-  height: 5px;
+  width: 6px;
+  height: 6px;
+}
+
+.cm-mermaid-widget .mermaid-scroll-wrap::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .cm-mermaid-widget .mermaid-scroll-wrap::-webkit-scrollbar-track {
@@ -154,7 +176,7 @@
   display: block;
   margin: 0 auto;
   max-width: 100%;
-  max-height: 320px;
+  max-height: 420px;
   height: auto;
   shape-rendering: geometricPrecision;
   text-rendering: geometricPrecision;
@@ -163,13 +185,17 @@
   animation: mermaid-fade-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.cm-mermaid-widget .mermaid-scroll-wrap.is-rich-diagram .mermaid-content {
+.cm-mermaid-widget .mermaid-scroll-wrap.is-rich-diagram .mermaid-content,
+.cm-mermaid-widget .mermaid-scroll-wrap.is-large-diagram .mermaid-content {
+  width: max-content;
+  min-width: 100%;
   max-width: none;
 }
 
-.cm-mermaid-widget .mermaid-scroll-wrap.is-rich-diagram .mermaid-content svg {
+.cm-mermaid-widget .mermaid-scroll-wrap.is-rich-diagram .mermaid-content svg,
+.cm-mermaid-widget .mermaid-scroll-wrap.is-large-diagram .mermaid-content svg {
   max-width: none;
-  max-height: 440px;
+  max-height: none;
 }
 
 @keyframes mermaid-fade-in {

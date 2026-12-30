@@ -259,8 +259,26 @@ export function openMermaidLightbox(
     requestAnimationFrame(() => fitCloneToViewport())
   }
 
+  const MAX_ZOOM = 10
+  const MIN_ZOOM = 0.2
+
+  const zoomAtPoint = (nextScale: number, clientX: number, clientY: number, animate = false) => {
+    const clamped = Math.min(Math.max(MIN_ZOOM, nextScale), MAX_ZOOM)
+    const ratio = clamped / scale
+    if (Math.abs(ratio - 1) < 1e-4) return
+    const stageRect = stage.getBoundingClientRect()
+    const cx = stageRect.left + stageRect.width / 2
+    const cy = stageRect.top + stageRect.height / 2
+    const dx = clientX - cx
+    const dy = clientY - cy
+    panX = dx - (dx - panX) * ratio
+    panY = dy - (dy - panY) * ratio
+    scale = clamped
+    applyTransform(animate)
+  }
+
   const zoomOutBtn = makeBtn(ICONS.zoomOut, 'Zoom out (-)', () => {
-    scale = Math.max(0.2, scale * 0.85)
+    scale = Math.max(MIN_ZOOM, scale * 0.85)
     applyTransform(true)
   })
   zoomLabelBtn.addEventListener('click', (e) => {
@@ -268,14 +286,15 @@ export function openMermaidLightbox(
     resetView(true)
   })
   const zoomInBtn = makeBtn(ICONS.zoomIn, 'Zoom in (+)', () => {
-    scale = Math.min(6, scale * 1.15)
+    scale = Math.min(MAX_ZOOM, scale * 1.15)
     applyTransform(true)
   })
   const resetBtn = makeBtn(ICONS.reset, 'Reset view (0)', () => resetView(true))
   const copyBtn = makeBtn(ICONS.copy, 'Copy as image', async (btn) => {
-    if (!currentClone) return
+    const targetSvg = slides[activeIndex]?.svgEl || currentClone
+    if (!targetSvg) return
     try {
-      await copyMermaidAsImage(currentClone)
+      await copyMermaidAsImage(targetSvg)
       btn.innerHTML = ICONS.check
       btn.classList.add('is-success')
       window.setTimeout(() => {
@@ -380,8 +399,7 @@ export function openMermaidLightbox(
           : e.deltaY < 0
             ? 1.15
             : 0.85
-      scale = Math.min(Math.max(0.2, scale * factor), 6)
-      applyTransform(false)
+      zoomAtPoint(scale * factor, e.clientX, e.clientY, false)
     },
     { passive: false }
   )
@@ -391,8 +409,7 @@ export function openMermaidLightbox(
     if (Math.abs(scale - 1) > 0.05 || panX !== 0 || panY !== 0) {
       resetView(true)
     } else {
-      scale = 2
-      applyTransform(true)
+      zoomAtPoint(2.5, e.clientX, e.clientY, true)
     }
   })
 
@@ -420,11 +437,11 @@ export function openMermaidLightbox(
       showDiagram(activeIndex + 1)
     } else if (k.key === '+' || k.key === '=') {
       k.preventDefault()
-      scale = Math.min(6, scale * 1.15)
+      scale = Math.min(MAX_ZOOM, scale * 1.15)
       applyTransform(true)
     } else if (k.key === '-') {
       k.preventDefault()
-      scale = Math.max(0.2, scale * 0.85)
+      scale = Math.max(MIN_ZOOM, scale * 0.85)
       applyTransform(true)
     } else if (k.key === '0') {
       k.preventDefault()

@@ -296,14 +296,6 @@
   white-space: nowrap;
 }
 
-.lumina-dock-statusbar .lumina-analytics-dropdown {
-  top: auto;
-  bottom: calc(100% + 6px);
-  left: 6px;
-  right: auto;
-  max-width: calc(100% - 12px);
-}
-
 /* Opening the Lumina session sidebar PUSHES chat + composer intact without shrinking them */
 .lumina-isolated-dock .chat-container {
   display: flex !important;

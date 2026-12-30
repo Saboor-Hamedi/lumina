@@ -441,9 +441,9 @@ html.theme-fallback-fade * {
 
 :root {
   /* Typography */
-  --font-editor: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Vazirmatn', 'Geeza Pro', 'Tahoma', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Yu Gothic UI', 'Malgun Gothic', sans-serif;
-  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Vazirmatn', 'Geeza Pro', 'Tahoma', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Yu Gothic UI', 'Malgun Gothic', sans-serif;
-  --font-mono: 'Cascadia Code', 'Fira Code', Consolas, 'JetBrains Mono', 'Vazirmatn', 'Geeza Pro', 'Tahoma', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Yu Gothic UI', 'Malgun Gothic', monospace;
+  --font-editor: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Vazirmatn', 'Noto Sans Arabic', 'Geeza Pro', 'Tahoma', 'Nirmala UI', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Leelawadee UI', 'Thonburi', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Yu Gothic UI', 'Malgun Gothic', sans-serif;
+  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI', Roboto, 'Vazirmatn', 'Noto Sans Arabic', 'Geeza Pro', 'Tahoma', 'Nirmala UI', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Leelawadee UI', 'Thonburi', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Yu Gothic UI', 'Malgun Gothic', sans-serif;
+  --font-mono: 'Cascadia Code', 'Fira Code', Consolas, 'JetBrains Mono', 'Vazirmatn', 'Noto Sans Arabic', 'Geeza Pro', 'Tahoma', 'Nirmala UI', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Leelawadee UI', 'Thonburi', 'PingFang SC', 'Hiragino Sans', 'Microsoft YaHei', 'Yu Gothic UI', 'Malgun Gothic', monospace;
 
   /* Dimensions & Layout */
   --header-height: 28px;

@@ -74,6 +74,9 @@ export interface Settings {
   fontSize: number
   fontFamily: string
   lineHeight: number
+  agentFontFamily?: string
+  agentFontSize?: number
+  agentLineHeight?: number
   showLineNumbers: boolean
   autoSave: boolean
   cursorStyle: string

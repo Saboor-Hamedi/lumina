@@ -14,9 +14,18 @@
  */
 
 const MULTILINGUAL_FALLBACK_STACK = [
-  "'Vazirmatn'", // Persian/Arabic (modern, Notion-quality)
+  "'Vazirmatn'", // Persian/Dari/Arabic (modern, Notion-quality)
+  "'Noto Sans Arabic'", // Arabic/Urdu/Persian cross-platform fallback
   "'Geeza Pro'", // Arabic on macOS
   "'Tahoma'", // Arabic/Persian on Windows fallback
+  "'Nirmala UI'", // Hindi/Bengali (Devanagari/Bengali) on Windows
+  "'Kohinoor Devanagari'", // Hindi on macOS
+  "'Kohinoor Bangla'", // Bengali on macOS
+  "'Noto Sans Devanagari'", // Hindi fallback
+  "'Noto Sans Bengali'", // Bengali fallback
+  "'Leelawadee UI'", // Thai on Windows
+  "'Thonburi'", // Thai on macOS
+  "'Noto Sans Thai'", // Thai fallback
   "'PingFang SC'", // Simplified Chinese on macOS
   "'Hiragino Sans'", // Japanese on macOS
   "'Microsoft YaHei'", // Simplified Chinese on Windows

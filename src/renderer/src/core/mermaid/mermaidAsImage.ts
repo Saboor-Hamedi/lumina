@@ -1,87 +1,129 @@
 /**
  * mermaidAsImage.ts
  *
- * Renders an SVG Mermaid diagram natively at HD Retina resolution (up to 4x DPI /
- * 6K max dimension) with a pure transparent background (zero card/border) and
- * copies the crisp PNG directly to the system clipboard.
+ * Renders an SVG Mermaid diagram natively at crisp HD Retina resolution
+ * (up to 4x DPI / 8K max dimension) with the exact active preview theme
+ * background and typography, then copies the high-resolution PNG to the clipboard.
  */
 
-const MAX_EXPORT_DIM = 6144
-const MAX_EXPORT_PIXELS = 24_000_000
+const MAX_EXPORT_DIM = 8192
+const MAX_EXPORT_PIXELS = 36_000_000
+const MIN_EXPORT_LONG_SIDE = 1400
 
-function computeHdScale(width: number, height: number): number {
+export function computeHdScale(width: number, height: number): number {
   const maxSide = Math.max(width, height, 1)
-  // 4x for compact/medium diagrams, 3x for large diagrams, clamped safely to GPU canvas limits
-  let scale = maxSide <= 1100 ? 4 : 3
+  // Ensure compact diagrams export at a crisp, generous resolution (at least ~1400px on the long side)
+  // while large diagrams stay razor-sharp at 2.5x–4x within safe canvas GPU limits.
+  const minUpscale = maxSide < MIN_EXPORT_LONG_SIDE ? MIN_EXPORT_LONG_SIDE / maxSide : 1
+  let scale = Math.max(maxSide <= 1200 ? 4 : maxSide <= 2400 ? 3 : 2.5, minUpscale)
   const dimLimitScale = MAX_EXPORT_DIM / maxSide
   const pixelLimitScale = Math.sqrt(MAX_EXPORT_PIXELS / Math.max(width * height, 1))
-  scale = Math.min(scale, dimLimitScale, pixelLimitScale)
+  scale = Math.min(scale, dimLimitScale, pixelLimitScale, 6)
   return Math.max(1.5, Math.floor(scale * 4) / 4)
 }
 
-export async function copyMermaidAsImage(svgElement: SVGSVGElement | HTMLElement | null): Promise<void> {
-  if (!svgElement) throw new Error('SVG element not provided')
+function resolvePreviewBackground(svgElement: Element): string {
+  // Prefer the actual rendered widget card background so the copied PNG matches the preview 1:1
+  const widget = svgElement.closest('.cm-mermaid-widget') as HTMLElement | null
+  if (widget) {
+    const widgetBg = getComputedStyle(widget).backgroundColor?.trim()
+    if (widgetBg && widgetBg !== 'transparent' && widgetBg !== 'rgba(0, 0, 0, 0)') {
+      return widgetBg
+    }
+  }
+  const computed = getComputedStyle(document.documentElement)
+  const bgSurface =
+    computed.getPropertyValue('--bg-surface').trim() ||
+    computed.getPropertyValue('--bg-editor').trim()
+  if (bgSurface) return bgSurface
+  const themeAttr = document.documentElement.getAttribute('data-theme')?.toLowerCase() || ''
+  const isLight =
+    themeAttr.includes('light') || themeAttr.includes('porcelain') || themeAttr.includes('paper')
+  return isLight ? '#ffffff' : '#181c24'
+}
 
-  const svg = svgElement as SVGSVGElement
+function parseSvgIntrinsicBox(svg: SVGSVGElement): {
+  vbX: number
+  vbY: number
+  vbWidth: number
+  vbHeight: number
+} {
+  let vbX = 0
+  let vbY = 0
+  let vbWidth = 0
+  let vbHeight = 0
+
   const viewBox = svg.viewBox?.baseVal
-  const rect = svg.getBoundingClientRect()
-
-  let vbX = viewBox && viewBox.width > 0 ? viewBox.x : 0
-  let vbY = viewBox && viewBox.height > 0 ? viewBox.y : 0
-  let vbWidth = viewBox && viewBox.width > 0 ? viewBox.width : 0
-  let vbHeight = viewBox && viewBox.height > 0 ? viewBox.height : 0
-
-  if (vbWidth <= 0 || vbHeight <= 0) {
+  if (viewBox && viewBox.width > 0 && viewBox.height > 0) {
+    vbX = viewBox.x
+    vbY = viewBox.y
+    vbWidth = viewBox.width
+    vbHeight = viewBox.height
+  } else {
     const rawVb = svg.getAttribute('viewBox')
     if (rawVb) {
       const parts = rawVb
         .trim()
         .split(/[\s,]+/)
         .map(Number)
-      if (parts.length === 4 && parts.every((n) => Number.isFinite(n)) && parts[2] > 0 && parts[3] > 0) {
+      if (
+        parts.length === 4 &&
+        parts.every((n) => Number.isFinite(n)) &&
+        parts[2] > 0 &&
+        parts[3] > 0
+      ) {
         ;[vbX, vbY, vbWidth, vbHeight] = parts
       }
     }
   }
 
-  try {
-    if (typeof svg.getBBox === 'function') {
-      const bbox = svg.getBBox()
-      if (bbox && Number.isFinite(bbox.width) && Number.isFinite(bbox.height) && bbox.width > 0 && bbox.height > 0) {
-        if (vbWidth <= 0 || vbHeight <= 0) {
+  // Only fall back to getBBox when viewBox is missing — Mermaid already computes an accurate
+  // viewBox, whereas getBBox can include hidden/offscreen markers or markers that distort framing.
+  if (vbWidth <= 0 || vbHeight <= 0) {
+    try {
+      if (typeof svg.getBBox === 'function') {
+        const bbox = svg.getBBox()
+        if (
+          bbox &&
+          Number.isFinite(bbox.width) &&
+          Number.isFinite(bbox.height) &&
+          bbox.width > 0 &&
+          bbox.height > 0
+        ) {
           const pad = 12
           vbX = bbox.x - pad
           vbY = bbox.y - pad
           vbWidth = bbox.width + pad * 2
           vbHeight = bbox.height + pad * 2
-        } else {
-          const minX = Math.min(vbX, bbox.x - 4)
-          const minY = Math.min(vbY, bbox.y - 4)
-          const maxX = Math.max(vbX + vbWidth, bbox.x + bbox.width + 4)
-          const maxY = Math.max(vbY + vbHeight, bbox.y + bbox.height + 4)
-          vbX = minX
-          vbY = minY
-          vbWidth = maxX - minX
-          vbHeight = maxY - minY
         }
       }
+    } catch {
+      // getBBox may fail if detached or in jsdom
     }
-  } catch {
-    // getBBox may fail if element is detached or in test environments
   }
 
-  const attrWidth = parseFloat(svg.getAttribute('width') || '') || 0
-  const attrHeight = parseFloat(svg.getAttribute('height') || '') || 0
+  if (vbWidth <= 0 || vbHeight <= 0) {
+    const attrW = parseFloat(svg.getAttribute('width') || '') || 0
+    const attrH = parseFloat(svg.getAttribute('height') || '') || 0
+    const rect = svg.getBoundingClientRect()
+    vbWidth = attrW > 0 ? attrW : rect.width > 0 ? rect.width : 800
+    vbHeight = attrH > 0 ? attrH : rect.height > 0 ? rect.height : 600
+  }
 
-  const intrinsicWidth = vbWidth > 0 ? vbWidth : attrWidth > 0 ? attrWidth : rect.width || 800
-  const intrinsicHeight = vbHeight > 0 ? vbHeight : attrHeight > 0 ? attrHeight : rect.height || 600
-  const aspect = intrinsicWidth > 0 && intrinsicHeight > 0 ? intrinsicWidth / intrinsicHeight : 4 / 3
+  return { vbX, vbY, vbWidth, vbHeight }
+}
 
-  // Preserve full intrinsic dimensions (never shrink large diagrams down to a narrow editor pane)
-  const diagramHeight = Math.max(intrinsicHeight, rect.height || 0) || 600
-  const diagramWidth = Math.round(diagramHeight * aspect) || Math.max(intrinsicWidth, rect.width || 0) || 800
+export async function copyMermaidAsImage(svgElement: SVGSVGElement | HTMLElement | null): Promise<void> {
+  if (!svgElement) throw new Error('SVG element not provided')
 
-  const padding = Math.round(Math.max(12, Math.min(24, Math.min(diagramWidth, diagramHeight) * 0.03)))
+  const svg = svgElement as SVGSVGElement
+  const { vbX, vbY, vbWidth, vbHeight } = parseSvgIntrinsicBox(svg)
+
+  const diagramWidth = Math.max(1, Math.round(vbWidth))
+  const diagramHeight = Math.max(1, Math.round(vbHeight))
+
+  // Generous balanced padding around the diagram matching the preview card breathing room
+  const padding = Math.round(Math.max(20, Math.min(40, Math.min(diagramWidth, diagramHeight) * 0.045)))
   const logicalWidth = diagramWidth + padding * 2
   const logicalHeight = diagramHeight + padding * 2
   const scale = computeHdScale(logicalWidth, logicalHeight)
@@ -93,44 +135,45 @@ export async function copyMermaidAsImage(svgElement: SVGSVGElement | HTMLElement
   const padPx = Math.round(padding * scale)
 
   const clonedSvg = svg.cloneNode(true) as SVGSVGElement
-  if (vbWidth > 0 && vbHeight > 0) {
-    clonedSvg.setAttribute('viewBox', `${vbX} ${vbY} ${vbWidth} ${vbHeight}`)
-  } else if (!clonedSvg.getAttribute('viewBox')) {
-    clonedSvg.setAttribute('viewBox', `0 0 ${intrinsicWidth} ${intrinsicHeight}`)
-  }
+  clonedSvg.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+  clonedSvg.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink')
+  clonedSvg.setAttribute('viewBox', `${vbX} ${vbY} ${vbWidth} ${vbHeight}`)
   clonedSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
-  // Rasterize SVG natively at full HD target pixels (never 1x -> bilinear upscale)
+
+  // Clear inline editor-fit sizing/transforms before setting full HD raster dimensions
+  clonedSvg.removeAttribute('style')
   clonedSvg.setAttribute('width', String(svgRenderWidth))
   clonedSvg.setAttribute('height', String(svgRenderHeight))
   clonedSvg.style.setProperty('width', `${svgRenderWidth}px`, 'important')
   clonedSvg.style.setProperty('height', `${svgRenderHeight}px`, 'important')
   clonedSvg.style.setProperty('max-width', 'none', 'important')
   clonedSvg.style.setProperty('max-height', 'none', 'important')
+  clonedSvg.style.setProperty('display', 'block', 'important')
+  clonedSvg.style.setProperty('background', 'transparent', 'important')
 
-  // Embed any externally-referenced style block
+  // Embed any externally-referenced Mermaid style block from <head> without deleting existing styles
   const svgId = svg.id || svg.getAttribute('id')
   if (svgId) {
     const headStyle =
-      document.getElementById(svgId) ||
       document.getElementById(`style-${svgId}`) ||
       document.querySelector(`style[id*="${svgId}"]`)
-    if (headStyle && !clonedSvg.querySelector('style')) {
+    if (headStyle && !clonedSvg.querySelector(`style[id="${headStyle.id}"]`)) {
       clonedSvg.prepend(headStyle.cloneNode(true))
     }
   }
 
-  const styles = clonedSvg.querySelectorAll('style')
-  for (let i = 1; i < styles.length; i++) styles[i].remove()
-
   const computed = getComputedStyle(document.documentElement)
+  const previewBg = resolvePreviewBackground(svg)
   const bgSurface =
     computed.getPropertyValue('--bg-surface').trim() ||
     computed.getPropertyValue('--bg-editor').trim() ||
-    '#141821'
+    previewBg
   const borderColor =
     computed.getPropertyValue('--border-color').trim() ||
     computed.getPropertyValue('--border-dim').trim() ||
     'rgba(148, 163, 184, 0.22)'
+  const borderStrong =
+    computed.getPropertyValue('--border-strong').trim() || 'rgba(161, 161, 170, 0.45)'
   const textMain = computed.getPropertyValue('--text-main').trim() || '#f1f5f9'
   const textMuted = computed.getPropertyValue('--text-muted').trim() || '#94a3b8'
   const accent =
@@ -141,89 +184,68 @@ export async function copyMermaidAsImage(svgElement: SVGSVGElement | HTMLElement
     computed.getPropertyValue('--font-ui').trim() ||
     'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
 
-  clonedSvg.style.setProperty('background', 'transparent', 'important')
-  clonedSvg.style.setProperty('background-color', 'transparent', 'important')
-
-  const overrideStyle = document.createElement('style')
-  overrideStyle.textContent = `
-    :root, svg {
+  // Use proper SVG namespace <style> with CDATA so XML serialization never breaks on `>` selectors
+  // and mirror the preview CSS rules from mermaid.css so the export matches the preview 1:1.
+  const overrideStyle = document.createElementNS('http://www.w3.org/2000/svg', 'style')
+  overrideStyle.textContent = `/*<![CDATA[*/
+    :root {
       --bg-surface: ${bgSurface};
       --border-color: ${borderColor};
+      --border-strong: ${borderStrong};
       --text-main: ${textMain};
       --text-muted: ${textMuted};
       --text-accent: ${accent};
       --accent-color: ${accent};
       --font-ui: ${uiFont};
+    }
+    svg[viewBox] {
       font-family: ${uiFont};
-      background: transparent !important;
-      background-color: transparent !important;
-      width: ${svgRenderWidth}px !important;
-      height: ${svgRenderHeight}px !important;
-      max-width: none !important;
-      max-height: none !important;
+      shape-rendering: geometricPrecision;
+      text-rendering: geometricPrecision;
     }
-    svg > rect.background, svg > rect[class*="background"], svg > rect[id*="background"] {
-      fill: transparent !important;
-    }
-    svg text, svg tspan, svg foreignObject, svg foreignObject div, svg foreignObject span, svg foreignObject p {
+    text, tspan, .nodeLabel, .edgeLabel, foreignObject div, foreignObject span, foreignObject p {
       font-family: ${uiFont};
       -webkit-font-smoothing: antialiased;
       text-rendering: geometricPrecision;
     }
-    svg foreignObject p {
+    foreignObject p {
       margin: 0;
       line-height: 1.35;
     }
-    .cluster-label,
-    .cluster-label text,
-    .cluster-label tspan,
-    .cluster-label span,
-    .cluster-label p,
-    .cluster-label div {
+    .edgeLabel {
+      font-size: 12px;
+    }
+    svg[aria-roledescription="mindmap"] text,
+    svg[aria-roledescription="mindmap"] tspan,
+    svg[aria-roledescription="mindmap"] foreignObject,
+    svg[aria-roledescription="mindmap"] foreignObject div,
+    svg[aria-roledescription="mindmap"] foreignObject span,
+    svg[aria-roledescription="mindmap"] foreignObject p,
+    svg[aria-roledescription="timeline"] text,
+    svg[aria-roledescription="timeline"] tspan,
+    svg[aria-roledescription="timeline"] foreignObject,
+    svg[aria-roledescription="timeline"] foreignObject div,
+    svg[aria-roledescription="timeline"] foreignObject span,
+    svg[aria-roledescription="timeline"] foreignObject p {
       font-family: ${uiFont} !important;
-      font-weight: 600 !important;
-      font-size: 12.5px !important;
-      letter-spacing: 0.015em !important;
       fill: ${textMain} !important;
       color: ${textMain} !important;
     }
-    text.titleText,
-    .flowchartTitleText,
-    .diagramTitle,
-    .pieTitleText,
-    g.title text {
-      font-family: ${uiFont} !important;
-      font-size: 15px !important;
-      font-weight: 700 !important;
-      letter-spacing: -0.01em !important;
-      fill: ${textMain} !important;
-      color: ${textMain} !important;
+    svg[aria-roledescription="mindmap"] .node-bkg,
+    svg[aria-roledescription="mindmap"] .node-circle,
+    svg[aria-roledescription="mindmap"] path.node-bkg {
+      stroke-width: 1.5px !important;
+      filter: none !important;
     }
-    .edgeLabel rect,
-    .edgeLabel .labelBkg {
-      rx: 5px;
-      ry: 5px;
-      opacity: 1 !important;
+    svg[aria-roledescription="mindmap"] .edge {
+      stroke-width: 1.75px !important;
+      stroke-opacity: 0.72 !important;
     }
-    .edgeLabel,
-    .edgeLabel text,
-    .edgeLabel tspan,
-    .edgeLabel span,
-    .edgeLabel p,
-    .edgeLabel div {
-      font-family: ${uiFont} !important;
-      font-size: 12px !important;
-      font-weight: 600 !important;
-      fill: ${textMain} !important;
-      color: ${textMain} !important;
+    svg[aria-roledescription="timeline"] .lineWrapper line {
+      stroke: ${borderStrong} !important;
+      stroke-width: 1.5px !important;
     }
-    .messageText, .loopText, .labelText, .sectionTitle, .relationshipLabel {
-      font-family: ${uiFont} !important;
-      font-weight: 500 !important;
-      fill: ${textMain} !important;
-      color: ${textMain} !important;
-    }
-  `
+  /*]]>*/`
   clonedSvg.appendChild(overrideStyle)
 
   let svgString = new XMLSerializer().serializeToString(clonedSvg)
@@ -238,6 +260,8 @@ export async function copyMermaidAsImage(svgElement: SVGSVGElement | HTMLElement
   try {
     const img = new Image()
     img.decoding = 'sync'
+    img.width = svgRenderWidth
+    img.height = svgRenderHeight
     await new Promise<void>((res, rej) => {
       img.onload = () => res()
       img.onerror = () => rej(new Error('Failed to load SVG blob'))
@@ -250,11 +274,12 @@ export async function copyMermaidAsImage(svgElement: SVGSVGElement | HTMLElement
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error('Canvas 2D context unavailable')
 
-    ctx.clearRect(0, 0, canvasWidth, canvasHeight)
+    // Paint the exact preview background so the copied PNG matches Lumina's preview 1:1
+    ctx.fillStyle = previewBg
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight)
+
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-
-    // Draw directly onto a pure transparent canvas (no background slab or border)
     ctx.drawImage(img, padPx, padPx, svgRenderWidth, svgRenderHeight)
 
     const pngBlob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))

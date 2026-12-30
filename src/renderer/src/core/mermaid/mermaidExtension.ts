@@ -1,5 +1,5 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
-import { Decoration, WidgetType, EditorView, ViewPlugin } from '@codemirror/view'
+import { Decoration, WidgetType, EditorView, ViewPlugin, keymap } from '@codemirror/view'
 import { StateField, StateEffect, type Extension, type Transaction } from '@codemirror/state'
 import { treeGrowthEffect } from '../../features/table/tableParserProgress'
 import { copyMermaidAsImage } from './mermaidAsImage'
@@ -12,35 +12,178 @@ const OPEN_CANVAS_ICON_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fi
 
 let mermaidIdCounter = 0
 
-export const setEditingMermaid = StateEffect.define<number>()
+export const setEditingMermaid = StateEffect.define<number | null>()
+
+const widgetCodeMap = new WeakMap<HTMLElement, string>()
+
+function hashMermaidCode(code: string): string {
+  // Fast FNV-1a 32-bit hash + length for O(1) DOM attribute comparisons without huge URI strings
+  let h = 2166136261
+  for (let i = 0; i < code.length; i++) {
+    h ^= code.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return `${code.length}:${(h >>> 0).toString(36)}`
+}
+
+const mermaidSourceLineDeco = Decoration.line({ class: 'cm-image-source-line' })
+
+function findMermaidFenceAt(state: any, pos: number): any {
+  const tree = syntaxTree(state)
+  for (const side of [1, -1] as const) {
+    let cur: any = tree.resolveInner(pos, side)
+    while (cur && cur.name !== 'FencedCode') cur = cur.parent
+    if (cur) {
+      const firstLine = state.sliceDoc(cur.from, Math.min(cur.to, cur.from + 40)).split(/\r?\n/)[0] || ''
+      if (/^(`{3,}|~{3,})\s*mermaid\b/i.test(firstLine.trim())) {
+        return cur
+      }
+    }
+  }
+  return null
+}
+
+function exitMermaidSourceMode(view: EditorView, hintPos?: number): boolean {
+  const state = view.state
+  const editingPos = state.field(editingMermaidField, false)
+  const candidates = [hintPos, editingPos, state.selection.main.head, state.selection.main.from].filter(
+    (p): p is number => typeof p === 'number' && p >= 0 && p <= state.doc.length
+  )
+
+  let node: any = null
+  for (const probe of candidates) {
+    const found = findMermaidFenceAt(state, probe)
+    if (found) {
+      node = found
+      break
+    }
+  }
+
+  if (!node) {
+    if (editingPos !== null) {
+      view.dispatch({ effects: setEditingMermaid.of(null) })
+      return true
+    }
+    return false
+  }
+
+  const text = state.sliceDoc(node.from, node.to)
+  const lines = text.split(/\r?\n/)
+  const firstLine = (lines[0] || '').trim()
+  const fenceMatch = firstLine.match(/^(`{3,}|~{3,})/)
+  const fenceToken = fenceMatch ? fenceMatch[1] : '```'
+  const lastLine = (lines[lines.length - 1] || '').trim()
+  const hasClosingFence = lines.length >= 2 && /^(`{3,}|~{3,})\s*$/.test(lastLine)
+
+  if (!hasClosingFence) {
+    const insert = `\n${fenceToken}\n`
+    view.dispatch({
+      changes: { from: node.to, insert },
+      effects: setEditingMermaid.of(null),
+      selection: { anchor: node.to + insert.length },
+      scrollIntoView: false
+    })
+    return true
+  }
+
+  view.dispatch({
+    effects: setEditingMermaid.of(null),
+    scrollIntoView: false
+  })
+  return true
+}
+
+class MermaidSourceBarWidget extends WidgetType {
+  readonly blockFrom: number
+
+  constructor(blockFrom: number) {
+    super()
+    this.blockFrom = blockFrom
+  }
+
+  get estimatedHeight(): number {
+    return 30
+  }
+
+  eq(other: MermaidSourceBarWidget): boolean {
+    return other.blockFrom === this.blockFrom
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const bar = document.createElement('div')
+    bar.className = 'cm-image-source-bar cm-mermaid-source-bar'
+    bar.setAttribute('contenteditable', 'false')
+
+    const label = document.createElement('span')
+    label.className = 'cm-image-source-hint'
+    label.textContent = 'Mermaid Source'
+    bar.appendChild(label)
+
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'cm-image-source-done-btn'
+    btn.textContent = 'Preview'
+    btn.setAttribute('data-lumina-tooltip', 'Return to diagram preview (Esc)')
+    btn.setAttribute('aria-label', 'Return to diagram preview (Esc)')
+    btn.addEventListener('mousedown', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+    })
+    btn.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      const domPos = view.posAtDOM(bar)
+      exitMermaidSourceMode(view, domPos ?? this.blockFrom)
+    })
+
+    bar.addEventListener('mousedown', (e) => {
+      if ((e.target as HTMLElement | null)?.closest('button')) return
+      e.preventDefault()
+      e.stopPropagation()
+      const pos = Math.min(Math.max(0, this.blockFrom), view.state.doc.length)
+      view.dispatch({ selection: { anchor: pos }, scrollIntoView: false })
+      view.focus()
+    })
+
+    bar.appendChild(btn)
+    return bar
+  }
+
+  ignoreEvent(): boolean {
+    return true
+  }
+}
 
 export const editingMermaidField = StateField.define<number | null>({
   create() {
     return null
   },
   update(value, tr: Transaction) {
+    let next = value
+
     for (const effect of tr.effects) {
       if (effect.is(setEditingMermaid)) {
-        return effect.value
+        next = effect.value
       }
     }
 
-    if (value !== null) {
-      const currentPos = tr.docChanged ? tr.changes.mapPos(value) : value
-      const tree = syntaxTree(tr.state)
-      const node = tree.resolveInner(currentPos, 1)
-      let fenced: any = node
-      while (fenced && fenced.name !== 'FencedCode') {
-        fenced = fenced.parent
-      }
+    if (next !== null) {
+      // Stays in explicit Source mode even when clicking elsewhere in the editor,
+      // until the user clicks "Preview" (or presses Escape) or deletes the block.
+      const mappedPos = tr.docChanged
+        ? Math.max(0, Math.min(tr.state.doc.length, tr.changes.mapPos(next, -1)))
+        : next
+      const fenced = findMermaidFenceAt(tr.state, mappedPos)
+      return fenced ? fenced.from : null
+    }
 
+    // When typing inside a newly created or edited mermaid block, latch Source mode open
+    if (tr.docChanged) {
+      const sel = tr.state.selection.main
+      const fenced = findMermaidFenceAt(tr.state, sel.head)
       if (fenced) {
-        const sel = tr.state.selection.main
-        if (sel.from >= fenced.from && sel.to <= fenced.to) {
-          return fenced.from
-        }
+        return fenced.from
       }
-      return null
     }
 
     return null
@@ -612,6 +755,21 @@ function flashButtonSuccess(btn: HTMLButtonElement, defaultIconSvg: string): voi
   }, 1500)
 }
 
+export function getLiveRenderDebounceMs(code: string): number {
+  const len = code.length
+  const lineCount = code.split('\n').length
+  if (len <= 400 && lineCount <= 18) return 80
+  if (len <= 1400 && lineCount <= 45) return 180
+  if (len <= 3200 && lineCount <= 90) return 300
+  return 440
+}
+
+function formatLiveSyntaxStatus(err: unknown): string {
+  const msg = String((err as any)?.message || err || '')
+  const lineMatch = msg.match(/\bline\s+(\d+)\b/i)
+  return lineMatch ? `Syntax incomplete (line ${lineMatch[1]})…` : 'Syntax incomplete…'
+}
+
 class MermaidWidget extends WidgetType {
   code: string
   themeVersion: number
@@ -641,23 +799,31 @@ class MermaidWidget extends WidgetType {
     if (!this.isLivePreview || !dom.classList.contains('is-live-preview')) {
       return false
     }
-    const prevEncoded = dom.dataset.code
-    const nextEncoded = encodeURIComponent(this.code)
+    const nextHash = hashMermaidCode(this.code)
+    const prevHash = dom.dataset.codeHash
     const prevTheme = dom.dataset.themeVersion
-    if (prevEncoded === nextEncoded && prevTheme === String(this.themeVersion)) {
+    if (prevHash === nextHash && prevTheme === String(this.themeVersion)) {
       return true
     }
-    dom.dataset.code = nextEncoded
+    dom.dataset.codeHash = nextHash
     dom.dataset.themeVersion = String(this.themeVersion)
+    widgetCodeMap.set(dom, this.code)
 
     const contentDiv = dom.querySelector('.mermaid-content') as HTMLElement | null
     const statusEl = dom.querySelector('.mermaid-live-status') as HTMLElement | null
     if (!contentDiv) return false
 
-    const trackedDom = dom as HTMLElement & { _liveDebounceTimer?: ReturnType<typeof setTimeout> | null }
+    const trackedDom = dom as HTMLElement & {
+      _liveDebounceTimer?: ReturnType<typeof setTimeout> | null
+      _liveIdleId?: number | null
+    }
     if (trackedDom._liveDebounceTimer) {
       clearTimeout(trackedDom._liveDebounceTimer)
       trackedDom._liveDebounceTimer = null
+    }
+    if (trackedDom._liveIdleId != null && typeof cancelIdleCallback === 'function') {
+      cancelIdleCallback(trackedDom._liveIdleId)
+      trackedDom._liveIdleId = null
     }
 
     const codeToRender = this.code
@@ -668,14 +834,34 @@ class MermaidWidget extends WidgetType {
       return true
     }
 
-    trackedDom._liveDebounceTimer = setTimeout(() => {
-      trackedDom._liveDebounceTimer = null
+    const delay = getLiveRenderDebounceMs(codeToRender)
+    if (statusEl && delay >= 180 && !statusEl.textContent) {
+      statusEl.textContent = 'Updating…'
+    }
+
+    const scheduleRender = () => {
       const id = `mermaid-live-${mermaidIdCounter++}`
       renderMermaidToElement(contentDiv, codeToRender, id, false, {
         livePreview: true,
         statusEl
       })
-    }, 55)
+    }
+
+    trackedDom._liveDebounceTimer = setTimeout(() => {
+      trackedDom._liveDebounceTimer = null
+      // For medium/large diagrams, let the browser finish painting the keystroke before layout/SVG work
+      if (codeToRender.length > 600 && typeof requestIdleCallback === 'function') {
+        trackedDom._liveIdleId = requestIdleCallback(
+          () => {
+            trackedDom._liveIdleId = null
+            scheduleRender()
+          },
+          { timeout: 120 }
+        )
+      } else {
+        scheduleRender()
+      }
+    }, delay)
 
     return true
   }
@@ -684,10 +870,12 @@ class MermaidWidget extends WidgetType {
     const wrap = document.createElement('div') as HTMLElement & {
       _scrollWrap?: HTMLElement | null
       _liveDebounceTimer?: ReturnType<typeof setTimeout> | null
+      _liveIdleId?: number | null
     }
     wrap.className = this.isLivePreview ? 'cm-mermaid-widget is-live-preview' : 'cm-mermaid-widget'
-    wrap.dataset.code = encodeURIComponent(this.code)
+    wrap.dataset.codeHash = hashMermaidCode(this.code)
     wrap.dataset.themeVersion = String(this.themeVersion)
+    widgetCodeMap.set(wrap, this.code)
 
     wrap.addEventListener('mousedown', (e) => {
       if ((e.target as HTMLElement | null)?.closest('.mermaid-edit-btn')) return
@@ -752,7 +940,7 @@ class MermaidWidget extends WidgetType {
       e.preventDefault()
       e.stopPropagation()
       try {
-        const latestCode = wrap.dataset.code ? decodeURIComponent(wrap.dataset.code) : this.code
+        const latestCode = widgetCodeMap.get(wrap) ?? this.code
         const codeText = latestCode ? latestCode.trim() : ''
         await navigator.clipboard.writeText(codeText)
         flashButtonSuccess(btn, COPY_SYNTAX_ICON_SVG)
@@ -794,7 +982,7 @@ class MermaidWidget extends WidgetType {
       async (e, btn) => {
         e.preventDefault()
         e.stopPropagation()
-        const latestCode = wrap.dataset.code ? decodeURIComponent(wrap.dataset.code) : this.code
+        const latestCode = widgetCodeMap.get(wrap) ?? this.code
         const res = await openMermaidInCanvas(latestCode)
         if (res.success) {
           flashButtonSuccess(btn, OPEN_CANVAS_ICON_SVG)
@@ -815,7 +1003,7 @@ class MermaidWidget extends WidgetType {
       e.stopPropagation()
       const svg = bodyWrap.querySelector('svg')
       if (svg) {
-        const latestCode = wrap.dataset.code ? decodeURIComponent(wrap.dataset.code) : this.code
+        const latestCode = widgetCodeMap.get(wrap) ?? this.code
         openMermaidLightbox(svg, latestCode)
       }
     })
@@ -866,11 +1054,16 @@ class MermaidWidget extends WidgetType {
     dom: HTMLElement & {
       _scrollWrap?: HTMLElement | null
       _liveDebounceTimer?: ReturnType<typeof setTimeout> | null
+      _liveIdleId?: number | null
     }
   ): void {
     if (dom._liveDebounceTimer) {
       clearTimeout(dom._liveDebounceTimer)
       dom._liveDebounceTimer = null
+    }
+    if (dom._liveIdleId != null && typeof cancelIdleCallback === 'function') {
+      cancelIdleCallback(dom._liveIdleId)
+      dom._liveIdleId = null
     }
     unobserveMermaidVisibility(dom)
     if (dom._scrollWrap) {
@@ -915,11 +1108,13 @@ export function applyMermaidFit(container: HTMLElement): void {
     roleDesc === 'gantt' ||
     Boolean(svg.querySelector('.mindmap-node, .section-root, .timeline-node, .taskWrapper, .grid .tick'))
 
-  const availWidth = Math.min(wrap.clientWidth - padX, isMindmapOrTimeline ? 920 : 720)
-  const maxInlineHeight = isMindmapOrTimeline ? 440 : 320
-  // Keep a readable minimum scale on mindmap/timeline so text never shrinks into blurry subpixels;
-  // wide diagrams scroll cleanly inside `.mermaid-scroll-wrap`.
-  const minReadableScale = isMindmapOrTimeline ? 0.8 : 0.15
+  const isLargeDiagram = natural.width > 950 || natural.height > 560 || isMindmapOrTimeline
+  const innerWidth = Math.max(240, wrap.clientWidth - padX)
+  const availWidth = Math.min(innerWidth, isLargeDiagram ? 1120 : 960)
+  const maxInlineHeight = isLargeDiagram ? 520 : 420
+  // Keep a readable minimum scale so large flowcharts/ER/sequence diagrams never shrink into
+  // microscopic unreadable text; oversized diagrams scroll smoothly inside `.mermaid-scroll-wrap`.
+  const minReadableScale = isMindmapOrTimeline ? 0.78 : 0.62
 
   const fit = computeMermaidFit(
     natural.width,
@@ -931,18 +1126,22 @@ export function applyMermaidFit(container: HTMLElement): void {
   )
   if (!fit) return
 
+  const overflowsContainer = fit.width > innerWidth + 4 || fit.height > maxInlineHeight + 4
   const nextW = `${Math.round(fit.width)}px`
   const nextH = `${Math.round(fit.height)}px`
+  wrap.classList.toggle('is-rich-diagram', isMindmapOrTimeline)
+  wrap.classList.toggle('is-large-diagram', overflowsContainer || isLargeDiagram)
+
   if (svg.style.width === nextW && svg.style.height === nextH) return
 
-  svg.style.maxWidth = isMindmapOrTimeline ? 'none' : '100%'
-  svg.style.maxHeight = `${maxInlineHeight}px`
+  const prevHeight = wrap.offsetHeight
+  svg.style.maxWidth = overflowsContainer || isLargeDiagram ? 'none' : '100%'
+  svg.style.maxHeight = overflowsContainer ? 'none' : `${maxInlineHeight}px`
   svg.style.width = nextW
   svg.style.height = nextH
-  if (isMindmapOrTimeline) {
-    wrap.classList.add('is-rich-diagram')
+  if (Math.abs(wrap.offsetHeight - prevHeight) > 2) {
+    scheduleEditorMeasure()
   }
-  scheduleEditorMeasure()
 }
 
 let pendingEditorMeasureRaf: number | null = null
@@ -990,25 +1189,40 @@ let mermaidRenderSeq = 0
 function swapMermaidSvgWithoutShake(container: HTMLElement, svgMarkup: string): void {
   const wrap = container.closest('.mermaid-scroll-wrap') as HTMLElement | null
   const isLive = Boolean(container.closest('.cm-mermaid-widget.is-live-preview'))
-  if (isLive && wrap && wrap.offsetHeight > 0) {
-    wrap.style.minHeight = `${wrap.offsetHeight}px`
+  const prevScrollLeft = wrap ? wrap.scrollLeft : 0
+  const prevScrollTop = wrap ? wrap.scrollTop : 0
+  const prevHeight = wrap ? wrap.offsetHeight : 0
+  if (isLive && wrap && prevHeight > 0) {
+    wrap.style.minHeight = `${prevHeight}px`
   }
   container.innerHTML = svgMarkup
   applyMermaidFit(container)
-  scheduleEditorMeasure()
+  if (wrap && (prevScrollLeft > 0 || prevScrollTop > 0)) {
+    wrap.scrollLeft = prevScrollLeft
+    wrap.scrollTop = prevScrollTop
+  }
   if (isLive && wrap) {
     // Release locked minHeight on next frame once fitted SVG has settled cleanly
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => {
         applyMermaidFit(container)
         wrap.style.minHeight = ''
-        scheduleEditorMeasure()
+        if (prevScrollLeft > 0 || prevScrollTop > 0) {
+          wrap.scrollLeft = prevScrollLeft
+          wrap.scrollTop = prevScrollTop
+        }
+        if (Math.abs(wrap.offsetHeight - prevHeight) > 2) {
+          scheduleEditorMeasure()
+        }
       })
     } else {
       wrap.style.minHeight = ''
-      scheduleEditorMeasure()
+      if (Math.abs(wrap.offsetHeight - prevHeight) > 2) {
+        scheduleEditorMeasure()
+      }
     }
   } else {
+    scheduleEditorMeasure()
     scheduleMermaidFit(container)
   }
 }
@@ -1100,10 +1314,10 @@ export function renderMermaidToElement(
         }
 
         // If CodeMirror updated or replaced the widget DOM node while asynchronous rendering was in flight,
-        // also populate the live active widget(s) in the document.
-        const encoded = encodeURIComponent(code)
+        // also populate any matching active widget(s) in the document via compact code hash.
+        const codeHash = hashMermaidCode(code)
         document.querySelectorAll<HTMLElement>(
-          `.cm-mermaid-widget[data-code="${encoded}"] .mermaid-content`
+          `.cm-mermaid-widget[data-code-hash="${codeHash}"] .mermaid-content`
         ).forEach((el) => {
           if (el !== container) {
             swapMermaidSvgWithoutShake(el, svg)
@@ -1129,7 +1343,12 @@ export function renderMermaidToElement(
         if (container.dataset.renderGen !== myGen) return
         // In live preview mode, keep the last valid SVG visible while the user is mid-edit
         if (livePreview && container.querySelector('svg')) {
-          if (statusEl) statusEl.textContent = 'Syntax incomplete…'
+          if (statusEl) statusEl.textContent = formatLiveSyntaxStatus(err)
+          return
+        }
+        if (livePreview) {
+          if (statusEl) statusEl.textContent = formatLiveSyntaxStatus(err)
+          container.innerHTML = `<div class="mermaid-live-placeholder">${formatLiveSyntaxStatus(err)}</div>`
           return
         }
         if (statusEl) statusEl.textContent = ''
@@ -1258,18 +1477,31 @@ function buildMermaidDecorations(state: any) {
           const codeLines = hasClosingFence ? lines.slice(1, -1) : lines.slice(1)
           const code = codeLines.join('\n').trim()
 
-          const isCursorInside = sel.from <= node.to && sel.to >= node.from
-          const isEditing = (editingPos !== null && editingPos === node.from) || isCursorInside
+          const isExplicitSource = editingPos !== null && editingPos === node.from
+          const isEditing = isExplicitSource || !hasClosingFence || !code
 
           if (isEditing) {
-            // Live Preview below the fenced code block while editing (matching KaTeX UX)
+            // Exact unified source chrome matching Images Source & Links Source wrappers
+            const startLine = doc.lineAt(node.from)
+            const endLine = doc.lineAt(node.to)
+            widgets.push(
+              Decoration.widget({
+                widget: new MermaidSourceBarWidget(node.from),
+                side: -1,
+                block: true
+              }).range(startLine.from)
+            )
+            for (let ln = startLine.number; ln <= endLine.number; ln++) {
+              widgets.push(mermaidSourceLineDeco.range(doc.line(ln).from))
+            }
+            // Live Preview below the fenced code block while editing
             if (code) {
               const previewDeco = Decoration.widget({
                 widget: new MermaidWidget(code, true),
                 side: 1,
                 block: true
               })
-              widgets.push(previewDeco.range(node.to))
+              widgets.push(previewDeco.range(endLine.to))
             }
             return
           }
@@ -1305,25 +1537,23 @@ const mermaidDecorationsField = StateField.define({
     if (tr.docChanged || prevEditing !== nextEditing || hasEffect) {
       return buildMermaidDecorations(tr.state)
     }
-    if (tr.selection) {
-      // Only rebuild decorations when entering/leaving/switching a fenced code block.
-      // Moving or dragging selection INSIDE the same mermaid block returns `value` untouched
-      // so CodeMirror never re-measures the DOM mid-selection.
-      const prevBlockFrom = getActiveFencedCodeFrom(tr.startState)
-      const nextBlockFrom = getActiveFencedCodeFrom(tr.state)
-      if (prevBlockFrom !== nextBlockFrom) {
-        return buildMermaidDecorations(tr.state)
-      }
-    }
     return value
   },
   provide: (f) => EditorView.decorations.from(f)
 })
 
+const mermaidEscapeKeymap = keymap.of([
+  {
+    key: 'Escape',
+    run: (view) => exitMermaidSourceMode(view)
+  }
+])
+
 export const mermaidWidgetExtension: Extension = [
   editingMermaidField,
   mermaidDecorationsField,
-  mermaidTreeWatcher
+  mermaidTreeWatcher,
+  mermaidEscapeKeymap
 ]
 
 export default mermaidWidgetExtension

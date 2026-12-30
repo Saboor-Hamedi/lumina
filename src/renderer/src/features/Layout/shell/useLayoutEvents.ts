@@ -166,7 +166,11 @@ export function useLayoutEvents({
     }
     window.addEventListener('open-details-modal', handleOpenDetailsModal)
 
-    const handleOpenAISettings = () => {
+    const handleOpenAISettings = (event: Event) => {
+      const detail = (event as CustomEvent<{ section?: string }>).detail
+      if (detail?.section && typeof window !== 'undefined') {
+        ;(window as any).__luminaPendingAISettingsSection = detail.section
+      }
       setSettingsInitialTab('ai')
       setShowSettings(true)
     }

@@ -42,4 +42,25 @@ describe('mermaidExtension lazy loading & render pipeline', () => {
     clearMermaidCache()
     expect(mockInitialize).toHaveBeenCalledTimes(2)
   })
+
+  it('adapts live preview debounce based on diagram size', async () => {
+    const { getLiveRenderDebounceMs } = await import(
+      '@renderer/core/mermaid/mermaidExtension'
+    )
+    expect(getLiveRenderDebounceMs('graph TD\nA --> B')).toBe(80)
+    expect(getLiveRenderDebounceMs('A --> B\n'.repeat(30))).toBe(180)
+    expect(getLiveRenderDebounceMs('A --> B\n'.repeat(70))).toBe(300)
+    expect(getLiveRenderDebounceMs('NodeLabel --> NextNodeLabel\n'.repeat(180))).toBe(440)
+  })
+
+  it('computes crisp HD export scales for both small and large diagrams', async () => {
+    const { computeHdScale } = await import('@renderer/core/mermaid/mermaidAsImage')
+    // Small 300x200 diagram should upscale to >= 1400px on the long side
+    const smallScale = computeHdScale(300, 200)
+    expect(smallScale * 300).toBeGreaterThanOrEqual(1350)
+    // Large 2400x1600 diagram stays crisp (>= 2.5x) and within 8192px cap
+    const largeScale = computeHdScale(2400, 1600)
+    expect(largeScale).toBeGreaterThanOrEqual(2.5)
+    expect(largeScale * 2400).toBeLessThanOrEqual(8192)
+  })
 })

@@ -8,6 +8,8 @@ import { discoverGeminiChatModels } from '../AI/providers/LuminaGeminiProvider'
 import { discoverOpenRouterModels } from '../AI/providers/OpenRouterProvider'
 import { OpenRouterSettingsSection } from './components/OpenRouterSettingsSection'
 import { LuminaProSettingsSection } from './components/LuminaProSettingsSection'
+import { AIUsageSettingsSection } from './components/AIUsageSettingsSection'
+import { AgentAppearanceSettingsSection } from './components/AgentAppearanceSettingsSection'
 import { useI18n } from '../../core/i18n'
 
 interface ApiKeyInputProps {
@@ -791,6 +793,9 @@ export const SettingAssistant: React.FC = () => {
           />
         </div>
       </section>
+
+      <AgentAppearanceSettingsSection />
+      <AIUsageSettingsSection />
     </div>
   )
 }
