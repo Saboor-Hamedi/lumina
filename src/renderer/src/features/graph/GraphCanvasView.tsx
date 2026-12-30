@@ -21,7 +21,6 @@ import {
 } from './utils/graphAnalytics'
 import {
   getClusterEdgeColor,
-  getLinkCurvature,
   getSharedGlowTexture
 } from './utils/graphAtmosphere'
 
@@ -50,7 +49,7 @@ const getHaloMaterial = (color: string): THREE.SpriteMaterial | null => {
       map: tex,
       color,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.34,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     })
@@ -123,6 +122,7 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
   const last3dHudUpdateRef = useRef<number>(0)
 
   if (is3DMode) {
+    const allowHalos = graphData.nodes.length <= 600
     return (
       <Graph3D
         key={`3d-graph-${graphData.nodes.length > 0 ? 'ready' : 'empty'}`}
@@ -140,18 +140,14 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           const mesh = new THREE.Mesh(sharedSphereGeometry, getMaterial(color))
           mesh.scale.set(r, r, r)
 
-          // Soft zero-post-processing bloom halo on hub/important nodes only
-          const isHub =
-            (node.pageRank ?? 0) >= 0.45 ||
-            (node.linkCount ?? 0) >= 3 ||
-            (node.val ?? 0) >= 4
-          if (isHub) {
+          // Soft additive halo strictly on true top hubs (prevents GPU fill-rate overdraw on large graphs)
+          if (allowHalos && (node.pageRank ?? 0) >= 0.65) {
             const haloMat = getHaloMaterial(color)
             if (haloMat) {
               const group = new THREE.Group()
               group.add(mesh)
               const halo = new THREE.Sprite(haloMat)
-              const haloScale = r * 4.4
+              const haloScale = r * 2.8
               halo.scale.set(haloScale, haloScale, 1)
               group.add(halo)
               return group
@@ -159,7 +155,6 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           }
           return mesh
         }}
-        linkCurvature={getLinkCurvature}
         linkVisibility={(link: any) => {
           if (!(window as any)._luminaIsDragging) return true
           return link.source === hoverNode || link.target === hoverNode
