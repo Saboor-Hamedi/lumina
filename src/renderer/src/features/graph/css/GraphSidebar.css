@@ -49,8 +49,9 @@
 }
 
 .nexus-sidebar.lumina-canvas-toolbar-right.is-expanded {
-  width: var(--right-sidebar-width, 236px) !important;
-  min-width: 216px !important;
+  width: 216px !important;
+  min-width: 196px !important;
+  max-width: 224px !important;
   padding: 0 !important;
   height: 100% !important;
   max-height: 100% !important;

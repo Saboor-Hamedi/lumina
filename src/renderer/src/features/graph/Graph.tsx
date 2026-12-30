@@ -110,7 +110,9 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
 
   // Ephemeral session-only exploration states
   const [focusRootId, setFocusRootId] = useState<string | null>(null)
+  const [focusHistory, setFocusHistory] = useState<string[]>([])
   const [focusHops, setFocusHops] = useState<1 | 2>(1)
+  const [landmarks, setLandmarks] = useState<GraphLandmark[]>(() => loadGraphLandmarks())
   const [spotlightFilter, setSpotlightFilter] = useState<'all' | 'hubs' | 'orphans'>('all')
   const [pathStartId, setPathStartId] = useState<string | null>(null)
   const [pathEndId, setPathEndId] = useState<string | null>(null)
@@ -642,9 +644,14 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
 
         <GraphBottomHud
           focusRootId={focusRootId}
+          focusHistory={focusHistory}
+          onFocusBack={handleFocusBack}
           focusHops={focusHops}
           onChangeFocusHops={setFocusHops}
-          onClearFocus={() => setFocusRootId(null)}
+          onClearFocus={() => {
+            setFocusRootId(null)
+            setFocusHistory([])
+          }}
           pathStartId={pathStartId}
           pathEndId={pathEndId}
           shortestPath={shortestPath}
@@ -749,8 +756,13 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
         spotlightFilter={spotlightFilter}
         onChangeSpotlightFilter={(filter) => {
           setFocusRootId(null)
+          setFocusHistory([])
           setSpotlightFilter(filter)
         }}
+        landmarks={landmarks}
+        onSaveLandmark={handleSaveLandmark}
+        onJumpLandmark={handleJumpLandmark}
+        onDeleteLandmark={handleDeleteLandmark}
         onToggleTimeTravel={(open) => {
           setIsTimeTravelOpen(open)
           if (open) {
