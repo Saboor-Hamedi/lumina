@@ -19,6 +19,7 @@ import { useAIStore } from '../AI/tools/lumina'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import GraphSidebar from './GraphSidebar'
 import GraphHoverCard from './GraphHoverCard'
+import GraphCanvasErrorBoundary from './GraphCanvasErrorBoundary'
 import GraphBottomHud, { TIMELAPSE_SPEEDS, type TimelapseSpeed } from './GraphBottomHud'
 import PulseLoader from '../../components/PulseLoader'
 import '../canvas/css/canvas-toolbar.css'
@@ -448,36 +449,42 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
             overflow: 'hidden'
           }}
         >
-          <GraphCanvasView
+          <GraphCanvasErrorBoundary
+            resetKey={`${is3DMode ? '3d' : '2d'}-${layoutMode}`}
             is3DMode={is3DMode}
-            isOpen={isOpen}
-            graphRef={graphRef}
-            dimensions={dimensions}
-            graphData={graphData}
-            layoutMode={layoutMode}
-            nodeColorFn={nodeColorFn}
-            paintNode={paintNode}
-            graphNodeSize={graphNodeSize}
-            hoverNode={hoverNode}
-            setHoverNode={setHoverNode}
-            selectedSnippet={selectedSnippet}
-            themeColors={themeColors}
-            defaultLineColor={defaultLineColor}
-            shortestPath={shortestPath}
-            focusNodeSet={focusNodeSet}
-            showClusters={showClusters}
-            clusters={graphAnalytics.clusters}
-            enablePulses={enablePulses}
-            frameContextRef={frameContextRef}
-            timelapseRef={timelapseRef}
-            isTimelapsePlaying={isTimeTravelOpen && isTimePlaying}
-            timelineBounds={timelineBounds}
-            isCentralNode={isCentralNode}
-            onNavigate={onNavigate}
-            onNodeClick={handleGraphNodeClick}
-            onNodePositionChanged={handleNodePositionChanged}
-            setIsEngineReady={setIsEngineReady}
-          />
+            onSwitchMode={handleToggle3D}
+          >
+            <GraphCanvasView
+              is3DMode={is3DMode}
+              isOpen={isOpen}
+              graphRef={graphRef}
+              dimensions={dimensions}
+              graphData={graphData}
+              layoutMode={layoutMode}
+              nodeColorFn={nodeColorFn}
+              paintNode={paintNode}
+              graphNodeSize={graphNodeSize}
+              hoverNode={hoverNode}
+              setHoverNode={setHoverNode}
+              selectedSnippet={selectedSnippet}
+              themeColors={themeColors}
+              defaultLineColor={defaultLineColor}
+              shortestPath={shortestPath}
+              focusNodeSet={focusNodeSet}
+              showClusters={showClusters}
+              clusters={graphAnalytics.clusters}
+              enablePulses={enablePulses}
+              frameContextRef={frameContextRef}
+              timelapseRef={timelapseRef}
+              isTimelapsePlaying={isTimeTravelOpen && isTimePlaying}
+              timelineBounds={timelineBounds}
+              isCentralNode={isCentralNode}
+              onNavigate={onNavigate}
+              onNodeClick={handleGraphNodeClick}
+              onNodePositionChanged={handleNodePositionChanged}
+              setIsEngineReady={setIsEngineReady}
+            />
+          </GraphCanvasErrorBoundary>
         </div>
 
         <GraphHoverCard

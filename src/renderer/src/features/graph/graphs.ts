@@ -639,31 +639,31 @@ export const drawNode = (
     ctx.fillStyle = nodeFillColor
   }
 
-  // 4. Outer orbital ring for hubs, focal, path, hovered, or active nodes
+  // 4. Precision hairline orbital ring for hubs, focal, path, hovered, or active nodes
   if (
     !isDimmed &&
     hasStroke &&
     (isPathNode || isFocusRoot || isHovered || isActive || isHub)
   ) {
-    const orbitR = drawR + (isPathNode || isFocusRoot ? 3.4 : isHub ? 2.8 : 2.3)
+    const scaleNorm = Math.max(0.65, Math.sqrt(globalScale))
+    const orbitR = drawR + (isPathNode || isFocusRoot ? 3.2 : isHub ? 2.8 : 2.2)
     const ringColor = isPathNode
       ? 'rgba(251, 191, 36, 0.92)'
       : isFocusRoot
         ? `rgba(${accentRgb}, 0.95)`
-        : isHovered || isActive
-          ? `rgba(${accentRgb}, 0.65)`
-          : `rgba(${accentRgb}, 0.32)`
-    ctx.globalAlpha = baseAlpha
+        : nodeFillColor
+    ctx.globalAlpha = baseAlpha * (isPathNode || isFocusRoot ? 1 : isHovered || isActive ? 0.72 : 0.38)
     ctx.beginPath()
     ctx.arc(nx, ny, orbitR, 0, 2 * Math.PI, false)
     ctx.strokeStyle = ringColor
-    ctx.lineWidth = isPathNode || isFocusRoot ? 1.4 : isHovered || isActive ? 1.0 : 0.7
+    ctx.lineWidth = (isPathNode || isFocusRoot ? 1.25 : isHovered || isActive ? 0.9 : 0.65) / scaleNorm
     ctx.stroke()
 
-    // Tiny planetary satellite dot on top Hub nodes so anchors feel iconic
+    // Tiny satellite marker only on true anchor hubs
     if (isHub && !isHovered && !isPathNode) {
+      ctx.globalAlpha = baseAlpha * 0.85
       ctx.beginPath()
-      ctx.arc(nx + orbitR * 0.707, ny - orbitR * 0.707, Math.max(1.1, drawR * 0.16), 0, 2 * Math.PI, false)
+      ctx.arc(nx + orbitR * 0.707, ny - orbitR * 0.707, Math.max(0.85, drawR * 0.13), 0, 2 * Math.PI, false)
       ctx.fillStyle = nodeFillColor
       ctx.fill()
     }
@@ -673,7 +673,7 @@ export const drawNode = (
 
   const isDragging = Boolean((window as any)._luminaIsDragging)
   const isHighPriorityLabel = isHovered || isActive || isSearchMatch || isPathNode || isFocusRoot
-  const isTopHub = isHub && globalScale >= 0.55
+  const isTopHub = isHub && globalScale >= 0.35
 
   // Draw text only when needed (skip during drag; apply collision avoidance for non-priority labels)
   if (!isDragging && showText && (isHighPriorityLabel || isTopHub || globalScale > 1.25)) {
