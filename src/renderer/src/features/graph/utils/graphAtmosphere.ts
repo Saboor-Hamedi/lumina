@@ -135,34 +135,6 @@ export function drawNebulaGlows(
 }
 
 /**
- * Draws ONE single subtle radial ambient glow across the visible viewport in dark mode
- * so the canvas has rich studio depth at essentially zero frame cost.
- */
-export function drawAmbientSpotlight(
-  ctx: CanvasRenderingContext2D,
-  bounds: { minX: number; maxX: number; minY: number; maxY: number } | null,
-  accentRgb: string,
-  isLight: boolean
-): void {
-  if (isLight || !bounds || typeof ctx.createRadialGradient !== 'function') return
-  const cx = (bounds.minX + bounds.maxX) * 0.5
-  const cy = (bounds.minY + bounds.maxY) * 0.5
-  const spanX = bounds.maxX - bounds.minX
-  const spanY = bounds.maxY - bounds.minY
-  const radius = Math.max(200, Math.hypot(spanX, spanY) * 0.48)
-
-  const grad = ctx.createRadialGradient(cx, cy, radius * 0.04, cx, cy, radius)
-  grad.addColorStop(0, `rgba(${accentRgb}, 0.065)`)
-  grad.addColorStop(0.55, `rgba(${accentRgb}, 0.022)`)
-  grad.addColorStop(1, `rgba(${accentRgb}, 0)`)
-
-  ctx.save()
-  ctx.fillStyle = grad
-  ctx.fillRect(bounds.minX, bounds.minY, spanX, spanY)
-  ctx.restore()
-}
-
-/**
  * Draws a crisp, adaptive world-space dot grid behind the 2D graph.
  * Grid spacing doubles cleanly when zoomed out so dot count is always bounded.
  */

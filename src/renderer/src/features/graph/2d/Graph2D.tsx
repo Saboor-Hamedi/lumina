@@ -355,15 +355,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 
           const palette = getCanvasThemePalette()
 
-          // Single-draw-call radial studio spotlight behind the graph in dark mode
-          drawAmbientSpotlight(
-            ctx,
-            frameContextRef?.current?.viewportBounds ?? null,
-            cachedRgbRef.current,
-            palette.isLight
-          )
-
-          // Subtle adaptive world-space dot grid (bounded dot count, zero per-frame allocations)
+          // Subtle adaptive architectural dot grid (bounded dot count, zero per-frame allocations)
           drawAdaptiveDotGrid(
             ctx,
             frameContextRef?.current?.viewportBounds ?? null,

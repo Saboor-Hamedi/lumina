@@ -501,22 +501,52 @@ export const drawNode = (
   }
 
   // 3. Meaningful Semantic Node Shapes
+  // Always mask edges behind the node with an opaque backing disk so lines never show inside
+  const opaqueMask =
+    palette.bgApp && palette.bgApp !== 'transparent' && !palette.bgApp.startsWith('rgba(')
+      ? palette.bgApp
+      : palette.isLight
+        ? '#f8fafc'
+        : '#0e1017'
+
   ctx.globalAlpha = baseAlpha
   if (node.group === 'ghost' && hasStroke) {
-    // Unresolved / Ghost note: hollow dashed circle (uncreated link)
+    // Unresolved / Ghost note: solid muted filled disk with crisp dashed rim (never empty inside)
+    ctx.globalAlpha = 1.0
+    ctx.beginPath()
+    ctx.arc(nx, ny, drawR + 0.5, 0, 2 * Math.PI, false)
+    ctx.fillStyle = opaqueMask
+    ctx.fill()
+
+    ctx.globalAlpha = baseAlpha
     ctx.beginPath()
     ctx.arc(nx, ny, drawR, 0, 2 * Math.PI, false)
-    ctx.fillStyle = palette.bgApp
+    ctx.fillStyle = palette.isLight ? '#cbd5e1' : '#333b4a'
     ctx.fill()
     if (typeof ctx.setLineDash === 'function') ctx.setLineDash([2.2, 1.8])
-    ctx.strokeStyle = isHovered ? nodeFillColor : palette.isLight ? 'rgba(90,90,100,0.55)' : 'rgba(180,185,200,0.45)'
-    ctx.lineWidth = 0.9
+    ctx.strokeStyle = isHovered
+      ? nodeFillColor
+      : palette.isLight
+        ? 'rgba(71, 85, 105, 0.7)'
+        : 'rgba(148, 163, 184, 0.55)'
+    ctx.lineWidth = Math.max(0.55, 0.9 / Math.max(0.6, Math.sqrt(globalScale)))
     ctx.stroke()
     if (typeof ctx.setLineDash === 'function') ctx.setLineDash([])
     ctx.fillStyle = nodeFillColor
   } else if (node.group === 'tag' && hasLineTo) {
-    // Tag node: crisp rotated diamond
+    // Tag node: crisp solid rotated diamond
     const d = drawR * 1.15
+    ctx.globalAlpha = 1.0
+    ctx.beginPath()
+    ctx.moveTo(nx, ny - d - 0.8)
+    ctx.lineTo(nx + d + 0.8, ny)
+    ctx.lineTo(nx, ny + d + 0.8)
+    ctx.lineTo(nx - d - 0.8, ny)
+    ctx.closePath()
+    ctx.fillStyle = opaqueMask
+    ctx.fill()
+
+    ctx.globalAlpha = baseAlpha
     ctx.beginPath()
     ctx.moveTo(nx, ny - d)
     ctx.lineTo(nx + d, ny)
@@ -526,13 +556,27 @@ export const drawNode = (
     ctx.fillStyle = nodeFillColor
     ctx.fill()
     if (hasStroke) {
-      ctx.strokeStyle = palette.bgApp
-      ctx.lineWidth = 1.1
+      ctx.strokeStyle = palette.isLight ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.35)'
+      ctx.lineWidth = Math.max(0.45, 0.7 / Math.max(0.6, Math.sqrt(globalScale)))
       ctx.stroke()
     }
   } else if (node.group === 'mention' && hasLineTo) {
-    // Mention node: crisp hexagon
+    // Mention node: crisp solid hexagon
     const rad = drawR * 1.08
+    ctx.globalAlpha = 1.0
+    ctx.beginPath()
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i - Math.PI / 6
+      const px = nx + (rad + 0.8) * Math.cos(a)
+      const py = ny + (rad + 0.8) * Math.sin(a)
+      if (i === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+    ctx.closePath()
+    ctx.fillStyle = opaqueMask
+    ctx.fill()
+
+    ctx.globalAlpha = baseAlpha
     ctx.beginPath()
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI / 3) * i - Math.PI / 6
@@ -545,45 +589,54 @@ export const drawNode = (
     ctx.fillStyle = nodeFillColor
     ctx.fill()
     if (hasStroke) {
-      ctx.strokeStyle = palette.bgApp
-      ctx.lineWidth = 1.1
+      ctx.strokeStyle = palette.isLight ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.35)'
+      ctx.lineWidth = Math.max(0.45, 0.7 / Math.max(0.6, Math.sqrt(globalScale)))
       ctx.stroke()
     }
   } else {
-    // Regular & Hub Note: clean background cutout halo so edges never muddy the orb
-    if (!isDimmed && hasStroke) {
-      ctx.beginPath()
-      ctx.arc(nx, ny, drawR + 0.9, 0, 2 * Math.PI, false)
-      ctx.strokeStyle = palette.bgApp
-      ctx.lineWidth = 1.8
-      ctx.stroke()
-    }
+    // Regular & Hub Note: opaque solid backing disk so lines terminate cleanly outside the ball
+    ctx.globalAlpha = 1.0
+    ctx.beginPath()
+    ctx.arc(nx, ny, drawR + 0.8, 0, 2 * Math.PI, false)
+    ctx.fillStyle = opaqueMask
+    ctx.fill()
 
-    // Core orb body
+    // Solid filled ball body
+    ctx.globalAlpha = baseAlpha
     ctx.beginPath()
     ctx.arc(nx, ny, drawR, 0, 2 * Math.PI, false)
     ctx.fillStyle = nodeFillColor
     ctx.fill()
 
-    // Subtle luminous inner core + crisp rim highlight
-    if (!isDimmed) {
-      if (drawR >= 3.2) {
-        ctx.globalAlpha = baseAlpha * (palette.isLight ? 0.34 : 0.3)
-        ctx.beginPath()
-        ctx.arc(nx - drawR * 0.26, ny - drawR * 0.26, drawR * 0.36, 0, 2 * Math.PI, false)
-        ctx.fillStyle = '#ffffff'
-        ctx.fill()
-      }
-      if (hasStroke) {
-        ctx.globalAlpha = baseAlpha
-        ctx.beginPath()
-        ctx.arc(nx, ny, drawR, 0, 2 * Math.PI, false)
-        ctx.strokeStyle = palette.isLight ? 'rgba(0, 0, 0, 0.16)' : 'rgba(255, 255, 255, 0.28)'
-        ctx.lineWidth = Math.max(0.4, 0.75 / Math.max(0.6, Math.sqrt(globalScale)))
-        ctx.stroke()
-      }
-      ctx.fillStyle = nodeFillColor
+    // Tactile spherical shading overlay (makes the filled node feel solid & weighty, not flat/empty)
+    if (!isDimmed && drawR >= 2.2 && typeof ctx.createRadialGradient === 'function') {
+      const shade = ctx.createRadialGradient(
+        nx - drawR * 0.3,
+        ny - drawR * 0.3,
+        drawR * 0.08,
+        nx,
+        ny,
+        drawR
+      )
+      shade.addColorStop(0, palette.isLight ? 'rgba(255, 255, 255, 0.28)' : 'rgba(255, 255, 255, 0.2)')
+      shade.addColorStop(0.55, 'rgba(255, 255, 255, 0)')
+      shade.addColorStop(1, palette.isLight ? 'rgba(15, 23, 42, 0.22)' : 'rgba(0, 0, 0, 0.34)')
+      ctx.beginPath()
+      ctx.arc(nx, ny, drawR, 0, 2 * Math.PI, false)
+      ctx.fillStyle = shade
+      ctx.fill()
     }
+
+    // Grounded subtle rim so every ball sits cleanly against both dark & light canvases
+    if (!isDimmed && hasStroke) {
+      ctx.globalAlpha = baseAlpha
+      ctx.beginPath()
+      ctx.arc(nx, ny, drawR, 0, 2 * Math.PI, false)
+      ctx.strokeStyle = palette.isLight ? 'rgba(15, 23, 42, 0.2)' : 'rgba(0, 0, 0, 0.32)'
+      ctx.lineWidth = Math.max(0.4, 0.7 / Math.max(0.6, Math.sqrt(globalScale)))
+      ctx.stroke()
+    }
+    ctx.fillStyle = nodeFillColor
   }
 
   // 4. Outer orbital ring for hubs, focal, path, hovered, or active nodes
