@@ -33,12 +33,17 @@ export function drawClusterHulls(
   if (!hulls || hulls.length === 0) return
 
   ctx.save()
-  const fillAlpha = isLight ? 0.05 : 0.045
-  const strokeAlpha = isLight ? 0.2 : 0.16
+  const safeScale = Math.max(0.25, globalScale)
+  const baseFillAlpha = isLight ? 0.05 : 0.045
+  const majorFillAlpha = isLight ? 0.068 : 0.06
+  const strokeAlpha = isLight ? 0.22 : 0.18
 
   for (const hull of hulls) {
     const pts = hull.points
     if (pts.length < 3) continue
+
+    const isMajor = hull.nodeCount >= 6
+    let minY = pts[0][1]
 
     ctx.beginPath()
     const last = pts[pts.length - 1]
@@ -47,6 +52,7 @@ export function drawClusterHulls(
 
     for (let i = 0; i < pts.length; i++) {
       const curr = pts[i]
+      if (curr[1] < minY) minY = curr[1]
       const next = pts[(i + 1) % pts.length]
       const midX = (curr[0] + next[0]) / 2
       const midY = (curr[1] + next[1]) / 2
@@ -54,11 +60,12 @@ export function drawClusterHulls(
     }
     ctx.closePath()
 
-    ctx.fillStyle = `rgba(${hull.rgb}, ${fillAlpha})`
+    ctx.fillStyle = `rgba(${hull.rgb}, ${isMajor ? majorFillAlpha : baseFillAlpha})`
     ctx.fill()
 
-    ctx.lineWidth = Math.max(0.6, 1.15 / Math.max(0.3, globalScale))
-    ctx.strokeStyle = `rgba(${hull.rgb}, ${strokeAlpha})`
+    const lineW = Math.max(0.6, (isMajor ? 1.3 : 1.05) / Math.max(0.3, globalScale))
+    ctx.lineWidth = lineW
+    ctx.strokeStyle = `rgba(${hull.rgb}, ${isMajor ? strokeAlpha * 1.15 : strokeAlpha})`
     if (typeof ctx.setLineDash === 'function') {
       ctx.setLineDash(
         hull.nodeCount <= 4
@@ -69,15 +76,15 @@ export function drawClusterHulls(
     ctx.stroke()
     if (typeof ctx.setLineDash === 'function') ctx.setLineDash([])
 
-    // Draw calm editorial territory title without noisy pill chrome
-    if (globalScale >= 0.16 && globalScale <= 2.4 && hull.label) {
-      const fontSize = Math.max(5.5, Math.min(15, 12.5 / Math.max(0.45, Math.sqrt(globalScale))))
-      const text = hull.label.toUpperCase()
+    // Draw calm editorial territory title + node count cleanly ABOVE the hull so it never collides with the hub
+    if (globalScale >= 0.15 && globalScale <= 2.6 && hull.label) {
+      const fontSize = Math.max(5.5, Math.min(13.5, 11 / Math.max(0.48, Math.sqrt(globalScale))))
+      const text = `${hull.label.toUpperCase()} · ${hull.nodeCount}`
       ctx.font = `600 ${fontSize}px Inter, -apple-system, sans-serif`
       ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillStyle = `rgba(${hull.rgb}, ${isLight ? 0.62 : 0.56})`
-      ctx.fillText(text, hull.centroidX, hull.centroidY)
+      ctx.textBaseline = 'bottom'
+      ctx.fillStyle = `rgba(${hull.rgb}, ${isLight ? 0.7 : 0.66})`
+      ctx.fillText(text, hull.centroidX, minY - 8 / safeScale)
     }
   }
 
@@ -115,7 +122,7 @@ export function drawLayoutGuides(
   ctx.save()
 
   if (layoutMode === 'radial') {
-    const maxRing = Math.min(580, Math.max(220, Math.sqrt(nodeCount) * 38))
+    const maxRing = Math.min(640, Math.max(240, Math.sqrt(nodeCount) * 40))
     const rings = [0.25, 0.5, 0.75, 1.0]
 
     // Subtle center crosshair
@@ -153,9 +160,9 @@ export function drawLayoutGuides(
       ctx.fillText('OUTER', 6 / safeScale, -maxRing - 3 / safeScale)
     }
   } else if (layoutMode === 'timeline') {
-    const spanX = Math.min(1200, Math.max(420, nodeCount * 14))
+    const spanX = Math.min(1300, Math.max(460, nodeCount * 15))
     const halfSpan = spanX / 2
-    const axisY = Math.min(260, Math.max(130, Math.sqrt(nodeCount) * 18))
+    const axisY = Math.min(300, Math.max(150, Math.sqrt(nodeCount) * 20))
 
     // Main horizontal chronological baseline
     ctx.strokeStyle = guideStroke

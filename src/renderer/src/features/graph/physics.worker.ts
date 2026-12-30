@@ -22,74 +22,171 @@ let currentSettings: { repelForce?: number; linkForce?: number; centerForce?: nu
 
 function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
   const nodeCount = nodes.length
-  const baseCharge = nodeCount <= 8 ? -250 : -800
-  const centerStrength = nodeCount <= 8 ? 0.15 : (currentSettings.centerForce ?? 0.05)
+  const baseCharge = nodeCount <= 8 ? -280 : -1100
+  const centerStrength = nodeCount <= 8 ? 0.15 : (currentSettings.centerForce ?? 0.04)
+
+  // Group nodes by clusterId once (shared by cluster, radial, and timeline modes)
+  const clusterGroups = new Map<number, any[]>()
+  for (let i = 0; i < nodes.length; i++) {
+    const cid = nodes[i].clusterId ?? 0
+    let list = clusterGroups.get(cid)
+    if (!list) {
+      list = []
+      clusterGroups.set(cid, list)
+    }
+    list.push(nodes[i])
+  }
+  const sortedClusters = Array.from(clusterGroups.entries()).sort(
+    (a, b) => b[1].length - a[1].length
+  )
 
   if (mode === 'cluster') {
-    // Compute distinct clusters and place their centroids on a clean ring
-    const clusterIds = Array.from(new Set(nodes.map((n) => n.clusterId ?? 0)))
-    const clusterCount = Math.max(1, clusterIds.length)
-    const ringRadius = Math.min(520, Math.max(180, clusterCount * 52))
-    const anchorMap = new Map<number, { x: number; y: number }>()
-    clusterIds.forEach((cid, idx) => {
-      const angle = (idx / clusterCount) * Math.PI * 2
-      anchorMap.set(cid, {
-        x: Math.cos(angle) * ringRadius,
-        y: Math.sin(angle) * ringRadius
+    // Non-overlapping size-aware island packing (largest cluster anchors the center)
+    const gap = Math.max(58, Math.min(120, Math.sqrt(nodeCount) * 4.5))
+    const placed: Array<{ cid: number; x: number; y: number; r: number }> = []
+    const anchorMap = new Map<number, { x: number; y: number; r: number }>()
+    const GOLDEN_ANGLE = 2.399963229728653
+
+    sortedClusters.forEach(([cid, members], idx) => {
+      const r = Math.max(46, Math.sqrt(members.length) * 34)
+      if (idx === 0 && sortedClusters.length >= 3) {
+        const entry = { cid, x: 0, y: 0, r }
+        placed.push(entry)
+        anchorMap.set(cid, entry)
+        return
+      }
+
+      // Spiral outward from origin until clear of every previously placed island
+      let bestX = 0
+      let bestY = 0
+      const baseAngle = idx * GOLDEN_ANGLE
+      let dist = (placed[0]?.r ?? 0) + r + gap
+      let found = false
+      for (let step = 0; step < 96; step++) {
+        const angle = baseAngle + step * 0.42
+        const cx = Math.cos(angle) * dist
+        const cy = Math.sin(angle) * dist
+        let collides = false
+        for (let p = 0; p < placed.length; p++) {
+          const other = placed[p]
+          const minDist = r + other.r + gap
+          const dx = cx - other.x
+          const dy = cy - other.y
+          if (dx * dx + dy * dy < minDist * minDist) {
+            collides = true
+            break
+          }
+        }
+        if (!collides) {
+          bestX = cx
+          bestY = cy
+          found = true
+          break
+        }
+        if (step % 12 === 11) dist += 42
+      }
+      if (!found) {
+        bestX = Math.cos(baseAngle) * dist
+        bestY = Math.sin(baseAngle) * dist
+      }
+      const entry = { cid, x: bestX, y: bestY, r }
+      placed.push(entry)
+      anchorMap.set(cid, entry)
+    })
+
+    // Assign each node a clean internal orbit inside its island (hub at island center)
+    const nodeTarget = new Map<string, { x: number; y: number }>()
+    sortedClusters.forEach(([cid, members]) => {
+      const anchor = anchorMap.get(cid)
+      if (!anchor) return
+      const ordered = [...members].sort((a, b) => (b.pageRank ?? 0) - (a.pageRank ?? 0))
+      const innerStep = Math.max(18, Math.min(34, (anchor.r * 0.82) / Math.sqrt(Math.max(1, ordered.length))))
+      ordered.forEach((n, i) => {
+        if (i === 0) {
+          nodeTarget.set(n.id, { x: anchor.x, y: anchor.y })
+        } else {
+          const orbitR = innerStep * Math.sqrt(i + 0.4)
+          const angle = i * GOLDEN_ANGLE
+          nodeTarget.set(n.id, {
+            x: anchor.x + Math.cos(angle) * orbitR,
+            y: anchor.y + Math.sin(angle) * orbitR
+          })
+        }
       })
     })
 
-    ;(sim.force('charge') as any)?.strength(baseCharge * 0.75 * (currentSettings.repelForce ?? 1))
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.55 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
     sim.force(
       'x',
-      forceX((d: any) => anchorMap.get(d.clusterId ?? 0)?.x ?? 0).strength(0.24)
+      forceX((d: any) => nodeTarget.get(d.id)?.x ?? 0).strength(0.32)
     )
     sim.force(
       'y',
-      forceY((d: any) => anchorMap.get(d.clusterId ?? 0)?.y ?? 0).strength(0.24)
+      forceY((d: any) => nodeTarget.get(d.id)?.y ?? 0).strength(0.32)
     )
     return
   }
 
   if (mode === 'radial') {
-    // Concentric PageRank rings: top hubs in center, lower-rank nodes on outer orbits
-    const maxRing = Math.min(580, Math.max(220, Math.sqrt(nodeCount) * 38))
+    // Concentric PageRank rings partitioned into clean proportional cluster sectors
+    const maxRing = Math.min(640, Math.max(240, Math.sqrt(nodeCount) * 40))
     const ringTargets = new Map<string, { x: number; y: number }>()
-    const sorted = [...nodes].sort((a, b) => (b.pageRank ?? 0) - (a.pageRank ?? 0))
-    sorted.forEach((n, idx) => {
-      const rank = typeof n.pageRank === 'number' ? n.pageRank : 1 - idx / Math.max(1, nodeCount)
-      const radius = (1 - Math.min(1, Math.max(0, rank))) * maxRing
-      const angle = idx * 2.399963229728653 // Golden angle for even angular distribution
-      ringTargets.set(n.id, {
-        x: Math.cos(angle) * radius,
-        y: Math.sin(angle) * radius
+    const totalNodes = Math.max(1, nodeCount)
+    let cursorAngle = -Math.PI / 2
+
+    sortedClusters.forEach(([, members]) => {
+      const sectorSpan = (members.length / totalNodes) * Math.PI * 2
+      const ordered = [...members].sort((a, b) => (b.pageRank ?? 0) - (a.pageRank ?? 0))
+      const innerPad = sectorSpan * 0.08
+      const usableSpan = Math.max(0.04, sectorSpan - innerPad * 2)
+
+      ordered.forEach((n, idx) => {
+        const rank = typeof n.pageRank === 'number' ? n.pageRank : 1 - idx / Math.max(1, ordered.length)
+        const radius = (1 - Math.min(1, Math.max(0, rank))) * maxRing
+        const t = ordered.length === 1 ? 0.5 : idx / (ordered.length - 1)
+        const angle = cursorAngle + innerPad + t * usableSpan
+        ringTargets.set(n.id, {
+          x: Math.cos(angle) * radius,
+          y: Math.sin(angle) * radius
+        })
       })
+      cursorAngle += sectorSpan
     })
 
-    ;(sim.force('charge') as any)?.strength(baseCharge * 0.45 * (currentSettings.repelForce ?? 1))
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.4 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
     sim.force(
       'x',
-      forceX((d: any) => ringTargets.get(d.id)?.x ?? 0).strength(0.28)
+      forceX((d: any) => ringTargets.get(d.id)?.x ?? 0).strength(0.34)
     )
     sim.force(
       'y',
-      forceY((d: any) => ringTargets.get(d.id)?.y ?? 0).strength(0.28)
+      forceY((d: any) => ringTargets.get(d.id)?.y ?? 0).strength(0.34)
     )
     return
   }
 
   if (mode === 'timeline') {
-    // Chronological stream left -> right by normalized timestamp
-    const spanX = Math.min(1200, Math.max(420, nodeCount * 14))
-    ;(sim.force('charge') as any)?.strength(baseCharge * 0.4 * (currentSettings.repelForce ?? 1))
+    // Chronological horizontal swimlanes grouped by cluster (no more crushed flat bar)
+    const spanX = Math.min(1300, Math.max(460, nodeCount * 15))
+    const laneCount = Math.max(1, sortedClusters.length)
+    const laneGap = Math.max(68, Math.min(120, 520 / laneCount))
+    const laneMap = new Map<number, number>()
+    sortedClusters.forEach(([cid], idx) => {
+      laneMap.set(cid, (idx - (laneCount - 1) / 2) * laneGap)
+    })
+
+    ;(sim.force('charge') as any)?.strength(baseCharge * 0.35 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
     sim.force(
       'x',
-      forceX((d: any) => ((d.timeNorm ?? 0.5) - 0.5) * spanX).strength(0.45)
+      forceX((d: any) => ((d.timeNorm ?? 0.5) - 0.5) * spanX).strength(0.46)
     )
-    sim.force('y', forceY(0).strength(0.08))
+    sim.force(
+      'y',
+      forceY((d: any) => laneMap.get(d.clusterId ?? 0) ?? 0).strength(0.28)
+    )
     return
   }
 

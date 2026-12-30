@@ -56,69 +56,186 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
         return
       }
 
+      const nodeCount = Math.max(1, nodes.length)
+      const clusterGroups = new Map<number, any[]>()
+      for (let i = 0; i < nodes.length; i++) {
+        const cid = nodes[i].clusterId ?? 0
+        let list = clusterGroups.get(cid)
+        if (!list) {
+          list = []
+          clusterGroups.set(cid, list)
+        }
+        list.push(nodes[i])
+      }
+      const sortedClusters = Array.from(clusterGroups.entries()).sort(
+        (a, b) => b[1].length - a[1].length
+      )
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5))
+
       if (mode === 'cluster') {
-        const clusterIds = Array.from(new Set(nodes.map((n) => n.clusterId ?? 0)))
-        const count = Math.max(1, clusterIds.length)
-        const radius = Math.min(480, Math.max(200, count * 46))
-        const anchors = new Map<number, { x: number; y: number; z: number }>()
-        const goldenAngle = Math.PI * (3 - Math.sqrt(5))
-        clusterIds.forEach((cid, i) => {
-          const y = count === 1 ? 0 : 1 - (i / (count - 1)) * 2
-          const rAtY = Math.sqrt(Math.max(0, 1 - y * y))
-          const theta = goldenAngle * i
-          anchors.set(cid, {
-            x: Math.cos(theta) * rAtY * radius,
-            y: y * radius * 0.72,
-            z: Math.sin(theta) * rAtY * radius
+        // Non-overlapping size-aware 3D island packing (largest cluster anchors the origin)
+        const gap = Math.max(60, Math.min(130, Math.sqrt(nodeCount) * 4.5))
+        const placed: Array<{ cid: number; x: number; y: number; z: number; r: number }> = []
+        const anchorMap = new Map<number, { x: number; y: number; z: number; r: number }>()
+        const outerCount = Math.max(1, sortedClusters.length - (sortedClusters.length >= 3 ? 1 : 0))
+
+        sortedClusters.forEach(([cid, members], idx) => {
+          const r = Math.max(44, Math.sqrt(members.length) * 32)
+          if (idx === 0 && sortedClusters.length >= 3) {
+            const entry = { cid, x: 0, y: 0, z: 0, r }
+            placed.push(entry)
+            anchorMap.set(cid, entry)
+            return
+          }
+
+          const shellIdx = sortedClusters.length >= 3 ? idx - 1 : idx
+          const ny = outerCount === 1 ? 0 : 1 - (shellIdx / (outerCount - 1)) * 2
+          const rAtY = Math.sqrt(Math.max(0, 1 - ny * ny))
+          const theta = goldenAngle * shellIdx
+          const dirX = Math.cos(theta) * rAtY
+          const dirY = ny * 0.78
+          const dirZ = Math.sin(theta) * rAtY
+          const dirLen = Math.hypot(dirX, dirY, dirZ) || 1
+          const ux = dirX / dirLen
+          const uy = dirY / dirLen
+          const uz = dirZ / dirLen
+
+          // Push outward along Fibonacci direction until clear of every placed island
+          let dist = (placed[0]?.r ?? 0) + r + gap
+          for (let step = 0; step < 64; step++) {
+            const cx = ux * dist
+            const cy = uy * dist
+            const cz = uz * dist
+            let collides = false
+            for (let p = 0; p < placed.length; p++) {
+              const other = placed[p]
+              const minDist = r + other.r + gap
+              const dx = cx - other.x
+              const dy = cy - other.y
+              const dz = cz - other.z
+              if (dx * dx + dy * dy + dz * dz < minDist * minDist) {
+                collides = true
+                break
+              }
+            }
+            if (!collides) break
+            dist += 36
+          }
+
+          const entry = { cid, x: ux * dist, y: uy * dist, z: uz * dist, r }
+          placed.push(entry)
+          anchorMap.set(cid, entry)
+        })
+
+        // Internal Fibonacci constellation per island (top hub sits at island center)
+        const nodeTargets = new Map<string, { x: number; y: number; z: number }>()
+        sortedClusters.forEach(([cid, members]) => {
+          const anchor = anchorMap.get(cid)
+          if (!anchor) return
+          const ordered = [...members].sort((a, b) => (b.pageRank ?? 0) - (a.pageRank ?? 0))
+          const innerStep = Math.max(
+            16,
+            Math.min(30, (anchor.r * 0.85) / Math.sqrt(Math.max(1, ordered.length)))
+          )
+          ordered.forEach((n, i) => {
+            if (i === 0) {
+              nodeTargets.set(n.id, { x: anchor.x, y: anchor.y, z: anchor.z })
+            } else {
+              const ny = ordered.length <= 2 ? 0 : 1 - (i / (ordered.length - 1)) * 2
+              const rAtY = Math.sqrt(Math.max(0, 1 - ny * ny))
+              const angle = i * goldenAngle
+              const orbitR = innerStep * Math.cbrt(i + 0.5) * 1.45
+              nodeTargets.set(n.id, {
+                x: anchor.x + Math.cos(angle) * rAtY * orbitR,
+                y: anchor.y + ny * orbitR * 0.82,
+                z: anchor.z + Math.sin(angle) * rAtY * orbitR
+              })
+            }
           })
         })
 
         fg.d3Force('custom_layout', (alpha: number) => {
-          const k = 0.22 * alpha
+          const k = 0.28 * alpha
           for (let i = 0; i < nodes.length; i++) {
             const n = nodes[i]
-            const a = anchors.get(n.clusterId ?? 0)
-            if (!a) continue
-            n.vx = (n.vx || 0) + (a.x - (n.x || 0)) * k
-            n.vy = (n.vy || 0) + (a.y - (n.y || 0)) * k
-            n.vz = (n.vz || 0) + (a.z - (n.z || 0)) * k
+            const t = nodeTargets.get(n.id) ?? anchorMap.get(n.clusterId ?? 0)
+            if (!t) continue
+            n.vx = (n.vx || 0) + (t.x - (n.x || 0)) * k
+            n.vy = (n.vy || 0) + (t.y - (n.y || 0)) * k
+            n.vz = (n.vz || 0) + (t.z - (n.z || 0)) * k
           }
         })
         return
       }
 
       if (mode === 'radial') {
-        const maxShell = Math.min(540, Math.max(220, Math.sqrt(nodes.length) * 38))
+        // Concentric PageRank shells partitioned into proportional cluster angular sectors
+        const maxShell = Math.min(580, Math.max(240, Math.sqrt(nodeCount) * 40))
+        const ringTargets = new Map<string, { x: number; y: number; z: number }>()
+        let cursorAngle = -Math.PI / 2
+
+        sortedClusters.forEach(([, members], cIdx) => {
+          const sectorSpan = (members.length / nodeCount) * Math.PI * 2
+          const ordered = [...members].sort((a, b) => (b.pageRank ?? 0) - (a.pageRank ?? 0))
+          const innerPad = sectorSpan * 0.08
+          const usableSpan = Math.max(0.04, sectorSpan - innerPad * 2)
+          const sectorTilt =
+            sortedClusters.length <= 1 ? 0 : ((cIdx % 3) - 1) * Math.min(48, maxShell * 0.1)
+
+          ordered.forEach((n, idx) => {
+            const rank = Math.min(
+              1,
+              Math.max(0, typeof n.pageRank === 'number' ? n.pageRank : 1 - idx / Math.max(1, ordered.length))
+            )
+            const targetR = (1 - rank) * maxShell
+            const t = ordered.length === 1 ? 0.5 : idx / (ordered.length - 1)
+            const angle = cursorAngle + innerPad + t * usableSpan
+            ringTargets.set(n.id, {
+              x: Math.cos(angle) * targetR,
+              y: sectorTilt * (1 - rank * 0.6) + (rank - 0.5) * 60,
+              z: Math.sin(angle) * targetR
+            })
+          })
+          cursorAngle += sectorSpan
+        })
+
         fg.d3Force('custom_layout', (alpha: number) => {
-          const k = 0.26 * alpha
+          const k = 0.28 * alpha
           for (let i = 0; i < nodes.length; i++) {
             const n = nodes[i]
-            const rank = Math.min(1, Math.max(0, typeof n.pageRank === 'number' ? n.pageRank : 0.2))
-            const targetR = (1 - rank) * maxShell
-            const x = n.x || 0.1
-            const y = n.y || 0.1
-            const z = n.z || 0.1
-            const curR = Math.hypot(x, y, z) || 1
-            const diff = (targetR - curR) / curR
-            n.vx = (n.vx || 0) + x * diff * k
-            n.vy = (n.vy || 0) + y * diff * k
-            n.vz = (n.vz || 0) + z * diff * k
+            const t = ringTargets.get(n.id)
+            if (!t) continue
+            n.vx = (n.vx || 0) + (t.x - (n.x || 0)) * k
+            n.vy = (n.vy || 0) + (t.y - (n.y || 0)) * k
+            n.vz = (n.vz || 0) + (t.z - (n.z || 0)) * k
           }
         })
         return
       }
 
       if (mode === 'timeline') {
-        const spanX = Math.min(1100, Math.max(420, nodes.length * 14))
+        // Chronological horizontal swimlanes grouped by cluster, depth by PageRank
+        const spanX = Math.min(1300, Math.max(460, nodeCount * 15))
+        const laneCount = Math.max(1, sortedClusters.length)
+        const laneGap = Math.max(68, Math.min(120, 520 / laneCount))
+        const laneMap = new Map<number, number>()
+        sortedClusters.forEach(([cid], idx) => {
+          laneMap.set(cid, ((laneCount - 1) / 2 - idx) * laneGap)
+        })
+
         fg.d3Force('custom_layout', (alpha: number) => {
-          const kx = 0.36 * alpha
-          const kyz = 0.08 * alpha
+          const kx = 0.38 * alpha
+          const ky = 0.26 * alpha
+          const kz = 0.14 * alpha
           for (let i = 0; i < nodes.length; i++) {
             const n = nodes[i]
             const targetX = ((n.timeNorm ?? 0.5) - 0.5) * spanX
+            const targetY = laneMap.get(n.clusterId ?? 0) ?? 0
+            const rank = Math.min(1, Math.max(0, typeof n.pageRank === 'number' ? n.pageRank : 0.2))
+            const targetZ = (rank - 0.35) * 140
             n.vx = (n.vx || 0) + (targetX - (n.x || 0)) * kx
-            n.vy = (n.vy || 0) - (n.y || 0) * kyz
-            n.vz = (n.vz || 0) - (n.z || 0) * kyz
+            n.vy = (n.vy || 0) + (targetY - (n.y || 0)) * ky
+            n.vz = (n.vz || 0) + (targetZ - (n.z || 0)) * kz
           }
         })
       }
