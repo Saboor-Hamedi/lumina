@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useImperativeHandle } from 'react'
+import * as THREE from 'three'
 import ForceGraph3DRaw from 'react-force-graph-3d'
 const ForceGraph3D = ForceGraph3DRaw as any
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { forceCollide } from 'd3-force-3d'
 import type { GraphLayoutMode } from '../utils/graphAnalytics'
+import { getCanvasThemePalette } from '../graphs'
 import { createStarfieldPoints } from '../utils/graphAtmosphere'
 
 export interface Graph3DProps {
@@ -375,6 +377,11 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
           const stars = createStarfieldPoints(480)
           scene.add(stars)
           attachedStarfield = stars
+        }
+        // Subtle depth fog in dark mode so foreground clusters pop (zero draw-call cost)
+        const palette = getCanvasThemePalette()
+        if (!palette.isLight && !scene.fog) {
+          scene.fog = new THREE.FogExp2(0x090b12, 0.00045)
         }
       }
       const domEl = renderer?.domElement as HTMLElement | undefined

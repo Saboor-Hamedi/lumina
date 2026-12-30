@@ -21,6 +21,7 @@ import {
 } from '../utils/graphAnalytics'
 import {
   drawAdaptiveDotGrid,
+  drawAmbientSpotlight,
   drawNebulaGlows,
   getClusterEdgeColor,
   getLinkCurvature
@@ -193,7 +194,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 
           return true
         }}
-        linkCurvature={getLinkCurvature}
+        linkCurvature={graphData.nodes.length > 500 ? 0 : getLinkCurvature}
         linkColor={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
@@ -220,10 +221,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 
           if (isActive) {
             const highlightOpacity = settings.graphLinkHighlightOpacity ?? 0.85
-            if (showClusters) {
-              return getClusterEdgeColor(link, highlightOpacity, rgb)
-            }
-            return `rgba(${rgb}, ${highlightOpacity})`
+            return getClusterEdgeColor(link, highlightOpacity, rgb)
           }
 
           if (isGhost) {
@@ -236,12 +234,8 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             return `rgba(${rgb}, ${dimOpacity})`
           }
 
-          if (showClusters) {
-            const baseAlpha = graphData.nodes.length > 200 ? 0.2 : 0.28
-            return getClusterEdgeColor(link, baseAlpha, rgb)
-          }
-
-          return defaultLineColor || `rgba(${rgb}, 0.25)`
+          const baseAlpha = graphData.nodes.length > 200 ? 0.2 : 0.28
+          return getClusterEdgeColor(link, baseAlpha, rgb)
         }}
         linkWidth={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
@@ -361,6 +355,14 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           }
 
           const palette = getCanvasThemePalette()
+
+          // Single-draw-call radial studio spotlight behind the graph in dark mode
+          drawAmbientSpotlight(
+            ctx,
+            frameContextRef?.current?.viewportBounds ?? null,
+            cachedRgbRef.current,
+            palette.isLight
+          )
 
           // Subtle adaptive world-space dot grid (bounded dot count, zero per-frame allocations)
           drawAdaptiveDotGrid(

@@ -66,7 +66,7 @@ export const stringToColor = (str: string): string => {
     hash = str.charCodeAt(i) + ((hash << 5) - hash)
   }
   const h = Math.abs(hash) % 360
-  return `hsl(${h}, 70%, 55%)`
+  return `hsl(${h}, 68%, 60%)`
 }
 
 interface CanvasThemePalette {

@@ -185,10 +185,7 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
             const dimOpacity = settings.graphLinkDimOpacity ?? 0.04
             return `rgba(${themeColors.rgb}, ${dimOpacity})`
           }
-          if (showClusters) {
-            return getClusterEdgeColor(link, 0.34, themeColors.rgb)
-          }
-          return defaultLineColor
+          return getClusterEdgeColor(link, 0.34, themeColors.rgb)
         }}
         linkWidth={0.5}
         onNodeHover={(node: any) => setHoverNode(node)}
