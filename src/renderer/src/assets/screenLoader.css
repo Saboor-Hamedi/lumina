@@ -88,6 +88,80 @@ body.lumina-live-window-mode #screen-loader {
   pointer-events: none !important;
 }
 
+/* Large 3D Lumina watermark behind boot progress (pure CSS, zero JS overhead) */
+.screen-loader-watermark-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+  perspective: 1200px;
+}
+
+.screen-loader-watermark-glow {
+  position: absolute;
+  width: clamp(320px, 56vmin, 560px);
+  height: clamp(320px, 56vmin, 560px);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--text-accent, #8b5cf6) 14%, transparent) 0%,
+    color-mix(in srgb, var(--text-accent, #8b5cf6) 4%, transparent) 44%,
+    transparent 72%
+  );
+  opacity: 0.72;
+}
+
+.screen-loader-watermark-logo {
+  width: clamp(280px, 46vmin, 480px);
+  height: clamp(280px, 46vmin, 480px);
+  object-fit: contain;
+  border-radius: 22%;
+  opacity: 0.18;
+  transform: perspective(1200px) rotateX(14deg) rotateY(-14deg) rotateZ(-4deg) translateZ(0);
+  filter:
+    drop-shadow(0 42px 52px rgba(0, 0, 0, 0.42))
+    drop-shadow(0 14px 22px color-mix(in srgb, var(--text-accent, #8b5cf6) 24%, transparent));
+  animation: screenLoaderWatermarkFloat 10s ease-in-out infinite;
+  will-change: transform;
+}
+
+[data-theme='light'] .screen-loader-watermark-logo,
+[data-theme='porcelain'] .screen-loader-watermark-logo,
+[data-theme='parchment'] .screen-loader-watermark-logo,
+[data-theme='rosePineDawn'] .screen-loader-watermark-logo {
+  opacity: 0.14;
+  filter:
+    drop-shadow(0 36px 46px rgba(15, 23, 42, 0.22))
+    drop-shadow(0 12px 20px color-mix(in srgb, var(--text-accent, #6366f1) 18%, transparent));
+}
+
+@keyframes screenLoaderWatermarkFloat {
+  0%,
+  100% {
+    transform: perspective(1200px) rotateX(14deg) rotateY(-14deg) rotateZ(-4deg) translateY(0px);
+  }
+  50% {
+    transform: perspective(1200px) rotateX(10deg) rotateY(-8deg) rotateZ(-2deg) translateY(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-loader-watermark-logo {
+    animation: none;
+  }
+}
+
+.screen-loader-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .screen-loader-emblem-wrap {
   display: flex;
   align-items: center;

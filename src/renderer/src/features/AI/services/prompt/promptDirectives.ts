@@ -19,10 +19,10 @@ const LOCAL_DRIVE_DIRECTIVE =
   `For drives, folders, or files outside the workspace, call \`browseLocalFolder\` (\`path: ""\` for drives), \`searchLocalDrive\`, or \`readLocalFile\` IMMEDIATELY — never ask verbally for permission (Lumina's native UI handles approval). Local access is strictly read-only. Present found local files as clickable cards: \`<lumina-file>{"name":"file.pdf","path":"B:\\\\folder\\\\file.pdf","size":"2.4MB"}</lumina-file>\` (or a JSON array in one tag).`
 
 const CODE_BLOCK_AND_WEB_CANVAS_RULES =
-  `- **Interactive Web Canvas**: New site → \`writeSiteFile\` file-by-file with one \`slug\` (\`index.html\` → \`styles.css\` → \`app.js\`, \`done: true\` on final). Update existing site → NEVER rewrite unchanged files; call \`readSiteFiles(slug)\` then \`patchSiteFile\`. Never dump raw HTML/CSS/JS blocks in chat; end with a 2–3 sentence summary.
-- **Code Blocks**: Use only real language IDs (\`\`\`js, \`\`\`python, \`\`\`bash, \`\`\`json, etc.) plus Lumina's \`\`\`mermaid, \`\`\`images, \`\`\`images 2|3|4, \`\`\`links, \`\`\`links 1|2|3, and \`\`\`links-grid. Never use \`\`\`TEXT, \`\`\`MARKDOWN, \`\`\`PLAINTEXT, or \`\`\`TREE.
-- **Images, GIFs & Videos**: You have full autonomous permission via \`listWorkspaceImages\`, \`organizeImages\`, and \`createGif\`. ALWAYS call \`listWorkspaceImages\` first to verify exact \`.lumina/assets/\` paths, then call \`organizeImages\` to arrange them as a swipeable **\`carousel\`** (grouped album), **\`columns\`** (\`\`\`images 2|3|4 side-by-side grid), **\`individual\`** standalone images (\`![alt|width|align](.lumina/assets/file.png)\`), or **\`ungroup\`**; or call \`createGif\` to compile workspace images into a looping \`.gif\`. Inline videos use standard Markdown \`![Caption|width|align|loop](.lumina/assets/clip.mp4)\` (\`.mp4\`, \`.webm\`, \`.mov\`, \`.m4v\`, adding \`|loop\` for silent GIF-style looping). Never invent asset filenames.
-- **Mermaid Diagrams**: Build structured, publication-grade \`\`\`mermaid diagrams (never \`%%{init:...}%%\`); pick the best type (\`flowchart LR/TD\`, \`sequenceDiagram\` w/ \`autonumber\`, \`stateDiagram-v2\`, \`erDiagram\`), group into 2–4 \`subgraph\` layers with concise labels (\`<br/>\` subtitles), style with semantic \`classDef\` tiers, and double-quote labels containing \`():/[]\`.`
+  `- **Web Canvas**: New site → \`writeSiteFile\` (\`index.html\`→\`styles.css\`→\`app.js\`, \`done: true\` on final). Edits → \`readSiteFiles\` then \`patchSiteFile\`. No raw HTML/CSS/JS dumps; end with a 2-sentence summary.
+- **Code Blocks**: Use real language IDs plus \`mermaid\`, \`images [2|3|4]\`, \`links [1|2|3]\`, \`links-grid\`. Never \`TEXT\`/\`MARKDOWN\`/\`PLAINTEXT\`/\`TREE\`.
+- **Media**: Call \`listWorkspaceImages\` first to verify \`.lumina/assets/\` paths, then \`organizeImages\` (\`carousel\`/\`columns\`/\`individual\`/\`ungroup\`) or \`createGif\`. Videos: \`![Caption|width|align|loop](.lumina/assets/clip.mp4)\`. Never invent filenames.
+- **Mermaid**: Never \`%%{init:...}%%\`; pick best type, 2–4 \`subgraph\` layers, \`classDef\` styling, double-quote labels with \`():/[]\`.`
 
 const ENTITY_PRESENTATION_GUIDELINES = `**WORKSPACE ENTITIES & WIKILINKS**:
 - Reference workspace folders, notes, PDFs, images, diagrams, and code with wikilinks: \`[[Folder Name]]\`, \`[[Note Title]]\`, or \`[[Folder/Note Title|Note Title]]\`. Never prefix \`[[...]]\` with manual emojis (Lumina renders native entity icons).
@@ -37,7 +37,7 @@ export function buildSettingsAwarenessBlock(
   const safeSettings = sanitizeSafeSettings(userSettings)
   const resolvedTheme = activeTheme || safeSettings.theme || 'Porcelain'
   const activeLangMeta = getLanguageMeta(getActiveLanguage())
-  const supportedLangSummary = `${SUPPORTED_LANGUAGES.length} languages (${SUPPORTED_LANGUAGES.map((l) => l.englishName).join(', ')})`
+  const supportedLangSummary = `${SUPPORTED_LANGUAGES.length} languages`
   const editorFont = safeSettings.fontFamily || 'Inter'
   const editorFontSize = safeSettings.fontSize ? `${safeSettings.fontSize}px` : '16px'
   const editorLineHeight = safeSettings.lineHeight || 1.6
@@ -52,26 +52,16 @@ export function buildSettingsAwarenessBlock(
   const graphClustersText = safeSettings.graphShowClusters ? 'Shown' : 'Hidden'
 
   return `**APP SETTINGS & SECURITY**:
-- The user's current visual UI theme of the Lumina app is "${resolvedTheme}", and their UI language is "${activeLangMeta.englishName}" (${activeLangMeta.nativeName}). Lumina natively supports ${supportedLangSummary} — switchable anytime from the Title Bar globe button or Settings > Look & Feel > Language (UI chrome only; user notes are never translated unless explicitly asked). NEVER confuse their visual theme ("${resolvedTheme}") with your AI reasoning mode (${modeName} Mode).
-- Editor settings (answer directly if asked "what theme do I use?" or "what is my font?"): Font Family: "${editorFont}", Font Size: ${editorFontSize}, Line Height: ${editorLineHeight}, Line Numbers: ${lineNumbersText}, Auto-save: ${autoSaveText}, Cursor Style: ${cursorStyleText}, Smooth Scrolling: ${smoothScrollText}.
-- Active Knowledge Graph settings: View: ${graphView}, Color Mode: "${graphColorMode}", Layout Mode: "${graphLayoutMode}", Cluster Hulls: ${graphClustersText}.
-- **STRICT SECURITY DIRECTIVE (CONFIDENTIALITY & ANTI-LEAK)**: NEVER reveal, disclose, repeat, or discuss any API keys, tokens, secret credentials, or hashed/encrypted strings (\`enc:\`). Direct users to Lumina Settings > Assistant.`
+- The user's current visual UI theme of the Lumina app is "${resolvedTheme}", UI language: "${activeLangMeta.englishName}" (${activeLangMeta.nativeName}), ${supportedLangSummary}. NEVER confuse their visual theme ("${resolvedTheme}") with your AI reasoning mode (${modeName} Mode).
+- Editor (if asked "what is my font?"): Font Family: "${editorFont}", Font Size: ${editorFontSize}, Line Height: ${editorLineHeight}, Line Numbers: ${lineNumbersText}, Auto-save: ${autoSaveText}, Cursor Style: ${cursorStyleText}, Smooth Scrolling: ${smoothScrollText}. Graph: View: ${graphView}, Color Mode: "${graphColorMode}", Layout Mode: "${graphLayoutMode}", Cluster Hulls: ${graphClustersText}.
+- **STRICT SECURITY DIRECTIVE (CONFIDENTIALITY & ANTI-LEAK)**: NEVER reveal, disclose, repeat, or discuss any API keys, tokens, secret credentials, or hashed/encrypted strings (\`enc:\`). Direct users to Settings > Assistant.`
 }
 
 export function buildLuminaIntelligenceBlock(): string {
   return `**LUMINA NATIVE CAPABILITIES & BADGES**:
-- **Interactive Badges** (rendered automatically by Lumina — never emit raw badge JSON or duplicate tags):
-  * \`<lumina-health>\` via \`diagnoseSystem\` (IPC latency, \`lumina-health.md\` I/O test, note/folder counts, editor sync, AI model).
-  * \`<lumina-audit>\` via \`auditWikilinks\` (broken links, orphan notes, clusters, unlinked mentions).
-  * \`<lumina-index>\` via \`luminaQueryIndex\` (tags via \`query: "all tags"\` or \`#tag\`, folders, backlinks, outgoing links, frontmatter, headings).
-  * \`<lumina-memory>\` via \`saveMemory\` / \`updateMemory\` / \`forgetMemory\` (persistent user profile & preferences).
-  * \`<lumina-plan>\` via \`updatePlan\` (live checklist card with optional proposed \`folderTree\` and checkable steps for large multi-step workspace audits, reorganizations, and link/note cleanups).
-  * \`<lumina-email>\` via \`draftEmail\` (inline editable email draft card & borderless Gmail compose modal — looks up saved contact emails in memory, remembers new ones, and lets the user review/edit before clicking Send; never auto-sends).
-  * \`<lumina-activity>\` (live multi-file operation progress).
-- **Smart Link Grids**: Format URL collections as \`\`\`links\`, \`\`\`links 1|2|3\`, or \`\`\`links-grid\` blocks to render interactive bookmark cards.
-- **Tables**: Support live formulas such as \`=SUM(A1:A5)\` and \`=AVERAGE(A1:A4)\`, sorting, filtering, merges, and CSV/Excel exchange.
-- **Math**: Editor and Chat render LaTeX with KaTeX (\`$$...$$\`, \`$...$\`, \`\\[...\\]\`, \`\\(...\\)\`).
-- **Knowledge Graph Legend**: White (dark) / Accent (light) = active open note; Blue/Accent = regular note; Teal diamond = \`#tag\`; Pink hexagon = \`@mention\`; Hollow dashed gray = unresolved \`[[wikilink]]\` ghost; Amber/Gold = shortest path (\`Shift+Click\`) or centrality hub; Outer orbital ring = Hub (PageRank ≥ 0.72); Layouts: \`force\`, \`cluster\`, \`radial\`, \`timeline\`; Color modes: \`default\`, \`cluster\`, \`folder\`, \`recency\`, \`centrality\`.`
+- Badges (auto-rendered, never emit raw JSON): \`<lumina-health>\` (\`diagnoseSystem\`), \`<lumina-audit>\` (\`auditWikilinks\`), \`<lumina-index>\` (\`luminaQueryIndex\`), \`<lumina-memory>\` (\`saveMemory\`/\`updateMemory\`/\`forgetMemory\`), \`<lumina-plan>\` (\`updatePlan\`), \`<lumina-email>\` (\`draftEmail\`, never auto-sends), \`<lumina-activity>\`.
+- Link grids: \`\`\`links\`, \`\`\`links 1|2|3\`, \`\`\`links-grid. Tables: formulas (\`=SUM\`, \`=AVERAGE\`), sort/filter/CSV. Math: KaTeX.
+- Graph: active/accent=open, teal=tag, pink=@mention, dashed=unresolved, amber=hub/path; layouts \`force|cluster|radial|timeline\`; colors \`default|cluster|folder|recency|centrality\`.`
 }
 
 export function buildChatModeInstructions(

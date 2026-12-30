@@ -786,6 +786,8 @@ export const FileExplorer: React.FC<FileExplorerProps> = ({
           setCreating={(val: any) => setCreating(val)}
           allSnippets={allSnippets}
           lastClickedFolder={lastClickedFolder}
+          expandedFolders={expandedFolders}
+          allFolders={visibleFolders}
           setExpandedFolders={setExpandedFolders}
           loadWorkspace={loadWorkspace}
           isLoading={isLoading}

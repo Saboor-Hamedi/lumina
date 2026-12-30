@@ -44,6 +44,7 @@ export const assetDeletedSyncPlugin = ViewPlugin.fromClass(
     private readonly onKeyDown: (e: KeyboardEvent) => void
     private readonly onInsertImage: (e: Event) => void
     private readonly onInsertImageGroup: (e: Event) => void
+    private readonly onInsertMarkdown: (e: Event) => void
     private readonly unsubscribeGroups: () => void
 
     constructor(view: EditorView) {
@@ -273,11 +274,36 @@ export const assetDeletedSyncPlugin = ViewPlugin.fromClass(
         lockScrollDuringMeasure(view, scroller, savedScrollTop)
       }
 
+      this.onInsertMarkdown = (e: Event) => {
+        if (view.state.readOnly) return
+        if (!view.dom.isConnected || view.dom.offsetParent === null) return
+        const markdown = (e as CustomEvent<{ markdown?: string }>)?.detail?.markdown
+        if (!markdown || !markdown.trim()) return
+
+        const doc = view.state.doc
+        const { from, to } = view.state.selection.main
+        const line = doc.lineAt(from)
+        const scroller = getEditorScroller(view)
+        const savedScrollTop = scroller.scrollTop
+        const hasBefore = line.text.trim().length > 0 && from > line.from
+        const lead = hasBefore ? '\n\n' : from > 0 ? '\n' : ''
+        const snippet = `${lead}${markdown.trim()}\n\n`
+
+        view.dispatch({
+          changes: { from, to, insert: snippet },
+          selection: { anchor: from + snippet.length },
+          scrollIntoView: true
+        })
+        view.focus()
+        lockScrollDuringMeasure(view, scroller, savedScrollTop)
+      }
+
       if (typeof window !== 'undefined') {
         window.addEventListener(ASSET_DELETED_EVENT, this.onAssetDeleted)
         window.addEventListener(ASSETS_RECONCILE_EVENT, this.onAssetsReconcile)
         window.addEventListener('lumina-insert-image', this.onInsertImage)
         window.addEventListener('lumina-insert-image-group', this.onInsertImageGroup)
+        window.addEventListener('lumina-insert-markdown', this.onInsertMarkdown)
       }
       view.contentDOM.addEventListener('keydown', this.onKeyDown)
 
@@ -306,6 +332,7 @@ export const assetDeletedSyncPlugin = ViewPlugin.fromClass(
         window.removeEventListener(ASSETS_RECONCILE_EVENT, this.onAssetsReconcile)
         window.removeEventListener('lumina-insert-image', this.onInsertImage)
         window.removeEventListener('lumina-insert-image-group', this.onInsertImageGroup)
+        window.removeEventListener('lumina-insert-markdown', this.onInsertMarkdown)
       }
       this.view.contentDOM.removeEventListener('keydown', this.onKeyDown)
     }

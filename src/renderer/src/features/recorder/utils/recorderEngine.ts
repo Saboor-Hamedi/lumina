@@ -51,9 +51,40 @@ function uint8ToBase64(bytes: Uint8Array): string {
   const step = 0x8000
   const parts: string[] = []
   for (let i = 0; i < bytes.length; i += step) {
-    parts.push(String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + step))))
+    // Pass Uint8Array directly to fromCharCode (avoids allocating a boxed Array via Array.from)
+    parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + step) as unknown as number[]))
   }
   return btoa(parts.join(''))
+}
+
+/**
+ * Encodes a recorded video Blob to base64 using native browser FileReader
+ * instead of blocking the JS main thread with boxed Array.from() allocations.
+ */
+function blobToBase64(blob: Blob): Promise<string> {
+  if (typeof FileReader !== 'undefined') {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        const result = reader.result
+        if (typeof result !== 'string') {
+          reject(new Error('Unexpected FileReader result'))
+          return
+        }
+        const marker = ';base64,'
+        const markerIdx = result.indexOf(marker)
+        if (markerIdx >= 0) {
+          resolve(result.slice(markerIdx + marker.length))
+          return
+        }
+        const commaIdx = result.lastIndexOf(',')
+        resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result)
+      }
+      reader.onerror = () => reject(reader.error ?? new Error('Failed to encode chunk'))
+      reader.readAsDataURL(blob)
+    })
+  }
+  return blob.arrayBuffer().then((buf) => uint8ToBase64(new Uint8Array(buf)))
 }
 
 function base64ToUint8(base64: string): Uint8Array<ArrayBuffer> {
@@ -80,6 +111,8 @@ export class LuminaRecorderEngine {
   private micStream: MediaStream | null = null
   private combinedStream: MediaStream | null = null
   private audioContext: AudioContext | null = null
+  private audioDestination: MediaStreamAudioDestinationNode | null = null
+  private audioNodes: AudioNode[] = []
   private analyser: AnalyserNode | null = null
   private analyserData: Uint8Array<ArrayBuffer> | null = null
   private gateTimer: ReturnType<typeof setInterval> | null = null
@@ -95,6 +128,7 @@ export class LuminaRecorderEngine {
   private pausedAccumulatedMs = 0
   private pausedAt: number | null = null
   private draftSessionId: string | null = null
+  private draftWriteWarned = false
   private diskWriteChain: Promise<void> = Promise.resolve()
   private stopPromiseResolver: ((clip: RecordedClip | null) => void) | null = null
   private callbacks: RecorderEngineCallbacks = {}
@@ -157,7 +191,8 @@ export class LuminaRecorderEngine {
           audio: {
             echoCancellation: true,
             noiseSuppression: true,
-            autoGainControl: true,
+            // Disable aggressive WebRTC AGC so voice level stays steady instead of pumping up/down
+            autoGainControl: false,
             sampleRate: 48000,
             channelCount: 1
           },
@@ -224,6 +259,7 @@ export class LuminaRecorderEngine {
     this.pausedAccumulatedMs = 0
     this.pausedAt = null
     this.draftSessionId = null
+    this.draftWriteWarned = false
     this.diskWriteChain = Promise.resolve()
 
     // Open crash-safe disk draft in Tauri before starting MediaRecorder
@@ -257,8 +293,7 @@ export class LuminaRecorderEngine {
         const durationSnapshot = this.getElapsedMs()
         this.diskWriteChain = this.diskWriteChain
           .then(async () => {
-            const buf = await chunk.arrayBuffer()
-            const chunkBase64 = uint8ToBase64(new Uint8Array(buf))
+            const chunkBase64 = await blobToBase64(chunk)
             await invokeTauri<number>('append_recording_draft_chunk', {
               sessionId,
               chunkBase64,
@@ -266,9 +301,15 @@ export class LuminaRecorderEngine {
             })
           })
           .catch((err) => {
-            this.callbacks.onError?.(
-              err instanceof Error ? `Draft write warning: ${err.message}` : 'Draft write warning.'
-            )
+            if (this.draftWriteWarned) return
+            this.draftWriteWarned = true
+            const detail =
+              err instanceof Error
+                ? err.message
+                : typeof err === 'string' && err.trim()
+                  ? err
+                  : 'Disk write failed.'
+            this.callbacks.onError?.(`Draft write warning: ${detail}`)
           })
 
         // Keep an in-memory preview copy only while under the safe RAM cap
@@ -292,13 +333,21 @@ export class LuminaRecorderEngine {
       void this.finalizeStop()
     }
 
-    // 1000ms timeslice flushes to disk every second so at most 1s can be lost on a hard crash
+    // 2500ms timeslice cuts IPC/encoding/disk churn by 2.5x while staying crash-safe
     this.telemetryRecorder = new CursorTelemetryRecorder(
       () => this.getElapsedMs(),
       () => this.pausedAt !== null
     )
     this.telemetryRecorder.start()
-    this.mediaRecorder.start(1000)
+    if (this.audioContext && this.audioContext.state === 'suspended') {
+      try {
+        await this.audioContext.resume()
+      } catch {
+        // Continue recording even if resume rejects
+      }
+    }
+
+    this.mediaRecorder.start(2500)
   }
 
   /** Convenience single-step start (prepare + immediately begin recording). */
@@ -398,98 +447,63 @@ export class LuminaRecorderEngine {
 
     try {
       this.audioContext = new AudioCtx()
+      // Start running immediately so WebView2/Chromium doesn't stay suspended on long captures
+      if (this.audioContext.state === 'suspended') {
+        void this.audioContext.resume().catch(() => {})
+      }
       const destination = this.audioContext.createMediaStreamDestination()
+      this.audioDestination = destination
+      this.audioNodes = [destination]
 
       if (displayAudioTracks.length > 0) {
         const displayAudioSource = this.audioContext.createMediaStreamSource(
           new MediaStream(displayAudioTracks)
         )
         displayAudioSource.connect(destination)
+        this.audioNodes.push(displayAudioSource)
       }
 
       if (micAudioTracks.length > 0) {
         const micSource = this.audioContext.createMediaStreamSource(new MediaStream(micAudioTracks))
 
-        // Broadcast voice & handling-noise chain (removes headset bumps, cable rub,
-        // mouse vibration rumble, and quiet background hiss between words by default)
+        // Gentle, transparent voice chain: removes low rumble while keeping
+        // voice level and tone completely natural and steady (no pumping/warble).
         const highpass = this.audioContext.createBiquadFilter()
         highpass.type = 'highpass'
-        highpass.frequency.value = 105
-        highpass.Q.value = 0.85
-
-        const lowShelf = this.audioContext.createBiquadFilter()
-        lowShelf.type = 'lowshelf'
-        lowShelf.frequency.value = 165
-        lowShelf.gain.value = -3.5
-
-        const lowpass = this.audioContext.createBiquadFilter()
-        lowpass.type = 'lowpass'
-        lowpass.frequency.value = 9500
-        lowpass.Q.value = 0.7
-
-        const presence = this.audioContext.createBiquadFilter()
-        presence.type = 'peaking'
-        presence.frequency.value = 3000
-        presence.Q.value = 1.1
-        presence.gain.value = 2.0
+        highpass.frequency.value = 80
+        highpass.Q.value = 0.707
 
         const compressor = this.audioContext.createDynamicsCompressor()
-        compressor.threshold.value = -22
-        compressor.knee.value = 14
-        compressor.ratio.value = 4
-        compressor.attack.value = 0.003
-        compressor.release.value = 0.16
-
-        const gateGain = this.audioContext.createGain()
-        gateGain.gain.value = 1
+        compressor.threshold.value = -18
+        compressor.knee.value = 24
+        compressor.ratio.value = 2.0
+        compressor.attack.value = 0.015
+        compressor.release.value = 0.25
 
         const analyser = this.audioContext.createAnalyser()
         analyser.fftSize = 256
         const gateData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount))
 
         micSource.connect(highpass)
-        highpass.connect(lowShelf)
-        lowShelf.connect(lowpass)
-        lowpass.connect(presence)
-        presence.connect(analyser)
-        analyser.connect(gateGain)
-        gateGain.connect(compressor)
-        compressor.connect(destination)
+        highpass.connect(compressor)
+        compressor.connect(analyser)
+        analyser.connect(destination)
+
+        // Pin every AudioNode on the instance so V8/Chromium NEVER garbage-collects
+        // the live microphone/filter graph mid-recording on long videos.
+        this.audioNodes.push(micSource, highpass, compressor, analyser)
 
         this.analyser = analyser
         this.analyserData = gateData
 
-        // Adaptive soft noise gate: smoothly attenuates quiet headset/mouse/room noise
-        // between spoken words (-20 dB floor) with fast 15ms open and 240ms hold so speech never clips.
-        const OPEN_RMS = 0.015
-        const CLOSE_RMS = 0.009
-        const FLOOR_GAIN = 0.1
-        const HOLD_MS = 240
-        let gateOpen = false
-        let lastVoiceAt = 0
-
+        // Lightweight keep-alive check so WebView2 never suspends the AudioContext mid-capture
         this.gateTimer = setInterval(() => {
           const ctx = this.audioContext
           if (!ctx || ctx.state === 'closed') return
           if (ctx.state === 'suspended' && this.mediaRecorder?.state === 'recording') {
             void ctx.resume().catch(() => {})
           }
-          analyser.getByteTimeDomainData(gateData)
-          let sum = 0
-          for (let i = 0; i < gateData.length; i++) {
-            const v = (gateData[i] - 128) / 128
-            sum += v * v
-          }
-          const rms = Math.sqrt(sum / gateData.length)
-          const nowMs = Date.now()
-          if (rms >= OPEN_RMS) {
-            gateOpen = true
-            lastVoiceAt = nowMs
-          } else if (gateOpen && rms < CLOSE_RMS && nowMs - lastVoiceAt > HOLD_MS) {
-            gateOpen = false
-          }
-          gateGain.gain.setTargetAtTime(gateOpen ? 1 : FLOOR_GAIN, ctx.currentTime, gateOpen ? 0.012 : 0.06)
-        }, 30)
+        }, 500)
 
         if (typeof document !== 'undefined') {
           const keepAudioAlive = () => {
@@ -589,6 +603,15 @@ export class LuminaRecorderEngine {
     this.combinedStream = null
     this.analyser = null
     this.analyserData = null
+    for (const node of this.audioNodes) {
+      try {
+        node.disconnect()
+      } catch {
+        // Ignore already-disconnected nodes
+      }
+    }
+    this.audioNodes = []
+    this.audioDestination = null
     if (this.gateTimer) {
       clearInterval(this.gateTimer)
       this.gateTimer = null

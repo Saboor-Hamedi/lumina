@@ -43,7 +43,7 @@ const stopGlobalInlineTimer = (): void => {
  * Returns minimal monochrome SVG emblem markup for the subtle screen loader
  */
 export const getEmblemSvgMarkup = (): string => `
-  <img src="${luminaLogo}" width="32" height="32" alt="" aria-hidden="true" decoding="async" style="display:block;object-fit:contain;border-radius:8px;" />
+  <img src="${luminaLogo}" alt="" aria-hidden="true" decoding="async" draggable="false" class="screen-loader-watermark-logo" />
 `
 
 /**
@@ -196,20 +196,21 @@ export const initScreenLoader = (options?: ScreenLoaderOptions): HTMLElement | n
   const initialVal = options?.progress !== undefined ? options.progress : 18
 
   loaderElement.innerHTML = `
-    <div class="screen-loader-emblem-wrap">
-      <div class="screen-loader-emblem">
-        ${getEmblemSvgMarkup()}
+    <div class="screen-loader-watermark-stage" aria-hidden="true">
+      <div class="screen-loader-watermark-glow"></div>
+      ${getEmblemSvgMarkup()}
+    </div>
+    <div class="screen-loader-content">
+      <div class="screen-loader-title">Lumina</div>
+      <div class="screen-loader-bar-container">
+        <div class="screen-loader-bar-fill" id="screen-loader-bar-fill" style="width: ${initialVal}%"></div>
       </div>
+      <div class="screen-loader-footer">
+        <span class="screen-loader-status" id="screen-loader-status">${options?.status || 'Opening workspace…'}</span>
+        <span class="screen-loader-percent" id="screen-loader-percent">${initialVal}%</span>
+      </div>
+      <div class="screen-loader-substatus" id="screen-loader-substatus">${options?.subStatus || ''}</div>
     </div>
-    <div class="screen-loader-title">Lumina</div>
-    <div class="screen-loader-bar-container">
-      <div class="screen-loader-bar-fill" id="screen-loader-bar-fill" style="width: ${initialVal}%"></div>
-    </div>
-    <div class="screen-loader-footer">
-      <span class="screen-loader-status" id="screen-loader-status">${options?.status || 'Opening workspace…'}</span>
-      <span class="screen-loader-percent" id="screen-loader-percent">${initialVal}%</span>
-    </div>
-    <div class="screen-loader-substatus" id="screen-loader-substatus">${options?.subStatus || ''}</div>
   `
 
   document.body.prepend(loaderElement)

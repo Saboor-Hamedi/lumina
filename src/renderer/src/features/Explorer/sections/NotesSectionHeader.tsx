@@ -59,7 +59,6 @@ export const NotesSectionHeader: React.FC<ExplorerSectionHeaderProps> = React.me
         >
           <Plus size={11} strokeWidth={2.2} />
         </span>
-        <span className="explorer-section-count">{count}</span>
       </button>
     )
   }

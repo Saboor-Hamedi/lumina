@@ -1,12 +1,12 @@
 .vault-stats-popover {
   position: fixed;
-  z-index: 99999;
+  z-index: 1000000;
   width: 280px;
-  background: var(--bg-card, #1a1a24);
+  background: var(--bg-surface, var(--bg-panel, #1a1a24));
   color: var(--text-main, #f8fafc);
   border: 1px solid var(--border-strong, var(--border-subtle, rgba(255, 255, 255, 0.12)));
-  border-radius: var(--radius-md, 6px);
-  box-shadow: var(--elev-dialog);
+  border-radius: var(--radius-md, 8px);
+  box-shadow: var(--elev-popover, var(--elev-dialog));
   padding: 12px;
   display: flex;
   flex-direction: column;

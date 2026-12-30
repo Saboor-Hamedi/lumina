@@ -243,6 +243,12 @@ export const WorkspaceStat: React.FC<WorkspaceStatProps> = ({ isOpen, onClose, a
         <div className="vault-stats-section-title">{t('stats.storageMedia')}</div>
         <div className="vault-stats-row">
           <span className="vault-stats-row-label">
+            <FileText size={12} /> {t('explorer.tab.pdf')}
+          </span>
+          <span className="vault-stats-row-value">{stats.totalPdfs}</span>
+        </div>
+        <div className="vault-stats-row">
+          <span className="vault-stats-row-label">
             <HardDrive size={12} /> {t('stats.textSize')}
           </span>
           <span className="vault-stats-row-value">{stats.storageSize}</span>

@@ -9,6 +9,7 @@ import { LuminaSession } from './LuminaSession'
 import { ChatFooterStatus } from './LuminaChatFooterStatus'
 import { ChatEmptyState, ChatEmptyHero, ChatWelcomeShortcuts } from './LuminaChatEmptyState'
 import { LuminaAnalyticsDropdown } from './LuminaAnalyticsDropdown'
+import { LuminaAgentUsageView } from './LuminaAgentUsageView'
 import { LuminaAgentSettingsMenu } from './LuminaAgentSettingsMenu'
 import { LuminaSelectionToolbar } from '../dictionary/LuminaSelectionToolbar'
 import { LuminaApprovalCard } from '../safety'
@@ -377,11 +378,16 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
           onPointerDown={onHeaderPointerDown}
           style={onHeaderPointerDown ? { cursor: 'grab' } : undefined}
         >
-          <div className="session-header-left">
+          <div
+            className="session-header-left"
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
             <ToolTip text={showSessions ? 'Hide Sidebar' : 'Toggle Sidebar'} position="bottom">
               <button
                 type="button"
                 className={`session-header-btn ${showSessions ? 'active' : ''}`}
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation()
                   if (document.body.classList.contains('is-global-resizing')) return
@@ -394,7 +400,13 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             </ToolTip>
           </div>
 
-          <div ref={headerAnalyticsAnchorRef} className="session-header-right" style={{ position: 'relative' }}>
+          <div
+            ref={headerAnalyticsAnchorRef}
+            className="session-header-right"
+            style={{ position: 'relative', cursor: 'default' }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
             <LuminaAgentSettingsMenu
               hasMessages={chatMessages.length > 0}
               activeSessionId={activeSessionId}
@@ -420,10 +432,13 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
             minHeight: 0,
             width: '100%',
             display: 'flex',
-            position: 'relative',
-            overflow: 'hidden'
-          }}
+          position: 'relative',
+          overflow: 'hidden'
+        }}
         >
+          {isWorkbenchOpen && (isModal || isSidebar) && (
+            <LuminaAgentUsageView onClose={() => setIsWorkbenchOpen(false)} />
+          )}
           {/* Sessions Sidebar (strictly under header; pushes chat + composer in tab mode) */}
           {!isModal && (
             <LuminaSession

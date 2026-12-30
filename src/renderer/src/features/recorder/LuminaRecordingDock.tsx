@@ -511,7 +511,12 @@ export const LuminaRecordingDock: React.FC = () => {
     const meterTimer = setInterval(() => {
       const engine = engineRef.current
       if (!engine) return
-      setAudioLevel(engine.getAudioLevel())
+      const next = engine.getAudioLevel()
+      setAudioLevel((prev) => {
+        if (next === 0 && prev === 0) return prev
+        if (Math.abs(next - prev) < 0.04) return prev
+        return next
+      })
     }, 240)
     return () => clearInterval(meterTimer)
   }, [status, options.includeMic, isMicMuted])

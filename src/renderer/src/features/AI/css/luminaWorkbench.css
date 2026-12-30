@@ -348,16 +348,19 @@
   height: 28px;
   min-height: 28px;
   max-height: 28px;
-  padding: 0 8px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   background: var(--bg-surface, var(--bg-app));
   border: none !important;
   border-bottom: none !important;
+  border-top-left-radius: var(--lumina-backdrop-radius, 0px);
+  border-top-right-radius: var(--lumina-backdrop-radius, 0px);
   box-sizing: border-box;
   user-select: none;
   flex-shrink: 0;
+  overflow: hidden;
   z-index: 20;
   font-family: var(--font-ui, var(--font-editor, inherit));
   -webkit-font-smoothing: antialiased;
@@ -367,25 +370,28 @@
   height: 28px;
   min-height: 28px;
   max-height: 28px;
-  padding: 0 8px;
+  padding: 0;
 }
 
 .session-header-left,
 .session-header-right {
   display: flex;
   align-items: center;
-  gap: 4px;
+  height: 100%;
+  gap: 0;
 }
 
-.session-header-btn {
+.lumina-session-header .session-header-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 0 7px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid transparent;
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+  height: 100%;
+  border-radius: 0;
+  border: none;
   background: transparent;
   color: var(--text-muted, #94a3b8);
   font-size: 11.5px;
@@ -393,15 +399,34 @@
   letter-spacing: -0.01em;
   line-height: 1;
   cursor: pointer;
-  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  transition: color var(--dur-fast, 100ms), background-color var(--dur-fast, 100ms);
   white-space: nowrap;
 }
 
+.lumina-session-header .session-header-left > :first-child .session-header-btn,
+.lumina-session-header .session-header-left > .session-header-btn:first-child {
+  border-top-left-radius: var(--lumina-backdrop-radius, 0px);
+}
+
+.lumina-session-header .session-header-right > :last-child .session-header-btn,
+.lumina-session-header .session-header-right > .session-header-btn:last-child {
+  border-top-right-radius: var(--lumina-backdrop-radius, 0px);
+}
+
+.lumina-session-header .session-header-btn:hover {
+  background: color-mix(in srgb, var(--text-main) 6%, transparent);
+  color: var(--text-main);
+}
+
+.lumina-session-header .session-header-btn:active {
+  background: var(--bg-active, color-mix(in srgb, var(--text-main) 10%, transparent));
+}
+
 .session-header-btn svg {
-  width: 12px;
-  height: 12px;
-  opacity: 0.75;
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  width: 15px;
+  height: 15px;
+  opacity: 0.9;
+  transition: opacity var(--dur-fast, 100ms), transform var(--dur-fast, 100ms);
   flex-shrink: 0;
 }
 
@@ -699,4 +724,120 @@
   display: flex;
   align-items: center;
   width: 100%;
+}
+
+/* Inline full-width Usage & Analytics view inside the agent panel (left/right/modal safe) */
+.lumina-agent-usage-view {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 16px;
+  background: var(--bg-sidebar, var(--bg-surface, var(--bg-app)));
+  color: var(--text-main);
+  overflow-y: auto;
+  box-sizing: border-box;
+  font-family: var(--font-agent, var(--font-editor, inherit));
+  animation: luminaUsageSlideIn 160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes luminaUsageSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.lumina-agent-usage-view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle, var(--border-dim));
+}
+
+.lumina-agent-usage-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle, var(--border-dim));
+  background: var(--bg-app);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.lumina-agent-usage-back-btn:hover {
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 8%, transparent));
+}
+
+.lumina-agent-usage-view-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.lumina-agent-usage-view-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.lumina-agent-usage-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle, var(--border-dim));
+}
+
+.lumina-agent-usage-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, var(--border-dim));
+}
+
+.lumina-agent-usage-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lumina-agent-usage-detail-row strong {
+  font-family: var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.lumina-agent-usage-view-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle, var(--border-dim));
 }

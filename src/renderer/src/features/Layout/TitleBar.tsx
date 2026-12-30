@@ -115,29 +115,39 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
     >
       <div className="title-bar-inner" data-tauri-drag-region>
       <div className="title-left" data-tauri-drag-region>
-        {!isMac && (
-          <div className="titlebar-app-logo-wrap" aria-label="Lumina" data-tauri-drag-region>
-            <img
-              src={luminaLogo}
-              width={21}
-              height={21}
-              alt="Lumina"
-              className="titlebar-app-logo-img"
-              decoding="async"
-              draggable={false}
-            />
-          </div>
+        {!isMac ? (
+          <ToolTip text={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')} position="bottom">
+            <button
+              type="button"
+              onClick={handleToggleLeftSidebar}
+              className={`titlebar-app-logo-wrap titlebar-app-logo-toggle${isLeftSidebarOpen ? ' is-open' : ' is-collapsed'}`}
+              aria-label={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')}
+              aria-expanded={isLeftSidebarOpen}
+            >
+              <img
+                src={luminaLogo}
+                width={21}
+                height={21}
+                alt="Lumina"
+                className="titlebar-app-logo-img"
+                decoding="async"
+                draggable={false}
+              />
+            </button>
+          </ToolTip>
+        ) : (
+          <ToolTip text={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')} position="bottom">
+            <button
+              type="button"
+              onClick={handleToggleLeftSidebar}
+              className="control-btn titlebar-sidebar-toggle-btn"
+              aria-label={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')}
+              aria-expanded={isLeftSidebarOpen}
+            >
+              {isLeftSidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
+            </button>
+          </ToolTip>
         )}
-        <ToolTip text={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')} position="bottom">
-          <button
-            type="button"
-            onClick={handleToggleLeftSidebar}
-            className="control-btn titlebar-sidebar-toggle-btn"
-            aria-label={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')}
-          >
-            {isLeftSidebarOpen ? <PanelLeftClose size={15} /> : <PanelLeftOpen size={15} />}
-          </button>
-        </ToolTip>
         <span className="titlebar-left-divider" aria-hidden="true" />
         <div className="app-logo-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '4px', position: 'relative', minWidth: 0, flexShrink: 1 }}>
           <WorkspaceSwitcher isHidden={isHidden} />

@@ -122,7 +122,8 @@ function applySettingDomSideEffects(keys: string[], settings: Settings): void {
 }
 
 /** Creates the persistence, hydration, and reset action slice for `SettingStore`. */
-export const createSettingPersistenceSlice = (set: SettingStoreSet, get: SettingStoreGet) => ({
+export function createSettingPersistenceSlice(set: SettingStoreSet, get: SettingStoreGet) {
+  return {
   /** Hydrates settings from `settings.json` via IPC, applies DOM theme/fonts, and subscribes to external changes. */
   init: async () => {
     try {
@@ -511,4 +512,5 @@ export const createSettingPersistenceSlice = (set: SettingStoreSet, get: Setting
       window.dispatchEvent(new CustomEvent('lumina-settings-reset', { detail: defaultCursor }))
     }
   }
-})
+  }
+}

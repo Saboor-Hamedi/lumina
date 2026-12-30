@@ -428,12 +428,12 @@
   margin-left: -1.35em;
 }
 
-/* Compact, horizontally scrollable Markdown tables for narrow agent panels */
-.chat-bubble table {
-  display: block;
+/* Full-width responsive Markdown tables for narrow and wide agent panels */
+.chat-bubble > table {
+  display: table;
   width: 100%;
   max-width: 100%;
-  overflow-x: auto;
+  table-layout: auto;
   border-collapse: collapse;
   margin: 8px 0;
   font-size: calc(var(--font-size-agent, 12px) - 0.5px);
@@ -441,25 +441,27 @@
   border-radius: 6px;
 }
 
-.chat-bubble thead {
+.chat-bubble > table thead {
   background: color-mix(in srgb, var(--text-main) 5%, transparent);
 }
 
-.chat-bubble th,
-.chat-bubble td {
-  padding: 5px 8px;
+.chat-bubble > table th,
+.chat-bubble > table td {
+  padding: 6px 8px;
   border: 1px solid var(--border-subtle, var(--border-dim));
   text-align: left;
   vertical-align: top;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
-.chat-bubble th {
+.chat-bubble > table th {
   font-weight: 600;
   color: var(--text-main);
 }
 
-.chat-bubble td {
+.chat-bubble > table td {
   font-weight: 400;
   color: var(--text-main);
 }
@@ -550,7 +552,54 @@
   margin-bottom: 0;
 }
 
-/* Tables */
+/* Tables — flush header-to-body, full width, with Insert/Copy toolbar */
+.chat-table-card {
+  position: relative;
+  margin: 10px 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  background: transparent;
+  overflow: hidden;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.chat-table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 6px;
+  background: color-mix(in srgb, var(--text-main) 4%, transparent);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.chat-table-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease, border-color 110ms ease;
+}
+
+.chat-table-action-btn:hover {
+  background: var(--bg-hover, color-mix(in srgb, var(--text-main) 8%, transparent));
+  color: var(--text-main);
+}
+
+.chat-table-action-btn.is-done {
+  color: #22c55e;
+}
+
 .chat-table-wrapper {
   display: block;
   width: 100%;
@@ -563,9 +612,10 @@
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
   scrollbar-color: var(--border-dim) transparent;
-  margin: 12px 0 14px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  border: none;
   background: transparent;
   box-shadow: none;
 }
@@ -588,48 +638,53 @@
 }
 
 .chat-table-wrapper table {
-  width: max-content;
+  display: table;
+  width: 100%;
   min-width: 100%;
   table-layout: auto;
-  border-collapse: separate;
+  border-collapse: collapse;
   border-spacing: 0;
-  font-size: 12px;
-  line-height: 1.55;
+  margin: 0 !important;
+  padding: 0;
+  font-size: calc(var(--font-size-agent, 12px) - 0.5px);
+  line-height: 1.45;
   text-align: left;
-  overflow-wrap: normal;
-  word-break: normal;
-  word-wrap: normal;
+}
+
+.chat-table-wrapper thead,
+.chat-table-wrapper tbody,
+.chat-table-wrapper tr {
+  margin: 0;
+  padding: 0;
 }
 
 .chat-table-wrapper th,
 .chat-table-wrapper td {
-  padding: 8px 12px;
+  padding: 7px 10px;
   border-right: none;
   border-left: none;
   box-sizing: border-box;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .chat-table-wrapper th {
-  background: var(--bg-hover, rgba(255, 255, 255, 0.025));
+  background: var(--bg-hover, rgba(255, 255, 255, 0.03));
   font-weight: 600;
-  color: var(--text-faint);
-  font-size: 0.7rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
   vertical-align: middle;
+  border-top: none;
   border-bottom: 1px solid var(--border-dim);
 }
 
 .chat-table-wrapper td {
-  white-space: normal;
-  overflow-wrap: break-word;
-  word-break: normal;
   min-width: 64px;
-  max-width: 280px;
   vertical-align: top;
   border-top: none;
-  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04));
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.05));
 }
 
 .chat-table-wrapper tr {

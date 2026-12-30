@@ -25,20 +25,21 @@
 
   <body>
     <div id="screen-loader" class="screen-loader-overlay" role="status" aria-live="polite">
-      <div class="screen-loader-emblem-wrap">
-        <div class="screen-loader-emblem">
-          <img src="/logo.png" width="32" height="32" alt="" aria-hidden="true" decoding="async" style="display:block;object-fit:contain;border-radius:8px;" />
+      <div class="screen-loader-watermark-stage" aria-hidden="true">
+        <div class="screen-loader-watermark-glow"></div>
+        <img src="/logo.png" alt="" aria-hidden="true" decoding="async" draggable="false" class="screen-loader-watermark-logo" />
+      </div>
+      <div class="screen-loader-content">
+        <div class="screen-loader-title">Lumina</div>
+        <div class="screen-loader-bar-container">
+          <div class="screen-loader-bar-fill" id="screen-loader-bar-fill" style="width: 18%"></div>
         </div>
+        <div class="screen-loader-footer">
+          <span class="screen-loader-status" id="screen-loader-status">Opening workspace…</span>
+          <span class="screen-loader-percent" id="screen-loader-percent">18%</span>
+        </div>
+        <div class="screen-loader-substatus" id="screen-loader-substatus"></div>
       </div>
-      <div class="screen-loader-title">Lumina</div>
-      <div class="screen-loader-bar-container">
-        <div class="screen-loader-bar-fill" id="screen-loader-bar-fill" style="width: 18%"></div>
-      </div>
-      <div class="screen-loader-footer">
-        <span class="screen-loader-status" id="screen-loader-status">Opening workspace…</span>
-        <span class="screen-loader-percent" id="screen-loader-percent">18%</span>
-      </div>
-      <div class="screen-loader-substatus" id="screen-loader-substatus"></div>
     </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

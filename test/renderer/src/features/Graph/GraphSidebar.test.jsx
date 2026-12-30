@@ -95,7 +95,7 @@ describe('GraphSidebar', () => {
   it('triggers onToggleExpand when clicking collapse button while open', () => {
     const onToggleExpand = vi.fn()
     render(<GraphSidebar {...defaultProps} isOpen={true} onToggleExpand={onToggleExpand} />)
-    const collapseBtn = screen.getByLabelText('Collapse Controls')
+    const collapseBtn = screen.getByLabelText('Close Sidebar')
     fireEvent.click(collapseBtn)
     expect(onToggleExpand).toHaveBeenCalledTimes(1)
   })

@@ -61,12 +61,13 @@ export const DEFAULT_RECORDER_OPTIONS: RecorderOptions = {
 }
 
 const PREFERRED_MIME_TYPES = [
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+  'video/mp4',
+  'video/webm;codecs=h264,opus',
   'video/webm;codecs=vp9,opus',
   'video/webm;codecs=vp8,opus',
-  'video/webm;codecs=h264,opus',
-  'video/mp4;codecs=avc1,mp4a.40.2',
-  'video/webm',
-  'video/mp4'
+  'video/webm'
 ] as const
 
 export function selectSupportedMimeType(): string {

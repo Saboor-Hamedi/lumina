@@ -116,7 +116,9 @@ describe('SettingStore', () => {
 
       expect(useSettingStore.getState().settings.fontSize).toBe(18)
       expect(useSettingStore.getState().settings.fontFamily).toBe('Fira Code')
-      expect(document.documentElement.style.getPropertyValue('--font-editor')).toBe('Fira Code')
+      const editorFont = document.documentElement.style.getPropertyValue('--font-editor')
+      expect(editorFont.startsWith("'Fira Code'")).toBe(true)
+      expect(editorFont).toContain("'Vazirmatn'")
       expect(document.documentElement.style.getPropertyValue('--font-size-editor')).toBe('18px')
     })
 

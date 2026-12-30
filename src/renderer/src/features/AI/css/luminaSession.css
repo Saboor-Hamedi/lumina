@@ -109,9 +109,8 @@
   user-select: none;
   opacity: 1;
   transition:
-    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 160ms ease,
-    border-color 160ms ease;
+    opacity 140ms ease,
+    border-color 140ms ease;
 }
 
 .lumina-session-sidebar.closed {

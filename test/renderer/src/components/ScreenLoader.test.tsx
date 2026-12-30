@@ -22,7 +22,7 @@ describe('ScreenLoader Component', () => {
 
     expect(screen.getByTestId('screen-loader')).toBeInTheDocument()
     expect(screen.getByText('Lumina')).toBeInTheDocument()
-    expect(screen.getByText('Loading your notes...')).toBeInTheDocument()
+    expect(screen.getByText('Loading notes & folders…')).toBeInTheDocument()
     expect(screen.getByTestId('screen-loader-progressbar')).toBeInTheDocument()
     expect(screen.getByTestId('screen-loader-spinner')).toBeInTheDocument()
     expect(screen.queryByTestId('screen-loader-substatus')).toBeNull()

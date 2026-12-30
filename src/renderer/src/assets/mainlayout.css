@@ -333,10 +333,7 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
   display: flex;
   flex-direction: column;
   contain: layout style;
-  transition:
-    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-width 0s 200ms,
-    visibility 0s 200ms;
+  transition: none;
   /* NO contain: inline-size — it breaks the inner width lock */
 }
 
@@ -349,10 +346,7 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
   box-shadow: none;
   pointer-events: auto;
   visibility: visible;
-  transition:
-    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-width 0s 0s,
-    visibility 0s 0s;
+  transition: none;
 }
 
 .shell-sidebar-left > *,
@@ -368,8 +362,8 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
   display: flex !important;
   flex-direction: column !important;
   contain: layout paint;
-  transform: translate3d(-100%, 0, 0);
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, 0, 0);
+  transition: none;
 }
 
 .app-shell.left-open .shell-sidebar-left > *,
@@ -473,10 +467,7 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
   display: flex;
   flex-direction: column;
   contain: layout style;
-  transition:
-    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-width 0s 200ms,
-    visibility 0s 200ms;
+  transition: none;
 }
 
 .app-shell.right-open .shell-sidebar-right {
@@ -487,10 +478,7 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
   box-shadow: none;
   pointer-events: auto;
   visibility: visible;
-  transition:
-    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-width 0s 0s,
-    visibility 0s 0s;
+  transition: none;
 }
 
 /* Container-relative safeguard for narrow workbenches so sidebars never crush the Editor or clip ActivityBars */

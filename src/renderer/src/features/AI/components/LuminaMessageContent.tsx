@@ -6,6 +6,7 @@ import { extractYouTubeId, type LinkWrapperItem } from '../../links'
 import { ChatInlineCode } from './LuminaChatInlineCode'
 import { ChatBlockquote } from './LuminaChatBlockquote'
 import { ChatLink } from './LuminaChatLink'
+import { ChatTableBlock } from './ChatTableBlock'
 import { ThinkingBlock } from './LuminaThinkingBlock'
 import { ActivityCard } from './LuminaActivityCard'
 import { MemoryBadge, classifyMemoryBadgeKind } from './LuminaMemoryBadge'
@@ -287,11 +288,7 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
         blockquote: ChatBlockquote,
         a: ChatLink,
         hr: ({ ...props }: any) => <hr className="horizontal" {...props} />,
-        table: ({ children }: any) => (
-          <div className="table-wrapper chat-table-wrapper">
-            <table>{children}</table>
-          </div>
-        ),
+        table: ({ children }: any) => <ChatTableBlock>{children}</ChatTableBlock>,
         input: ({ type, checked, ...props }: any) => {
           if (type === 'checkbox') {
             return (

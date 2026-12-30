@@ -674,7 +674,6 @@
   gap: 8px;
   color: var(--text-muted, #94a3b8);
   font-size: 12px;
-  animation: tableRowEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .cm-table-empty-state svg {
@@ -709,20 +708,9 @@
   transform: translateY(0) scale(0.96);
 }
 
-/* Subtle fade & slide-down micro-interaction when rows appear */
-@keyframes tableRowEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
+/* Keep table rows rock-steady on column edits and Ctrl+Z undo (no slide/fade shake). */
 .cm-atomic-table tbody tr:not(.cm-table-empty-row) {
-  animation: tableRowEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: none;
 }
 
 /* Grid selection is painted on the cells, without a second border layer. */
