@@ -116,9 +116,21 @@
   transition: color 120ms ease;
 }
 
+.explorer-nav-action-btn.is-new-note .explorer-nav-action-icon {
+  color: #38bdf8;
+}
+
+.explorer-nav-action-btn.is-workspace .explorer-nav-action-icon {
+  color: #818cf8;
+}
+
+.explorer-nav-action-btn.is-stats .explorer-nav-action-icon {
+  color: #2dd4bf;
+}
+
 .explorer-nav-action-btn:hover .explorer-nav-action-icon,
 .explorer-nav-action-btn.is-open .explorer-nav-action-icon {
-  color: var(--text-main);
+  filter: brightness(1.12);
 }
 
 .explorer-nav-action-label {
@@ -1290,12 +1302,28 @@
   color: var(--text-main, #e4e4e7);
 }
 
-.explorer-section-badge.is-notes,
-.explorer-section-badge.is-canvases,
-.explorer-section-badge.is-pdfs,
+.explorer-section-badge.is-notes {
+  background: transparent;
+  color: #38bdf8;
+  opacity: 0.92;
+}
+
+.explorer-section-badge.is-canvases {
+  background: transparent;
+  color: #818cf8;
+  opacity: 0.92;
+}
+
+.explorer-section-badge.is-pdfs {
+  background: transparent;
+  color: #f87171;
+  opacity: 0.92;
+}
+
 .explorer-section-badge.is-images {
   background: transparent;
-  color: inherit;
+  color: #c084fc;
+  opacity: 0.92;
 }
 
 /* =========================================================================
@@ -1345,6 +1373,17 @@
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
 }
+
+/* Vibrant semantic accents for Explorer tabs (Notes · Canvas · PDF · Images) */
+.explorer-tab-btn:nth-child(1).is-active { color: #38bdf8; }
+.explorer-tab-btn:nth-child(2).is-active { color: #818cf8; }
+.explorer-tab-btn:nth-child(3).is-active { color: #f87171; }
+.explorer-tab-btn:nth-child(4).is-active { color: #c084fc; }
+
+.explorer-tab-btn:nth-child(1):hover:not(.is-active) { color: #38bdf8; }
+.explorer-tab-btn:nth-child(2):hover:not(.is-active) { color: #818cf8; }
+.explorer-tab-btn:nth-child(3):hover:not(.is-active) { color: #f87171; }
+.explorer-tab-btn:nth-child(4):hover:not(.is-active) { color: #c084fc; }
 
 .explorer-tab-label {
   overflow: hidden;

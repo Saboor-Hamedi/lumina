@@ -77,7 +77,7 @@ export function redistributeColumnWidths(
  */
 function applyWidths(table: HTMLTableElement, widths: number[]): void {
   const total = widths.reduce((s, w) => s + w, 0)
-  table.style.setProperty('width', `${total}px`, 'important')
+  table.style.setProperty('width', '100%', 'important')
   table.style.setProperty('min-width', `${total}px`, 'important')
 
   for (const row of table.querySelectorAll('tr')) {
@@ -86,9 +86,10 @@ function applyWidths(table: HTMLTableElement, widths: number[]): void {
       const w = widths[i]
       if (w == null) continue
       const cell = cells[i] as HTMLElement
-      cell.style.setProperty('width', `${w}px`, 'important')
+      const pct = total > 0 ? ((w / total) * 100).toFixed(4) : ''
+      cell.style.setProperty('width', pct ? `${pct}%` : `${w}px`, 'important')
       cell.style.setProperty('min-width', `${w}px`, 'important')
-      cell.style.setProperty('max-width', `${w}px`, 'important')
+      cell.style.removeProperty('max-width')
     }
   }
 }

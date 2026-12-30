@@ -4,6 +4,7 @@ import {
   Check,
   Columns2,
   Columns3,
+  Download,
   GripVertical,
   Plus,
   Rows3,
@@ -53,6 +54,7 @@ import './metadata.css'
 export interface MetadataPanelProps {
   snippet: Snippet | null
   onSave?: (snippet: Snippet) => Promise<Snippet | void>
+  onOpenExportDialog?: () => void
 }
 
 const PROPERTY_TYPE_CHOICES: Array<{ id: MetadataPropertyType; label: string }> = [
@@ -64,7 +66,7 @@ const PROPERTY_TYPE_CHOICES: Array<{ id: MetadataPropertyType; label: string }> 
   { id: 'number', label: 'Number' }
 ]
 
-export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet }) => {
+export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet, onOpenExportDialog }) => {
   const { t } = useI18n()
   const noteId = snippet?.id || null
   const [properties, setProperties] = useState<MetadataProperty[]>([])
@@ -412,7 +414,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
               </div>
             )}
 
-            {availableActionPresets.length > 0 && (
+            {(availableActionPresets.length > 0 || onOpenExportDialog) && (
               <div className="meta-props-actions-section">
                 <div className="meta-props-preset-section-label">{t('meta.noteActions')}</div>
                 <div className="meta-props-presets">
@@ -429,6 +431,19 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                       <span>{translatePropertyLabel(preset.key, t)}</span>
                     </button>
                   ))}
+                  {onOpenExportDialog && (
+                    <button
+                      type="button"
+                      className="meta-props-preset-chip"
+                      onClick={() => {
+                        setAddOpen(false)
+                        onOpenExportDialog()
+                      }}
+                    >
+                      <Download size={12} style={{ color: '#2dd4bf', flexShrink: 0 }} />
+                      <span>{t('meta.export')}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}

@@ -1,6 +1,104 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react'
 import { useDroppable, useDraggable } from '@dnd-kit/core'
-import { ChevronRight, ChevronDown, Folder, FolderOpen } from 'lucide-react'
+import { ChevronRight, ChevronDown } from 'lucide-react'
+
+/**
+ * Option A: Soft solid 2-tone rounded folders (no wireframe outlines, no harsh yellow).
+ */
+const resolveFolderPalette = (name?: string, override?: string | null): { back: string; front: string; kind: 'default' | 'calendar' | 'code' | 'media' } => {
+  if (override) return { back: override, front: override, kind: 'default' }
+  const n = (name || '').toLowerCase().trim()
+  if (/^(daily|calendar|journal|journals|diary|logs|agenda)$/.test(n)) {
+    return { back: '#0891B2', front: '#22D3EE', kind: 'calendar' }
+  }
+  if (/^(src|code|lib|app|components|features|hooks|utils|modules|packages)$/.test(n)) {
+    return { back: '#0284C7', front: '#38BDF8', kind: 'code' }
+  }
+  if (/^(docs|doc|notes|wiki|guides|reading|books)$/.test(n)) {
+    return { back: '#3B82F6', front: '#60A5FA', kind: 'default' }
+  }
+  if (/^(images|image|img|media|assets|icons|photos|gallery|videos)$/.test(n)) {
+    return { back: '#7C3AED', front: '#A78BFA', kind: 'media' }
+  }
+  if (/^(data|db|database|store|stores|models|schema|sql|json)$/.test(n)) {
+    return { back: '#0D9488', front: '#2DD4BF', kind: 'default' }
+  }
+  if (/^(test|tests|__tests__|specs|e2e)$/.test(n)) {
+    return { back: '#059669', front: '#34D399', kind: 'default' }
+  }
+  if (/^(canvas|draw|diagrams|boards)$/.test(n)) {
+    return { back: '#4F46E5', front: '#818CF8', kind: 'default' }
+  }
+  if (/^(pdf|pdfs|papers|research)$/.test(n)) {
+    return { back: '#E11D48', front: '#FB7185', kind: 'default' }
+  }
+  return { back: '#475569', front: '#64748B', kind: 'default' }
+}
+
+const MaterialFolderIcon: React.FC<{ isOpen: boolean; color?: string | null; size?: number; name?: string }> = ({
+  isOpen,
+  color,
+  size = 15,
+  name
+}) => {
+  const { back, front, kind } = resolveFolderPalette(name, color)
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      style={{ display: 'block', flexShrink: 0 }}
+      aria-hidden="true"
+    >
+      {/* Back tab */}
+      <path
+        d="M2 6.8A2.8 2.8 0 0 1 4.8 4h3.9a2.4 2.4 0 0 1 1.7.7l1 1a1.8 1.8 0 0 0 1.3.5h6.5A2.8 2.8 0 0 1 22 9v8.2a2.8 2.8 0 0 1-2.8 2.8H4.8A2.8 2.8 0 0 1 2 17.2V6.8Z"
+        fill={back}
+      />
+      {/* Front flap (distinct 2-tone depth, slightly tilted open when expanded) */}
+      {isOpen ? (
+        <path
+          d="M2.2 10.2h19.6a1.4 1.4 0 0 1 1.36 1.73l-1.36 5.6A3 3 0 0 1 18.88 20H5.12a3 3 0 0 1-2.92-2.47l-1.36-5.6A1.4 1.4 0 0 1 2.2 10.2Z"
+          fill={front}
+        />
+      ) : (
+        <path
+          d="M2 9.4A1.6 1.6 0 0 1 3.6 7.8h16.8A1.6 1.6 0 0 1 22 9.4v7.8a2.8 2.8 0 0 1-2.8 2.8H4.8A2.8 2.8 0 0 1 2 17.2V9.4Z"
+          fill={front}
+        />
+      )}
+      {/* Subtle minimal category cut-out */}
+      {kind === 'calendar' && (
+        <>
+          <circle cx="9" cy="14" r="1.1" fill="#FFFFFF" fillOpacity="0.88" />
+          <circle cx="12" cy="14" r="1.1" fill="#FFFFFF" fillOpacity="0.88" />
+          <circle cx="15" cy="14" r="1.1" fill="#FFFFFF" fillOpacity="0.6" />
+        </>
+      )}
+      {kind === 'code' && (
+        <path
+          d="m10.1 12.1-2 1.9 2 1.9m3.8-3.8 2 1.9-2 1.9"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity="0.86"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+      {kind === 'media' && (
+        <>
+          <circle cx="9.6" cy="12.5" r="1.1" fill="#FFFFFF" fillOpacity="0.85" />
+          <path
+            d="m7.6 16.4 2.7-2.4 2 1.8 1.6-1.4 2.5 2Z"
+            fill="#FFFFFF"
+            fillOpacity="0.72"
+          />
+        </>
+      )}
+    </svg>
+  )
+}
 import ToolTip from '../../../components/atoms/ToolTip'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { countExplorerPerfRender } from '../utils/explorerPerf'
@@ -215,22 +313,13 @@ const DroppableFolderItemComponent: React.FC<DroppableFolderItemProps> = ({
             overflow: 'hidden'
           }}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 14, height: 14, flexShrink: 0 }}>
-            {isExpanded ? (
-              <FolderOpen
-                size={14}
-                strokeWidth={1.5}
-                color={folderColor || 'var(--folder-color, #dcb67a)'}
-                fill={folderColor ? `${folderColor}2e` : 'rgba(220, 182, 122, 0.2)'}
-              />
-            ) : (
-              <Folder
-                size={14}
-                strokeWidth={1.5}
-                color={folderColor || 'var(--folder-color, #dcb67a)'}
-                fill={folderColor ? `${folderColor}24` : 'rgba(220, 182, 122, 0.16)'}
-              />
-            )}
+          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 15, height: 15, flexShrink: 0 }}>
+            <MaterialFolderIcon
+              isOpen={isExpanded}
+              color={folderColor}
+              size={15}
+              name={item.name}
+            />
           </span>
           {isRenaming ? (
             <input

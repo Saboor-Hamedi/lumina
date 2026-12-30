@@ -143,7 +143,7 @@ export const ExplorerHeader: React.FC<ExplorerHeaderProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', width: '100%', gap: '2px' }}>
           <button
             type="button"
-            className="explorer-nav-action-btn"
+            className="explorer-nav-action-btn is-new-note"
             style={{ flex: 1, minWidth: 0 }}
             onClick={handleNewNote}
             aria-label="New Note"
@@ -183,7 +183,7 @@ export const ExplorerHeader: React.FC<ExplorerHeaderProps> = ({
         <button
           ref={menuBtnRef}
           type="button"
-          className={`explorer-nav-action-btn ${menuAnchor ? 'is-open' : ''}`}
+          className={`explorer-nav-action-btn is-workspace ${menuAnchor ? 'is-open' : ''}`}
           onMouseEnter={openWorkspaceMenu}
           onMouseLeave={scheduleClose}
           onClick={handleToggleWorkspaceMenu}
@@ -201,7 +201,7 @@ export const ExplorerHeader: React.FC<ExplorerHeaderProps> = ({
         <button
           ref={statsBtnRef}
           type="button"
-          className={`explorer-nav-action-btn ${isStatsOpen ? 'is-open' : ''}`}
+          className={`explorer-nav-action-btn is-stats ${isStatsOpen ? 'is-open' : ''}`}
           onClick={(e) => {
             e.stopPropagation()
             closeWorkspaceMenu()

@@ -254,8 +254,8 @@
 
 .image-widget-body img {
   display: block;
-  max-width: min(100%, 540px);
-  max-height: 380px;
+  max-width: min(100%, calc(540px * var(--editor-zoom-scale, 1)));
+  max-height: calc(380px * var(--editor-zoom-scale, 1));
   object-fit: contain;
   width: auto;
   height: auto;

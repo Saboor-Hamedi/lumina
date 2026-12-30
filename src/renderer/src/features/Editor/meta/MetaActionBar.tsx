@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { useKeyboardShortcuts } from '../../../core/shortcuts'
 import { PulseLoader } from '../../../components/PulseLoader'
-import MetaActions from './MetaActions'
 import MetaTools from './MetaTools'
 import type { Snippet } from '../../../core/editor/types'
 
@@ -34,14 +33,8 @@ export interface MetaActionBarProps {
 export const MetaActionBar: React.FC<MetaActionBarProps> = React.memo(
   ({
     snippet,
-    title = '',
-    isDirty = false,
-    onInlineAI,
     editorMenu,
-    showTools = false,
-    position = 'bottom',
-    onOpenExportDialog,
-    onToggleInspector
+    showTools = false
   }) => {
     const [showLocalGraph, setShowLocalGraph] = useState(false)
     const [showMoreDropdown, setShowMoreDropdown] = useState(false)
@@ -116,21 +109,6 @@ export const MetaActionBar: React.FC<MetaActionBarProps> = React.memo(
         aria-label="Note Actions Bar"
         className="editor-action-bar meta-action-bar"
       >
-        <MetaActions
-          snippet={snippet}
-          title={title}
-          isDirty={isDirty}
-          onInlineAI={onInlineAI}
-          showLocalGraph={showLocalGraph}
-          setShowLocalGraph={setShowLocalGraph}
-          graphTriggerRef={graphTriggerRef}
-          showMoreDropdown={showMoreDropdown}
-          setShowMoreDropdown={setShowMoreDropdown}
-          position={position}
-          onOpenExportDialog={onOpenExportDialog}
-          onToggleInspector={onToggleInspector}
-        />
-
         {showTools && editorMenu && (
           <MetaTools
             snippet={snippet}

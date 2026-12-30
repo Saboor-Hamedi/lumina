@@ -59,9 +59,9 @@
   display: block;
   width: 100% !important;
   max-width: 100% !important;
-  border-radius: 4px !important;
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1)) !important;
-  background: var(--bg-app, #18181b) !important;
+  border-radius: 8px !important;
+  border: 1px solid color-mix(in srgb, var(--border-color) 52%, transparent) !important;
+  background: transparent !important;
   box-sizing: border-box !important;
   font-size: var(--font-size-editor, 16px) !important;
   outline: none !important;
@@ -550,12 +550,8 @@
   border-bottom-left-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
 
-  /* Reserve scrollbar space so clientWidth is stable across overflow
-     transitions. Without this, the moment the table overflows, the
-     vertical scrollbar steals ~15px of clientWidth and every subsequent
-     mousemove in setColumnWidths reads the smaller value, shrinking
-     all columns mid-drag. */
-  scrollbar-gutter: stable both-edges;
+  /* Keep full table width clean with zero reserved empty edge strip */
+  scrollbar-gutter: auto;
 
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;

@@ -347,7 +347,7 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
       <div style={{ height: '1px', backgroundColor: 'var(--border-dim, rgba(255, 255, 255, 0.08))', margin: '2px 0' }} />
 
       <DropdownItem
-        icon={<Settings size={14} />}
+        icon={<Settings size={14} style={{ color: '#818cf8' }} />}
         label="Settings"
         shortcut="Ctrl+,"
         isFocused={focusedIndex === 0}
@@ -357,7 +357,7 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
         }}
       />
       <DropdownItem
-        icon={<Palette size={14} />}
+        icon={<Palette size={14} style={{ color: '#f472b6' }} />}
         label="Theme"
         shortcut="Ctrl+T"
         isFocused={focusedIndex === 1}
@@ -367,7 +367,7 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
         }}
       />
       <DropdownItem
-        icon={<Mail size={14} style={{ color: 'var(--text-accent)' }} />}
+        icon={<Mail size={14} style={{ color: '#60a5fa' }} />}
         label="Lumina Mail"
         shortcut="Inbox"
         isFocused={focusedIndex === 2}
@@ -377,7 +377,7 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
         }}
       />
       <DropdownItem
-        icon={<Sparkles size={14} style={{ color: 'var(--text-accent)' }} />}
+        icon={<Sparkles size={14} style={{ color: '#a78bfa' }} />}
         label="What's New (Release Notes)"
         isFocused={focusedIndex === 3}
         onClick={() => {
@@ -583,7 +583,7 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
               ) : backupState === 'error' ? (
                 <Cloud size={14} style={{ flexShrink: 0, color: 'rgba(239,68,68,0.9)' }} />
               ) : (
-                <Cloud size={14} style={{ flexShrink: 0 }} />
+                <Cloud size={14} style={{ flexShrink: 0, color: '#2dd4bf' }} />
               )}
 
               <div

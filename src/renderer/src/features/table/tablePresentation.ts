@@ -4,7 +4,6 @@ import { readModelFromDom, type TableModel } from './tableModel'
 import { dispatchModel, openTableLink } from './tableShared'
 import type { EditorView } from '@codemirror/view'
 import { setupFormulaRangePicking } from './tableFormulaInteraction'
-import { setupTableSheetUI } from './tableSheetUI'
 
 const matchesRule = (raw: string, rule: ColorRule) => {
   if (rule.operator === 'contains') return raw.toLowerCase().includes(rule.value.toLowerCase())
@@ -126,7 +125,7 @@ export function applyTableFilter(wrap: HTMLElement, model?: TableModel): void {
 
 export function setupTablePresentationActions(wrap: HTMLElement, view: EditorView): () => void {
   const cleanupPicking = view.state.readOnly ? () => {} : setupFormulaRangePicking(wrap)
-  const cleanupSheet = setupTableSheetUI(wrap, view)
+  const cleanupSheet = () => {}
   const change = (event: MouseEvent) => {
     if (!(event.target instanceof Element)) return
     const link = event.target.closest('.cm-table-open-link')

@@ -51,7 +51,6 @@ export interface MetaBackgroundProps {
   createdAt?: number
   updatedAt?: number
   timestamp?: number
-  menuSlot?: React.ReactNode
 }
 
 /**
@@ -61,7 +60,7 @@ export interface MetaBackgroundProps {
  * with narrow selector + React.memo for zero-overhead tab switching.
  */
 export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
-  ({ noteId, createdAt, updatedAt, timestamp, menuSlot }) => {
+  ({ noteId, createdAt, updatedAt, timestamp }) => {
     const entry = useSettingStore(
       useCallback(
         (s) => (noteId ? s.settings?.noteAppearance?.[noteId] ?? null : null),
@@ -423,7 +422,6 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
                 </div>
               )}
             </div>
-            {menuSlot && <div className="note-cover-top-menu">{menuSlot}</div>}
           </div>
         ) : (
           <div className="note-cover-banner-wrap is-empty-wrap">
@@ -466,9 +464,6 @@ export const MetaBackground: React.FC<MetaBackgroundProps> = React.memo(
                 </button>
               </div>
             </div>
-
-            {/* Top-right: 3-dots menu anchored identically to active cover */}
-            {menuSlot && <div className="note-cover-top-menu">{menuSlot}</div>}
           </div>
         )}
 

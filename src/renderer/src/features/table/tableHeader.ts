@@ -4,13 +4,12 @@ import { createTableQuickActionsDOM } from './tableActions'
 import { createTableViewModeToggleDOM } from './tableSourceView'
 import { dispatchModel, findCurrentTableRange } from './tableShared'
 import { readModelFromDom } from './tableModel'
-import { createTableSearchBar } from './tableSearch'
 import { openTableFilter } from './tableTools'
 import { spliceTableOptions } from './tableOptions'
 import type { EditorView } from '@codemirror/view'
 import type { TableModel } from './tableModel'
 
-type TableHeaderWrapper = HTMLElement & { _tableSearch?: ReturnType<typeof createTableSearchBar> }
+type TableHeaderWrapper = HTMLElement
 
 /**
  * Builds the .cm-table-ui-header bar and attaches the floating search popover.
@@ -70,28 +69,6 @@ export function createTableHeaderDOM(
   }
   rightGroup.appendChild(addButton('Add below', icons.addDown, 'below'))
   rightGroup.appendChild(addButton('Add to the right', icons.addRight, 'right'))
-
-  // ── Search toggle ──────────────────────────────────────────────────────────
-  const searchBtn = document.createElement('button')
-  searchBtn.type = 'button'
-  searchBtn.className = 'cm-table-ui-search-btn'
-  searchBtn.setAttribute('data-tooltip', 'Search in table')
-  searchBtn.setAttribute('data-tooltip-pos', 'bottom')
-  searchBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="11" cy="11" r="8"/>
-    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-  </svg>`
-
-  // Build the floating search API, anchored to searchBtn
-  const searchApi = createTableSearchBar(wrap, searchBtn)
-  wrap._tableSearch = searchApi
-
-  searchBtn.addEventListener('mousedown', (e) => {
-    e.preventDefault()
-    e.stopPropagation()
-    searchApi.toggle()
-  })
-  rightGroup.appendChild(searchBtn)
   const filterBtn = document.createElement('button')
   filterBtn.type = 'button'; filterBtn.className = 'cm-table-quick-add'
   filterBtn.setAttribute('aria-label', 'Filter rows'); filterBtn.setAttribute('data-tooltip', 'Filter rows')

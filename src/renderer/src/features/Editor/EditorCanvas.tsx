@@ -167,33 +167,6 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = React.memo(
       })
     }, [snippet?.id, editorKey])
 
-    const inlineMetaMenu = useMemo(() => {
-      if (!inlineMetadata) return null
-      return (
-        <MetaHeader
-          position="inline"
-          snippet={snippet}
-          title={title}
-          setIsDirty={setIsDirty}
-          isDirty={isDirty}
-          onInlineAI={onInlineAI}
-          onOpenExportDialog={onOpenExportDialog}
-          onToggleInspector={onToggleInspector}
-          showTools={false}
-          showMenu={false}
-        />
-      )
-    }, [
-      inlineMetadata,
-      snippet,
-      title,
-      setIsDirty,
-      isDirty,
-      onInlineAI,
-      onOpenExportDialog,
-      onToggleInspector
-    ])
-
     return (
       <div
         className="editor-canvas-wrap"
@@ -219,9 +192,8 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = React.memo(
           createdAt={snippet?.createdAt}
           updatedAt={snippet?.updatedAt}
           timestamp={snippet?.timestamp}
-          menuSlot={inlineMetaMenu}
         />
-        <MetadataPanel snippet={snippet} onSave={onSave} />
+        <MetadataPanel snippet={snippet} onSave={onSave} onOpenExportDialog={onOpenExportDialog} />
         {snippet?.isPartial && (
           <div className="editor-large-note-warning" role="status">
             Showing the first part of this large note. Editing and saving are disabled to protect the workspace.

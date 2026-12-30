@@ -119,18 +119,19 @@ function applyTableGeometry(table: HTMLTableElement, model: TableModel): void {
   if (model.columnWidths?.length) {
     const widths = getColumnWidths(model)
     const totalWidth = widths.reduce((sum, width) => sum + width, 0)
-    // User-sized columns keep their exact total width and can scroll when
-    // wider than the available editor space.
-    table.style.setProperty('width', `${totalWidth}px`, 'important')
+    // Fill 100% of available editor width when narrower than the container,
+    // while keeping min-width so user-sized wide tables still scroll horizontally.
+    table.style.setProperty('width', '100%', 'important')
     table.style.setProperty('min-width', `${totalWidth}px`, 'important')
     Array.from(table.querySelectorAll<HTMLTableRowElement>('tr')).forEach((row) => {
       Array.from(row.children).forEach((cell, index) => {
         if (!(cell instanceof HTMLElement)) return
         const width = widths[index]
         if (width != null) {
-          cell.style.setProperty('width', `${width}px`, 'important')
+          const pct = totalWidth > 0 ? ((width / totalWidth) * 100).toFixed(4) : ''
+          cell.style.setProperty('width', pct ? `${pct}%` : `${width}px`, 'important')
           cell.style.setProperty('min-width', `${width}px`, 'important')
-          cell.style.setProperty('max-width', `${width}px`, 'important')
+          cell.style.removeProperty('max-width')
         }
       })
     })
@@ -138,10 +139,10 @@ function applyTableGeometry(table: HTMLTableElement, model: TableModel): void {
     // New and generated tables fill the editor width, with a modest minimum
     // per column so wide tables remain readable and scroll horizontally.
     const columnCount = model.header?.length || 1
-    table.style.removeProperty('width')
+    table.style.setProperty('width', '100%', 'important')
     table.style.setProperty(
       'min-width',
-      `max(calc(100% - 34px), ${columnCount * (columnCount <= 3 ? TABLE_CONFIG.minColumnWidth : TABLE_CONFIG.minGeneratedColumnWidth)}px)`,
+      `max(100%, ${columnCount * (columnCount <= 3 ? TABLE_CONFIG.minColumnWidth : TABLE_CONFIG.minGeneratedColumnWidth)}px)`,
       'important'
     )
     Array.from(table.querySelectorAll<HTMLTableRowElement>('tr')).forEach((row) => {

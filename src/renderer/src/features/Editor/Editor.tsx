@@ -15,7 +15,6 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react'
-import EditorMenu from './menu/EditorMenu'
 import ToastNotification from '../../core/notification'
 import OverwriteModal from '../modals/OverwriteModal'
 import InlineLumina from '../AI/InlineLumina'
@@ -513,19 +512,6 @@ export const Editor: React.FC<EditorProps> = memo(
             onInlineAI={handleOpenInlineAI}
             onOpenExportDialog={() => setIsExportDialogOpen(true)}
             onToggleInspector={onToggleInspector}
-            editorMenu={
-              <EditorMenu
-                title={title}
-                snippet={snippet}
-                setSelectedSnippet={setSelectedNote}
-                isDirty={isDirty}
-                isSaving={isSaving}
-                onSave={handleSave}
-                onToggleInspector={onToggleInspector}
-                onInlineAI={handleOpenInlineAI}
-                onOpenExportDialog={() => setIsExportDialogOpen(true)}
-              />
-            }
           />
         </div>
 

@@ -189,7 +189,47 @@
   border-radius: 0 !important;
   background: transparent !important;
   filter: none !important;
-  transition: color var(--dur-fast, 100ms) ease;
+  transition: color var(--dur-fast, 100ms) ease, transform 120ms ease;
+}
+
+/* ==========================================================================
+   Unified Colorful Material Palette for BOTH Left & Right Activity Bars
+   Every icon keeps its semantic color regardless of which rail it lives on.
+   ========================================================================== */
+[data-activity-item='search'] .activity-bar-btn { --ab-color: #38bdf8; }
+[data-activity-item='explorer'] .activity-bar-btn { --ab-color: #818cf8; }
+[data-activity-item='daily'] .activity-bar-btn { --ab-color: #22d3ee; }
+[data-activity-item='terminal'] .activity-bar-btn { --ab-color: #34d399; }
+[data-activity-item='theme'] .activity-bar-btn { --ab-color: #f472b6; }
+[data-activity-item='backdrop'] .activity-bar-btn { --ab-color: #a78bfa; }
+[data-activity-item='recorder'] .activity-bar-btn { --ab-color: #fb7185; }
+[data-activity-item='docs'] .activity-bar-btn { --ab-color: #60a5fa; }
+[data-activity-item='mail'] .activity-bar-btn { --ab-color: #60a5fa; }
+[data-activity-item='settings'] .activity-bar-btn { --ab-color: #818cf8; }
+[data-activity-item='details'] .activity-bar-btn { --ab-color: #38bdf8; }
+[data-activity-item='outline'] .activity-bar-btn { --ab-color: #2dd4bf; }
+[data-activity-item='backlinks'] .activity-bar-btn { --ab-color: #a78bfa; }
+[data-activity-item='graph'] .activity-bar-btn { --ab-color: #c084fc; }
+[data-activity-item='canvas'] .activity-bar-btn { --ab-color: #818cf8; }
+
+.activity-bar-item-slot .activity-bar-btn,
+[data-modern-ui='true'] .activity-bar-item-slot .activity-bar-btn {
+  color: var(--ab-color, var(--text-muted)) !important;
+  opacity: 0.84 !important;
+}
+
+.activity-bar-item-slot .activity-bar-btn:hover,
+[data-modern-ui='true'] .activity-bar-item-slot .activity-bar-btn:hover {
+  opacity: 1 !important;
+  color: var(--ab-color, var(--text-main)) !important;
+  background: color-mix(in srgb, var(--ab-color, var(--text-main)) 13%, transparent) !important;
+}
+
+.activity-bar-item-slot .activity-bar-btn.active,
+[data-modern-ui='true'] .activity-bar-item-slot .activity-bar-btn.active {
+  opacity: 1 !important;
+  color: var(--ab-color, var(--accent-color)) !important;
+  background: color-mix(in srgb, var(--ab-color, var(--accent-color)) 18%, transparent) !important;
 }
 
 .activity-bar-btn.mail-btn {

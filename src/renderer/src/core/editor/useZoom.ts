@@ -55,14 +55,17 @@ export const useZoom = ({
       }, 1200)
 
       const root = document.documentElement
+      const zoomScale = Number((clamped / defaultSize).toFixed(4))
       root.style.setProperty('--font-size-editor', `${clamped}px`)
       root.style.setProperty('--editor-font-size', `${clamped / 16}rem`)
       root.style.setProperty('--atomic-editor-body-size', `${clamped}px`)
+      root.style.setProperty('--editor-zoom-scale', String(zoomScale))
 
       if (containerRef?.current) {
         containerRef.current.style.setProperty('--font-size-editor', `${clamped}px`)
         containerRef.current.style.setProperty('--editor-font-size', `${clamped / 16}rem`)
         containerRef.current.style.setProperty('--atomic-editor-body-size', `${clamped}px`)
+        containerRef.current.style.setProperty('--editor-zoom-scale', String(zoomScale))
       }
 
       if (realViewRef?.current) {

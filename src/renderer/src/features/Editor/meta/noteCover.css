@@ -237,45 +237,29 @@
   min-height: 48px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--accent-color, var(--text-accent)) 38%, var(--border-color));
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--accent-color, var(--text-accent)) 10%, var(--bg-panel, var(--bg-editor))) 0%,
-    var(--bg-editor, var(--bg-panel)) 100%
-  );
-  box-shadow:
-    0 0 0 3.5px var(--bg-editor, var(--bg-panel)),
-    0 6px 16px rgba(0, 0, 0, 0.22),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 10%, transparent);
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
   cursor: pointer;
   padding: 0;
   margin: 0;
   line-height: 0;
-  overflow: hidden;
+  overflow: visible;
   appearance: none;
-  transition:
-    background 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 160ms ease,
-    box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.note-profile-emoji-btn:hover {
-  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 72%, var(--border-color));
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--accent-color, var(--text-accent)) 16%, var(--bg-panel, var(--bg-editor))) 0%,
-    color-mix(in srgb, var(--accent-color, var(--text-accent)) 5%, var(--bg-editor, var(--bg-panel))) 100%
-  );
-  box-shadow:
-    0 0 0 3.5px var(--bg-editor, var(--bg-panel)),
-    0 8px 22px color-mix(in srgb, var(--accent-color, var(--text-accent)) 22%, rgba(0, 0, 0, 0.26)),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 14%, transparent);
-  transform: translateY(-1px) scale(1.04);
+.note-profile-emoji-btn:hover,
+.note-profile-emoji-btn:focus,
+.note-profile-emoji-btn:focus-visible {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 
-.note-profile-emoji-btn:active {
-  transform: scale(0.97);
+.note-profile-emoji-btn:active .note-profile-emoji-glyph,
+.note-profile-emoji-btn:active .note-profile-empty-icon {
+  transform: translate(-50%, -50%) scale(0.95);
 }
 
 .note-profile-emoji-glyph {
@@ -283,14 +267,19 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   display: block;
-  font-size: 23px;
+  font-size: 26px;
   line-height: 1;
   letter-spacing: 0;
   text-indent: 0;
   user-select: none;
   pointer-events: none;
   font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+.note-profile-emoji-btn:hover .note-profile-emoji-glyph {
+  transform: translate(-50%, -50%) scale(1.1);
 }
 
 /* Native Emoji Picker Popover */
@@ -854,28 +843,27 @@
    (bottom-right) cleanly separated in narrow split panes and small windows.
    ============================================================================ */
 .note-profile-emoji-btn.is-empty-slot {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--border-dim, rgba(128, 128, 128, 0.35)) 95%, transparent);
-  background: var(--bg-editor, var(--bg-panel));
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
   color: var(--text-faint, var(--text-muted));
 }
 
 .note-profile-emoji-btn.is-empty-slot:hover {
-  border-style: solid;
-  border-color: color-mix(in srgb, var(--accent-color, var(--text-accent)) 65%, var(--border-color));
-  color: var(--accent-color, var(--text-accent));
-  background: color-mix(in srgb, var(--accent-color, var(--text-accent)) 8%, var(--bg-editor, var(--bg-panel)));
+  border: none !important;
+  color: var(--text-main);
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 .note-profile-empty-icon {
-  opacity: 0.72;
+  opacity: 0.65;
   transition: opacity 140ms ease, transform 140ms ease;
 }
 
 .note-profile-emoji-btn.is-empty-slot:hover .note-profile-empty-icon {
   opacity: 1;
-  transform: scale(1.06);
+  transform: scale(1.1);
 }
 
 @container note-cover (max-width: 460px) {

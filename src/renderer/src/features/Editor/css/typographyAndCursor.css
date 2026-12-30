@@ -97,7 +97,7 @@ html[data-ui-dir='rtl'] .cm-content {
 .cm-line.cm-atomic-h4,
 .cm-line:has(.cm-heading4) {
   font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif) !important;
-  font-size: calc(var(--font-size-editor, 12px) * 0.9375) !important;
+  font-size: calc(var(--font-size-editor, 16px) * 0.9375) !important;
   font-weight: 600 !important;
   line-height: 1.45 !important;
   color: var(--text-main) !important;
@@ -108,7 +108,7 @@ html[data-ui-dir='rtl'] .cm-content {
 .cm-line:has(.cm-heading5),
 .cm-line:has(.cm-heading6) {
   font-family: var(--font-editor, 'Inter', system-ui, -apple-system, sans-serif) !important;
-  font-size: calc(var(--font-size-editor, 12px) * 0.875) !important;
+  font-size: calc(var(--font-size-editor, 16px) * 0.875) !important;
   font-weight: 550 !important;
   line-height: 1.5 !important;
   color: var(--text-main) !important;
