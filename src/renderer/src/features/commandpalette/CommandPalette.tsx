@@ -19,6 +19,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredVa
 import { createPortal } from 'react-dom'
 import {
   Search,
+  ChevronRight,
   FileText,
   Zap,
   FileCode,
@@ -301,26 +302,29 @@ interface CommandPaletteRowProps {
   isSelected: boolean
   query: string
   isDirty?: boolean
+  settings: AppSettings
   onSelectRow: (index: number, item: PaletteItem) => void
   onHoverRow: (index: number) => void
   registerRowRef: (index: number, el: HTMLDivElement | null) => void
 }
 
 const CommandPaletteRow: React.FC<CommandPaletteRowProps> = React.memo(
-  ({ index, item, isSelected, query, isDirty, onSelectRow, onHoverRow, registerRowRef }) => {
+  ({ index, item, isSelected, query, isDirty, settings, onSelectRow, onHoverRow, registerRowRef }) => {
     const isSetting = item.matchType === 'setting'
     const isSettingOption = item.matchType === 'setting-option'
     const isCommand = item.matchType === 'command'
     const isSemantic = item.matchType === 'semantic'
 
-    // Resolve setting value on-demand only for this row
+    // Resolve setting value directly from the shared snapshot (0 extra store calls per row)
     let settingDisplayVal: string | undefined = undefined
+    let settingBoolState: 'on' | 'off' | null = null
     if (isSetting && item.settingDef) {
-      const cur = item.settingDef.getValue(useSettingsStore.getState().settings)
+      const cur = item.settingDef.getValue(settings)
+      if (item.settingDef.type === 'boolean') {
+        settingBoolState = cur ? 'on' : 'off'
+      }
       settingDisplayVal = item.settingDef.formatValue ? item.settingDef.formatValue(cur) : String(cur)
     }
-
-    const isCurrentMetaCommand = false
 
     return (
       <div
@@ -329,102 +333,99 @@ const CommandPaletteRow: React.FC<CommandPaletteRowProps> = React.memo(
         role="option"
         aria-selected={isSelected}
         className={`palette-item ${isSelected ? 'active' : ''} ${isCommand || isSetting ? 'is-action' : ''} ${item.disabled ? 'disabled' : ''}`}
-        style={item.disabled ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
         onClick={() => onSelectRow(index, item)}
-        onMouseMove={(event) => { if (event.movementX || event.movementY) onHoverRow(index) }}
+        onMouseMove={(event) => {
+          if (event.movementX || event.movementY) onHoverRow(index)
+        }}
       >
-          {isSetting ? (
-            <SlidersHorizontal size={15} className="item-icon action-icon" />
-          ) : isSettingOption ? (
-            item.isSelectedOption ? (
-              <Check size={15} className="item-icon action-icon" style={{ color: 'var(--accent-color)' }} />
-            ) : (
-              <div style={{ width: 15, height: 15, flexShrink: 0 }} />
-            )
-          ) : isCommand ? (
-            renderCommandIcon(item.command?.iconName)
-          ) : item.matchType === 'folder' ? (
-            <Folder size={15} className="item-icon" />
-          ) : item.matchType === 'tag' ? (
-            <Hash size={15} className="item-icon" />
-          ) : item.matchType === 'mention' ? (
-            <AtSign size={15} className="item-icon" />
+        {isSetting ? (
+          <SlidersHorizontal size={15} className="item-icon action-icon" />
+        ) : isSettingOption ? (
+          item.isSelectedOption ? (
+            <Check size={15} className="item-icon action-icon setting-check-icon" />
           ) : (
-            (() => {
-              const lang = (item.language || 'markdown').toLowerCase()
-              const title = (item.title || '').toLowerCase()
-              if (['javascript', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'python', 'py'].includes(lang)) {
-                return <FileCode size={15} className="item-icon" />
-              }
-              if (lang === 'json') return <FileJson size={15} className="item-icon" />
-              if (lang === 'markdown' || lang === 'md' || title.endsWith('.md')) {
-                return <Hash size={15} className="item-icon" />
-              }
-              if (['png', 'jpg', 'jpeg', 'gif', 'svg'].some((ext) => title.endsWith('.' + ext))) {
-                return <ImageIcon size={15} className="item-icon" />
-              }
-              return <FileText size={15} className="item-icon" />
-            })()
-          )}
+            <div className="setting-check-spacer" />
+          )
+        ) : isCommand ? (
+          renderCommandIcon(item.command?.iconName)
+        ) : item.matchType === 'folder' ? (
+          <Folder size={15} className="item-icon" />
+        ) : item.matchType === 'tag' ? (
+          <Hash size={15} className="item-icon" />
+        ) : item.matchType === 'mention' ? (
+          <AtSign size={15} className="item-icon" />
+        ) : (
+          (() => {
+            const lang = (item.language || 'markdown').toLowerCase()
+            const title = (item.title || '').toLowerCase()
+            if (['javascript', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'python', 'py'].includes(lang)) {
+              return <FileCode size={15} className="item-icon" />
+            }
+            if (lang === 'json') return <FileJson size={15} className="item-icon" />
+            if (lang === 'markdown' || lang === 'md' || title.endsWith('.md')) {
+              return <Hash size={15} className="item-icon" />
+            }
+            if (['png', 'jpg', 'jpeg', 'gif', 'svg'].some((ext) => title.endsWith('.' + ext))) {
+              return <ImageIcon size={15} className="item-icon" />
+            }
+            return <FileText size={15} className="item-icon" />
+          })()
+        )}
 
-          <div className="item-info">
-            <div
-              className="item-header-row"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                width: '100%',
-                minWidth: 0
-              }}
-            >
-              <div className="item-title" style={{ display: 'flex', alignItems: 'center', minWidth: 0, overflow: 'hidden' }}>
-                {item.folderId && item.matchType !== 'folder' && <span className="folder-prefix">{item.folderId}/</span>}
-                <span style={{ textOverflow: 'ellipsis', overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                  <HighlightText text={isSetting && item.settingDef
-                    ? item.settingDef.title.replace(/^[^:]+:\s*/, '')
-                    : item.title || 'Untitled'} highlight={query} />
-                </span>
-                {isDirty && <div className="dirty-indicator" style={{ marginLeft: '8px' }} />}
-              </div>
-
-              <div className="item-meta-right" style={{ flexShrink: 0, marginLeft: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                {isSetting && settingDisplayVal !== undefined && (
-                  <span className="setting-value-badge">{settingDisplayVal}</span>
-                )}
-                {isSetting && item.settingDef && <span className="palette-setting-category">{item.settingDef.category}</span>}
-                {isCurrentMetaCommand && (
-                  <span className="setting-value-badge setting-value-badge--active">
-                    <Check size={10} strokeWidth={2.5} />
-                    <span>Active</span>
-                  </span>
-                )}
-                {item.shortcut ? (
-                  <div className="palette-shortcut">
-                    {item.shortcut.split('+').map((key, i) => (
-                      <kbd key={i}>{key.trim()}</kbd>
-                    ))}
-                  </div>
-                ) : item.folderPath && !item.matchSnippet ? (
-                  <span style={{ opacity: 0.6, fontSize: '10.5px' }}>in {item.folderPath}</span>
-                ) : null}
-              </div>
+        <div className="item-info">
+          <div className="item-header-row">
+            <div className="item-title">
+              {item.folderId && item.matchType !== 'folder' && <span className="folder-prefix">{item.folderId}/</span>}
+              <span className="item-title-text">
+                <HighlightText
+                  text={
+                    isSetting && item.settingDef
+                      ? item.settingDef.title.replace(/^[^:]+:\s*/, '')
+                      : item.title || 'Untitled'
+                  }
+                  highlight={query}
+                />
+              </span>
+              {isDirty && <div className="dirty-indicator" style={{ marginLeft: '8px' }} />}
             </div>
 
-            {!isCommand && !isSetting && (item.matchSnippet || isSemantic) && (
-              <div className={`item-secondary ${isSemantic ? 'semantic-badge' : ''}`}>
-                {isSemantic ? (
-                  'AI Match'
-                ) : (
-                  <HighlightText text={item.matchSnippet} highlight={query} />
-                )}
-              </div>
-            )}
+            <div className="item-meta-right">
+              {isSetting && settingDisplayVal !== undefined && (
+                <span
+                  className={`setting-value-badge${settingBoolState ? ` is-${settingBoolState}` : ''}`}
+                >
+                  {settingDisplayVal}
+                </span>
+              )}
+              {isSetting && item.settingDef && (
+                <span className="palette-setting-category">{item.settingDef.category}</span>
+              )}
+              {item.shortcut ? (
+                <div className="palette-shortcut">
+                  {item.shortcut.split('+').map((key, i) => (
+                    <kbd key={i}>{key.trim()}</kbd>
+                  ))}
+                </div>
+              ) : item.folderPath && !item.matchSnippet ? (
+                <span className="item-folder-hint">in {item.folderPath}</span>
+              ) : null}
+            </div>
           </div>
+
+          {!isCommand && !isSetting && (item.matchSnippet || isSemantic) && (
+            <div className={`item-secondary ${isSemantic ? 'semantic-badge' : ''}`}>
+              {isSemantic ? (
+                'AI Match'
+              ) : (
+                <HighlightText text={item.matchSnippet} highlight={query} />
+              )}
+            </div>
+          )}
         </div>
-      )
-    }
-  )
+      </div>
+    )
+  }
+)
 
 CommandPaletteRow.displayName = 'CommandPaletteRow'
 
@@ -485,6 +486,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
       }))
     )
 
+    const settingsSnapshot = useSettingsStore((state) => state.settings)
     const dirtySet = useMemo(() => new Set(dirtySnippetIds), [dirtySnippetIds])
 
     const { tags } = useTag()
@@ -773,13 +775,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     }, [deferredQuery, items, indexedNotes, tags, mentions, activePromptSetting])
 
     useEffect(() => {
+      itemRefs.current.length = filtered.length
       if (selectedIndex >= filtered.length && filtered.length > 0) {
         setSelectedIndex(filtered.length - 1)
       }
     }, [filtered.length, selectedIndex])
 
     useEffect(() => {
-      if (filtered.length > 0 && itemRefs.current[selectedIndex]) {
+      if (isKeyboardNavRef.current && filtered.length > 0 && itemRefs.current[selectedIndex]) {
         itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' })
       }
     }, [selectedIndex, filtered.length])
@@ -945,12 +948,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         e.preventDefault()
         if (activePromptSetting) {
           setActivePromptSetting(null)
-          setQuery('')
+          setPaletteMode('commands')
+          setQuery('>')
+          setSelectedIndex(0)
           return
         }
         onClose()
       } else if (e.key === 'Backspace' && !query && activePromptSetting) {
         setActivePromptSetting(null)
+        setPaletteMode('commands')
+        setQuery('>')
+        setSelectedIndex(0)
       }
     }
 
@@ -1020,6 +1028,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     if (!isOpen) return null
 
     const isCommandMode = query.trimStart().startsWith('>')
+    const displayQuery = isCommandMode ? query.trimStart().slice(1).replace(/^\s*/, '') : query
     const activeHighlightQuery = deferredQuery.trimStart().startsWith('>')
       ? deferredQuery.trimStart().slice(1).trim()
       : deferredQuery
@@ -1042,7 +1051,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         >
           {/* Header & Search Bar */}
           <div className="palette-input-wrap horizontal">
-            <Search size={15} className="palette-search-icon" />
+            <button
+              type="button"
+              className={`palette-mode-icon-btn${isCommandMode ? ' is-command' : ''}`}
+              onClick={() => {
+                isKeyboardNavRef.current = false
+                if (isCommandMode) {
+                  setPaletteMode('notes')
+                  setQuery(displayQuery)
+                } else {
+                  setPaletteMode('commands')
+                  setQuery(`>${displayQuery}`)
+                }
+                setSelectedIndex(0)
+                inputRef.current?.focus()
+              }}
+              title={isCommandMode ? 'Switch to Note Search (Ctrl+P)' : 'Switch to Commands (Ctrl+Shift+P)'}
+              aria-label={isCommandMode ? 'Switch to Note Search' : 'Switch to Commands'}
+            >
+              {isCommandMode ? (
+                <ChevronRight size={16} strokeWidth={2.4} className="palette-search-icon" />
+              ) : (
+                <Search size={15} className="palette-search-icon" />
+              )}
+            </button>
             {!isCommandMode && query.startsWith('#') && <span className="palette-mode-chip">{t('palette.tag')}</span>}
             {!isCommandMode && query.startsWith('@') && <span className="palette-mode-chip">{t('palette.mention')}</span>}
             <input
@@ -1062,15 +1094,34 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                     ? t('palette.searchCommands')
                     : t('palette.searchNotes')
               }
-              value={query}
+              value={displayQuery}
               onChange={(e) => {
                 isKeyboardNavRef.current = false
-                const nextVal = e.target.value
-                setPaletteMode(nextVal.trimStart().startsWith('>') ? 'commands' : 'notes')
-                setQuery(nextVal)
+                const rawInput = e.target.value
+                if (isCommandMode) {
+                  setPaletteMode('commands')
+                  const stripped = rawInput.replace(/^>+/, '')
+                  setQuery(`>${stripped}`)
+                } else if (rawInput.trimStart().startsWith('>')) {
+                  setPaletteMode('commands')
+                  setQuery(`>${rawInput.trimStart().replace(/^>+/, '')}`)
+                } else {
+                  setPaletteMode('notes')
+                  setQuery(rawInput)
+                }
                 setSelectedIndex(0)
               }}
-              onKeyDown={handleKeyDown}
+              onKeyDown={(e) => {
+                if (e.key === 'Backspace' && isCommandMode && displayQuery.length === 0) {
+                  e.preventDefault()
+                  isKeyboardNavRef.current = false
+                  setPaletteMode('notes')
+                  setQuery('')
+                  setSelectedIndex(0)
+                  return
+                }
+                handleKeyDown(e)
+              }}
               autoFocus
             />
             {filtered.length > 0 && (
@@ -1078,12 +1129,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                 {filtered.length} {filtered.length === 1 ? t('palette.item') : t('palette.items')}
               </span>
             )}
-            {query && (
+            {displayQuery && (
               <button
                 type="button"
                 className="palette-clear-btn"
                 onClick={() => {
-                  setQuery('')
+                  setQuery(isCommandMode ? '>' : '')
                   setSelectedIndex(0)
                   inputRef.current?.focus()
                 }}
@@ -1120,7 +1171,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                   role="listbox"
                   aria-label="Search results"
                   ref={listRef}
-                  style={{ height: filtered.length > 0 ? '100%' : 'auto', minHeight: isCommandMode ? 0 : 120, overflowY: 'auto' }}
                 >
                   {filtered.length > 0 ? (
                     filtered.map((item, index) => (
@@ -1131,6 +1181,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                         isSelected={index === selectedIndex}
                         query={activeHighlightQuery}
                         isDirty={Boolean(item.id && dirtySet.has(item.id))}
+                        settings={settingsSnapshot}
                         onSelectRow={handleRowSelect}
                         onHoverRow={handleRowHover}
                         registerRowRef={registerRowRef}
@@ -1177,7 +1228,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
                   </div>
                 ) : deferredSelectedItem?.matchType === 'setting' && deferredSelectedItem.settingDef ? (
                   (() => {
-                    const curVal = deferredSelectedItem.settingDef.getValue(useSettingsStore.getState().settings)
+                    const curVal = deferredSelectedItem.settingDef.getValue(settingsSnapshot)
                     const displayVal = deferredSelectedItem.settingDef.formatValue ? deferredSelectedItem.settingDef.formatValue(curVal) : String(curVal)
                     return (
                       <div className="command-details-preview">

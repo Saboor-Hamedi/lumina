@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState, useCallback, useEffect, useRef, useMem
 import { Send, Square, ChevronDown, Plus, X } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
+import { useI18n } from '../../core/i18n'
 import ToolTip from '../../components/atoms/ToolTip'
 import VoiceButton, { LuminaLiveVoiceButton } from '../voice'
 import { useComposerTextarea } from './hooks/useComposerTextarea'
@@ -43,6 +44,7 @@ export const Composer: React.FC<ComposerProps> = ({
   const handleStop = onStop || onCancel
 
   const { settings, updateSetting } = useSettingsStore()
+  const { t } = useI18n()
   const workspaceNotes = useWorkspaceStore((s) => s.notes || [])
   const mode = getAIMode(settings.activeAIMode).name
   const setMode = (newMode: string) => updateSetting('activeAIMode', newMode)
@@ -506,10 +508,10 @@ export const Composer: React.FC<ComposerProps> = ({
             onScroll={handleTextareaScroll}
             placeholder={
               isLoading
-                ? 'Generating… draft your next message here'
+                ? t('composer.placeholderGenerating')
                 : isSidebar
-                  ? "Ask AI... ('@' note, '/' mode)"
-                  : "Ask Lumina AI... ('@' note, '/' command)"
+                  ? t('composer.placeholderCompact')
+                  : t('composer.placeholder')
             }
             rows={isSidebar ? 3 : 1}
             spellCheck="false"

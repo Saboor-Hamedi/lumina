@@ -42,6 +42,12 @@ import {
   SmoothValueInput
 } from './MetadataControls'
 import { useMetadataDrag } from './useMetadataDrag'
+import { useI18n } from '../../../../core/i18n'
+import {
+  translatePropertyLabel,
+  translatePropertyType,
+  translateSelectOption
+} from './metadataI18n'
 import './metadata.css'
 
 export interface MetadataPanelProps {
@@ -59,6 +65,7 @@ const PROPERTY_TYPE_CHOICES: Array<{ id: MetadataPropertyType; label: string }> 
 ]
 
 export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet }) => {
+  const { t } = useI18n()
   const noteId = snippet?.id || null
   const [properties, setProperties] = useState<MetadataProperty[]>([])
   const [columns, setColumns] = useState<1 | 2 | 3>(1)
@@ -244,14 +251,14 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                 className={`meta-prop-row ${isDragging ? 'is-dragging' : ''} ${isDropTarget ? 'is-drop-target' : ''}`}
                 onPointerDown={(e) => handleRowPointerDown(e, prop.key)}
               >
-                <div className="meta-prop-key-cell" title={`${prop.key} (drag to reorder)`}>
+                <div className="meta-prop-key-cell" title={`${translatePropertyLabel(prop.key, t)} (${t('meta.dragToReorder')})`}>
                   <span className="meta-prop-drag-handle" aria-hidden="true">
                     <GripVertical size={11} />
                   </span>
                   {!isActionPropertyKey(prop.key) && (
                     <PropertyTypeIcon type={prop.type} propKey={prop.key} />
                   )}
-                  <span className="meta-prop-key-label">{formatPropertyLabel(prop.key)}</span>
+                  <span className="meta-prop-key-label">{translatePropertyLabel(prop.key, t)}</span>
                 </div>
 
                 <div className="meta-prop-value-cell">
@@ -262,7 +269,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                       type="button"
                       role="checkbox"
                       aria-checked={prop.value === 'true'}
-                      aria-label={formatPropertyLabel(prop.key)}
+                      aria-label={translatePropertyLabel(prop.key, t)}
                       className={`meta-prop-check-pill ${prop.value === 'true' ? 'is-checked' : ''}`}
                       onClick={() =>
                         handleCommitValue(
@@ -275,7 +282,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                       <span className="meta-prop-check-box">
                         {prop.value === 'true' && <Check size={8} strokeWidth={3} />}
                       </span>
-                      <span>{prop.value === 'true' ? 'Done' : 'Not done'}</span>
+                      <span>{prop.value === 'true' ? t('meta.done') : t('meta.notDone')}</span>
                     </button>
                   ) : prop.type === 'select' && selectOptions ? (
                     <SelectPillControl
@@ -286,7 +293,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                   ) : prop.type === 'date' ? (
                     <CalendarDatePicker
                       value={prop.value}
-                      label={formatPropertyLabel(prop.key)}
+                      label={translatePropertyLabel(prop.key, t)}
                       onChange={(nextDate) => handleCommitValue(prop.key, 'date', nextDate)}
                     />
                   ) : (
@@ -297,8 +304,8 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                 <button
                   type="button"
                   className="meta-prop-delete"
-                  title={`Remove ${formatPropertyLabel(prop.key)}`}
-                  aria-label={`Remove ${formatPropertyLabel(prop.key)}`}
+                  title={`${t('common.delete')} ${translatePropertyLabel(prop.key, t)}`}
+                  aria-label={`${t('common.delete')} ${translatePropertyLabel(prop.key, t)}`}
                   onClick={() => handleDeleteProperty(prop.key)}
                 >
                   <X size={12} />
@@ -321,14 +328,16 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
             }}
           >
             <PropertyTypeIcon type={draggedProp.type} propKey={draggedProp.key} />
-            <span className="meta-prop-key-label">{formatPropertyLabel(draggedProp.key)}</span>
+            <span className="meta-prop-key-label">{translatePropertyLabel(draggedProp.key, t)}</span>
             {draggedProp.value && (
               <span className="meta-prop-ghost-val">
                 {draggedProp.type === 'checkbox'
                   ? draggedProp.value === 'true'
-                    ? 'Done'
-                    : 'Not done'
-                  : draggedProp.value}
+                    ? t('meta.done')
+                    : t('meta.notDone')
+                  : draggedProp.type === 'select'
+                    ? translateSelectOption(draggedProp.value, t)
+                    : draggedProp.value}
               </span>
             )}
           </div>,
@@ -342,16 +351,16 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
           onClick={() => setAddOpen((v) => !v)}
         >
           <Plus size={12} />
-          <span>Add property</span>
+          <span>{t('meta.addProperty')}</span>
         </button>
 
         {properties.length > 1 && (
-          <div className="meta-props-layout-switch" role="group" aria-label="Property columns">
+          <div className="meta-props-layout-switch" role="group" aria-label={t('meta.columns')}>
             <button
               type="button"
               className={`meta-props-col-btn ${columns === 1 ? 'is-active' : ''}`}
-              title="1 Column"
-              aria-label="1 Column"
+              title={t('meta.col1')}
+              aria-label={t('meta.col1')}
               aria-pressed={columns === 1}
               onClick={() => handleChangeColumns(1)}
             >
@@ -360,8 +369,8 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
             <button
               type="button"
               className={`meta-props-col-btn ${columns === 2 ? 'is-active' : ''}`}
-              title="2 Columns"
-              aria-label="2 Columns"
+              title={t('meta.col2')}
+              aria-label={t('meta.col2')}
               aria-pressed={columns === 2}
               onClick={() => handleChangeColumns(2)}
             >
@@ -370,8 +379,8 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
             <button
               type="button"
               className={`meta-props-col-btn ${columns === 3 ? 'is-active' : ''}`}
-              title="3 Columns"
-              aria-label="3 Columns"
+              title={t('meta.col3')}
+              aria-label={t('meta.col3')}
               aria-pressed={columns === 3}
               onClick={() => handleChangeColumns(3)}
             >
@@ -381,28 +390,31 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
         )}
 
         {addOpen && (
-          <div className="meta-props-add-popover" role="dialog" aria-label="Add note property">
+          <div className="meta-props-add-popover" role="dialog" aria-label={t('meta.addProperty')}>
             {availablePresets.length > 0 && (
-              <div className="meta-props-presets">
-                {availablePresets.map((preset) => (
-                  <button
-                    key={preset.key}
-                    type="button"
-                    className="meta-props-preset-chip"
-                    onClick={() =>
-                      handleAddProperty(preset.key, preset.type, preset.defaultValue)
-                    }
-                  >
-                    <PropertyTypeIcon type={preset.type} />
-                    <span>{preset.label}</span>
-                  </button>
-                ))}
+              <div className="meta-props-preset-group">
+                <div className="meta-props-preset-section-label">{t('meta.properties')}</div>
+                <div className="meta-props-presets">
+                  {availablePresets.map((preset) => (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      className="meta-props-preset-chip"
+                      onClick={() =>
+                        handleAddProperty(preset.key, preset.type, preset.defaultValue)
+                      }
+                    >
+                      <PropertyTypeIcon type={preset.type} />
+                      <span>{translatePropertyLabel(preset.key, t)}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
             {availableActionPresets.length > 0 && (
               <div className="meta-props-actions-section">
-                <div className="meta-props-preset-section-label">Note actions</div>
+                <div className="meta-props-preset-section-label">{t('meta.noteActions')}</div>
                 <div className="meta-props-presets">
                   {availableActionPresets.map((preset) => (
                     <button
@@ -414,7 +426,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                       }
                     >
                       <PropertyTypeIcon type={preset.type} propKey={preset.key} />
-                      <span>{preset.label}</span>
+                      <span>{translatePropertyLabel(preset.key, t)}</span>
                     </button>
                   ))}
                 </div>
@@ -434,24 +446,25 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                 handleAddProperty(newKeyInput, newPropType, defaultVal)
               }}
             >
+              <div className="meta-props-preset-section-label">{t('meta.customProperty')}</div>
               <input
                 type="text"
                 className="meta-props-custom-input"
-                placeholder="Property name..."
+                placeholder={t('meta.propertyNamePlaceholder')}
                 value={newKeyInput}
                 onChange={(e) => setNewKeyInput(e.target.value)}
                 autoFocus
               />
               <div className="meta-props-type-row">
                 <div className="meta-props-type-pills">
-                  {PROPERTY_TYPE_CHOICES.map((t) => (
+                  {PROPERTY_TYPE_CHOICES.map((pt) => (
                     <button
-                      key={t.id}
+                      key={pt.id}
                       type="button"
-                      className={`meta-props-type-pill ${newPropType === t.id ? 'is-active' : ''}`}
-                      onClick={() => setNewPropType(t.id)}
+                      className={`meta-props-type-pill ${newPropType === pt.id ? 'is-active' : ''}`}
+                      onClick={() => setNewPropType(pt.id)}
                     >
-                      {t.label}
+                      {translatePropertyType(pt.id, t)}
                     </button>
                   ))}
                 </div>
@@ -463,7 +476,7 @@ export const MetadataPanel: React.FC<MetadataPanelProps> = React.memo(({ snippet
                     isReservedMetadataKey(sanitizePropertyKey(newKeyInput))
                   }
                 >
-                  Add
+                  {t('common.add')}
                 </button>
               </div>
             </form>

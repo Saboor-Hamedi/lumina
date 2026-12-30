@@ -30,17 +30,17 @@
 }
 
 .composer-card:focus-within {
-  background: color-mix(in srgb, var(--bg-panel, var(--bg-card)) 74%, var(--bg-editor, var(--bg-app)));
-  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 36%, var(--border-dim, var(--border-card))) !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.10), 0 0 0 1px color-mix(in srgb, var(--text-accent, #38bdf8) 12%, transparent) !important;
+  background: color-mix(in srgb, var(--bg-panel, var(--bg-card)) 68%, var(--bg-editor, var(--bg-app)));
+  border-color: var(--border-dim, var(--border-card)) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08) !important;
   outline: none !important;
 }
 
-/* Actionable welcome starter prompt grid directly under the welcome composer */
+/* Minimal, subtle quick-action chips beneath the empty-state composer */
 .chat-welcome-shortcuts-wrap {
   width: 100%;
-  max-width: 680px;
-  margin: 12px auto 0;
+  max-width: 640px;
+  margin: 10px auto 0;
   padding: 0 4px;
   box-sizing: border-box;
   container-type: inline-size;
@@ -48,120 +48,76 @@
 }
 
 .chat-welcome-prompts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
 }
 
 .chat-welcome-prompt-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  width: 100%;
-  padding: 9px 11px;
-  border-radius: 10px;
-  border: 1px solid var(--border-dim, var(--border-color));
-  background: color-mix(in srgb, var(--bg-panel, transparent) 55%, transparent);
-  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--border-dim, var(--border-color)) 65%, transparent);
+  background: transparent;
+  color: var(--text-muted);
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    transform 120ms ease;
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .chat-welcome-prompt-card:hover {
-  background: color-mix(in srgb, var(--bg-panel, transparent) 92%, transparent);
-  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 42%, var(--border-dim, var(--border-color)));
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--text-main) 5%, transparent);
+  border-color: color-mix(in srgb, var(--text-accent, #38bdf8) 32%, var(--border-dim, var(--border-color)));
+  color: var(--text-main);
 }
 
 .chat-welcome-prompt-card:active {
-  transform: translateY(0) scale(0.99);
+  transform: scale(0.98);
 }
 
 .chat-welcome-prompt-card:focus-visible {
   outline: none;
   border-color: var(--text-accent, #38bdf8);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent, #38bdf8) 22%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent, #38bdf8) 18%, transparent);
 }
 
 .chat-welcome-prompt-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--text-accent, #38bdf8) 12%, transparent);
-  color: var(--text-accent, #38bdf8);
+  color: var(--text-muted);
+  opacity: 0.72;
   flex-shrink: 0;
-  margin-top: 1px;
+  transition: color 120ms ease, opacity 120ms ease;
 }
 
-.chat-welcome-prompt-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.chat-welcome-prompt-card:hover .chat-welcome-prompt-icon {
+  color: var(--text-accent, #38bdf8);
+  opacity: 1;
 }
 
 .chat-welcome-prompt-title {
-  font-size: 12px;
-  font-weight: 550;
-  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 450;
+  color: inherit;
   line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.chat-welcome-prompt-sub {
-  font-size: 11px;
-  color: var(--text-muted);
-  opacity: 0.78;
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-welcome-guide-hint {
-  margin-top: 10px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-muted);
-  opacity: 0.72;
-}
-
-.chat-welcome-guide-hint kbd {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--text-main) 8%, transparent);
-  color: var(--text-main);
-}
-
-.chat-welcome-guide-dot {
-  opacity: 0.5;
-}
-
-/* Narrow sidebar dock: single clean column */
 @container (max-width: 340px) {
   .chat-welcome-prompts {
-    grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 5px;
   }
 
   .chat-welcome-prompt-card {
-    padding: 8px 10px;
+    padding: 4px 8px;
   }
 }
 

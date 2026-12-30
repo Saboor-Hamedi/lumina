@@ -24,7 +24,8 @@ import ProgressBadge, { LearnedButton } from './progress'
 import VoiceButton, { LuminaLiveVoiceButton } from '../../../voice'
 import MetaDrivePush from '../MetaDrivePush'
 import type { MetadataProperty, MetadataPropertyType, NoteActionPropertyKey } from './types'
-import { formatPropertyLabel } from './yamlMetadata'
+import { useI18n } from '../../../../core/i18n'
+import { translatePropertyLabel, translateSelectOption } from './metadataI18n'
 
 const STATUS_DOT_COLORS: Record<string, string> = {
   draft: '#94a3b8',
@@ -133,45 +134,55 @@ export const ActionPropertyControl: React.FC<{
     case 'progress':
       return <ProgressPropertyControl snippet={snippet} />
     case 'ask_ai':
-      return (
-        <div className="meta-action-prop-wrap">
-          <ToolTip text="Ask AI (Ctrl+K)" position="top">
-            <button
-              type="button"
-              className="meta-action-icon-btn"
-              aria-label="Ask AI"
-              onClick={(e) => {
-                const anchorRect = e.currentTarget.getBoundingClientRect()
-                window.dispatchEvent(
-                  new CustomEvent('open-inline-ai', { detail: { anchorRect } })
-                )
-              }}
-            >
-              <Sparkles size={13} />
-            </button>
-          </ToolTip>
-        </div>
-      )
+      return <AskAiActionControl />
     case 'local_graph':
-      return (
-        <div className="meta-action-prop-wrap">
-          <ToolTip text="Local Graph" position="top">
-            <button
-              type="button"
-              className="meta-action-icon-btn"
-              aria-label="Local Graph"
-              onClick={() => window.dispatchEvent(new CustomEvent('toggle-local-graph'))}
-            >
-              <Network size={13} />
-            </button>
-          </ToolTip>
-        </div>
-      )
+      return <LocalGraphActionControl />
     default:
       return null
   }
 })
 ActionPropertyControl.displayName = 'ActionPropertyControl'
+
+const AskAiActionControl: React.FC = React.memo(() => {
+  const { t } = useI18n()
+  return (
+    <div className="meta-action-prop-wrap">
+      <ToolTip text={`${t('meta.action.askAi')} (Ctrl+K)`} position="top">
+        <button
+          type="button"
+          className="meta-action-icon-btn"
+          aria-label={t('meta.action.askAi')}
+          onClick={(e) => {
+            const anchorRect = e.currentTarget.getBoundingClientRect()
+            window.dispatchEvent(new CustomEvent('open-inline-ai', { detail: { anchorRect } }))
+          }}
+        >
+          <Sparkles size={13} />
+        </button>
+      </ToolTip>
+    </div>
+  )
+})
+AskAiActionControl.displayName = 'AskAiActionControl'
+
+const LocalGraphActionControl: React.FC = React.memo(() => {
+  const { t } = useI18n()
+  return (
+    <div className="meta-action-prop-wrap">
+      <ToolTip text={t('meta.action.localGraph')} position="top">
+        <button
+          type="button"
+          className="meta-action-icon-btn"
+          aria-label={t('meta.action.localGraph')}
+          onClick={() => window.dispatchEvent(new CustomEvent('toggle-local-graph'))}
+        >
+          <Network size={13} />
+        </button>
+      </ToolTip>
+    </div>
+  )
+})
+LocalGraphActionControl.displayName = 'LocalGraphActionControl'
 
 /**
  * Isolated text/number/url input row with 0ms local typing and debounced SQLite flush.
@@ -181,6 +192,7 @@ export const SmoothValueInput: React.FC<{
   prop: MetadataProperty
   onCommit: (key: string, type: MetadataPropertyType, value: string) => void
 }> = React.memo(({ prop, onCommit }) => {
+  const { t } = useI18n()
   const [draft, setDraft] = useState(prop.value)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestDraftRef = useRef(prop.value)
@@ -230,14 +242,16 @@ export const SmoothValueInput: React.FC<{
     }, 320)
   }
 
+  const label = translatePropertyLabel(prop.key, t)
+
   return (
     <>
       <input
         type={prop.type === 'number' ? 'number' : prop.type === 'url' ? 'url' : 'text'}
         className="meta-prop-input"
         value={draft}
-        placeholder={prop.type === 'url' ? 'https://...' : 'Empty'}
-        aria-label={formatPropertyLabel(prop.key)}
+        placeholder={prop.type === 'url' ? t('meta.urlPlaceholder') : t('meta.empty')}
+        aria-label={label}
         onChange={handleChange}
         onBlur={flushNow}
         onKeyDown={(e) => {
@@ -250,8 +264,8 @@ export const SmoothValueInput: React.FC<{
         <button
           type="button"
           className="meta-prop-url-open"
-          title="Open URL"
-          aria-label={`Open ${prop.key} URL`}
+          title={t('meta.openUrl')}
+          aria-label={t('meta.openUrl')}
           onClick={() => handleExternalLinkClick(draft.trim())}
         >
           <ExternalLink size={12} />
@@ -270,6 +284,7 @@ export const SelectPillControl: React.FC<{
   options: string[]
   onSelect: (value: string) => void
 }> = React.memo(({ prop, options, onSelect }) => {
+  const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement | null>(null)
 
@@ -293,6 +308,7 @@ export const SelectPillControl: React.FC<{
   }, [open])
 
   const current = options.includes(prop.value) ? prop.value : options[0]
+  const label = translatePropertyLabel(prop.key, t)
   const dotColor = STATUS_DOT_COLORS[current.toLowerCase()] || 'var(--accent-color, var(--text-accent))'
 
   return (
@@ -300,16 +316,16 @@ export const SelectPillControl: React.FC<{
       <button
         type="button"
         className="meta-select-pill"
-        aria-label={formatPropertyLabel(prop.key)}
+        aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="meta-select-dot" style={{ background: dotColor }} />
-        <span>{current}</span>
+        <span>{translateSelectOption(current, t)}</span>
       </button>
 
       {open && (
-        <div className="meta-select-menu" role="listbox" aria-label={formatPropertyLabel(prop.key)}>
+        <div className="meta-select-menu" role="listbox" aria-label={label}>
           {options.map((opt) => {
             const c = STATUS_DOT_COLORS[opt.toLowerCase()] || 'var(--accent-color, var(--text-accent))'
             const active = opt === current
@@ -326,7 +342,7 @@ export const SelectPillControl: React.FC<{
                 }}
               >
                 <span className="meta-select-dot" style={{ background: c }} />
-                <span>{opt}</span>
+                <span>{translateSelectOption(opt, t)}</span>
                 {active && <Check size={12} className="meta-select-check" />}
               </button>
             )

@@ -484,14 +484,14 @@ body.is-global-resizing.is-global-resizing-right .sidebar-resizer.right {
 /* Container-relative safeguard for narrow workbenches so sidebars never crush the Editor or clip ActivityBars */
 @container workbench (max-width: 820px) {
   .app-shell.left-open .shell-sidebar-left {
-    max-width: min(260px, 36%);
+    max-width: min(235px, 31%);
   }
   .app-shell.right-open .shell-sidebar-right {
-    max-width: min(300px, 40%);
+    max-width: min(260px, 34%);
   }
   .app-shell.left-open.right-open .shell-sidebar-left,
   .app-shell.left-open.right-open .shell-sidebar-right {
-    max-width: 32%;
+    max-width: min(210px, 26%);
   }
 }
 

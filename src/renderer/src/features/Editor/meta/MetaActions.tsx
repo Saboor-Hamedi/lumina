@@ -6,6 +6,7 @@ import ProgressBadge, { LearnedButton } from './metadata/progress'
 import VoiceButton, { LuminaLiveVoiceButton } from '../../voice'
 import MetaDrivePush from './MetaDrivePush'
 import { useSettingsStore } from '../../../core/store/SettingStore'
+import { useI18n } from '../../../core/i18n'
 import type { Snippet } from '../../../core/editor/types'
 
 export interface MetaActionsProps {
@@ -130,11 +131,12 @@ export const MetaActions: React.FC<MetaActionsProps> = React.memo(
     }, [snippet?.code, setShowMoreDropdown])
 
     if (!snippet) return null
+    const { t } = useI18n()
     const localGraphKey = useSettingsStore((s) => s.settings?.shortcuts?.['localGraph']) || 'Alt+G'
 
     return (
       <div className="meta-compact-root">
-        <ToolTip text="Note Actions" position="bottom">
+        <ToolTip text={t('meta.noteActions')} position="bottom">
           <button
             ref={triggerBtnRef}
             type="button"
@@ -145,7 +147,7 @@ export const MetaActions: React.FC<MetaActionsProps> = React.memo(
               setShowLocalGraph(false)
               setShowMoreDropdown((v) => !v)
             }}
-            aria-label="Note Actions"
+            aria-label={t('meta.noteActions')}
             aria-haspopup="menu"
             aria-expanded={showMoreDropdown}
           >
@@ -209,7 +211,7 @@ export const MetaActions: React.FC<MetaActionsProps> = React.memo(
                   })
                 }
               >
-                <span className="menu-label">Ask AI</span>
+                <span className="menu-label">{t('meta.action.askAi')}</span>
                 <span className="shortcut-label">Ctrl+K</span>
                 <Sparkles size={13} className="menu-icon-right" />
               </div>
@@ -230,7 +232,7 @@ export const MetaActions: React.FC<MetaActionsProps> = React.memo(
                   })
                 }
               >
-                <span className="menu-label">Local Graph</span>
+                <span className="menu-label">{t('meta.action.localGraph')}</span>
                 <span className="shortcut-label">{localGraphKey}</span>
                 <Network size={13} className="menu-icon-right" />
               </div>
@@ -244,7 +246,7 @@ export const MetaActions: React.FC<MetaActionsProps> = React.memo(
                 onClick={handleCopyPlainText}
                 onKeyDown={(e) => handleItemKeyDown(e, handleCopyPlainText)}
               >
-                <span className="menu-label">Copy as Plain Text</span>
+                <span className="menu-label">{t('meta.copyPlainText')}</span>
                 <Copy size={13} className="menu-icon-right" />
               </div>
 
@@ -268,7 +270,7 @@ export const MetaActions: React.FC<MetaActionsProps> = React.memo(
                   })
                 }
               >
-                <span className="menu-label">Export…</span>
+                <span className="menu-label">{t('meta.export')}</span>
                 <Download size={13} className="menu-icon-right" />
               </div>
             </div>,

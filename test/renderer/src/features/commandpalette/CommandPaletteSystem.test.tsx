@@ -132,7 +132,8 @@ describe('Command Palette & Settings Discovery System', () => {
     )
 
     const input = screen.getByRole('combobox') as HTMLInputElement
-    expect(input.value).toBe('>')
+    expect(input.value).toBe('')
+    expect(document.querySelector('.palette-mode-icon-btn.is-command')).not.toBeNull()
     expect(input.placeholder).toBe('Search settings and commands...')
     expect(document.querySelector('.palette-count-pill')).not.toBeNull()
 

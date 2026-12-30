@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useEffect } from 'react'
 import {
   autocompletion,
   acceptCompletion,
@@ -6,7 +6,7 @@ import {
   completionStatus,
   moveCompletionSelection
 } from '@codemirror/autocomplete'
-import { Prec, StateField, StateEffect, type Extension } from '@codemirror/state'
+import { Compartment, Prec, StateField, StateEffect, type Extension } from '@codemirror/state'
 import { EditorView, placeholder, keymap, ViewPlugin, Decoration } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import { insertNewlineContinueMarkup } from '@codemirror/lang-markdown'
@@ -62,7 +62,7 @@ import { insertSnippet } from '../../features/Editor/menu/insertActions'
 import { getReplacedBlock, handleArrowUp, handleArrowDown } from './ArrowNavigation'
 import { useWikilinkCompletion } from '../../features/Editor/wikilink/useWikilinkCompletion'
 import { createEditorSlashPlugin } from '../../features/slash'
-import { bidiExtension, isComposing } from '../i18n'
+import { bidiExtension, isComposing, useI18n } from '../i18n'
 import type { Snippet, UseEditorExtensionsProps, UseEditorExtensionsReturn } from './types'
 import type { ToastType } from '../notification'
 
@@ -673,11 +673,23 @@ export function useEditorExtensions({
   )
 
   const noteId = snippetRef.current?.id
+  const { t } = useI18n()
+  const editorPlaceholder = t('editor.placeholder')
+  const placeholderCompartment = useMemo(() => new Compartment(), [])
+
+  useEffect(() => {
+    const view = realViewRef.current
+    if (view && !(view as any).isDestroyed) {
+      view.dispatch({
+        effects: placeholderCompartment.reconfigure(placeholder(editorPlaceholder))
+      })
+    }
+  }, [editorPlaceholder, placeholderCompartment, realViewRef])
 
   const finalExtensions = useMemo(
     () => [
       ...editorExtensions,
-      placeholder("What's in your mind today?"),
+      placeholderCompartment.of(placeholder(editorPlaceholder)),
       dropExtension,
       Prec.highest(imageWidgetExtension),
       Prec.highest(videoWidgetExtension),

@@ -1,6 +1,7 @@
 import React from 'react'
 import { FileText, Link2, LayoutGrid, Sparkles } from 'lucide-react'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
+import luminaLogo from '../../../assets/logo.png'
 
 export interface ChatEmptyProps {
   onSendPrompt?: (prompt: string) => void
@@ -17,51 +18,65 @@ const useStarterPrompts = (): StarterPrompt[] => {
   const selectedTitle = useWorkspaceStore((s: any) => s.selectedNote?.title || '')
   return [
     {
-      icon: <FileText size={13} />,
-      title: selectedTitle ? `Summarize "${selectedTitle.slice(0, 22)}${selectedTitle.length > 22 ? '…' : ''}"` : 'Summarize my notes',
-      subtitle: 'Key takeaways & action items',
+      icon: <FileText size={12} />,
+      title: selectedTitle ? 'Summarize note' : 'Summarize notes',
+      subtitle: '',
       prompt: selectedTitle
         ? `Summarize the key points and action items from "${selectedTitle}".`
         : 'Summarize my most recent notes and highlight any open tasks.'
     },
     {
-      icon: <Link2 size={13} />,
-      title: 'Audit workspace links',
-      subtitle: 'Find broken links & orphan notes',
+      icon: <Link2 size={12} />,
+      title: 'Audit links',
+      subtitle: '',
       prompt: 'Audit my workspace wikilinks and find broken links or orphan notes.'
     },
     {
-      icon: <LayoutGrid size={13} />,
-      title: 'Organize note media',
-      subtitle: 'Arrange images into carousels or columns',
+      icon: <LayoutGrid size={12} />,
+      title: 'Organize media',
+      subtitle: '',
       prompt: selectedTitle
         ? `Inspect the images in "${selectedTitle}" and organize them into a clean layout.`
         : 'List the images in my workspace and suggest how to organize them.'
     },
     {
-      icon: <Sparkles size={13} />,
-      title: 'Draft a structured note',
-      subtitle: 'Outline, headings & checklist',
+      icon: <Sparkles size={12} />,
+      title: 'Draft note',
+      subtitle: '',
       prompt: 'Help me draft a clean, structured note. Ask me the topic first.'
     }
   ]
 }
 
 /**
- * Centered greeting displayed directly above the composer on empty welcome state.
+ * Quiet greeting with subtle 3D Lumina watermark above the composer.
  */
 export const ChatEmptyHero: React.FC = React.memo(() => (
   <div className="chat-empty-hero chat-welcome-h1-hero">
     <h1 className="chat-welcome-h1">How can I help with your workspace?</h1>
-    <p className="chat-welcome-caption">
-      Search notes, organize media, audit links, or draft ideas together.
-    </p>
   </div>
 ))
 ChatEmptyHero.displayName = 'ChatEmptyHero'
 
 /**
- * Actionable starter prompts & concise guidance displayed beneath the Composer.
+ * Centered 3D Lumina watermark positioned behind the empty-state Composer.
+ */
+export const ChatWelcomeWatermark: React.FC = React.memo(() => (
+  <div className="chat-welcome-watermark-stage is-centered-backdrop" aria-hidden="true">
+    <div className="chat-welcome-watermark-glow" />
+    <img
+      src={luminaLogo}
+      alt=""
+      className="chat-welcome-watermark-logo"
+      decoding="async"
+      draggable={false}
+    />
+  </div>
+))
+ChatWelcomeWatermark.displayName = 'ChatWelcomeWatermark'
+
+/**
+ * Minimal, subtle single-line starter chips displayed beneath the Composer.
  */
 export const ChatWelcomeShortcuts: React.FC<ChatEmptyProps> = React.memo(({ onSendPrompt }) => {
   const starters = useStarterPrompts()
@@ -80,17 +95,9 @@ export const ChatWelcomeShortcuts: React.FC<ChatEmptyProps> = React.memo(({ onSe
             <span className="chat-welcome-prompt-icon" aria-hidden="true">
               {item.icon}
             </span>
-            <span className="chat-welcome-prompt-text">
-              <span className="chat-welcome-prompt-title">{item.title}</span>
-              <span className="chat-welcome-prompt-sub">{item.subtitle}</span>
-            </span>
+            <span className="chat-welcome-prompt-title">{item.title}</span>
           </button>
         ))}
-      </div>
-      <div className="chat-welcome-guide-hint" aria-label="Composer tips">
-        <span>Type <kbd>@</kbd> to attach a note</span>
-        <span className="chat-welcome-guide-dot" aria-hidden="true">·</span>
-        <span>Type <kbd>/</kbd> for modes &amp; commands</span>
       </div>
     </div>
   )
@@ -102,11 +109,18 @@ ChatWelcomeShortcuts.displayName = 'ChatWelcomeShortcuts'
  */
 export const ChatEmptyState: React.FC<ChatEmptyProps> = React.memo(({ onSendPrompt }) => (
   <div className="chat-empty lumina-chat-empty-modern">
+    <div className="chat-welcome-watermark-stage is-compact" aria-hidden="true">
+      <div className="chat-welcome-watermark-glow" />
+      <img
+        src={luminaLogo}
+        alt=""
+        className="chat-welcome-watermark-logo"
+        decoding="async"
+        draggable={false}
+      />
+    </div>
     <div className="chat-empty-hero">
       <h1 className="chat-empty-title">How can I help?</h1>
-      <p className="chat-empty-subtitle">
-        Ask about your notes, organize media, or run workspace tools.
-      </p>
     </div>
 
     <ChatWelcomeShortcuts onSendPrompt={onSendPrompt} />

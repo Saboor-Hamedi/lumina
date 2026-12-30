@@ -14,7 +14,7 @@
   height: 100%;
   min-height: 0;
   min-width: 38px;
-  max-width: min(50vw, max(38px, calc(100vw - 380px)));
+  max-width: min(44vw, max(38px, calc(100vw - 560px)));
   margin: 0;
   background: var(--bg-surface, var(--bg-app));
   overflow: hidden;
@@ -39,15 +39,28 @@
   margin: 0 !important;
 }
 
+[data-modern-ui='true'] .lumina-isolated-dock .ai-chat-content-root:not(.is-sidebar-docked) {
+  background: var(--bg-shell, var(--bg-app)) !important;
+}
+
 [data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock .ai-chat-content-root:not(.is-sidebar-docked) {
   background: transparent !important;
 }
 
-[data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock .chat-container {
+[data-modern-ui='true'] .lumina-isolated-dock .chat-container {
   border: 1px solid var(--island-border, var(--border-color, var(--border-dim))) !important;
   border-radius: var(--island-radius, 10px) !important;
+  background: var(--bg-surface, var(--bg-app)) !important;
+  background-clip: padding-box !important;
+  isolation: isolate;
   box-shadow: var(--island-elevation) !important;
   overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+[data-modern-ui='true'] .lumina-backdrop-stage.is-active .lumina-isolated-dock .chat-container {
+  width: auto !important;
+  margin: 0 6px !important;
 }
 
 [data-modern-ui='true'] .lumina-backdrop-stage:not(.is-active) .lumina-isolated-dock.side-left .chat-container {
@@ -213,9 +226,14 @@
 }
 
 /* Match the Editor surface (`--bg-surface`) identically — no dark sunken `--bg-shell` look */
-.lumina-isolated-dock .ai-chat-content-root,
-.lumina-isolated-dock .chat-container,
 .lumina-isolated-dock .chat-main {
+  background: var(--bg-surface, var(--bg-app)) !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+[data-modern-ui='false'] .lumina-isolated-dock .ai-chat-content-root,
+[data-modern-ui='false'] .lumina-isolated-dock .chat-container {
   background: var(--bg-surface, var(--bg-app)) !important;
   box-shadow: none !important;
   border: none !important;

@@ -132,7 +132,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   },
   {
     id: 'view.toggleEditorMetadata',
-    title: 'View: Toggle Editor Metadata / Note Actions',
+    title: 'View: Toggle Note Metadata',
     category: 'View',
     keywords: ['editor metadata', 'note actions', 'action bar', 'meta header', 'meta tools', 'inline metadata', 'show metadata', 'hide metadata'],
     iconName: 'Sparkles',
@@ -261,7 +261,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   },
   {
     id: 'file.syncWorkspace',
-    title: 'File: Synchronize Workspace with Disk',
+    title: 'File: Sync Workspace',
     category: 'File',
     keywords: ['sync', 'reload files', 'refresh directory', 'rescan'],
     iconName: 'FolderSync',
@@ -271,7 +271,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   },
   {
     id: 'file.exportNote',
-    title: 'File: Export Current Note (PDF / HTML / Markdown)',
+    title: 'File: Export Note',
     category: 'File',
     keywords: ['export', 'pdf', 'html', 'markdown', 'print', 'download', 'share'],
     iconName: 'FileText',
@@ -313,7 +313,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   // --- Navigation & Tabs ---
   {
     id: 'navigation.quickOpen',
-    title: 'Navigation: Quick Open (Search Notes)',
+    title: 'Search: Quick Open',
     category: 'Search',
     shortcut: 'Ctrl + P',
     keywords: ['quick open', 'find file', 'search notes', 'go to file'],
@@ -324,7 +324,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   },
   {
     id: 'navigation.globalSearch',
-    title: 'Navigation: Global Search Across Vault',
+    title: 'Search: Global Search',
     category: 'Search',
     shortcut: 'Ctrl + Shift + F',
     keywords: ['find in files', 'search vault', 'grep', 'search all'],
@@ -408,7 +408,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   // --- AI & Intelligence ---
   {
     id: 'ai.openChat',
-    title: 'AI: Open Conversational Assistant',
+    title: 'AI: Open Assistant',
     category: 'Application',
     shortcut: 'Ctrl + Shift + \\',
     keywords: ['ai chat', 'lumina copilot', 'ask ai', 'assistant', 'prompt'],
@@ -464,7 +464,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   },
   {
     id: 'preferences.openShortcuts',
-    title: 'Preferences: Keyboard Shortcuts Manager',
+    title: 'Preferences: Keyboard Shortcuts',
     category: 'Preferences',
     shortcut: 'Ctrl + /',
     keywords: ['hotkeys', 'keybindings', 'shortcuts', 'keyboard'],
@@ -532,7 +532,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   },
   {
     id: 'application.documentation',
-    title: 'Help: Open Lumina Documentation',
+    title: 'Help: Documentation',
     category: 'Application',
     keywords: ['docs', 'help', 'guide', 'manual', 'learn'],
     iconName: 'Book',
@@ -583,6 +583,46 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
     iconName: 'RotateCcw',
     execute: async () => {
       await useSettingsStore.getState().resetToDefaults()
+    }
+  },
+  {
+    id: 'ai.usage',
+    title: 'AI: Usage & Analytics',
+    category: 'Preferences',
+    keywords: ['usage', 'analytics', 'tokens', 'cost', 'latency', 'telemetry', 'stats'],
+    iconName: 'BarChart3',
+    execute: () => {
+      window.dispatchEvent(new CustomEvent('open-ai-settings', { detail: { section: 'usage' } }))
+    }
+  },
+  {
+    id: 'recorder.toggle',
+    title: 'View: Screen Recorder',
+    category: 'View',
+    keywords: ['record', 'screen', 'video', 'mp4', 'capture', 'mic'],
+    iconName: 'Video',
+    execute: () => {
+      window.dispatchEvent(new CustomEvent('lumina-toggle-recorder'))
+    }
+  },
+  {
+    id: 'preferences.language',
+    title: 'Preferences: Switch Language',
+    category: 'Preferences',
+    keywords: ['language', 'locale', 'translate', 'i18n', 'rtl'],
+    iconName: 'Globe',
+    execute: (ctx) => {
+      ctx.onToggleSettings?.('look-and-feel')
+    }
+  },
+  {
+    id: 'application.guide',
+    title: 'Help: Interactive Guide',
+    category: 'Application',
+    keywords: ['guide', 'tutorial', 'tour', 'onboarding', 'help'],
+    iconName: 'Compass',
+    execute: () => {
+      window.dispatchEvent(new CustomEvent('open-guide'))
     }
   },
   {
