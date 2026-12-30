@@ -217,13 +217,50 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
         d3VelocityDecay={0.4}
         showNavInfo={false}
         linkDirectionalParticles={(link: any) => {
-          if (!enablePulses) return 0
+          if (!enablePulses || (window as any)._luminaIsDragging) return 0
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
           if (shortestPath && shortestPath.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 3
           }
+          const isHover = hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)
+          const isSelected =
+            selectedSnippet &&
+            (link.source?.snippetId === selectedSnippet.id ||
+              link.target?.snippetId === selectedSnippet.id)
+          if (isHover || isSelected) return 2
+
+          // Ambient pulses along hub highways (and small vaults) so toggling Pulses ON is immediately alive without lagging huge graphs
+          const isGhost = link.source?.group === 'ghost' || link.target?.group === 'ghost'
+          if (isGhost) return 0
+          if (graphData.links.length <= 120) return 1
+          const srcRank = typeof link.source === 'object' ? link.source.pageRank ?? 0 : 0
+          const tgtRank = typeof link.target === 'object' ? link.target.pageRank ?? 0 : 0
+          const srcVal = typeof link.source === 'object' ? link.source.val ?? 1 : 1
+          const tgtVal = typeof link.target === 'object' ? link.target.val ?? 1 : 1
+          if ((srcRank >= 0.45 && tgtRank >= 0.45) || srcVal + tgtVal >= 8) return 1
           return 0
+        }}
+        linkDirectionalParticleWidth={(link: any) => {
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+          if (shortestPath && shortestPath.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return 2.4
+          }
+          if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
+            return 1.8
+          }
+          return 1.35
+        }}
+        linkDirectionalParticleSpeed={0.006}
+        linkDirectionalParticleResolution={8}
+        linkDirectionalParticleColor={(link: any) => {
+          const srcId = getLinkEndpointId(link.source)
+          const tgtId = getLinkEndpointId(link.target)
+          if (shortestPath && shortestPath.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+            return '#fbbf24'
+          }
+          return getClusterEdgeColor(link, 0.95, themeColors.rgb)
         }}
         onEngineStop={() => setIsEngineReady(true)}
       />

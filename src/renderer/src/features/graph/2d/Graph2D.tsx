@@ -277,9 +277,22 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 3
           }
-          if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
-            return 2
-          }
+          const isHover = hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)
+          const isSelected =
+            selectedSnippet &&
+            (link.source?.snippetId === selectedSnippet.id ||
+              link.target?.snippetId === selectedSnippet.id)
+          if (isHover || isSelected) return 2
+
+          // Ambient pulses along hub highways (and small vaults) without lagging huge graphs
+          const isGhost = link.source?.group === 'ghost' || link.target?.group === 'ghost'
+          if (isGhost) return 0
+          if (graphData.links.length <= 120) return 1
+          const srcRank = typeof link.source === 'object' ? link.source.pageRank ?? 0 : 0
+          const tgtRank = typeof link.target === 'object' ? link.target.pageRank ?? 0 : 0
+          const srcVal = typeof link.source === 'object' ? link.source.val ?? 1 : 1
+          const tgtVal = typeof link.target === 'object' ? link.target.val ?? 1 : 1
+          if ((srcRank >= 0.45 && tgtRank >= 0.45) || srcVal + tgtVal >= 8) return 1
           return 0
         }}
         linkDirectionalParticleWidth={(link: any) => {
@@ -288,16 +301,19 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 2.4
           }
-          return 1.6
+          if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
+            return 1.8
+          }
+          return 1.35
         }}
-        linkDirectionalParticleSpeed={0.008}
+        linkDirectionalParticleSpeed={0.006}
         linkDirectionalParticleColor={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
           if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return '#fbbf24'
           }
-          return `rgba(${cachedRgbRef.current}, 0.95)`
+          return getClusterEdgeColor(link, 0.92, cachedRgbRef.current)
         }}
         onNodeClick={(node: any, event?: MouseEvent) => {
           if (onNodeClick) {
@@ -419,7 +435,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           }
         }}
         backgroundColor="transparent"
-        autoPauseRedraw={!isTimelapsePlaying}
+        autoPauseRedraw={!isTimelapsePlaying && !enablePulses}
         enableNodeDrag={true}
         enableZoomInteraction={true}
         enablePanInteraction={true}
