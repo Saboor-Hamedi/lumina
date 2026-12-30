@@ -686,6 +686,8 @@ export const drawNode = (
 
   // Draw text only when needed (skip during drag; apply collision avoidance for non-priority labels)
   if (!isDragging && showText && (isHighPriorityLabel || isTopHub || globalScale > 1.25)) {
+    const displayLabel =
+      !isHighPriorityLabel && label.length > 26 ? `${label.slice(0, 25)}…` : label
     const fontSize = isHighPriorityLabel ? 5.2 : isTopHub ? 4.8 : 3.8
     ctx.font = `${isActive || isPathNode || isFocusRoot || isTopHub ? '600 ' : '400 '}${fontSize}px Inter, -apple-system, sans-serif`
 
@@ -693,7 +695,7 @@ export const drawNode = (
     const placedLabels = options?.placedLabels
     let canPlace = true
     if (placedLabels && !isHighPriorityLabel) {
-      const approxWidth = Math.min(label.length, 28) * fontSize * 0.56
+      const approxWidth = Math.min(displayLabel.length, 26) * fontSize * 0.56
       const approxHeight = fontSize * 1.35
       const lx1 = nx - approxWidth / 2
       const ly1 = ny + drawR + 2
@@ -719,14 +721,14 @@ export const drawNode = (
         (isHighPriorityLabel
           ? 1
           : isTopHub
-            ? Math.min(0.92, (globalScale - 0.45) / 0.5)
+            ? Math.min(0.92, (globalScale - 0.28) / 0.45)
             : Math.min(1, (globalScale - 1.15) / 0.75)) * birthAlpha
       ctx.globalAlpha = Math.max(0, Math.min(1, textAlpha))
 
       // Subtle pill backdrop behind high-priority labels for crystal legibility over dense edges
       const textY = ny + drawR + 2
       if (isHighPriorityLabel && typeof ctx.measureText === 'function' && typeof ctx.fillRect === 'function') {
-        const tw = ctx.measureText(label).width
+        const tw = ctx.measureText(displayLabel).width
         const padX = 2.6
         const padY = 1.1
         const rx = nx - tw / 2 - padX
@@ -753,7 +755,7 @@ export const drawNode = (
             ? palette.textMain
             : '#ffffff'
           : palette.textMain
-      ctx.fillText(label, nx, textY)
+      ctx.fillText(displayLabel, nx, textY)
 
       ctx.shadowBlur = 0
       ctx.globalAlpha = 1.0

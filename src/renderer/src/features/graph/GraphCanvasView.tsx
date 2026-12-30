@@ -22,18 +22,24 @@ import {
 import { getClusterEdgeColor } from './utils/graphAtmosphere'
 
 const sharedSphereGeometry = new THREE.SphereGeometry(1, 24, 24)
+const sharedTagGeometry = new THREE.OctahedronGeometry(1.12, 0)
+const sharedMentionGeometry = new THREE.IcosahedronGeometry(1.06, 0)
 const materialCache: Record<string, THREE.MeshLambertMaterial> = {}
 
-/** Returns a cached matte Three.js material for smooth, sculptural 3D spheres. */
-const getMaterial = (color: string) => {
-  if (!materialCache[color]) {
-    materialCache[color] = new THREE.MeshLambertMaterial({
-      color,
-      transparent: true,
-      opacity: 0.94
+/** Returns a cached matte Three.js material with subtle emissive fill so spheres stay rich on all sides. */
+const getMaterial = (color: string, opacity = 0.96) => {
+  const key = `${color}|${opacity}`
+  if (!materialCache[key]) {
+    const baseColor = new THREE.Color(color)
+    const emissive = baseColor.clone().multiplyScalar(0.18)
+    materialCache[key] = new THREE.MeshLambertMaterial({
+      color: baseColor,
+      emissive,
+      transparent: opacity < 1,
+      opacity
     })
   }
-  return materialCache[color]
+  return materialCache[key]
 }
 
 export interface GraphCanvasViewProps {
@@ -114,7 +120,16 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
         nodeThreeObject={(node: any) => {
           const base = node.val ? Math.min(10, Math.max(3, Math.sqrt(node.val) * 2.8)) : 3
           const r = base * graphNodeSize + 3
-          const mesh = new THREE.Mesh(sharedSphereGeometry, getMaterial(nodeColorFn(node)))
+          const isGhost = node.group === 'ghost'
+          const geometry =
+            node.group === 'tag'
+              ? sharedTagGeometry
+              : node.group === 'mention'
+                ? sharedMentionGeometry
+                : sharedSphereGeometry
+          const color = isGhost ? '#475569' : nodeColorFn(node)
+          const opacity = isGhost ? 0.78 : 0.96
+          const mesh = new THREE.Mesh(geometry, getMaterial(color, opacity))
           mesh.scale.set(r, r, r)
           return mesh
         }}
@@ -153,16 +168,6 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
         linkWidth={0.5}
         onNodeHover={(node: any) => setHoverNode(node)}
         onNodeClick={(node: any, event?: MouseEvent) => {
-          if (!event?.altKey && !event?.shiftKey && graphRef.current?.cameraPosition && node) {
-            const dist = 210
-            const hypot = Math.hypot(node.x || 0, node.y || 0, node.z || 0) || 1
-            const ratio = 1 + dist / hypot
-            graphRef.current.cameraPosition(
-              { x: (node.x || 0) * ratio, y: (node.y || 0) * ratio, z: (node.z || 0) * ratio },
-              { x: node.x || 0, y: node.y || 0, z: node.z || 0 },
-              500
-            )
-          }
           onNodeClick(node, event)
         }}
         onNodeDrag={() => {
