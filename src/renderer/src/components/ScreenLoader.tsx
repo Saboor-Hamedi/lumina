@@ -155,6 +155,7 @@ export function ScreenLoader({
       aria-live="polite"
       aria-label={`${title} Loading: ${activeStatus}`}
       data-testid="screen-loader"
+      data-tauri-drag-region={fullscreen ? '' : undefined}
     >
       {/* Ambient background glow */}
       <div className="screen-loader-ambient" aria-hidden="true" />

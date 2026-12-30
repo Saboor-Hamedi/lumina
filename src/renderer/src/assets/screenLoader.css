@@ -162,6 +162,15 @@ body.lumina-live-window-mode #screen-loader {
   align-items: center;
 }
 
+.screen-loader-overlay:not(.inline-loader) .screen-loader-content,
+.screen-loader-overlay:not(.inline-loader) .screen-loader-emblem-wrap,
+.screen-loader-overlay:not(.inline-loader) .screen-loader-title,
+.screen-loader-overlay:not(.inline-loader) .screen-loader-bar-container,
+.screen-loader-overlay:not(.inline-loader) .screen-loader-footer,
+.screen-loader-overlay:not(.inline-loader) .screen-loader-substatus {
+  pointer-events: none;
+}
+
 .screen-loader-emblem-wrap {
   display: flex;
   align-items: center;

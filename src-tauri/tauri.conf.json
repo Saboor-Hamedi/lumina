@@ -24,6 +24,7 @@
         "hiddenTitle": true,
         "transparent": false,
         "fullscreen": false,
+        "maximized": true,
         "backgroundColor": "#121218"
       }
     ],
