@@ -114,6 +114,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 
     const frameSettingsRef = useRef(useSettingsStore.getState().settings)
     const cachedHullsRef = useRef<{ ts: number; hulls: ClusterHull[] }>({ ts: 0, hulls: [] })
+    const hasShortestPath = Boolean(shortestPathEdgeKeys && shortestPathEdgeKeys.size > 0)
 
     return (
       <ForceGraph2D
@@ -153,7 +154,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           const tgtId = getLinkEndpointId(link.target)
 
           // Shortest path edges are always visible
-          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return true
           }
 
@@ -198,7 +199,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
 
-          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 'rgba(251, 191, 36, 0.95)'
           }
 
@@ -228,7 +229,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             return `rgba(${rgb}, ${ghostOpacity * 0.35})`
           }
 
-          if (hoverNode || selectedSnippet || shortestPathEdgeKeys) {
+          if (hoverNode || selectedSnippet || hasShortestPath) {
             const dimOpacity = settings.graphLinkDimOpacity ?? 0.04
             return `rgba(${rgb}, ${dimOpacity})`
           }
@@ -240,7 +241,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
 
-          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 1.5
           }
 
@@ -261,7 +262,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
         linkDirectionalArrowLength={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
-          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 4.5
           }
           if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
@@ -274,7 +275,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           if (!enablePulses || (window as any)._luminaIsDragging) return 0
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
-          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 3
           }
           const isHover = hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)
@@ -292,13 +293,16 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           const tgtRank = typeof link.target === 'object' ? link.target.pageRank ?? 0 : 0
           const srcVal = typeof link.source === 'object' ? link.source.val ?? 1 : 1
           const tgtVal = typeof link.target === 'object' ? link.target.val ?? 1 : 1
+          if (graphData.links.length > 1000) {
+            return (srcRank >= 0.55 && tgtRank >= 0.55) || srcVal + tgtVal >= 10 ? 1 : 0
+          }
           if ((srcRank >= 0.45 && tgtRank >= 0.45) || srcVal + tgtVal >= 8) return 1
           return 0
         }}
         linkDirectionalParticleWidth={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
-          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 2.4
           }
           if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
@@ -310,7 +314,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
         linkDirectionalParticleColor={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
-          if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return '#fbbf24'
           }
           return getClusterEdgeColor(link, 0.92, cachedRgbRef.current)
@@ -393,9 +397,10 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           // Render translucent Semantic Cluster Territories behind edges & nodes.
           // Always draw cached hulls (even during pan/zoom) so backgrounds never disappear or flicker.
           if (showClusters && clusters && clusters.size > 0) {
+            const hullInterval = graphData.nodes.length > 800 ? 650 : 160
             if (
               !(window as any)._luminaIsPanning &&
-              (now - cachedHullsRef.current.ts > 160 || cachedHullsRef.current.hulls.length === 0)
+              (now - cachedHullsRef.current.ts > hullInterval || cachedHullsRef.current.hulls.length === 0)
             ) {
               cachedHullsRef.current = {
                 ts: now,

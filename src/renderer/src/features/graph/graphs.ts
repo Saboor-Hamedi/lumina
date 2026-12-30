@@ -389,12 +389,18 @@ export const drawNode = (
       ctx.stroke()
     }
   } else {
-    // Regular & Hub Note: opaque solid backing disk so lines terminate cleanly outside the ball
-    ctx.globalAlpha = 1.0
-    ctx.beginPath()
-    ctx.arc(nx, ny, drawR + 0.8, 0, 2 * Math.PI, false)
-    ctx.fillStyle = opaqueMask
-    ctx.fill()
+    // Screen-space LOD: skip redundant backing disks & expensive radial gradients when zoomed far out
+    const screenR = drawR * globalScale
+    const isHighlightedNode = isHovered || isActive || isPathNode || isFocusRoot
+
+    if (screenR >= 3.5 || isHighlightedNode) {
+      // Opaque solid backing disk so lines terminate cleanly outside the ball
+      ctx.globalAlpha = 1.0
+      ctx.beginPath()
+      ctx.arc(nx, ny, drawR + 0.8, 0, 2 * Math.PI, false)
+      ctx.fillStyle = opaqueMask
+      ctx.fill()
+    }
 
     // Solid filled ball body
     ctx.globalAlpha = baseAlpha
@@ -403,8 +409,13 @@ export const drawNode = (
     ctx.fillStyle = nodeFillColor
     ctx.fill()
 
-    // Tactile spherical shading overlay (makes the filled node feel solid & weighty, not flat/empty)
-    if (!isDimmed && drawR >= 2.2 && typeof ctx.createRadialGradient === 'function') {
+    // Tactile spherical shading overlay (only when large enough on screen to read)
+    if (
+      !isDimmed &&
+      (screenR >= 5.5 || isHighlightedNode) &&
+      drawR >= 2.2 &&
+      typeof ctx.createRadialGradient === 'function'
+    ) {
       const shade = ctx.createRadialGradient(
         nx - drawR * 0.3,
         ny - drawR * 0.3,

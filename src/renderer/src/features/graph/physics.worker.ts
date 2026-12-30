@@ -283,7 +283,14 @@ self.onmessage = (e: MessageEvent) => {
       })
     }
     applyLayoutForces(simulation, currentLayoutMode)
-    simulation.alpha(1).restart()
+    const nCount = nodes.length
+    simulation.alphaDecay(nCount > 1000 ? 0.095 : nCount > 300 ? 0.065 : 0.05)
+    simulation.alpha(1)
+    const switchWarmup = nCount > 1500 ? 3 : nCount > 500 ? 5 : 8
+    for (let t = 0; t < switchWarmup; t++) {
+      simulation.tick()
+    }
+    simulation.restart()
   } else if (type === 'UPDATE_SETTINGS') {
     if (!simulation) return
     currentSettings = payload.settings || currentSettings
