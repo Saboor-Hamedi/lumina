@@ -1,5 +1,5 @@
 .nexus-sidebar:not(.lumina-canvas-toolbar-right) {
-  width: 280px;
+  width: 246px;
   background-color: var(--surface-3, var(--bg-card, var(--bg-panel, #121316)));
   border: none;
   border-left: 1px solid var(--border-strong, var(--border-subtle, rgba(255, 255, 255, 0.12)));
@@ -49,8 +49,8 @@
 }
 
 .nexus-sidebar.lumina-canvas-toolbar-right.is-expanded {
-  width: var(--right-sidebar-width, 250px) !important;
-  min-width: 230px !important;
+  width: var(--right-sidebar-width, 236px) !important;
+  min-width: 216px !important;
   padding: 0 !important;
   height: 100% !important;
   max-height: 100% !important;
@@ -103,8 +103,8 @@
   height: 32px;
   display: flex;
   align-items: center;
-  padding: 0 16px;
-  gap: 10px;
+  padding: 0 14px;
+  gap: 8px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-main);
@@ -115,7 +115,7 @@
 .nexus-sidebar-content {
   flex: 1;
   min-height: 0;
-  padding: 10px 12px;
+  padding: 8px 9px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -482,8 +482,8 @@
 }
 
 .nexus-chip-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -491,11 +491,15 @@
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   background: transparent;
   color: var(--text-muted);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
-  padding: 3px 8px;
+  padding: 3px 6px;
   border-radius: 5px;
   cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
 }
 

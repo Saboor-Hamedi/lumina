@@ -8,7 +8,8 @@ import {
   SkipBack,
   SkipForward,
   RotateCcw,
-  Navigation
+  Navigation,
+  ArrowLeft
 } from 'lucide-react'
 import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 import type { ShortestPathResult, TimelineBounds } from './utils/graphAnalytics'
@@ -18,6 +19,8 @@ export const TIMELAPSE_SPEEDS: readonly TimelapseSpeed[] = [0.25, 0.5, 1, 2]
 
 export interface GraphBottomHudProps {
   focusRootId: string | null
+  focusHistory?: string[]
+  onFocusBack?: () => void
   focusHops: 1 | 2
   onChangeFocusHops: (hops: 1 | 2) => void
   onClearFocus: () => void
@@ -59,6 +62,8 @@ function formatDate(ts: number): string {
 const GraphBottomHud: React.FC<GraphBottomHudProps> = React.memo(
   ({
     focusRootId,
+    focusHistory,
+    onFocusBack,
     focusHops,
     onChangeFocusHops,
     onClearFocus,
@@ -91,6 +96,9 @@ const GraphBottomHud: React.FC<GraphBottomHudProps> = React.memo(
       timelineBounds.minTime +
       (timelineBounds.maxTime - timelineBounds.minTime) * Math.max(0, Math.min(1, timelineProgress))
 
+    const prevFocusId =
+      focusHistory && focusHistory.length > 1 ? focusHistory[focusHistory.length - 2] : null
+
     return (
       <div
         className="graph-bottom-hud"
@@ -100,6 +108,19 @@ const GraphBottomHud: React.FC<GraphBottomHudProps> = React.memo(
         {/* N-Hop Focus Pill */}
         {focusRootId && (
           <div className="graph-hud-pill">
+            {prevFocusId && onFocusBack && (
+              <button
+                type="button"
+                className="graph-hud-seg-btn"
+                onClick={onFocusBack}
+                title={`Back to ${prevFocusId}`}
+                aria-label={`Back to ${prevFocusId}`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '2px 6px' }}
+              >
+                <ArrowLeft size={11} />
+                <span>{prevFocusId.length > 16 ? `${prevFocusId.slice(0, 15)}…` : prevFocusId}</span>
+              </button>
+            )}
             <Crosshair size={12} className="graph-hud-icon accent" />
             <span className="graph-hud-label">
               Focus: <strong>{focusRootId}</strong>

@@ -9,7 +9,9 @@ import {
   FileCode,
   RotateCcw,
   Search,
-  X
+  X,
+  Bookmark,
+  Plus
 } from 'lucide-react'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import ToolTip from '../../components/atoms/ToolTip'
@@ -20,6 +22,7 @@ import '../../assets/toggle-theme.css'
 import Toggle from '../../components/toggle'
 import PerformancePanel from './PerformancePanel'
 import type { GraphColorMode, GraphLayoutMode } from './utils/graphAnalytics'
+import type { GraphLandmark } from './utils/graphLandmarks'
 import { useI18n } from '../../core/i18n'
 
 export interface GraphSidebarProps {
@@ -47,6 +50,10 @@ export interface GraphSidebarProps {
   onToggleTimeTravel?: (open: boolean) => void
   spotlightFilter?: 'all' | 'hubs' | 'orphans'
   onChangeSpotlightFilter?: (filter: 'all' | 'hubs' | 'orphans') => void
+  landmarks?: GraphLandmark[]
+  onSaveLandmark?: (name: string) => void
+  onJumpLandmark?: (landmark: GraphLandmark) => void
+  onDeleteLandmark?: (id: string) => void
 }
 
 const GraphSidebar: React.FC<GraphSidebarProps> = ({
@@ -517,6 +524,123 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Saved Camera Landmarks */}
+        {onSaveLandmark && (
+          <div className="nexus-sidebar-section" style={{ marginTop: '10px' }}>
+            <div className="nexus-sidebar-section-header" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <Bookmark size={11} />
+              <span>Pinned Views</span>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const label = landmarkName.trim() || `${is3DMode ? '3D' : '2D'} View ${landmarks.length + 1}`
+                onSaveLandmark(label)
+                setLandmarkName('')
+              }}
+              style={{ display: 'flex', gap: '6px', marginTop: '6px' }}
+            >
+              <input
+                type="text"
+                value={landmarkName}
+                onChange={(e) => setLandmarkName(e.target.value)}
+                placeholder="Pin current view..."
+                aria-label="Landmark name"
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  padding: '4px 8px',
+                  fontSize: '11px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
+                  background: 'var(--bg-surface, rgba(255,255,255,0.04))',
+                  color: 'var(--text-main, inherit)',
+                  outline: 'none'
+                }}
+              />
+              <button
+                type="submit"
+                aria-label="Pin current view"
+                title="Pin current view"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '6px',
+                  border: '1px solid var(--border-subtle, rgba(255,255,255,0.12))',
+                  background: 'var(--bg-surface, rgba(255,255,255,0.06))',
+                  color: 'var(--text-main, inherit)',
+                  cursor: 'pointer'
+                }}
+              >
+                <Plus size={12} />
+              </button>
+            </form>
+            {landmarks.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '8px' }}>
+                {landmarks.map((lm) => (
+                  <div
+                    key={lm.id}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '3px 6px',
+                      borderRadius: '5px',
+                      border: '1px solid var(--border-subtle, rgba(255,255,255,0.1))',
+                      background: 'var(--bg-surface, rgba(255,255,255,0.04))',
+                      fontSize: '11px',
+                      maxWidth: '100%'
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onJumpLandmark?.(lm)}
+                      title={`Jump to ${lm.name} (${lm.mode.toUpperCase()})`}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        padding: 0,
+                        color: 'var(--text-main, inherit)',
+                        fontSize: '11px',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}
+                    >
+                      <span style={{ opacity: 0.55, fontSize: '9px', textTransform: 'uppercase' }}>
+                        {lm.mode}
+                      </span>
+                      <span>{lm.name}</span>
+                    </button>
+                    {onDeleteLandmark && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteLandmark(lm.id)}
+                        aria-label={`Delete landmark ${lm.name}`}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          color: 'var(--text-muted, #94a3b8)',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        <X size={10} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Footer */}

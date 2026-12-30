@@ -34,6 +34,12 @@ import {
   clearNodePositions
 } from './utils/graphExport'
 import {
+  captureCurrentLandmark,
+  loadGraphLandmarks,
+  saveGraphLandmarks,
+  type GraphLandmark
+} from './utils/graphLandmarks'
+import {
   getActiveThemeColors,
   useGraphThemeColors,
   useGraphDataPipeline
@@ -234,12 +240,133 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
     [selectedSnippet, themeColors.hex, colorMode]
   )
 
-  /** Handles node click: Alt+Click focuses neighborhood, Shift+Click traces shortest path, Click navigates. */
+  const handleFocusBack = useCallback(() => {
+    if (focusHistory.length <= 1) {
+      setFocusRootId(null)
+      setFocusHistory([])
+      return
+    }
+    const next = focusHistory.slice(0, -1)
+    setFocusHistory(next)
+    setFocusRootId(next[next.length - 1] ?? null)
+  }, [focusHistory])
+
+  const handleSaveLandmark = useCallback(
+    (name: string) => {
+      const lm = captureCurrentLandmark(graphRef.current, is3DMode, name)
+      if (!lm) return
+      setLandmarks((prev) => {
+        const next = [lm, ...prev].slice(0, 12)
+        saveGraphLandmarks(next)
+        return next
+      })
+    },
+    [is3DMode]
+  )
+
+  const handleJumpLandmark = useCallback(
+    (lm: GraphLandmark) => {
+      if (!lm) return
+      const targetIs3D = lm.mode === '3d'
+      const applyView = () => {
+        const fg = graphRef.current
+        if (!fg) return
+        if (targetIs3D && lm.view3d && fg.cameraPosition) {
+          fg.cameraPosition(
+            { x: lm.view3d.x, y: lm.view3d.y, z: lm.view3d.z },
+            { x: lm.view3d.targetX, y: lm.view3d.targetY, z: lm.view3d.targetZ },
+            600
+          )
+        } else if (!targetIs3D && lm.view2d) {
+          fg.centerAt?.(lm.view2d.x, lm.view2d.y, 500)
+          fg.zoom?.(lm.view2d.zoom, 500)
+        }
+      }
+
+      if (targetIs3D !== is3DMode) {
+        updateSetting('graph3DMode', targetIs3D)
+        setTimeout(applyView, 450)
+      } else {
+        applyView()
+      }
+    },
+    [is3DMode, updateSetting]
+  )
+
+  const handleDeleteLandmark = useCallback((id: string) => {
+    setLandmarks((prev) => {
+      const next = prev.filter((lm) => lm.id !== id)
+      saveGraphLandmarks(next)
+      return next
+    })
+  }, [])
+
+  const handleCreateNoteFromGhost = useCallback(
+    async (ghostTitle: string) => {
+      const cleanTitle = String(ghostTitle || '').trim()
+      if (!cleanTitle) return
+      const existing = snippets.find(
+        (sn) => String(sn.title || '').trim().toLowerCase() === cleanTitle.toLowerCase()
+      )
+      if (existing) {
+        onNavigate?.(existing)
+        return
+      }
+
+      // Collect every real note that references this ghost note so the new note starts connected
+      const backlinks = new Set<string>()
+      for (const l of rawGraphData.links) {
+        const s = typeof l.source === 'object' ? l.source.id : l.source
+        const t = typeof l.target === 'object' ? l.target.id : l.target
+        if (t === cleanTitle && s && s !== cleanTitle) backlinks.add(String(s))
+        else if (s === cleanTitle && t && t !== cleanTitle) backlinks.add(String(t))
+      }
+
+      const backlinkBlock =
+        backlinks.size > 0
+          ? `\n## Referenced by\n${Array.from(backlinks)
+              .sort((a, b) => a.localeCompare(b))
+              .map((title) => `- [[${title}]]`)
+              .join('\n')}\n`
+          : ''
+
+      const newId =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `note-${crypto.randomUUID()}`
+          : `note-${Date.now().toString(36)}`
+      const nowIso = new Date().toISOString()
+
+      try {
+        const saved = await useWorkspaceStore.getState().saveNote({
+          id: newId,
+          title: cleanTitle,
+          code: `# ${cleanTitle}\n${backlinkBlock}`,
+          tags: [],
+          timestamp: Date.now(),
+          createdAt: nowIso
+        })
+        if (saved && onNavigate) onNavigate(saved)
+      } catch (err) {
+        console.error('[Graph] Failed to create note from ghost node:', err)
+      }
+    },
+    [onNavigate, rawGraphData.links, snippets]
+  )
+
+  /** Handles node click: Alt+Click focuses neighborhood, Shift+Click traces shortest path, Click navigates or creates from ghost. */
   const handleGraphNodeClick = useCallback(
     (node: any, event?: MouseEvent) => {
       if (!node) return
       if (event?.altKey) {
-        setFocusRootId((prev) => (prev === node.id ? null : node.id))
+        if (focusRootId === node.id) {
+          setFocusRootId(null)
+          setFocusHistory([])
+        } else {
+          setFocusRootId(node.id)
+          setFocusHistory((hist) =>
+            hist[hist.length - 1] === node.id ? hist : [...hist.slice(-9), node.id]
+          )
+        }
         return
       }
       if (event?.shiftKey) {
@@ -252,6 +379,12 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
         } else {
           setPathEndId(node.id)
         }
+        return
+      }
+
+      // Clicking an unresolved ghost node creates it as a real Markdown note with backlinks
+      if (node.group === 'ghost' && !node.snippetId) {
+        void handleCreateNoteFromGhost(node.id)
         return
       }
 
@@ -278,7 +411,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
         if (s && onNavigate) onNavigate(s)
       }
     },
-    [is3DMode, onNavigate, pathEndId, pathStartId, snippets]
+    [focusRootId, handleCreateNoteFromGhost, is3DMode, onNavigate, pathEndId, pathStartId, snippets]
   )
 
   const normalizedSearchQuery = useMemo(() => searchQuery.trim().toLowerCase(), [searchQuery])
