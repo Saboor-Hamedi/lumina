@@ -44,16 +44,16 @@ export interface TimelineBounds {
 }
 
 const CLUSTER_PALETTE: Array<{ hex: string; rgb: string }> = [
-  { hex: '#60a5fa', rgb: '96, 165, 250' }, // Sky blue
-  { hex: '#a78bfa', rgb: '167, 139, 250' }, // Violet
-  { hex: '#34d399', rgb: '52, 211, 153' }, // Emerald
-  { hex: '#f472b6', rgb: '244, 114, 182' }, // Rose
-  { hex: '#fbbf24', rgb: '251, 191, 36' }, // Amber
-  { hex: '#2dd4bf', rgb: '45, 212, 191' }, // Teal
-  { hex: '#fb923c', rgb: '251, 146, 60' }, // Orange
-  { hex: '#818cf8', rgb: '129, 140, 248' }, // Indigo
-  { hex: '#e879f9', rgb: '232, 121, 249' }, // Fuchsia
-  { hex: '#4ade80', rgb: '74, 222, 128' } // Green
+  { hex: '#7b9bb8', rgb: '123, 155, 184' }, // Slate blue
+  { hex: '#7fa68a', rgb: '127, 166, 138' }, // Sage
+  { hex: '#c4a87c', rgb: '196, 168, 124' }, // Warm sand
+  { hex: '#c48778', rgb: '196, 135, 120' }, // Dusty terracotta
+  { hex: '#958cb8', rgb: '149, 140, 184' }, // Muted iris
+  { hex: '#6e9fa1', rgb: '110, 159, 161' }, // Steel teal
+  { hex: '#b59a8d', rgb: '181, 154, 141' }, // Soft clay
+  { hex: '#bcae76', rgb: '188, 174, 118' }, // Pale ochre
+  { hex: '#8e98a6', rgb: '142, 152, 166' }, // Cool pewter
+  { hex: '#b8899a', rgb: '184, 137, 154' } // Dusty rose
 ]
 
 export function getLinkEndpointId(endpoint: string | { id: string } | undefined | null): string {

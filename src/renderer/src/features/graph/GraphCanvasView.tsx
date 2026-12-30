@@ -19,42 +19,21 @@ import {
   makeUndirectedEdgeKey,
   type GraphLayoutMode
 } from './utils/graphAnalytics'
-import {
-  getClusterEdgeColor,
-  getSharedGlowTexture
-} from './utils/graphAtmosphere'
+import { getClusterEdgeColor } from './utils/graphAtmosphere'
 
-const sharedSphereGeometry = new THREE.SphereGeometry(1, 8, 8)
-const materialCache: Record<string, THREE.MeshBasicMaterial> = {}
-const haloMaterialCache: Record<string, THREE.SpriteMaterial> = {}
+const sharedSphereGeometry = new THREE.SphereGeometry(1, 24, 24)
+const materialCache: Record<string, THREE.MeshLambertMaterial> = {}
 
-/** Returns a cached Three.js material for a node color so 3D renders avoid material churn. */
+/** Returns a cached matte Three.js material for smooth, sculptural 3D spheres. */
 const getMaterial = (color: string) => {
   if (!materialCache[color]) {
-    materialCache[color] = new THREE.MeshBasicMaterial({
+    materialCache[color] = new THREE.MeshLambertMaterial({
       color,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.94
     })
   }
   return materialCache[color]
-}
-
-/** Returns a cached additive glow SpriteMaterial backed by one shared radial texture. */
-const getHaloMaterial = (color: string): THREE.SpriteMaterial | null => {
-  const tex = getSharedGlowTexture()
-  if (!tex) return null
-  if (!haloMaterialCache[color]) {
-    haloMaterialCache[color] = new THREE.SpriteMaterial({
-      map: tex,
-      color,
-      transparent: true,
-      opacity: 0.34,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    })
-  }
-  return haloMaterialCache[color]
 }
 
 export interface GraphCanvasViewProps {
@@ -122,7 +101,6 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
   const last3dHudUpdateRef = useRef<number>(0)
 
   if (is3DMode) {
-    const allowHalos = graphData.nodes.length <= 600
     return (
       <Graph3D
         key={`3d-graph-${graphData.nodes.length > 0 ? 'ready' : 'empty'}`}
@@ -136,23 +114,8 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
         nodeThreeObject={(node: any) => {
           const base = node.val ? Math.min(10, Math.max(3, Math.sqrt(node.val) * 2.8)) : 3
           const r = base * graphNodeSize + 3
-          const color = nodeColorFn(node)
-          const mesh = new THREE.Mesh(sharedSphereGeometry, getMaterial(color))
+          const mesh = new THREE.Mesh(sharedSphereGeometry, getMaterial(nodeColorFn(node)))
           mesh.scale.set(r, r, r)
-
-          // Soft additive halo strictly on true top hubs (prevents GPU fill-rate overdraw on large graphs)
-          if (allowHalos && (node.pageRank ?? 0) >= 0.65) {
-            const haloMat = getHaloMaterial(color)
-            if (haloMat) {
-              const group = new THREE.Group()
-              group.add(mesh)
-              const halo = new THREE.Sprite(haloMat)
-              const haloScale = r * 2.8
-              halo.scale.set(haloScale, haloScale, 1)
-              group.add(halo)
-              return group
-            }
-          }
           return mesh
         }}
         linkVisibility={(link: any) => {
@@ -179,13 +142,13 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           const { settings } = useSettingsStore.getState()
           if (isActive) {
             const highlightOpacity = settings.graphLinkHighlightOpacity ?? 0.85
-            return `rgba(${themeColors.rgb}, ${highlightOpacity})`
+            return getClusterEdgeColor(link, highlightOpacity, themeColors.rgb)
           }
           if (hoverNode || selectedSnippet || shortestPath) {
             const dimOpacity = settings.graphLinkDimOpacity ?? 0.04
             return `rgba(${themeColors.rgb}, ${dimOpacity})`
           }
-          return getClusterEdgeColor(link, 0.34, themeColors.rgb)
+          return getClusterEdgeColor(link, 0.24, themeColors.rgb)
         }}
         linkWidth={0.5}
         onNodeHover={(node: any) => setHoverNode(node)}

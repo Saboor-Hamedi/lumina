@@ -121,24 +121,24 @@ self.onmessage = (e: MessageEvent) => {
     if (simulation) simulation.stop()
 
     const nodeCount = nodes.length
-    const baseCharge = nodeCount <= 8 ? -250 : -800
-    const centerStrength = nodeCount <= 8 ? 0.15 : (currentSettings.centerForce ?? 0.05)
+    const baseCharge = nodeCount <= 8 ? -280 : -1100
+    const centerStrength = nodeCount <= 8 ? 0.15 : (currentSettings.centerForce ?? 0.04)
 
     simulation = forceSimulation(nodes)
       .force(
         'charge',
         forceManyBody()
           .strength(baseCharge * (currentSettings.repelForce ?? 1))
-          .distanceMax(1000)
+          .distanceMax(1200)
       )
       .force(
         'link',
         forceLink(links)
           .id((d: any) => d.id)
-          .distance((link: any) => (nodeCount <= 8 ? 60 : 30) + ((link.value ?? 1) * 8))
-          .strength(0.1 * (currentSettings.linkForce ?? 1))
+          .distance((link: any) => (nodeCount <= 8 ? 72 : 48) + ((link.value ?? 1) * 14))
+          .strength(0.08 * (currentSettings.linkForce ?? 1))
       )
-      .force('collide', forceCollide().radius(15).iterations(1))
+      .force('collide', forceCollide().radius(22).iterations(1))
       .force('center', forceCenter(0, 0))
       .force('x', forceX(0).strength(centerStrength))
       .force('y', forceY(0).strength(centerStrength))

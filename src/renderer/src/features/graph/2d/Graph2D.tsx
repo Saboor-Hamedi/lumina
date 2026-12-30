@@ -21,7 +21,6 @@ import {
 } from '../utils/graphAnalytics'
 import {
   drawAdaptiveDotGrid,
-  drawAmbientSpotlight,
   drawNebulaGlows,
   getClusterEdgeColor,
   getLinkCurvature
@@ -234,7 +233,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             return `rgba(${rgb}, ${dimOpacity})`
           }
 
-          const baseAlpha = graphData.nodes.length > 200 ? 0.2 : 0.28
+          const baseAlpha = graphData.nodes.length > 200 ? 0.13 : 0.18
           return getClusterEdgeColor(link, baseAlpha, rgb)
         }}
         linkWidth={(link: any) => {
@@ -242,7 +241,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           const tgtId = getLinkEndpointId(link.target)
 
           if (shortestPathEdgeKeys && shortestPathEdgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
-            return 1.6
+            return 1.5
           }
 
           const isHoverConnected = hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)
@@ -250,14 +249,14 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             selectedSnippet &&
             (link.source.snippetId === selectedSnippet.id ||
               link.target.snippetId === selectedSnippet.id)
-          if (isHoverConnected || isSelectedConnected) return 0.65
+          if (isHoverConnected || isSelectedConnected) return 0.75
 
           const isGhost = link.source.group === 'ghost' || link.target.group === 'ghost'
-          if (isGhost) return 0.1
-          if (link.type === 'semantic') return 0.14
+          if (isGhost) return 0.08
+          if (link.type === 'semantic') return 0.11
           const srcVal = typeof link.source === 'object' ? link.source.val || 1 : 1
           const tgtVal = typeof link.target === 'object' ? link.target.val || 1 : 1
-          return srcVal + tgtVal >= 10 ? 0.28 : 0.2
+          return srcVal + tgtVal >= 10 ? 0.22 : 0.16
         }}
         linkDirectionalArrowLength={(link: any) => {
           const srcId = getLinkEndpointId(link.source)

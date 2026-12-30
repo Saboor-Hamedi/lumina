@@ -240,28 +240,14 @@ export function drawClusterHulls(
     ctx.stroke()
     if (typeof ctx.setLineDash === 'function') ctx.setLineDash([])
 
-    // Draw crisp uppercase territory title when zoomed out / medium zoom
-    if (globalScale >= 0.18 && globalScale <= 2.4 && hull.label) {
-      const fontSize = Math.max(5, Math.min(13, 10.5 / Math.max(0.45, Math.sqrt(globalScale))))
+    // Draw calm editorial territory title without noisy pill chrome
+    if (globalScale >= 0.16 && globalScale <= 2.4 && hull.label) {
+      const fontSize = Math.max(5.5, Math.min(15, 12.5 / Math.max(0.45, Math.sqrt(globalScale))))
       const text = hull.label.toUpperCase()
-      ctx.font = `600 ${fontSize}px Inter, sans-serif`
+      ctx.font = `600 ${fontSize}px Inter, -apple-system, sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      if (typeof ctx.measureText === 'function' && typeof ctx.fillRect === 'function') {
-        const padX = fontSize * 0.55
-        const padY = fontSize * 0.28
-        const w = ctx.measureText(text).width + padX * 2
-        const h = fontSize + padY * 2
-        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.55)' : 'rgba(10, 12, 20, 0.52)'
-        if (typeof ctx.roundRect === 'function') {
-          ctx.beginPath()
-          ctx.roundRect(hull.centroidX - w / 2, hull.centroidY - h / 2, w, h, h * 0.45)
-          ctx.fill()
-        } else {
-          ctx.fillRect(hull.centroidX - w / 2, hull.centroidY - h / 2, w, h)
-        }
-      }
-      ctx.fillStyle = `rgba(${hull.rgb}, ${labelAlpha})`
+      ctx.fillStyle = `rgba(${hull.rgb}, ${isLight ? 0.62 : 0.56})`
       ctx.fillText(text, hull.centroidX, hull.centroidY)
     }
   }
@@ -494,10 +480,10 @@ export const drawNode = (
   const hasLineTo = typeof ctx.lineTo === 'function' && typeof ctx.moveTo === 'function'
   const nodeFillColor = isPathNode ? '#fbbf24' : color
 
-  // 1. Soft layered ambient glow behind hubs, hovered, active, or path nodes (fast, zero shadowBlur)
-  if (!isDimmed && (isHovered || isActive || isPathNode || isFocusRoot || isHub)) {
-    const glowR = drawR * (isHovered || isPathNode || isFocusRoot ? 2.4 : 1.9)
-    ctx.globalAlpha = baseAlpha * (isHovered || isPathNode || isFocusRoot ? 0.22 : 0.12)
+  // 1. Whisper-subtle ring backing only for hovered/active/path/focus nodes (zero fuzzy glow blobs)
+  if (!isDimmed && (isHovered || isActive || isPathNode || isFocusRoot)) {
+    const glowR = drawR * 1.9
+    ctx.globalAlpha = baseAlpha * 0.11
     ctx.beginPath()
     ctx.arc(nx, ny, glowR, 0, 2 * Math.PI, false)
     ctx.fillStyle = nodeFillColor
@@ -637,9 +623,9 @@ export const drawNode = (
   const isTopHub = isHub && globalScale >= 0.55
 
   // Draw text only when needed (skip during drag; apply collision avoidance for non-priority labels)
-  if (!isDragging && showText && (isHighPriorityLabel || isTopHub || globalScale > 1.35)) {
-    const fontSize = isHighPriorityLabel ? 4.4 : 4
-    ctx.font = `${isActive || isPathNode || isFocusRoot ? '600 ' : ''}${fontSize}px Inter, sans-serif`
+  if (!isDragging && showText && (isHighPriorityLabel || isTopHub || globalScale > 1.25)) {
+    const fontSize = isHighPriorityLabel ? 5.2 : isTopHub ? 4.8 : 3.8
+    ctx.font = `${isActive || isPathNode || isFocusRoot || isTopHub ? '600 ' : '400 '}${fontSize}px Inter, -apple-system, sans-serif`
 
     // Label collision avoidance for non-priority labels so zoomed views stay crisp
     const placedLabels = options?.placedLabels

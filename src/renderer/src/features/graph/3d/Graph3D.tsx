@@ -432,9 +432,9 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     <ForceGraph3D
       ref={internalRef}
       graphData={graphData}
-      nodeResolution={10}
-      nodeOpacity={0.92}
-      linkOpacity={0.35}
+      nodeResolution={24}
+      nodeOpacity={0.94}
+      linkOpacity={0.28}
       rendererConfig={{
         antialias: true,
         alpha: true,

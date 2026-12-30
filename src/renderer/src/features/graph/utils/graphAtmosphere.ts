@@ -47,17 +47,17 @@ export function getLinkCurvature(link: any): number {
   const srcId = getLinkEndpointId(link.source)
   const tgtId = getLinkEndpointId(link.target)
   if (!srcId || !tgtId || srcId === tgtId) return 0
-  // Semantic links get a slightly wider, airy arc
+  // Semantic links get a subtle, airy arc
   if (link.type === 'semantic') {
-    return srcId < tgtId ? 0.16 : -0.16
+    return srcId < tgtId ? 0.12 : -0.12
   }
-  // Fast string hash for stable sign & subtle variance (0.06..0.11)
+  // Fast string hash for disciplined, parallel-safe hairline curves (0.04..0.08)
   let hash = 0
   const str = srcId < tgtId ? srcId : tgtId
   for (let i = 0; i < str.length; i++) {
     hash = (hash * 31 + str.charCodeAt(i)) | 0
   }
-  const mag = 0.06 + (Math.abs(hash) % 6) * 0.01
+  const mag = 0.04 + (Math.abs(hash) % 5) * 0.01
   return srcId < tgtId ? mag : -mag
 }
 
