@@ -105,7 +105,7 @@
 
 .cm-table-title-btn:hover .cm-table-title-icon {
   opacity: 1;
-  color: var(--text-accent, #818cf8);
+  color: var(--text-main);
 }
 
 .cm-table-title-label {
@@ -139,8 +139,8 @@
 }
 
 .cm-table-ui-btn--active {
-  background: color-mix(in srgb, var(--text-accent) 14%, transparent) !important;
-  color: var(--text-accent) !important;
+  background: color-mix(in srgb, var(--text-main) 10%, transparent) !important;
+  color: var(--text-main) !important;
 }
 
 .cm-table-ui-delete-btn {

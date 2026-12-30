@@ -107,7 +107,7 @@
 }
 
 .cm-table-search-input:focus {
-  border-color: var(--text-accent, #818cf8) !important;
+  border-color: var(--border-strong, var(--border-color)) !important;
 }
 
 .cm-table-search-counter {
@@ -153,8 +153,8 @@
 }
 
 .cm-table-ui-btn--active {
-  background: color-mix(in srgb, var(--text-accent) 14%, transparent) !important;
-  color: var(--text-accent, #818cf8) !important;
+  background: color-mix(in srgb, var(--text-main) 10%, transparent) !important;
+  color: var(--text-main) !important;
 }
 
 /* Table / Source Mode Segmented Toggle (theme-adaptive across Parchment, Light & Dark) */

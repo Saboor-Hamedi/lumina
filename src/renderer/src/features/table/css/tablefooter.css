@@ -27,7 +27,7 @@
 .cm-table-ui-footer-stats {
   font-size: 10.5px;
   font-weight: 500;
-  color: var(--text-accent, #818cf8);
+  color: var(--text-muted, #71717a);
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   padding-left: 8px;
