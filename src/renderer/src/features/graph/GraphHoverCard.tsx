@@ -25,10 +25,16 @@ const GraphHoverCard: React.FC<GraphHoverCardProps> = React.memo(({ node, snippe
 
   const title = (node.title || node.name || node.id || '').replace(/[*"']/g, '')
   const linkCount = node.linkCount || 0
-  const isHub = (node.pageRank ?? 0) >= 0.7 && linkCount >= 2
+  const isGhost = node.group === 'ghost'
+  const isTag = node.group === 'tag'
+  const isMention = node.group === 'mention'
+  const isHub = !isGhost && (node.pageRank ?? 0) >= 0.7 && linkCount >= 2
   const folder = node.folder || snippet?.folderId || ''
   const clusterLabel = node.clusterLabel || ''
   const clusterColor = node.clusterColor || ''
+  const footerHint = isGhost
+    ? 'Click to create note with backlinks'
+    : 'Click Open · Alt+Click Focus · Shift+Click Path'
 
   return (
     <div className="graph-hover-card" role="status" aria-live="polite">
@@ -40,6 +46,9 @@ const GraphHoverCard: React.FC<GraphHoverCardProps> = React.memo(({ node, snippe
             <span>Hub</span>
           </span>
         )}
+        {isGhost && <span className="graph-hover-badge">Unresolved</span>}
+        {isTag && <span className="graph-hover-badge">Tag</span>}
+        {isMention && <span className="graph-hover-badge">Mention</span>}
       </div>
 
       {(folder || clusterLabel || node.primaryTag) && (
@@ -76,7 +85,7 @@ const GraphHoverCard: React.FC<GraphHoverCardProps> = React.memo(({ node, snippe
             {linkCount} {linkCount === 1 ? 'link' : 'links'}
           </span>
         </span>
-        <span className="graph-hover-hint">Alt+Click Focus · Shift+Click Path</span>
+        <span className="graph-hover-hint">{footerHint}</span>
       </div>
     </div>
   )

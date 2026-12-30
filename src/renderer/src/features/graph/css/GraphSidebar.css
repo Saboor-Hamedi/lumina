@@ -116,12 +116,23 @@
 .nexus-sidebar-content {
   flex: 1;
   min-height: 0;
-  padding: 8px 9px;
+  padding: 7px 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.24) transparent;
+}
+
+.nexus-sidebar-content::-webkit-scrollbar {
+  width: 4px;
+}
+
+.nexus-sidebar-content::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.24);
+  border-radius: 999px;
 }
 
 .nexus-expanded-header {
