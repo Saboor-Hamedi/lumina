@@ -170,7 +170,10 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           return getClusterEdgeColor(link, 0.24, themeColors.rgb)
         }}
         linkWidth={0.5}
-        onNodeHover={(node: any) => setHoverNode(node)}
+        onNodeHover={(node: any) => {
+          if ((window as any)._luminaIsDragging) return
+          setHoverNode(node)
+        }}
         onNodeClick={(node: any, event?: MouseEvent) => {
           onNodeClick(node, event)
         }}

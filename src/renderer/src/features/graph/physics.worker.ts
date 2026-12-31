@@ -17,6 +17,7 @@ let nodeById = new Map<string, any>()
 let links: any[] = []
 let positionsBuffer: Float32Array
 let isBufferLocked = false
+let isDraggingNode = false
 let currentLayoutMode: LayoutMode = 'force'
 let currentSettings: { repelForce?: number; linkForce?: number; centerForce?: number } = {}
 
@@ -303,7 +304,10 @@ self.onmessage = (e: MessageEvent) => {
       isBufferLocked = false
     }
   } else if (type === 'DRAG_START') {
-    if (simulation) simulation.alphaTarget(0.3).restart()
+    if (!isDraggingNode) {
+      isDraggingNode = true
+      if (simulation) simulation.alphaTarget(0.3).restart()
+    }
   } else if (type === 'DRAG') {
     const node = nodeById.get(payload.id)
     if (node) {
@@ -313,6 +317,7 @@ self.onmessage = (e: MessageEvent) => {
       node.y = payload.y
     }
   } else if (type === 'DRAG_END') {
+    isDraggingNode = false
     const node = nodeById.get(payload.id)
     if (node) {
       if (payload.isCentral) {

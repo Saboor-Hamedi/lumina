@@ -392,6 +392,9 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
           controls.dynamicDampingFactor = 1
           controls.enableDamping = false
           controls.dampingFactor = 1
+          controls.panSpeed = 0.85
+          controls.rotateSpeed = 1.6
+          controls.zoomSpeed = 1.2
           controls.autoRotate = initialSettings.graphAnimate !== false
           controls.autoRotateSpeed = 0.5
         }
@@ -492,6 +495,9 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
         controls.dynamicDampingFactor = 1
         controls.enableDamping = false
         controls.dampingFactor = 1
+        controls.panSpeed = 0.85
+        controls.rotateSpeed = 1.6
+        controls.zoomSpeed = 1.2
       }
       const renderer = fg?.renderer?.()
       if (renderer) {

@@ -448,9 +448,11 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
         d3AlphaDecay={0.05}
         d3VelocityDecay={0.4}
         onNodeDrag={(node: any) => {
-          ;(window as any)._luminaIsDragging = true
-          usePerformanceStore.getState().setDragging(true)
-          if (onWorkerDragStart) onWorkerDragStart()
+          if (!(window as any)._luminaIsDragging) {
+            ;(window as any)._luminaIsDragging = true
+            usePerformanceStore.getState().setDragging(true)
+            if (onWorkerDragStart) onWorkerDragStart()
+          }
           if (onWorkerDrag) onWorkerDrag(node)
         }}
         onNodeDragEnd={(node: any) => {
@@ -520,6 +522,7 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
 
   const workerRef = useRef<Worker | null>(null)
   const hasFittedInitialTickRef = useRef(false)
+  const draggingNodeIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (fgRef.current) {
@@ -568,15 +571,18 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
     workerRef.current.onmessage = (e) => {
       const { type, positions } = e.data
       if (type === 'TICK' && fgRef.current && props.graphData.nodes) {
+        const draggedId = draggingNodeIdRef.current
         for (let i = 0; i < props.graphData.nodes.length; i++) {
-          props.graphData.nodes[i].x = positions[i * 2]
-          props.graphData.nodes[i].y = positions[i * 2 + 1]
+          const n = props.graphData.nodes[i]
+          if (draggedId && n.id === draggedId) continue
+          n.x = positions[i * 2]
+          n.y = positions[i * 2 + 1]
         }
-        // Skip heavy canvas reheat while tab is hidden or OS window is actively resizing
+        // Skip heavy canvas reheat while tab is hidden, OS window is resizing, or actively panning
         const isResizing =
           typeof document !== 'undefined' &&
           document.documentElement.classList.contains('is-window-resizing')
-        if (props.isOpen !== false && !isResizing) {
+        if (props.isOpen !== false && !isResizing && !(window as any)._luminaIsPanning) {
           fgRef.current.d3ReheatSimulation()
         }
         if (!hasFittedInitialTickRef.current && props.graphData.nodes.length > 0) {
@@ -670,13 +676,15 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       {...props}
       ref={fgRef}
       onWorkerDragStart={() => workerRef.current?.postMessage({ type: 'DRAG_START' })}
-      onWorkerDrag={(node: any) =>
+      onWorkerDrag={(node: any) => {
+        draggingNodeIdRef.current = node.id
         workerRef.current?.postMessage({
           type: 'DRAG',
           payload: { id: node.id, x: node.x, y: node.y }
         })
-      }
+      }}
       onWorkerDragEnd={(node: any, isCentral?: boolean) => {
+        draggingNodeIdRef.current = null
         workerRef.current?.postMessage({
           type: 'DRAG_END',
           payload: { id: node.id, x: node.x, y: node.y, isCentral }
