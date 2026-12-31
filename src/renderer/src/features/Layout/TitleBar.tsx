@@ -226,26 +226,36 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
           {!isMac && (
             <>
               <span className="titlebar-controls-divider" aria-hidden="true" />
-              <button type="button" onClick={handleMinimize} className="control-btn" aria-label="Minimize">
-                <Minus size={14} strokeWidth={2} />
+              <button
+                type="button"
+                onClick={handleMinimize}
+                className="control-btn window-control-btn"
+                aria-label="Minimize"
+              >
+                <Minus size={15} strokeWidth={2} />
               </button>
               <button
                 type="button"
                 onClick={handleToggleMaximize}
-                className="control-btn"
+                className="control-btn window-control-btn"
                 aria-label={isMaximized ? 'Restore' : 'Maximize'}
               >
                 {isMaximized ? (
-                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <svg width="12" height="12" viewBox="0 0 11 11" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <rect x="3.5" y="1.5" width="6" height="6" rx="0.5" stroke="currentColor" strokeWidth="1.2" />
                     <path d="M1.5 3.5V9.5H7.5" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
                   </svg>
                 ) : (
-                  <Square size={11} strokeWidth={1.7} />
+                  <Square size={12} strokeWidth={1.7} />
                 )}
               </button>
-              <button type="button" onClick={handleClose} className="control-btn close" aria-label="Close">
-                <X size={14} strokeWidth={2} />
+              <button
+                type="button"
+                onClick={handleClose}
+                className="control-btn window-control-btn close"
+                aria-label="Close"
+              >
+                <X size={15} strokeWidth={2} />
               </button>
             </>
           )}
