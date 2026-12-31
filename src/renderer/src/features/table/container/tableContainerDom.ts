@@ -61,15 +61,19 @@ export function tableStartFrom(doc: TableDocument, startLine: TableLineInfo): nu
   return from
 }
 
+function buildGeometrySignature(model: TableModel): string {
+  const cw = model.columnWidths?.length ? model.columnWidths.join(',') : ''
+  const rh = model.rowHeights?.length ? model.rowHeights.join(',') : ''
+  const merges = model.options?.merges?.length
+    ? model.options.merges
+        .map((m) => `${m.row}:${m.col}:${m.rowSpan}x${m.colSpan}`)
+        .join(',')
+    : ''
+  return `${model.header.length}|${model.rows.length}|${model.headerHeight || 0}|${cw}|${rh}|${merges}`
+}
+
 export function applyTableGeometry(table: HTMLTableElement, model: TableModel): void {
-  const signature = JSON.stringify([
-    model.header.length,
-    model.rows.length,
-    model.columnWidths,
-    model.rowHeights,
-    model.headerHeight,
-    model.options?.merges
-  ])
+  const signature = buildGeometrySignature(model)
   if (geometrySignatures.get(table) === signature) return
 
   const header = table.querySelector<HTMLElement>('thead tr')
@@ -284,7 +288,7 @@ export function cellRowIndex(cell: Element | null): number {
   const tr = targetCell.closest ? targetCell.closest('tr') : null
   const tbody = tr?.closest ? tr.closest('tbody') : null
   if (!tr || !tbody) return -1
-  return Array.from(tbody.querySelectorAll('tr')).indexOf(tr)
+  return Array.from(tbody.querySelectorAll('tr:not(.cm-table-empty-row)')).indexOf(tr)
 }
 
 export function cellColIndex(cell: Element | null): number {

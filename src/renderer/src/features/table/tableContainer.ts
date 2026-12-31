@@ -586,11 +586,15 @@ const tableField = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f)
 })
 
+const SAFE_TABLE_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:'])
+
 const defaultLinkOpener = (url: string): void => {
   try {
-    window.open(url, '_blank', 'noopener,noreferrer')
+    const parsed = new URL(url.trim())
+    if (!SAFE_TABLE_LINK_PROTOCOLS.has(parsed.protocol)) return
+    window.open(parsed.toString(), '_blank', 'noopener,noreferrer')
   } catch {
-    // window.open can throw in sandboxed iframes etc.
+    // Reject malformed URLs and sandboxed window.open errors silently.
   }
 }
 

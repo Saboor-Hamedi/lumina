@@ -42,7 +42,9 @@ export function calculateTableFormulas(model: TableModel): Map<string, string> {
     for (const ch of match[1].toUpperCase()) c = c * 26 + ch.charCodeAt(0) - 64
     c--
     const r = Number(match[2]) - 1
-    if (r >= model.rows.length || c >= model.header.length || depth > 100) throw new Error('#REF!')
+    if (r < 0 || c < 0 || r >= model.rows.length || c >= model.header.length || depth > 100) {
+      throw new Error('#REF!')
+    }
     return evaluate(r, c, depth + 1)
   }
   const evaluate = (r: number, c: number, depth: number): number => {
@@ -132,7 +134,7 @@ export function calculateTableFormulas(model: TableModel): Map<string, string> {
               Math.max(r1, r2) >= model.rows.length || Math.max(c1, c2) >= model.header.length) throw new Error('#REF!')
             for (let rr = Math.min(r1, r2); rr <= Math.max(r1, r2); rr++) for (let cc = Math.min(c1, c2); cc <= Math.max(c1, c2); cc++) {
               if (++work > 1000000) throw new Error('#LIMIT!')
-              const v = (model.rows[rr][cc] ?? '').trim()
+              const v = (model.rows[rr]?.[cc] ?? '').trim()
               if (v) nonEmptyCount++
               if (fn !== 'COUNTA' && v && (isTableFormula(v) || Number.isFinite(Number(v)))) args.push(evaluate(rr, cc, depth + 1))
             }

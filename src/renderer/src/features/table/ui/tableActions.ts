@@ -308,10 +308,13 @@ export function createTableQuickActionsDOM(
       } else {
         const itemBtn = document.createElement('div')
         itemBtn.className = 'dropdown-item'
-        itemBtn.innerHTML = `
-          <span class="menu-icon-left">${item.icon}</span>
-          <span class="menu-label">${item.label}</span>
-        `
+        const iconSpan = document.createElement('span')
+        iconSpan.className = 'menu-icon-left'
+        iconSpan.innerHTML = item.icon
+        const labelSpan = document.createElement('span')
+        labelSpan.className = 'menu-label'
+        labelSpan.textContent = item.label
+        itemBtn.append(iconSpan, labelSpan)
         itemBtn.addEventListener('click', (e: MouseEvent) => {
           e.stopPropagation()
           closeDropdown()
