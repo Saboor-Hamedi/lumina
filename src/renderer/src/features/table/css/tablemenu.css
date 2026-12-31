@@ -50,8 +50,8 @@
 .cm-atomic-table-submenu-instance .menu-item.danger:hover,
 .cm-atomic-table-menu-instance .menu-item.danger:focus-visible,
 .cm-atomic-table-submenu-instance .menu-item.danger:focus-visible {
-  background: rgba(239, 68, 68, 0.12) !important;
-  color: #ef4444 !important;
+  background: color-mix(in srgb, var(--danger, #ef4444) 12%, transparent) !important;
+  color: var(--danger, #ef4444) !important;
 }
 
 .cm-atomic-table-menu-instance .menu-item,
@@ -101,7 +101,7 @@
 
 .cm-atomic-table tr.cm-table-delete-preview > td,
 .cm-atomic-table .cm-table-delete-preview {
-  background: color-mix(in srgb, #ef4444 14%, transparent) !important;
+  background: color-mix(in srgb, var(--danger, #ef4444) 14%, transparent) !important;
 }
 
 /* ── Quick Actions Dropdown (`...` in table header) ── */

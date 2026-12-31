@@ -63,9 +63,13 @@ export function collectCells(state: TableDocumentState, rowNode: TableSyntaxNode
 export function splitRowCells(line: string): string[] {
   let s = line.trim()
   // Strip the optional outer pipes so they don't yield phantom empty
-  // leading/trailing cells.
+  // leading/trailing cells. Never strip a trailing pipe that is escaped (`\|`).
   if (s.startsWith('|')) s = s.slice(1)
-  if (s.endsWith('|')) s = s.slice(0, -1)
+  if (s.endsWith('|')) {
+    let backslashes = 0
+    for (let i = s.length - 2; i >= 0 && s[i] === '\\'; i--) backslashes++
+    if (backslashes % 2 === 0) s = s.slice(0, -1)
+  }
   const cells = []
   let buf = ''
   for (let i = 0; i < s.length; i++) {
@@ -189,15 +193,36 @@ export function parseTable(
 // newline would terminate the table. A pipe that's already escaped
 // (`\|` — e.g. round-tripping content the parser handed us) is left
 // alone so serialize is idempotent.
+function escapePipesOutsideCode(segment: string): string {
+  const flat = segment.replace(/\r?\n/g, ' ')
+  let out = ''
+  let backslashes = 0
+  for (let i = 0; i < flat.length; i++) {
+    const ch = flat[i]
+    if (ch === '\\') {
+      backslashes++
+      out += ch
+      continue
+    }
+    if (ch === '|') {
+      // Only leave `|` untouched when already escaped by an odd number of backslashes
+      out += backslashes % 2 === 1 ? '|' : '\\|'
+      backslashes = 0
+      continue
+    }
+    backslashes = 0
+    out += ch
+  }
+  return out
+}
+
 export function escapeCell(text: string): string {
-  // Escape pipes that are NOT inside inline code blocks
-  // A simple heuristic: split by inline code segments, escape pipes in non-code segments.
   const parts = text.split(/(`[^`\n]+`)/)
   for (let i = 0; i < parts.length; i++) {
     if (i % 2 === 0) {
-      parts[i] = parts[i].replace(/\r?\n/g, ' ').replace(/(?<!\\)\|/g, '\\|')
+      parts[i] = escapePipesOutsideCode(parts[i])
     } else {
-      parts[i] = parts[i].replace(/\r?\n/g, ' ') // Keep code blocks intact
+      parts[i] = parts[i].replace(/\r?\n/g, ' ')
     }
   }
   return parts.join('')

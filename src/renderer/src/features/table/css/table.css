@@ -38,15 +38,15 @@
   background: transparent;
 }
 .cm-table-scroll-wrap::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
   border-radius: 3px;
   transition: background 0.2s ease;
 }
 .cm-table-scroll-wrap:hover::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--text-main) 18%, transparent);
 }
 .cm-table-scroll-wrap::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: color-mix(in srgb, var(--text-main) 30%, transparent);
 }
 .cm-table-scroll-wrap::-webkit-scrollbar-corner {
   background: transparent;
