@@ -27,9 +27,9 @@ const PlainPreviewFallback: React.FC<{ content: string }> = ({ content }) => (
   <div
     className="preview-body seamless-scrollbar"
     style={{
-      padding: '12px 16px',
-      fontSize: '12.5px',
-      lineHeight: 1.6,
+      padding: '10px 14px',
+      fontSize: '12px',
+      lineHeight: 1.5,
       color: 'var(--text-muted)',
       whiteSpace: 'pre-wrap',
       overflow: 'hidden'

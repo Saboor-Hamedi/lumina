@@ -15,7 +15,7 @@
  * =========================================================================
  */
 
-import React, { useEffect, useMemo, useState, useRef } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 import { wikiLinks } from '@atomic-editor/editor'
 import { AtomicCodeMirrorEditor } from '../Editor/atomic'
 import { EditorState, Prec, Extension } from '@codemirror/state'
@@ -33,7 +33,6 @@ import {
   codeBlockDecorations,
   luminaSyntaxHighlighting
 } from '../../core/code'
-import { PulseLoader } from '../../components/PulseLoader'
 // Lumina AI Thinking Block
 import { ThinkingBlock } from '../AI/components/LuminaThinkingBlock'
 
@@ -56,7 +55,6 @@ export interface PreviewCommandPaletteProps {
 export const PreviewCommandPalette: React.FC<PreviewCommandPaletteProps> = React.memo(
   ({ content, onClose, customLinkHandler, footerNav }) => {
     const scrollerRef = useRef<HTMLDivElement | null>(null)
-    const [shouldRenderEditor] = useState<boolean>(true)
 
     useEffect(() => {
       if (scrollerRef.current) {
@@ -286,28 +284,12 @@ export const PreviewCommandPalette: React.FC<PreviewCommandPaletteProps> = React
                 <ThinkingBlock thinkContent={thinkContent} isStreaming={false} />
               </div>
             )}
-            {shouldRenderEditor ? (
-              <AtomicCodeMirrorEditor
-                markdownSource={cleanContent || ''}
-                codeLanguages={languages}
-                extensions={extensions}
-                blurEditorOnMount={true}
-              />
-            ) : (
-              <div
-                style={{
-                  padding: '60px',
-                  color: 'var(--text-faint)',
-                  textAlign: 'center',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '12px'
-                }}
-              >
-                <PulseLoader message="Rendering preview..." delayMs={0} />
-              </div>
-            )}
+            <AtomicCodeMirrorEditor
+              markdownSource={cleanContent || ''}
+              codeLanguages={languages}
+              extensions={extensions}
+              blurEditorOnMount={true}
+            />
             {footerNav}
           </div>
         </div>

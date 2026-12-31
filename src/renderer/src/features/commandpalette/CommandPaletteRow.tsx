@@ -194,11 +194,14 @@ export const HighlightText: React.FC<HighlightTextProps> = React.memo(
     if (!highlight?.trim() || text === 'Semantic Match') return <span>{text}</span>
     const regex = getHighlightRegex(highlight)
     if (!regex) return <span>{text}</span>
+    const nonGlobalRegex = regex.global
+      ? new RegExp(regex.source, regex.flags.replace('g', ''))
+      : regex
     const parts = text.split(regex)
     return (
       <span>
         {parts.map((part, i) =>
-          regex.test(part) ? (
+          part && nonGlobalRegex.test(part) ? (
             <mark key={i} className="palette-match">
               {part}
             </mark>
@@ -313,6 +316,7 @@ export const CommandPaletteRow: React.FC<CommandPaletteRowProps> = React.memo(
                       : item.title || 'Untitled'
                   }
                   highlight={query}
+                  ranges={item.matchRanges}
                 />
               </span>
               {isDirty && <div className="dirty-indicator" style={{ marginLeft: '8px' }} />}

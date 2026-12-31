@@ -229,20 +229,19 @@ export function filterPaletteItems({
     return matches.sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 40)
   }
 
-  // Fallback fuzzy + bounded note body snippet search
+  // Fallback fuzzy + bounded pre-indexed note body snippet search
   const bodyScanLimit = Math.min(indexedNotes.length, 150)
   for (let i = 0; i < indexedNotes.length; i++) {
-    const { item, titleRaw } = indexedNotes[i]
+    const { item, titleRaw, bodyRaw, bodyLower } = indexedNotes[i]
     const res = scoreFuzzy(titleRaw, cleanQ)
     if (res) {
       matches.push({ ...item, score: res.score, matchRanges: res.ranges })
-    } else if (cleanQ.length >= 2 && i < bodyScanLimit && matches.length < 25) {
-      const body = item.code || item.content || ''
-      const idx = body ? body.toLowerCase().indexOf(cleanQ) : -1
+    } else if (cleanQ.length >= 2 && i < bodyScanLimit && matches.length < 25 && bodyLower) {
+      const idx = bodyLower.indexOf(cleanQ)
       if (idx !== -1) {
         const start = Math.max(0, idx - 24)
-        const end = Math.min(body.length, idx + cleanQ.length + 42)
-        const snippet = `${start > 0 ? '…' : ''}${body.slice(start, end).replace(/\s+/g, ' ').trim()}${end < body.length ? '…' : ''}`
+        const end = Math.min(bodyRaw.length, idx + cleanQ.length + 42)
+        const snippet = `${start > 0 ? '…' : ''}${bodyRaw.slice(start, end).replace(/\s+/g, ' ').trim()}${end < bodyRaw.length ? '…' : ''}`
         matches.push({ ...item, score: 60, matchSnippet: snippet })
       }
     }

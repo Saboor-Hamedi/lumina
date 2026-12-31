@@ -672,36 +672,42 @@ body:has(.title-bar.zen-hidden) .command-palette-container {
   }
 }
 
-/* Compact Preview Typography */
+/* Compact Preview Typography (14px H1, 12px body) */
 .palette-preview-col .cm-content {
-  font-size: 12.5px !important;
-  line-height: 1.55 !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
 }
 
 .palette-preview-col .cm-heading1 {
-  font-size: 1.4em !important;
-  margin-top: 10px !important;
-  margin-bottom: 6px !important;
+  font-size: 14px !important;
+  line-height: 1.35 !important;
+  margin-top: 8px !important;
+  margin-bottom: 5px !important;
   letter-spacing: -0.01em !important;
 }
 
 .palette-preview-col .cm-heading2 {
-  font-size: 1.22em !important;
-  margin-top: 8px !important;
-  margin-bottom: 5px !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  margin-top: 7px !important;
+  margin-bottom: 4px !important;
 }
 
 .palette-preview-col .cm-heading3,
 .palette-preview-col .cm-heading4,
 .palette-preview-col .cm-heading5,
 .palette-preview-col .cm-heading6 {
-  font-size: 1.1em !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
   margin-top: 6px !important;
-  margin-bottom: 4px !important;
+  margin-bottom: 3px !important;
 }
 
 .palette-preview-col .preview-body {
-  padding: 12px 16px !important;
+  padding: 10px 14px !important;
+  font-size: 12px !important;
+  line-height: 1.5 !important;
   height: 100% !important;
   max-height: 100% !important;
   min-height: 0 !important;

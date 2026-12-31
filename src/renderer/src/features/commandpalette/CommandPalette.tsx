@@ -14,7 +14,7 @@
  * =========================================================================
  */
 
-import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react'
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { Search, ChevronRight, X } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
@@ -64,7 +64,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
   }) => {
     const { t } = useI18n()
     const [query, setQuery] = useState<string>('')
-    const deferredQuery = useDeferredValue(query)
     const [paletteMode, setPaletteMode] = useState<'notes' | 'commands'>(() =>
       initialQuery.trim().startsWith('>') ? 'commands' : 'notes'
     )
@@ -105,6 +104,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         ? () => {
             if (activePromptSetting) {
               setActivePromptSetting(null)
+              setPaletteMode('commands')
+              setQuery('>')
+              setSelectedIndex(0)
               return true
             }
             onClose()
@@ -154,11 +156,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
         setActivePromptSetting(null)
         setIsPreviewReady(false)
         const focusRaf = requestAnimationFrame(() => inputRef.current?.focus())
-        const previewTimer = window.setTimeout(() => setIsPreviewReady(true), 60)
-        return () => {
-          cancelAnimationFrame(focusRaf)
-          window.clearTimeout(previewTimer)
-        }
+        return () => cancelAnimationFrame(focusRaf)
       }
       setActivePromptSetting(null)
       setIsPreviewReady(false)
@@ -174,7 +172,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     const filtered: PaletteItem[] = useMemo(
       () =>
         filterPaletteItems({
-          query: deferredQuery,
+          query,
           items,
           indexedNotes,
           tags,
@@ -182,7 +180,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
           activePromptSetting,
           settings: settingsSnapshot
         }),
-      [deferredQuery, items, indexedNotes, tags, mentions, activePromptSetting, settingsSnapshot]
+      [query, items, indexedNotes, tags, mentions, activePromptSetting, settingsSnapshot]
     )
 
     useEffect(() => {
@@ -405,20 +403,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
     }, [])
 
     const selectedItem = filtered[selectedIndex] || null
-    const deferredSelectedItem = useDeferredValue(selectedItem)
 
     const previewContent = useMemo(() => {
       if (
-        !deferredSelectedItem ||
-        deferredSelectedItem.matchType === 'action' ||
-        deferredSelectedItem.matchType === 'command' ||
-        deferredSelectedItem.matchType === 'setting' ||
-        deferredSelectedItem.matchType === 'setting-option'
+        !selectedItem ||
+        selectedItem.matchType === 'action' ||
+        selectedItem.matchType === 'command' ||
+        selectedItem.matchType === 'setting' ||
+        selectedItem.matchType === 'setting-option'
       ) {
         return null
       }
-      return deferredSelectedItem.code || deferredSelectedItem.content || deferredSelectedItem.body || null
-    }, [deferredSelectedItem])
+      return selectedItem.code || selectedItem.content || selectedItem.body || null
+    }, [selectedItem])
+
+    // Show crisp 12px plain preview in 0ms while typing/backspacing; upgrade to full CodeMirror after 80ms pause
+    useEffect(() => {
+      if (!isOpen || !previewContent) {
+        setIsPreviewReady(false)
+        return
+      }
+      setIsPreviewReady(false)
+      const timer = window.setTimeout(() => setIsPreviewReady(true), 80)
+      return () => window.clearTimeout(timer)
+    }, [isOpen, previewContent])
 
     useEffect(() => {
       if (!isOpen) return
@@ -433,9 +441,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
 
     const isCommandMode = query.trimStart().startsWith('>')
     const displayQuery = isCommandMode ? query.trimStart().slice(1).replace(/^\s*/, '') : query
-    const activeHighlightQuery = deferredQuery.trimStart().startsWith('>')
-      ? deferredQuery.trimStart().slice(1).trim()
-      : deferredQuery
+    const activeHighlightQuery = isCommandMode ? displayQuery.trim() : query
 
     return createPortal(
       <div
@@ -613,7 +619,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = React.memo(
             <div className="palette-resizer" onMouseDown={handleResizerMouseDown} />
 
             <CommandPalettePreview
-              selectedItem={deferredSelectedItem}
+              selectedItem={selectedItem}
               previewContent={previewContent}
               isPreviewReady={isPreviewReady}
               settingsSnapshot={settingsSnapshot}
