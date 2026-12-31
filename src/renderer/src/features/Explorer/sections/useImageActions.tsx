@@ -1,5 +1,5 @@
 /**
- * useImageActions.ts
+ * useImageActions.tsx
  *
  * Encapsulates media actions (copy Markdown, delete batch, import, insert into editor,
  * open image/video lightbox) and context menu option generation for ImagesSection.

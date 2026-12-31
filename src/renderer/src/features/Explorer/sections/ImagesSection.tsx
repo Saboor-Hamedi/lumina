@@ -6,7 +6,7 @@
  * - `imagesSectionTypes.ts`   — Shared types & DnD/pagination constants
  * - `useImageLibrary.ts`      — Media loading, persistence, filtering, pagination & selection
  * - `useImageDragAndDrop.ts`  — DnD sensors, collision detection & cross-surface drop handlers
- * - `useImageActions.ts`      — Import, delete, insert, lightbox & context menu options
+ * - `useImageActions.tsx`     — Import, delete, insert, lightbox & context menu options
  * - `ImagesSectionHeader.tsx` — Topbar controls & collapsible media search bar
  */
 import React, { useCallback, useMemo, useRef, useState } from 'react'
