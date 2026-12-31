@@ -39,9 +39,13 @@ export const loadChatSessions = async (): Promise<LoadSessionsResult> => {
               await openDb()
               await (db as any).chatSessions.bulkAdd(parsed)
               localStorage.removeItem('lumina-chat-sessions')
-            } catch (_) {}
+            } catch (err) {
+              console.warn('[chatStorage] Legacy session migration failed:', err)
+            }
           }
-        } catch (_) {}
+        } catch (err) {
+          console.warn('[chatStorage] Failed to parse legacy chat sessions:', err)
+        }
       }
     }
 
@@ -74,7 +78,9 @@ export const loadChatSessions = async (): Promise<LoadSessionsResult> => {
           await openDb()
           await (db as any).chatSessions.clear()
           await (db as any).chatSessions.bulkAdd(cleanedSessions)
-        } catch (_) {}
+        } catch (err) {
+          console.warn('[chatStorage] Failed to persist deduplicated sessions:', err)
+        }
       }
 
       const lastActive = localStorage.getItem('lumina-active-session-id')

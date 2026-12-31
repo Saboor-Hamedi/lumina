@@ -76,7 +76,9 @@ export function createWorkspaceBridge({
       const { getBrainIndexChunks } = await import('../features/AI/services/brainKnowledge')
       const brainChunks = getBrainIndexChunks(Boolean(options.force))
       brainChunkCount = brainChunks.length
-    } catch {}
+    } catch (err) {
+      console.warn('[Index] Failed to warm /brain index chunks:', err)
+    }
 
     const totalChunks =
       notes.reduce((acc, n) => {
@@ -331,7 +333,9 @@ export function createWorkspaceBridge({
             return acc + Math.max(1, Math.ceil(len / 1000))
           }, 0)
           lastIndexStats = { totalChunks, indexedFiles: total, lastIndexedAt: Date.now() }
-        } catch {}
+        } catch (err) {
+          console.warn('[Index] Failed to read lazy workspace index stats:', err)
+        }
       }
       return { ...lastIndexStats }
     },
