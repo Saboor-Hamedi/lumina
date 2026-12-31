@@ -638,6 +638,38 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
         )}
       </div>
 
+      {/* Compact Color-Coded Node Legend */}
+      {nodeBreakdown && nodeBreakdown.total > 0 && (
+        <div className="nexus-node-legend" aria-label="Graph node legend">
+          <span className="nexus-legend-item" title="Notes">
+            <span className="nexus-legend-swatch is-note" aria-hidden="true" />
+            <span className="nexus-legend-count">{nodeBreakdown.notes.toLocaleString()}</span>
+            <span className="nexus-legend-label">Notes</span>
+          </span>
+          {nodeBreakdown.ghosts > 0 && (
+            <span className="nexus-legend-item" title="Unresolved wikilinks (ghost nodes)">
+              <span className="nexus-legend-swatch is-ghost" aria-hidden="true" />
+              <span className="nexus-legend-count">{nodeBreakdown.ghosts.toLocaleString()}</span>
+              <span className="nexus-legend-label">Unresolved</span>
+            </span>
+          )}
+          {nodeBreakdown.tags > 0 && (
+            <span className="nexus-legend-item" title="Tags (#tag)">
+              <span className="nexus-legend-swatch is-tag" aria-hidden="true" />
+              <span className="nexus-legend-count">{nodeBreakdown.tags.toLocaleString()}</span>
+              <span className="nexus-legend-label">Tags</span>
+            </span>
+          )}
+          {nodeBreakdown.mentions > 0 && (
+            <span className="nexus-legend-item" title="Mentions (@mention)">
+              <span className="nexus-legend-swatch is-mention" aria-hidden="true" />
+              <span className="nexus-legend-count">{nodeBreakdown.mentions.toLocaleString()}</span>
+              <span className="nexus-legend-label">Mentions</span>
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Footer */}
       <div className="nexus-sidebar-footer">
         <button
@@ -659,7 +691,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
             className="nexus-node-count-pill"
             title={
               nodeBreakdown
-                ? `Notes: ${nodeBreakdown.notes.toLocaleString()} · Unresolved: ${nodeBreakdown.ghosts.toLocaleString()} · Tags: ${nodeBreakdown.tags.toLocaleString()} · Mentions: ${nodeBreakdown.mentions.toLocaleString()}`
+                ? `Total: ${nodeBreakdown.total.toLocaleString()} nodes`
                 : undefined
             }
           >

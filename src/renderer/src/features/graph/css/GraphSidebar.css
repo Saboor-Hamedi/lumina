@@ -376,6 +376,71 @@
   font-variant-numeric: tabular-nums;
 }
 
+.nexus-node-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border-dim, rgba(255, 255, 255, 0.08));
+  flex-shrink: 0;
+}
+
+.nexus-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.25;
+  color: var(--text-muted);
+}
+
+.nexus-legend-swatch {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.nexus-legend-swatch.is-note {
+  border-radius: 50%;
+  background: var(--text-accent, #40bafa);
+}
+
+.nexus-legend-swatch.is-ghost {
+  border-radius: 50%;
+  background: rgba(100, 116, 139, 0.35);
+  border: 1.2px dashed rgba(148, 163, 184, 0.85);
+}
+
+.nexus-legend-swatch.is-tag {
+  width: 6px;
+  height: 6px;
+  margin-left: 0.5px;
+  margin-right: 0.5px;
+  background: #14b8a6;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+
+.nexus-legend-swatch.is-mention {
+  border-radius: 50%;
+  background: #ff79c6;
+}
+
+.nexus-legend-count {
+  font-weight: 600;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.nexus-legend-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
 .nexus-sidebar-section {
   display: flex;
   flex-direction: column;
