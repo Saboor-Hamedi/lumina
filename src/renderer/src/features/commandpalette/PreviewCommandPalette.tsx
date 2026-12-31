@@ -26,7 +26,7 @@ import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { imageWidgetExtension } from '../media'
 import { htmlWidgetExtension } from '../Editor/extensions/htmlExtension'
 import { katexExtension } from '../Editor/extensions/katexExtension'
-import { tables } from '../table/tableExtension'
+import { tables } from '../table/tableContainer'
 import { mermaidWidgetExtension } from '../../core/mermaid'
 import { calloutExtension, quoteExtension, highlightExtension } from '../../core/editor'
 import {

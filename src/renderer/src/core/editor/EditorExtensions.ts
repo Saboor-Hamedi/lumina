@@ -28,7 +28,7 @@ import { handleExternalLinkClick, linkEmbedExtension, normalizeClickableUrl } fr
 import { htmlWidgetExtension } from '../../features/Editor/extensions/htmlExtension'
 import { katexExtension } from '../../features/Editor/extensions/katexExtension'
 import { tagMentionExtension } from '../../features/Editor/extensions/tagMentionExtension'
-import { tables } from '../../features/table/tableExtension'
+import { tables } from '../../features/table/tableContainer'
 import { mermaidWidgetExtension } from '../mermaid'
 import { calloutExtension } from './useCallout'
 import { quoteExtension } from './Quote'
