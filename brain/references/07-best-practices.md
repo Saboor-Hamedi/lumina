@@ -1,18 +1,18 @@
 # Best Practices & Markdown Cheat Sheet
 
-Writing clean, readable Markdown ensures your knowledge base remains structured and easily maintainable.
+Clean, consistent Markdown keeps your notes readable in both Lumina and any plain-text editor.
 
 ---
 
 ## Best Practices
 
-### 1. Document Structure & Heading Hierarchy
-- Use a single **Heading 1** (`#`) for the document title.
-- Organize subtopics under **Heading 2** (`##`) and granular sub-sections under **Heading 3** (`###`).
-- Avoid skipping levels (e.g. going directly from H1 to H4).
+### 1. Keep a Clear Heading Hierarchy
+- Use one **Heading 1** (`#`) for the document title.
+- Group main sections under **Heading 2** (`##`) and subsections under **Heading 3** (`###`).
+- Avoid jumping levels (such as going straight from H1 to H4).
 
-### 2. Spacing Around Blocks
-Always include an empty line before and after code blocks, tables, lists, and headings:
+### 2. Leave Blank Lines Around Blocks
+Put an empty line before and after headings, code blocks, tables, and lists:
 
 ```markdown
 <!-- Good -->
@@ -30,17 +30,17 @@ Here is the paragraph.
 - List item 2
 ```
 
-### 3. Meaningful Link Names
-Use descriptive anchor text instead of generic words:
-- **Good**: [Read the Lumina Architecture Guide](01-architecture.md)
-- **Bad**: [Click here](01-architecture.md)
+### 3. Write Descriptive Link Text
+Describe where a link goes instead of using generic labels:
+- **Good**: [Read the Lumina Architecture Guide](../purpose.md)
+- **Bad**: [Click here](../purpose.md)
 
 ---
 
 ## Quick Reference Cheat Sheet
 
 | Syntax | Description | Example |
-|--------|-------------|---------|
+| :--- | :--- | :--- |
 | `# Heading` | Heading Level 1 | `# Title` |
 | `**text**` | Bold text | `**bold**` |
 | `*text*` | Italic text | `*italic*` |

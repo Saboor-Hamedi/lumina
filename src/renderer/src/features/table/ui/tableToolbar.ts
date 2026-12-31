@@ -78,11 +78,34 @@ export function setupTableFormattingToolbar() {
     { icon: '<code>&lt;&gt;</code>', tag: '`',  label: 'Code' }
   ]
 
+  const findLinkAtSelection = (source: HTMLElement, offsets: { start: number; end: number } | null) => {
+    const td = source.closest<HTMLTableCellElement>('td, th')
+    const rawCell = td?.dataset.raw ?? source.textContent ?? ''
+    if (!offsets) return null
+    const re = /\[([^\]]+)\]\(([^)]+)\)/g
+    let m: RegExpExecArray | null
+    while ((m = re.exec(rawCell)) !== null) {
+      const start = m.index
+      const end = start + m[0].length
+      const overlaps =
+        offsets.start === offsets.end
+          ? offsets.start >= start && offsets.start <= end
+          : offsets.start < end && offsets.end > start
+      if (overlaps) return { full: m[0], label: m[1], url: m[2], start, end, rawCell, td }
+    }
+    return null
+  }
+
   const syncButtonStates = (source: HTMLElement) => {
     const activeTags = getActiveTags(source)
     Object.entries(buttons).forEach(([tag, btn]) => {
       btn.classList.toggle('active', activeTags.has(tag))
     })
+    const offsets = getSelectionCharOffsets(source)
+    const hasLink = Boolean(findLinkAtSelection(source, offsets))
+    link.classList.toggle('active', hasLink)
+    link.setAttribute('aria-label', hasLink ? 'Remove link' : 'Add link')
+    link.setAttribute('data-tooltip', hasLink ? 'Remove link' : 'Add link')
   }
 
   const buttons: Record<string, HTMLButtonElement> = {}
@@ -126,55 +149,128 @@ export function setupTableFormattingToolbar() {
     if (!getSourceFromSelection()) restoreSelection()
     const source = getSourceFromSelection()
     const offsets = source && getSelectionCharOffsets(source)
-    if (!source || !offsets || offsets.start === offsets.end) return
-    const dialog = document.createElement('dialog')
-    dialog.className = 'cm-table-replace-dialog'
-    const form = document.createElement('form')
-    const title = document.createElement('h3')
-    title.textContent = 'Add link'
-    const label = document.createElement('label')
-    label.textContent = 'Link address'
+    if (!source || !offsets) return
+
+    const existing = findLinkAtSelection(source, offsets)
+    if (!existing && offsets.start === offsets.end) return
+
+    const td = existing?.td ?? source.closest<HTMLTableCellElement>('td, th')
+    const rawCell = existing?.rawCell ?? (td?.dataset.raw ?? source.textContent ?? '')
+
+    // Dismiss any competing link popovers so menus never overlap
+    document.querySelectorAll('.cm-table-link-popover').forEach((el) => el.remove())
+
+    const popover = document.createElement('form')
+    popover.className = 'cm-table-link-popover'
+    popover.setAttribute('role', 'menu')
+    popover.setAttribute('aria-label', existing ? 'Remove link' : 'Add link')
+
     const input = document.createElement('input')
     input.type = 'text'
-    input.placeholder = 'https://example.com'
-    input.required = true
-    label.appendChild(input)
-    const actions = document.createElement('div')
+    input.placeholder = 'https://…'
+    input.value = existing ? existing.url : ''
+    input.required = !existing
+    if (existing) input.readOnly = true
+
     const cancel = document.createElement('button')
     cancel.type = 'button'
-    cancel.textContent = 'Cancel'
-    cancel.onclick = () => dialog.close()
-    const submit = document.createElement('button')
-    submit.type = 'submit'
-    submit.textContent = 'Add link'
-    actions.append(cancel, submit)
-    form.append(title, label, actions)
-    let address: string | null = null
-    form.addEventListener('submit', (event) => {
-      event.preventDefault()
-      const raw = input.value.trim()
-      try {
-        const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`)
-        if (!['https:', 'http:', 'mailto:'].includes(url.protocol)) throw new Error('Unsupported address')
-        address = url.href.replace(/\(/g, '%28').replace(/\)/g, '%29')
-        dialog.close()
-      } catch {
-        input.setCustomValidity('Enter a valid web or email link.')
-        input.reportValidity()
+    cancel.textContent = '×'
+    cancel.setAttribute('aria-label', 'Close')
+
+    let actionBtn: HTMLButtonElement
+    if (existing) {
+      actionBtn = document.createElement('button')
+      actionBtn.type = 'button'
+      actionBtn.className = 'is-danger'
+      actionBtn.textContent = 'Remove'
+    } else {
+      actionBtn = document.createElement('button')
+      actionBtn.type = 'submit'
+      actionBtn.className = 'is-primary'
+      actionBtn.textContent = 'Add'
+    }
+
+    popover.append(input, actionBtn, cancel)
+
+    let closed = false
+    const close = (restore = true) => {
+      if (closed) return
+      closed = true
+      document.removeEventListener('mousedown', onOutside, true)
+      document.removeEventListener('keydown', onKey, true)
+      popover.remove()
+      if (restore && source.isConnected) {
+        source.focus({ preventScroll: true })
+        setSelectionCharOffsets(source, offsets.start, offsets.end)
+        syncButtonStates(source)
       }
-    })
-    input.addEventListener('input', () => input.setCustomValidity(''))
-    dialog.addEventListener('close', () => {
-      dialog.remove()
-      if (!source.isConnected) return
-      source.focus({ preventScroll: true })
-      setSelectionCharOffsets(source, offsets.start, offsets.end)
-      if (address) toggleCellInlineMark(source, '[', `](${address})`)
-    }, { once: true })
-    dialog.appendChild(form)
-    document.body.appendChild(dialog)
-    dialog.showModal()
-    input.focus()
+    }
+
+    const applyRawCellUpdate = (nextRaw: string) => {
+      if (td) td.dataset.raw = nextRaw
+      source.textContent = nextRaw
+      source.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+
+    const onOutside = (ev: MouseEvent) => {
+      if (!popover.contains(ev.target as Node) && !link.contains(ev.target as Node)) {
+        close(false)
+      }
+    }
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault()
+        ev.stopPropagation()
+        close(true)
+      }
+    }
+
+    cancel.onclick = () => close(true)
+    if (existing) {
+      actionBtn.onclick = () => {
+        const nextRaw = rawCell.slice(0, existing.start) + existing.label + rawCell.slice(existing.end)
+        close(false)
+        if (source.isConnected) {
+          applyRawCellUpdate(nextRaw)
+          source.focus({ preventScroll: true })
+          syncButtonStates(source)
+        }
+      }
+    } else {
+      input.addEventListener('input', () => input.setCustomValidity(''))
+      popover.addEventListener('submit', (ev) => {
+        ev.preventDefault()
+        const raw = input.value.trim()
+        try {
+          const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`)
+          if (!['https:', 'http:', 'mailto:'].includes(url.protocol)) throw new Error('Unsupported address')
+          const address = url.href.replace(/\(/g, '%28').replace(/\)/g, '%29')
+          close(true)
+          if (source.isConnected) {
+            toggleCellInlineMark(source, '[', `](${address})`)
+            syncButtonStates(source)
+          }
+        } catch {
+          input.setCustomValidity('Enter a valid web or email link.')
+          input.reportValidity()
+        }
+      })
+    }
+
+    // Anchor cleanly beside the formatting toolbar (clamped to viewport)
+    const rect = toolbar.getBoundingClientRect()
+    document.body.appendChild(popover)
+    const popRect = popover.getBoundingClientRect()
+    const left = Math.max(8, Math.min(window.innerWidth - popRect.width - 8, rect.left))
+    const below = rect.bottom + 6
+    const top = below + popRect.height <= window.innerHeight - 8 ? below : Math.max(8, rect.top - popRect.height - 6)
+    popover.style.left = `${Math.round(left)}px`
+    popover.style.top = `${Math.round(top)}px`
+
+    document.addEventListener('mousedown', onOutside, true)
+    document.addEventListener('keydown', onKey, true)
+    if (existing) actionBtn.focus()
+    else input.focus()
   })
   toolbar.appendChild(link)
 
@@ -188,7 +284,7 @@ export function setupTableFormattingToolbar() {
 
   document.addEventListener('mousedown', (e: MouseEvent) => {
     const target = e.target as Node | null
-    if (target instanceof Element && target.closest('.lumina-sel-toolbar, .lumina-tr-backdrop')) return
+    if (target instanceof Element && target.closest('.cm-table-link-popover')) return
     if (target && !toolbar.contains(target)) {
       toolbar.style.display = 'none'
     }

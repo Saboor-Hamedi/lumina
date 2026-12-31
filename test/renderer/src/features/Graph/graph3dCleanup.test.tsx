@@ -47,7 +47,14 @@ vi.mock('d3-force', () => ({
 }))
 
 vi.mock('d3-force-3d', () => ({
-  forceCollide: () => ({ strength: () => ({ radius: () => ({ iterations: vi.fn() }) }) })
+  forceCollide: () => {
+    const chain: any = {
+      radius: () => chain,
+      strength: () => chain,
+      iterations: () => chain
+    }
+    return chain
+  }
 }))
 
 import Graph3D from '@renderer/features/graph/3d/Graph3D'

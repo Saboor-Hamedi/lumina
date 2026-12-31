@@ -120,7 +120,22 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
 
     const frameSettingsRef = useRef(useSettingsStore.getState().settings)
     const cachedHullsRef = useRef<{ ts: number; hulls: ClusterHull[] }>({ ts: 0, hulls: [] })
+    const hullMorphUntilRef = useRef<number>(0)
+    const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+    const lastHoverNodeRef = useRef<any>(null)
     const hasShortestPath = Boolean(shortestPathEdgeKeys && shortestPathEdgeKeys.size > 0)
+
+    // Invalidate cluster hulls immediately whenever layoutMode changes so islands morph dynamically
+    useEffect(() => {
+      cachedHullsRef.current = { ts: 0, hulls: [] }
+      hullMorphUntilRef.current = performance.now() + 1800
+    }, [layoutMode])
+
+    useEffect(() => {
+      return () => {
+        if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+      }
+    }, [])
     const isLargeGraph = graphData.nodes.length > 500 || graphData.links.length > 1000
     const useBatchedLinks = graphData.links.length > 250
 
@@ -161,6 +176,20 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
         nodeCanvasObject={paintNode}
         onNodeHover={(node: any) => {
           if ((window as any)._luminaIsDragging || ((window as any)._luminaPanUntil || 0) > performance.now()) return
+          if (hoverTimerRef.current) {
+            clearTimeout(hoverTimerRef.current)
+            hoverTimerRef.current = null
+          }
+          // Gentle stickiness when hopping directly between dense neighboring nodes so you don't lose focus
+          if (node && lastHoverNodeRef.current && node !== lastHoverNodeRef.current && isLargeGraph) {
+            hoverTimerRef.current = setTimeout(() => {
+              hoverTimerRef.current = null
+              lastHoverNodeRef.current = node
+              setHoverNode(node)
+            }, 65)
+            return
+          }
+          lastHoverNodeRef.current = node
           setHoverNode(node)
         }}
         nodePointerAreaPaint={(node: any, color: string, ctx: CanvasRenderingContext2D) => {
@@ -180,8 +209,11 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             return
           }
           const sizeMult = frameSettingsRef.current.graphNodeSize || 1.5
+          const scale = Math.max(0.5, (window as any)._luminaGlobalScale || 1)
           const baseR = node.val ? Math.min(20, Math.max(4, Math.sqrt(node.val) * 3)) : 4
-          const hitRadius = baseR * sizeMult + 5
+          // Keep hit radius tight when zoomed in so dense nodes don't steal hover/clicks from each other
+          const hitPad = Math.max(1.2, Math.min(5, 4.5 / scale))
+          const hitRadius = baseR * sizeMult + hitPad
 
           ctx.fillStyle = color
           ctx.beginPath()
@@ -452,10 +484,12 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           )
 
           // Render translucent Semantic Cluster Territories behind edges & nodes.
+          // Recompute rapidly while morphing between layouts so island shapes stay dynamic.
           if (showClusters && clusters && clusters.size > 0) {
-            const hullInterval = graphData.nodes.length > 800 ? 650 : 160
+            const isMorphing = now < hullMorphUntilRef.current
+            const hullInterval = isMorphing ? 80 : graphData.nodes.length > 800 ? 650 : 160
             if (
-              !isPanning &&
+              (!isPanning || isMorphing) &&
               (now - cachedHullsRef.current.ts > hullInterval || cachedHullsRef.current.hulls.length === 0)
             ) {
               cachedHullsRef.current = {
@@ -832,7 +866,8 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
   }, [props.layoutMode])
 
   useEffect(() => {
-    return useSettingsStore.subscribe((state, prevState) => {
+    let settingsTimer: ReturnType<typeof setTimeout> | null = null
+    const unsub = useSettingsStore.subscribe((state, prevState) => {
       const next = state.settings
       const prev = prevState.settings
       if (
@@ -842,19 +877,27 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       ) {
         return
       }
-      if (workerRef.current) {
-        workerRef.current.postMessage({
-          type: 'UPDATE_SETTINGS',
-          payload: {
-            settings: {
-              repelForce: next.graphRepelForce ?? 0.3,
-              linkForce: next.graphLinkForce ?? 0.05,
-              centerForce: next.graphCenterForce ?? 0.05
+      if (settingsTimer) clearTimeout(settingsTimer)
+      settingsTimer = setTimeout(() => {
+        settingsTimer = null
+        if (workerRef.current) {
+          workerRef.current.postMessage({
+            type: 'UPDATE_SETTINGS',
+            payload: {
+              settings: {
+                repelForce: next.graphRepelForce ?? 0.3,
+                linkForce: next.graphLinkForce ?? 0.05,
+                centerForce: next.graphCenterForce ?? 0.05
+              }
             }
-          }
-        })
-      }
+          })
+        }
+      }, 90)
     })
+    return () => {
+      if (settingsTimer) clearTimeout(settingsTimer)
+      unsub()
+    }
   }, [])
 
   useEffect(() => {

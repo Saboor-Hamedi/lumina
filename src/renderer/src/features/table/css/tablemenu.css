@@ -62,30 +62,131 @@
 }
 
 .cm-table-replace-dialog {
-  width: min(340px, calc(100vw - 32px));
-  padding: 18px;
-  border: 1px solid var(--border-subtle);
+  margin: auto;
+  width: min(272px, calc(100vw - 24px));
+  padding: 12px 13px;
+  border: 1px solid var(--border-strong, var(--border-subtle));
   border-radius: 10px;
   background: var(--bg-panel);
   color: var(--text-main);
-  box-shadow: var(--elev-popover);
+  box-shadow: var(--elev-popover, 0 12px 32px rgba(0, 0, 0, 0.28));
 }
 
-.cm-table-replace-dialog::backdrop { background: rgba(0, 0, 0, 0.28); }
-.cm-table-replace-dialog form, .cm-table-replace-dialog label { display: grid; gap: 8px; }
-.cm-table-replace-dialog form { gap: 14px; }
-.cm-table-replace-dialog h3 { margin: 0; font-size: 15px; }
-.cm-table-replace-dialog label { font-size: 12px; }
+.cm-table-replace-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(2px);
+}
+.cm-table-replace-dialog form, .cm-table-replace-dialog label { display: grid; gap: 5px; }
+.cm-table-replace-dialog form { gap: 10px; }
+.cm-table-replace-dialog h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-main); }
+.cm-table-replace-dialog label { font-size: 11px; color: var(--text-muted); }
 .cm-table-replace-dialog input, .cm-table-replace-dialog button {
-  padding: 6px 9px;
+  height: 28px;
+  padding: 0 9px;
   border: 1px solid var(--border-subtle);
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--bg-app);
   color: var(--text-main);
   font: inherit;
+  font-size: 11.5px;
+  box-sizing: border-box;
 }
-.cm-table-replace-dialog form > div { display: flex; justify-content: flex-end; gap: 8px; }
+.cm-table-replace-dialog input:focus {
+  outline: none;
+  border-color: var(--border-strong, var(--text-muted));
+}
+.cm-table-replace-dialog button {
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 80ms ease, border-color 80ms ease;
+}
+.cm-table-replace-dialog button[type='submit'] {
+  background: color-mix(in srgb, var(--text-main) 10%, var(--bg-panel));
+  border-color: color-mix(in srgb, var(--text-main) 18%, transparent);
+}
+.cm-table-replace-dialog button[type='submit']:hover {
+  background: color-mix(in srgb, var(--text-main) 16%, var(--bg-panel));
+}
+.cm-table-replace-dialog form > div { display: flex; justify-content: flex-end; gap: 6px; }
 .cm-table-replace-dialog button:hover { background: var(--bg-hover); }
+
+/* Lightweight inline link popover anchored right beside the table toolbar */
+.cm-table-link-popover {
+  position: fixed;
+  z-index: 1000003;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 5px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong, var(--border-subtle));
+  background: var(--bg-panel);
+  box-shadow: var(--elev-popover, 0 8px 20px rgba(0, 0, 0, 0.22));
+  color: var(--text-main);
+}
+
+.cm-table-link-popover input {
+  width: 162px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: var(--bg-app);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 10.5px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.cm-table-link-popover input:focus {
+  border-color: var(--border-strong, var(--text-muted));
+}
+
+.cm-table-link-popover button {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 60ms ease, color 60ms ease;
+}
+
+.cm-table-link-popover button:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.cm-table-link-popover button.is-primary {
+  background: color-mix(in srgb, var(--text-main) 10%, var(--bg-panel));
+  border-color: color-mix(in srgb, var(--text-main) 18%, transparent);
+  color: var(--text-main);
+}
+
+.cm-table-link-popover button.is-primary:hover {
+  background: color-mix(in srgb, var(--text-main) 16%, var(--bg-panel));
+}
+
+.cm-table-link-popover button.is-danger:hover {
+  background: color-mix(in srgb, var(--danger, #ef4444) 14%, transparent);
+  color: var(--danger, #ef4444);
+  border-color: color-mix(in srgb, var(--danger, #ef4444) 30%, transparent);
+}
+
+.cm-table-link-url {
+  max-width: 170px;
+  padding: 0 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .cm-table-paste-notice {
   position: fixed;
   bottom: 20px;
@@ -100,8 +201,15 @@
 }
 
 .cm-atomic-table tr.cm-table-delete-preview > td,
+.cm-atomic-table tr.cm-table-delete-preview > td.cm-table-cell-selected:not(.cm-table-sheet-current),
+.cm-atomic-table thead th.cm-table-delete-preview,
+.cm-atomic-table thead th.cm-table-delete-preview.cm-table-cell-selected:not(.cm-table-sheet-current),
+.cm-atomic-table tbody td.cm-table-delete-preview,
+.cm-atomic-table tbody td.cm-table-delete-preview.cm-table-cell-selected:not(.cm-table-sheet-current),
+.cm-atomic-table.cm-table-freeze-first-col tbody tr:not(.cm-table-empty-row) > td.cm-table-delete-preview,
+.cm-atomic-table.cm-table-freeze-first-col thead th.cm-table-delete-preview,
 .cm-atomic-table .cm-table-delete-preview {
-  background: color-mix(in srgb, var(--danger, #ef4444) 14%, transparent) !important;
+  background: color-mix(in srgb, var(--danger, #ef4444) 16%, var(--bg-panel, transparent)) !important;
 }
 
 /* ── Quick Actions Dropdown (`...` in table header) ── */

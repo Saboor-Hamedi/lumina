@@ -75,8 +75,13 @@ export function redistributeColumnWidths(
  */
 function applyWidths(table: HTMLTableElement, widths: number[]): void {
   const total = widths.reduce((s, w) => s + w, 0)
+  const lastIdx = widths.length - 1
+  // Keep table flush to 100% width with zero right gap; pin columns 0..n-2 to exact px
+  // and let the last column fill remaining space while honoring its minimum width.
+  table.style.setProperty('table-layout', 'fixed', 'important')
   table.style.setProperty('width', '100%', 'important')
   table.style.setProperty('min-width', `${total}px`, 'important')
+  table.style.setProperty('max-width', 'none', 'important')
 
   for (const row of table.querySelectorAll('tr')) {
     const cells = row.children
@@ -84,10 +89,15 @@ function applyWidths(table: HTMLTableElement, widths: number[]): void {
       const w = widths[i]
       if (w == null) continue
       const cell = cells[i] as HTMLElement
-      const pct = total > 0 ? ((w / total) * 100).toFixed(4) : ''
-      cell.style.setProperty('width', pct ? `${pct}%` : `${w}px`, 'important')
-      cell.style.setProperty('min-width', `${w}px`, 'important')
-      cell.style.removeProperty('max-width')
+      if (i === lastIdx) {
+        cell.style.setProperty('width', 'auto', 'important')
+        cell.style.setProperty('min-width', `${w}px`, 'important')
+        cell.style.removeProperty('max-width')
+      } else {
+        cell.style.setProperty('width', `${w}px`, 'important')
+        cell.style.setProperty('min-width', `${w}px`, 'important')
+        cell.style.setProperty('max-width', `${w}px`, 'important')
+      }
     }
   }
 }
@@ -95,15 +105,42 @@ function applyWidths(table: HTMLTableElement, widths: number[]): void {
 /**
  * Compute a new width vector for the entire table.
  *
- * Resizing a column adjusts only that column's width so dragging its divider
- * left or right never shifts or squishes neighboring columns.
+ * - Dragging an interior divider (between column `i` and `i + 1`) transfers width
+ *   between those two adjacent columns so dragging left actually GROWS the right
+ *   column (keeping its right edge anchored) instead of just sliding it left.
+ * - If the right column reaches MIN_COLUMN_WIDTH while dragging right, it stops
+ *   shrinking and the table grows cleanly instead.
+ * - Dragging the very last column's right edge resizes only the last column.
  */
 function computeWidthVector(initialWidths: number[], columnIndex: number, delta: number): number[] {
   const n = initialWidths.length
   const next = [...initialWidths]
+  if (columnIndex < 0 || columnIndex >= n) return next
 
-  if (columnIndex >= 0 && columnIndex < n) {
-    next[columnIndex] = Math.max(MIN_COLUMN_WIDTH, Math.round(initialWidths[columnIndex] + delta))
+  const d = Math.round(delta)
+
+  // Very last column's right edge: resize only the last column cleanly.
+  if (columnIndex === n - 1) {
+    next[columnIndex] = Math.max(MIN_COLUMN_WIDTH, initialWidths[columnIndex] + d)
+    return next
+  }
+
+  // Interior divider between column `i` and `i + 1`:
+  const curInit = initialWidths[columnIndex]
+  const adjInit = initialWidths[columnIndex + 1]
+
+  if (d < 0) {
+    // Dragging left: shrink column `i` and grow column `i + 1` by the exact same amount
+    const actualDelta = Math.max(d, MIN_COLUMN_WIDTH - curInit)
+    next[columnIndex] = curInit + actualDelta
+    next[columnIndex + 1] = adjInit - actualDelta
+  } else {
+    // Dragging right: grow column `i` and shrink column `i + 1` down to MIN_COLUMN_WIDTH;
+    // any overflow expands the table instead of crushing column `i + 1`.
+    const maxShrinkAdj = Math.max(0, adjInit - MIN_COLUMN_WIDTH)
+    const shrinkUsed = Math.min(d, maxShrinkAdj)
+    next[columnIndex] = curInit + d
+    next[columnIndex + 1] = adjInit - shrinkUsed
   }
 
   return next
@@ -233,9 +270,15 @@ export function setupTableColResizing(
     const delta = latestCoordinate - startCoordinate
 
     if (resizeType === 'column') {
+      const scrollContainer = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
+      const prevScrollLeft = scrollContainer?.scrollLeft ?? 0
       const widths = computeWidthVector(frozenInitialWidths, resizeIndex, delta)
       latestWidths = widths
       applyWidths(table, widths)
+      if (scrollContainer && prevScrollLeft > 0) {
+        const maxScroll = Math.max(0, scrollContainer.scrollWidth - scrollContainer.clientWidth)
+        scrollContainer.scrollLeft = Math.min(prevScrollLeft, maxScroll)
+      }
 
     } else if (activeRow) {
       const nextSize = Math.max(MIN_ROW_HEIGHT, startSize + delta)
@@ -311,7 +354,7 @@ export function setupTableColResizing(
 
   const measureAutoFitWidth = (colIndex: number): number => {
     const scrollContainer = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
-    const maxAutoWidth = Math.max(420, Math.round((getContainerContentWidth(scrollContainer) - 34) * 0.65))
+    const maxAutoWidth = Math.max(420, Math.round(getContainerContentWidth(scrollContainer) * 0.65))
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext('2d')
     let best = MIN_COLUMN_WIDTH + 24

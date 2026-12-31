@@ -52,12 +52,27 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     // Lightweight O(N) 3D layout force applicator (zero extra WebGL draw calls)
     const apply3DLayoutForce = (fg: any, mode: GraphLayoutMode, nodes: any[]) => {
       if (!fg || typeof fg.d3Force !== 'function') return
+      const nodeCount = Math.max(1, nodes.length)
       if (mode === 'force') {
-        fg.d3Force('custom_layout', null)
+        // Maintain a balanced, full-round 3D spherical globe (hubs inner shell, leaves outer shell)
+        const sphereR = Math.min(480, Math.max(200, Math.cbrt(nodeCount) * 62))
+        fg.d3Force('custom_layout', (alpha: number) => {
+          const k = 0.22 * alpha
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i]
+            const x = Number.isFinite(n.x) ? n.x : 0
+            const y = Number.isFinite(n.y) ? n.y : 0
+            const z = Number.isFinite(n.z) ? n.z : 0
+            const dist = Math.hypot(x, y, z) || 1
+            const targetR = n.val && n.val > 3 ? sphereR * 0.45 : sphereR * 0.88
+            const diff = ((targetR - dist) / dist) * k
+            n.vx = (n.vx || 0) + x * diff
+            n.vy = (n.vy || 0) + y * diff
+            n.vz = (n.vz || 0) + z * diff
+          }
+        })
         return
       }
-
-      const nodeCount = Math.max(1, nodes.length)
       const clusterGroups = new Map<number, any[]>()
       for (let i = 0; i < nodes.length; i++) {
         const cid = nodes[i].clusterId ?? 0
@@ -601,11 +616,11 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     <ForceGraph3D
       ref={internalRef}
       graphData={graphData}
-      nodeResolution={12}
+      nodeResolution={graphData.nodes.length > 500 ? 10 : 12}
       nodeOpacity={0.94}
       linkOpacity={0.28}
       rendererConfig={{
-        antialias: true,
+        antialias: graphData.nodes.length <= 800,
         alpha: true,
         premultipliedAlpha: false,
         preserveDrawingBuffer: false,

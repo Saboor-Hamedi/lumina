@@ -25,7 +25,8 @@
         "transparent": false,
         "fullscreen": false,
         "maximized": true,
-        "backgroundColor": "#121218"
+        "backgroundColor": "#121218",
+        "additionalBrowserArgs": "--disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding"
       }
     ],
     "security": {

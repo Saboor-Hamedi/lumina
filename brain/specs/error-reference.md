@@ -1,7 +1,7 @@
-# CodeMirror 6 — Wikilink Boundary Click Crash (`RangeError: Invalid child in posBefore`)
+# CodeMirror 6: Wikilink Boundary Click Crash (`RangeError: Invalid child in posBefore`)
 
 ## 1. Symptom & Error Signature
-Clicking at the boundary / end of a `[[wikilink]]` or in the empty line space immediately following a wikilink throws:
+Clicking at the boundary or end of a `[[wikilink]]`, or in the empty line space immediately following a wikilink, throws:
 ```text
 Uncaught RangeError: Invalid child in posBefore
     at _LineTile.posBefore (chunk-XXXXX.js:1800)
@@ -13,24 +13,24 @@ Uncaught RangeError: Invalid child in posBefore
 
 ## 2. Root Cause Analysis
 
-### Architecture of Wikilinks in `@atomic-editor/editor`
-A label-less wikilink (`[[Note Name]]`) is rendered using two decorations:
-1. `Decoration.mark({ class: 'cm-atomic-wiki-link-hidden-syntax' })` applied over the raw text (e.g. from index `0` to `13`).
-2. `Decoration.widget({ widget: new WikiLinkWidget(...), side: -1 })` placed at position `13` (`link.to`) as a **zero-width PointWidget** (the visible badge).
+### How Wikilinks Are Rendered in `@atomic-editor/editor`
+A label-less wikilink (`[[Note Name]]`) uses two decorations:
+1. `Decoration.mark({ class: 'cm-atomic-wiki-link-hidden-syntax' })` over the raw text (for example, index `0` to `13`).
+2. `Decoration.widget({ widget: new WikiLinkWidget(...), side: -1 })` placed at `link.to` (`13`) as a zero-width `PointWidget` (the visible badge).
 
-The package CSS hides the raw text using `font-size: 0; color: transparent;`.
+The stylesheet hides the raw text with `font-size: 0; color: transparent;`.
 
 ### Why CodeMirror 6 Crashes
-When a user clicks at the end of the wikilink or on the line space next to it:
-1. CodeMirror’s built-in `basicMouseSelection` handler runs `posAtCoords` → `posAtCoordsInline`.
-2. Inside `posAtCoordsInline`, CodeMirror iterates through all child tiles on the line to find which child tile has a `DOMRect` closest to `(e.clientX, e.clientY)`.
-3. CodeMirror **intentionally skips PointWidgets** during this loop:
+When you click at the end of a wikilink or on the empty space beside it:
+1. CodeMirror's `basicMouseSelection` handler calls `posAtCoords` -> `posAtCoordsInline`.
+2. Inside `posAtCoordsInline`, CodeMirror walks all child tiles on the line to find the tile whose `DOMRect` is closest to `(e.clientX, e.clientY)`.
+3. CodeMirror skips `PointWidget` tiles during this loop:
    ```javascript
    if (child.flags & 48 /* TileFlag.PointWidget */) continue;
    ```
-4. It then inspects the hidden text tile (`cm-atomic-wiki-link-hidden-syntax`). Because `font-size: 0` collapses the element, `getClientRects()` returns an empty list (`[]`).
-5. Because every child was either skipped (PointWidget) or had zero client rects (hidden syntax), CodeMirror finds **no matching child** and the index remains `closest = -1`.
-6. CodeMirror attempts:
+4. It then checks the hidden syntax tile (`cm-atomic-wiki-link-hidden-syntax`). Because `font-size: 0` collapses the element, `getClientRects()` returns `[]`.
+5. Since every child was either skipped or returned empty rects, `closest` stays `-1`.
+6. CodeMirror then executes:
    ```javascript
    let inner = tile.children[closest]; // undefined
    let innerOff = tile.posBefore(inner, offset); // throws Invalid child in posBefore
@@ -49,21 +49,21 @@ When a user clicks at the end of the wikilink or on the line space next to it:
 
 ---
 
-## 3. Failed Workarounds & Visual Regressions
+## 3. Failed Workarounds & Regressions
 
 | Workaround Attempted | Result | Why It Failed |
 | :--- | :--- | :--- |
-| **`WikiLinkWidget.prototype.ignoreEvent = () => true`** | ❌ Still crashed | Only protected clicks directly *on the widget span*. Clicks targeting hidden syntax or line space still triggered `basicMouseSelection`. |
-| **`letter-spacing: -100em; font-size: 1em;` in CSS** | ⚠️ Stopped crash, but caused visual bug | Kept measurable width for CodeMirror, but squished all characters into position 0, rendering duplicated/stacked ghost letters (e.g. `AA` on `Annual Review`). |
-| **`font-size: 0.0001px` in CSS** | ❌ Still crashed | Sub-pixel fonts < 0.5px are rounded to 0 by browser layout engines, returning empty rects again. |
-| **Narrow `target.closest('.cm-atomic-wiki-link')` interceptor** | ❌ Still crashed on edge clicks | Boundary clicks hit `.cm-line` or `.cm-atomic-wiki-link-hidden-syntax`, bypassing the handler. |
+| **`WikiLinkWidget.prototype.ignoreEvent = () => true`** | Still crashed | Only handled clicks directly on the widget span. Clicks hitting hidden syntax or line space still triggered `basicMouseSelection`. |
+| **`letter-spacing: -100em; font-size: 1em;` in CSS** | Stopped crash, visual bug | Kept measurable width for CodeMirror, but stacked characters on top of position 0 (rendering ghost letters like `AA` on `Annual Review`). |
+| **`font-size: 0.0001px` in CSS** | Still crashed | Sub-pixel fonts below `0.5px` round to `0` in the browser layout engine, returning empty rects again. |
+| **Narrow `target.closest('.cm-atomic-wiki-link')` interceptor** | Still crashed on edge clicks | Boundary clicks hit `.cm-line` or `.cm-atomic-wiki-link-hidden-syntax`, bypassing the handler. |
 
 ---
 
-## 4. The Working Solution
+## 4. Working Solution
 
 ### A. Clean CSS (`src/renderer/src/assets/wikilink.css`)
-Keep the hidden syntax completely zero-width and invisible without negative letter-spacing:
+Keep the hidden syntax zero-width and invisible without negative `letter-spacing`:
 ```css
 .cm-atomic-wiki-link-hidden-syntax {
   color: transparent !important;
@@ -75,8 +75,8 @@ Keep the hidden syntax completely zero-width and invisible without negative lett
 }
 ```
 
-### B. Comprehensive Click Interceptor (`src/renderer/src/features/Editor/wikilinkCaret.js`)
-Intercept all clicks on the widget, on hidden syntax, and on any `.cm-line` containing a wikilink:
+### B. Full Click Interceptor (`src/renderer/src/features/Editor/wikilinkCaret.js`)
+Intercept clicks on the widget, on hidden syntax, and on any `.cm-line` containing a wikilink:
 ```javascript
 export const wikilinkCaretFix = EditorView.domEventHandlers({
   mousedown(e, view) {
@@ -184,33 +184,32 @@ export const wikilinkCaretFix = EditorView.domEventHandlers({
 
 ---
 
-## 5. Key Rules to Remember
-1. **Never modify `node_modules` directly.**
-2. **Do not use negative `letter-spacing`** on hidden text elements (creates overlapping ghost characters).
-3. **Always prevent default & stop propagation** when custom caret handlers resolve positions for point widgets so CodeMirror's `basicMouseSelection` is bypassed.
-4. **Include the parent `.cm-line` in target matching** to prevent unhandled boundary clicks.
+## 5. Rules to Remember
+1. **Never patch `node_modules` directly.**
+2. **Avoid negative `letter-spacing`** on hidden text elements (causes overlapping ghost characters).
+3. **Call `preventDefault()` and `stopPropagation()`** when custom caret handlers resolve positions for point widgets so CodeMirror's `basicMouseSelection` does not run.
+4. **Check the parent `.cm-line`** in target matching so boundary clicks are caught too.
 
 ---
 
 # Vite PostCSS HMR Crash (`[postcss] postcss-import: Unexpected }`)
 
 ## 1. Symptom & Error Signature
-During Vite hot module replacement (HMR), the dev server suddenly crashes or prints a red overlay in the browser:
+During Vite hot module replacement (HMR), the dev server throws an error overlay:
 ```text
 client:892 [vite] Internal Server Error
 [postcss] postcss-import: B:\electron\lumina\src\renderer\src\features\canvas\css\canvas-studio.css:546:1: Unexpected }
     at Input.error (
 ```
-Refreshing the window makes the error disappear temporarily, but it reoccurs during subsequent edits.
+Refreshing clears it temporarily, but it comes back on later edits.
 
-## 2. Root Cause Analysis
-- Monolithic stylesheets that bundle sub-stylesheets via `@import` rules (e.g. `@import './css/canvas-studio.css';`) rely on Vite's `postcss-import` plugin to inline dependencies.
-- When file watchers detect rapid file changes, `postcss-import` can read the target CSS file during a partial flush or race with Vite's cache eviction.
-- The parser encounters an apparent trailing token or mismatched brace at the end of the file, throwing `Unexpected }`.
+## 2. Root Cause
+- Large stylesheets that pull in sub-stylesheets via `@import` rules (such as `@import './css/canvas-studio.css';`) go through Vite's `postcss-import` plugin.
+- During rapid file saves, `postcss-import` can read a target CSS file mid-flush or race with Vite's cache invalidation, hitting an apparent unmatched brace (`Unexpected }`).
 
 ## 3. Resolution
-- **Bypass `@import` cascades in CSS files.**
-- Instead of using a single `canvas.css` with 10 `@import` rules, import each modular CSS file directly in the React container as standard ES modules:
+- **Avoid `@import` chains inside CSS files.**
+- Import each modular CSS file directly in the React entry component as standard ES module imports:
   ```typescript
   import './css/canvas-base.css'
   import './css/canvas-studio.css'
@@ -220,4 +219,4 @@ Refreshing the window makes the error disappear temporarily, but it reoccurs dur
   import './css/canvas-connectors.css'
   import './css/canvas-drawing.css'
   ```
-- Vite's native CSS pipeline handles direct `.css` ES imports independently without invoking `postcss-import`, providing rock-solid HMR without caching collisions or false syntax errors.
+- Vite processes direct `.css` ES imports independently without `postcss-import`, avoiding cache collisions and false syntax errors during HMR.

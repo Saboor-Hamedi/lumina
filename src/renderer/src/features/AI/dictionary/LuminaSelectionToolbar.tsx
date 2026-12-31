@@ -77,10 +77,10 @@ export const LuminaSelectionToolbar: React.FC<LuminaSelectionToolbarProps> = ({
           ? (sel.focusNode as Element)
           : sel.focusNode?.parentElement;
 
-      // Never pop over InlineLumina or the translate modal itself
+      // Never pop over InlineLumina, the translate modal, or inside tables (tables have their own toolbar & link menu)
       if (
-        anchorEl?.closest('.inline-lumina-modal, .lumina-tr-panel') ||
-        focusEl?.closest('.inline-lumina-modal, .lumina-tr-panel')
+        anchorEl?.closest('.inline-lumina-modal, .lumina-tr-panel, .cm-atomic-table, .cm-table-link-popover') ||
+        focusEl?.closest('.inline-lumina-modal, .lumina-tr-panel, .cm-atomic-table, .cm-table-link-popover')
       ) {
         setToolbar(null);
         return;

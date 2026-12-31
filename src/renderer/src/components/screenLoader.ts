@@ -193,21 +193,25 @@ export const initScreenLoader = (options?: ScreenLoaderOptions): HTMLElement | n
   loaderElement.setAttribute('role', 'status')
   loaderElement.setAttribute('aria-live', 'polite')
 
-  const initialVal = options?.progress !== undefined ? options.progress : 18
-
   loaderElement.innerHTML = `
     <div class="screen-loader-watermark-stage" aria-hidden="true">
       <div class="screen-loader-watermark-glow"></div>
       ${getEmblemSvgMarkup()}
     </div>
     <div class="screen-loader-content">
-      <div class="screen-loader-title">Lumina</div>
-      <div class="screen-loader-bar-container">
-        <div class="screen-loader-bar-fill" id="screen-loader-bar-fill" style="width: ${initialVal}%"></div>
+      <div class="lumina-pulse-loader size-lg" aria-hidden="true">
+        <span class="lumina-pulse-emblem">
+          <span class="lumina-pulse-ring ring-1"></span>
+          <span class="lumina-pulse-ring ring-2"></span>
+          <span class="lumina-pulse-dot"></span>
+        </span>
+      </div>
+      <div class="screen-loader-bar-container" style="display: none" aria-hidden="true">
+        <div class="screen-loader-bar-fill" id="screen-loader-bar-fill" style="width: 18%"></div>
       </div>
       <div class="screen-loader-footer">
         <span class="screen-loader-status" id="screen-loader-status">${options?.status || 'Opening workspace…'}</span>
-        <span class="screen-loader-percent" id="screen-loader-percent">${initialVal}%</span>
+        <span class="screen-loader-percent" id="screen-loader-percent" aria-hidden="true"></span>
       </div>
       <div class="screen-loader-substatus" id="screen-loader-substatus">${options?.subStatus || ''}</div>
     </div>

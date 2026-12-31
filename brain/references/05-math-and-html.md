@@ -1,21 +1,21 @@
 # Math Expressions & HTML
 
-Lumina supports mathematical formula rendering powered by KaTeX/LaTeX as well as custom HTML tags for advanced layouts.
+Lumina renders LaTeX math through KaTeX and also supports standard HTML tags when you need extra formatting control.
 
 ---
 
 ## Mathematical Expressions
 
 ### Inline Math
-Wrap mathematical formulas in single dollar signs `$...$`:
+Wrap inline formulas in single dollar signs (`$...$`):
 
 ```markdown
 Euler's identity is defined as $e^{i\pi} + 1 = 0$.
-The mass-energy equivalence is $E = mc^2$.
+Mass-energy equivalence is $E = mc^2$.
 ```
 
 ### Display Block Math
-Wrap display equations in double dollar signs `$$...$$`:
+Wrap display equations in double dollar signs (`$$...$$`):
 
 ```markdown
 $$
@@ -48,25 +48,25 @@ $$
 
 ## HTML in Markdown
 
-When Markdown syntax alone isn't enough, standard HTML elements can be used directly:
+When Markdown syntax alone is not enough, you can use standard HTML elements directly:
 
-### Collapsible Accordions
+### Collapsible Sections
 
 ```html
 <details>
   <summary>Click to view system specifications</summary>
-  <p>Lumina v1.0.36 runs on Electron 34 with React 19 and CodeMirror 6.</p>
+  <p>Lumina v4.1.4 runs on Tauri 2 with React 19 and CodeMirror 6.</p>
 </details>
 ```
 
-### Subscript and Superscript
+### Subscript & Superscript
 
 ```html
 Chemical formula: H<sub>2</sub>O and CO<sub>2</sub>
 Exponential: 2<sup>10</sup> = 1024
 ```
 
-### Text Highlighting & Badges
+### Custom Badges
 
 ```html
 <mark style="background: rgba(147, 51, 234, 0.2); color: #c084fc; padding: 2px 6px; border-radius: 4px;">
@@ -77,6 +77,6 @@ Exponential: 2<sup>10</sup> = 1024
 ### Keyboard Keys
 
 ```html
-Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd> to toggle highlighting.
+Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>H</kbd> to toggle highlighting.
 Press <kbd>Ctrl</kbd> + <kbd>P</kbd> for Quick Switcher.
 ```

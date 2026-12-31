@@ -1,20 +1,20 @@
 # Mermaid Diagrams
 
-Lumina embeds a native Mermaid engine that renders text-defined diagrams directly into high-fidelity SVG graphics with transparent HD PNG export.
+Lumina includes a built-in Mermaid renderer that turns plain-text diagram definitions into SVG graphics with transparent PNG export.
 
-- **Full-Screen Mermaid Carousel**: Click any Mermaid diagram to open it in a borderless full-screen carousel that auto-collects every diagram in the note (without grouping them in the editor), complete with `<`/`>` arrows, keyboard navigation, 2-finger trackpad swipe, bottom dots, zoom/reset, **Copy as Image**, and **Open in Lumina Canvas**.
+- **Full-Screen Mermaid Carousel**: Click any Mermaid diagram to open it in a full-screen carousel that collects every diagram in the current note, with `<` / `>` arrows, keyboard navigation, two-finger trackpad swipe, pagination dots, zoom/reset, **Copy as Image**, and **Open in Lumina Canvas**.
 
-## Lumina Mermaid Design Standards (Internal & External Agents)
+## Diagram Authoring Guidelines (Agents & Authors)
 
-When authoring `mermaid` blocks for Lumina notes, follow these standards for clean, publication-grade visuals:
-- **Orientation & Type**: Use `flowchart LR` for pipelines/workflows, `flowchart TD` for layered architectures, `sequenceDiagram` (with `autonumber` & `rect` phases) for request flows, `stateDiagram-v2` for lifecycles, and `erDiagram` for schemas.
-- **Structure**: Group related nodes into **2–4 clean `subgraph` layers** with concise 2–5 word labels (use `<br/>` for short subtitles instead of long single-line text).
-- **Semantic Tiers (`classDef`)**: Apply cohesive semantic color tiers instead of unstyled flat boxes:
+When writing `mermaid` blocks for Lumina notes, follow these practices so diagrams stay readable on both light and dark themes:
+- **Orientation & Type**: Use `flowchart LR` for pipelines and workflows, `flowchart TD` for layered architectures, `sequenceDiagram` (with `autonumber` and `rect` phases) for request flows, `stateDiagram-v2` for lifecycles, and `erDiagram` for schemas.
+- **Grouping**: Organize related nodes into 2 to 4 `subgraph` layers with short 2 to 5 word labels (use `<br/>` for brief subtitles instead of long single-line labels).
+- **Color Tiers (`classDef`)**: Apply consistent semantic classes instead of unstyled boxes:
   - `classDef entry fill:#1e3a5f,stroke:#38bdf8,color:#f8fafc`
   - `classDef core fill:#1e293b,stroke:#818cf8,color:#f8fafc`
   - `classDef store fill:#13382c,stroke:#34d399,color:#f8fafc`
   - `classDef accent fill:#3b1f3a,stroke:#f472b6,color:#f8fafc`
-- **Strict Quoting**: Always double-quote labels containing parentheses, colons, brackets, or slashes (e.g. `api["API Gateway (v2)"]`).
+- **Quoting**: Double-quote any label containing parentheses, colons, brackets, or slashes (for example, `api["API Gateway (v2)"]`).
 
 ---
 
@@ -136,7 +136,7 @@ erDiagram
     WORKSPACE ||--o{ NOTE : contains
     NOTE ||--o{ TAG : categorized_by
     NOTE ||--o{ ASSET : embeds
-    
+
     NOTE {
         string id PK
         string title

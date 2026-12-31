@@ -1,48 +1,48 @@
 # Callouts & Advanced Markdown
 
-Lumina provides rich admonition callouts, YAML metadata, footnotes, and custom markdown extensions.
+Lumina supports callout boxes, YAML front matter, footnotes, emoji shortcodes, and character escaping.
 
 ---
 
 ## Callouts & Admonitions
 
-Use blockquote notation with `[!TYPE]` headers to produce styled alert callout boxes:
+Use blockquote syntax with a `[!TYPE]` header to create styled callout boxes:
 
 ### Note
 ```markdown
 > [!NOTE]
-> Notes highlight supplementary context and helpful observations.
+> Notes highlight extra context and background details.
 ```
 
 ### Tip
 ```markdown
 > [!TIP]
-> Use keyboard shortcuts to streamline your note-taking flow.
+> Use keyboard shortcuts to move through notes without touching the mouse.
 ```
 
 ### Warning
 ```markdown
 > [!WARNING]
-> Destructive actions like deleting a note cannot be undone without backups.
+> Deleting a note removes the file from disk unless you have a backup.
 ```
 
 ### Important
 ```markdown
 > [!IMPORTANT]
-> Make sure to configure your API keys in Settings before querying AI features.
+> Configure your API key in Settings before using cloud AI models.
 ```
 
-### Caution / Danger
+### Caution
 ```markdown
 > [!CAUTION]
-> Modifying raw JSON database files directly may cause synchronization conflicts.
+> Editing raw configuration JSON files directly can cause sync or startup issues.
 ```
 
 ---
 
 ## Front Matter (YAML Metadata)
 
-At the very top of your document, you can include structured YAML front matter:
+Place structured YAML metadata at the very top of a note:
 
 ```yaml
 ---
@@ -61,34 +61,34 @@ status: published
 
 ## Footnotes
 
-Attach footnotes to statements using numeric or descriptive anchors:
+Attach footnotes with numeric or named anchors:
 
 ```markdown
 Lumina stores documents locally on your filesystem.[^local-first]
 
-[^local-first]: Local-first architecture guarantees zero cloud lock-in and complete privacy.
+[^local-first]: Local-first storage avoids cloud lock-in and keeps your notes private.
 ```
 
 ---
 
-## Emojis & Shortcodes
+## Shortcodes
 
-Lumina supports both direct Unicode emojis and GitHub-style shortcodes:
+Lumina supports GitHub-style shortcodes inside notes:
 
 ```markdown
-🚀 :rocket: 
-⭐ :star: 
-💡 :bulb: 
-🔥 :fire: 
-🎉 :tada: 
-✅ :white_check_mark:
+:rocket:
+:star:
+:bulb:
+:fire:
+:tada:
+:white_check_mark:
 ```
 
 ---
 
 ## Escaping Characters
 
-To display characters that Markdown normally interprets as markup, escape them with a backslash (`\`):
+To display characters that Markdown normally parses as formatting, put a backslash (`\`) in front of them:
 
 ```markdown
 \*This is literal asterisk text, not italic\*

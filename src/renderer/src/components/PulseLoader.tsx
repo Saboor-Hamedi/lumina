@@ -8,7 +8,7 @@
 import React, { useEffect, useState } from 'react'
 import './pulseLoader.css'
 
-export type PulseLoaderSize = 'xs' | 'sm' | 'md'
+export type PulseLoaderSize = 'xs' | 'sm' | 'md' | 'lg'
 export type PulseLoaderTone = 'accent' | 'current'
 
 export interface PulseLoaderProps {
@@ -52,7 +52,7 @@ export function renderPulseLoaderHtml(
 }
 
 export const PulseLoader: React.FC<PulseLoaderProps> = ({
-  message = 'Wait a second…',
+  message = '',
   size = 'sm',
   tone = 'accent',
   ariaLabel,

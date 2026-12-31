@@ -6,6 +6,7 @@
     <title>Lumina</title>
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="stylesheet" href="/src/assets/screenLoader.css" />
+    <link rel="stylesheet" href="/src/components/pulseLoader.css" />
     <script src="/boot.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,13 +31,16 @@
         <img src="/logo.png" alt="" aria-hidden="true" decoding="async" draggable="false" class="screen-loader-watermark-logo" />
       </div>
       <div class="screen-loader-content">
-        <div class="screen-loader-title">Lumina</div>
-        <div class="screen-loader-bar-container">
-          <div class="screen-loader-bar-fill" id="screen-loader-bar-fill" style="width: 18%"></div>
+        <div class="lumina-pulse-loader size-lg" aria-hidden="true">
+          <span class="lumina-pulse-emblem">
+            <span class="lumina-pulse-ring ring-1"></span>
+            <span class="lumina-pulse-ring ring-2"></span>
+            <span class="lumina-pulse-dot"></span>
+          </span>
         </div>
         <div class="screen-loader-footer">
           <span class="screen-loader-status" id="screen-loader-status">Opening workspace…</span>
-          <span class="screen-loader-percent" id="screen-loader-percent">18%</span>
+          <span class="screen-loader-percent" id="screen-loader-percent" aria-hidden="true"></span>
         </div>
         <div class="screen-loader-substatus" id="screen-loader-substatus"></div>
       </div>

@@ -168,6 +168,12 @@ export function addTableFooterActions(footer: HTMLElement, wrap: HTMLElement, vi
         model.rows.forEach((row) => row.push(''))
         if (model.columnWidths?.length) model.columnWidths.push(110)
         dispatchModel(view, wrap, model, { isHeader: true, rowIdx: 0, colIdx: col })
+        requestAnimationFrame(() => {
+          const scroller = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
+          if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+            scroller.scrollTo({ left: scroller.scrollWidth, behavior: 'smooth' })
+          }
+        })
       }
     })
     actions.appendChild(button)

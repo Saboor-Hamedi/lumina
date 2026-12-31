@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef, startTransition } from 'react'
 import { LuminaSlider } from '../../components/atoms/LuminaSlider'
 import {
   RefreshCw,
@@ -100,10 +100,44 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   const { settings, updateSetting } = useSettingsStore()
   const { t } = useI18n()
 
+  const fastUpdateRafRef = useRef<number | null>(null)
+  const pendingFastUpdatesRef = useRef<Record<string, any>>({})
+
   const fastUpdate = (key: string, val: any) => {
-    useSettingsStore.setState((state) => ({
-      settings: { ...state.settings, [key]: val }
-    }))
+    // Leading-edge immediate update so first drag tick & unit tests respond in 0ms,
+    // coalescing rapid subsequent ticks within the same frame to prevent stutter.
+    if (fastUpdateRafRef.current === null) {
+      useSettingsStore.setState((state) => ({
+        settings: { ...state.settings, [key]: val }
+      }))
+      fastUpdateRafRef.current = requestAnimationFrame(() => {
+        fastUpdateRafRef.current = null
+        const patch = pendingFastUpdatesRef.current
+        if (Object.keys(patch).length > 0) {
+          pendingFastUpdatesRef.current = {}
+          useSettingsStore.setState((state) => ({
+            settings: { ...state.settings, ...patch }
+          }))
+        }
+      })
+      return
+    }
+    pendingFastUpdatesRef.current[key] = val
+  }
+
+  useEffect(() => {
+    return () => {
+      if (fastUpdateRafRef.current !== null) {
+        cancelAnimationFrame(fastUpdateRafRef.current)
+        fastUpdateRafRef.current = null
+      }
+    }
+  }, [])
+
+  const snappyToggle = (key: string, val: any) => {
+    startTransition(() => {
+      updateSetting(key as any, val)
+    })
   }
 
   const [localSearchQuery, setLocalSearchQuery] = useState(searchQuery || '')
@@ -297,21 +331,21 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
               <span>{t('graph.tags')}</span>
               <Toggle
                 checked={!settings.graphHideTags}
-                onChange={(e: any) => updateSetting('graphHideTags', !e.target.checked)}
+                onChange={(e: any) => snappyToggle('graphHideTags', !e.target.checked)}
               />
             </div>
             <div className="nexus-toggle-row">
               <span>{t('graph.unresolved')}</span>
               <Toggle
                 checked={!settings.graphHideGhosts}
-                onChange={(e: any) => updateSetting('graphHideGhosts', !e.target.checked)}
+                onChange={(e: any) => snappyToggle('graphHideGhosts', !e.target.checked)}
               />
             </div>
             <div className="nexus-toggle-row">
               <span>{t('graph.orphans')}</span>
               <Toggle
                 checked={!settings.graphHideOrphans}
-                onChange={(e: any) => updateSetting('graphHideOrphans', !e.target.checked)}
+                onChange={(e: any) => snappyToggle('graphHideOrphans', !e.target.checked)}
               />
             </div>
             <div className="nexus-toggle-row">
@@ -319,11 +353,14 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
               <Toggle
                 checked={is3DMode ?? (settings.graph3DMode ?? false)}
                 onChange={(e: any) => {
-                  if (onToggle3D) {
-                    onToggle3D()
-                  } else {
-                    updateSetting('graph3DMode', e.target.checked)
-                  }
+                  const checked = e.target.checked
+                  startTransition(() => {
+                    if (onToggle3D) {
+                      onToggle3D()
+                    } else {
+                      updateSetting('graph3DMode', checked)
+                    }
+                  })
                 }}
               />
             </div>
@@ -332,7 +369,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>{t('graph.clusters')}</span>
                 <Toggle
                   checked={showClusters}
-                  onChange={(e: any) => onToggleClusters(e.target.checked)}
+                  onChange={(e: any) => {
+                    const checked = e.target.checked
+                    startTransition(() => onToggleClusters(checked))
+                  }}
                 />
               </div>
             )}
@@ -341,7 +381,10 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                 <span>{t('graph.pulses')}</span>
                 <Toggle
                   checked={enablePulses}
-                  onChange={(e: any) => onTogglePulses(e.target.checked)}
+                  onChange={(e: any) => {
+                    const checked = e.target.checked
+                    startTransition(() => onTogglePulses(checked))
+                  }}
                 />
               </div>
             )}
@@ -377,7 +420,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                       key={id}
                       type="button"
                       className={`nexus-mode-chip ${layoutMode === id ? 'active' : ''}`}
-                      onClick={() => onChangeLayoutMode(id)}
+                      onClick={() => startTransition(() => onChangeLayoutMode(id))}
                     >
                       {label}
                     </button>
@@ -400,7 +443,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                       key={id}
                       type="button"
                       className={`nexus-mode-chip ${spotlightFilter === id ? 'active' : ''}`}
-                      onClick={() => onChangeSpotlightFilter(id)}
+                      onClick={() => startTransition(() => onChangeSpotlightFilter(id))}
                     >
                       {label}
                     </button>
@@ -425,7 +468,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
                       key={id}
                       type="button"
                       className={`nexus-mode-chip ${colorMode === id ? 'active' : ''}`}
-                      onClick={() => onChangeColorMode(id)}
+                      onClick={() => startTransition(() => onChangeColorMode(id))}
                     >
                       {label}
                     </button>

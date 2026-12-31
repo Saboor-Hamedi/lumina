@@ -495,7 +495,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
               zIndex: 20
             }}
           >
-            <PulseLoader size="md" delayMs={0} />
+            <PulseLoader size="md" delayMs={0} message="" />
           </div>
         )}
 

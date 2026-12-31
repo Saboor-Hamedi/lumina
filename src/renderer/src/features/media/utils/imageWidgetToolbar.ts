@@ -266,7 +266,8 @@ export function mountStandaloneToolbarAndSource(ctx: StandaloneToolbarContext): 
     toolbar.appendChild(btnCols)
   }
 
-  toolbar.appendChild(btnSource)
+  // Hide the inline source/pencil rename button inside table cells (images there are renamed via caption/lightbox)
+  if (!onUpdate) toolbar.appendChild(btnSource)
   toolbar.appendChild(btnCopy)
   toolbar.appendChild(createImageToolbarDivider())
   toolbar.appendChild(btnRemove)

@@ -311,6 +311,14 @@ export function setupTableSelection(wrap: TableSelectionWrapper, view: EditorVie
     }
 
     if (e.key === 'Backspace' || e.key === 'Delete') {
+      // Never hijack Backspace/Delete while actively editing text inside a single cell
+      const activeEl = document.activeElement
+      const isEditingSingleCell =
+        selected.length <= 1 &&
+        activeEl instanceof HTMLElement &&
+        activeEl.classList.contains('cm-atomic-table-cell-source')
+      if (isEditingSingleCell) return
+
       e.preventDefault()
       if (!startCell || !endCell) return
       const range = wrap.__getGridSelection?.()

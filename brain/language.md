@@ -5,15 +5,15 @@ category: Features & Architecture
 
 # Multi-Language Support in Lumina
 
-Lumina supports **28 interface languages** out of the box with instant, zero-reload switching, country flag icons, localized boot screen loader, and full bidirectional (LTR & RTL) text safety.
+Lumina ships with **28 interface languages** out of the box, with live switching (no restart required), country flag icons, OS-native script font fallbacks, and full bidirectional (LTR and RTL) text support.
 
-## Core Guarantee: Your Notes Are Never Translated
+## Your Notes Are Never Translated
 
-Switching Lumina's app language **only changes Lumina's interface chrome** (title bar, sidebar tabs, status bar, settings panels, modals, recorder controls, donation/subscription/login screens, and table menus).
+Changing Lumina's app language **only changes the interface** (title bar, sidebar tabs, status bar, settings panels, modals, recorder controls, account screens, and table menus).
 
-- User notes, Markdown files, folders, titles, and code blocks are **never modified or translated**.
-- If you write notes in English and switch the app to Persian (or write in Persian and switch to English), your note text stays exactly as you wrote it.
-- Editor lines use per-line `unicode-bidi: plaintext` so mixed LTR/RTL paragraphs align naturally without shifting code blocks (`direction: ltr`) or breaking CodeMirror / Canvas layout coordinates.
+- Your notes, Markdown files, folders, titles, and code blocks are never modified or translated.
+- If you write notes in English and switch the interface to Persian (or write in Persian and switch to English), your note text stays exactly as you wrote it.
+- Editor lines use per-line `unicode-bidi: plaintext` so mixed LTR and RTL paragraphs align naturally without shifting code blocks (`direction: ltr`) or breaking CodeMirror and Canvas coordinates.
 
 ## Supported Languages (28 Total)
 
@@ -48,17 +48,17 @@ Switching Lumina's app language **only changes Lumina's interface chrome** (titl
 | 27 | `ro` | Română | Romanian | LTR |
 | 28 | `bn` | বাংলা | Bengali | LTR |
 
-## How Users Switch Languages
+## Switching Languages
 
-1. **Title Bar Language Switcher**: Click the compact country flag + language code button (`DR`, `EN`, `ID`, `FA`, etc.) in the top Title Bar to open a searchable, keyboard-navigable dropdown of all 28 languages. Clicking a language or pressing `Enter` switches live while keeping the dropdown open and cursor focused in the search box so users can preview multiple languages effortlessly (`Esc` or click outside closes it).
-2. **Settings → Look & Feel → Theme & Accent**: Select any language from the **Language** dropdown.
+1. **Title Bar Language Switcher**: Click the flag + language code button (`DR`, `EN`, `ID`, `FA`, etc.) in the Title Bar to open a searchable dropdown of all 28 languages. Clicking a language or pressing `Enter` switches immediately while keeping the dropdown open so you can preview languages quickly (`Esc` or clicking outside closes it).
+2. **Settings -> Look & Feel -> Theme & Accent**: Choose any language from the **Language** dropdown.
 3. **Persistence**: The selected language is saved globally in `app_config.json` (`language` in `APP_CONFIG_ONLY_KEYS`), so it persists across restarts and workspaces without touching vault files.
 
-## Auto-Discovery Architecture (Developer Reference)
+## Architecture (Developer Reference)
 
-Lumina uses a zero-boilerplate, zero-dependency i18n engine in `src/renderer/src/core/i18n/`:
+Lumina's i18n engine lives in `src/renderer/src/core/i18n/`:
 
-- `core/i18n/index.ts` auto-discovers every `core/i18n/locales/*.ts` file via `import.meta.glob('./locales/*.ts', { eager: true })`.
-- `core/i18n/locales/en.ts` is the authoritative TypeScript source of truth (`TranslationKey` & `TranslationDictionary`).
-- Adding a new language requires creating **only one file** in `core/i18n/locales/<code>.ts` exporting `meta: LanguageMeta` and `messages: TranslationDictionary`. TypeScript and `test/renderer/src/core/i18n/i18n.test.tsx` automatically enforce 100% key parity across every discovered locale.
-- React components use `useI18n()` (`{ t, language, setLanguage, dir }`); imperative DOM widgets (CodeMirror tables, toolbars) use `t(key, vars)`.
+- `core/i18n/index.ts` lazy-loads locale bundles on demand with an in-memory LRU cache and retry backoff, keeping initial startup light instead of eagerly bundling all 28 dictionaries.
+- `core/i18n/locales/en.ts` is the TypeScript source of truth (`TranslationKey` and `TranslationDictionary`) and serves as the fallback dictionary.
+- Adding a new language means creating one file in `core/i18n/locales/<code>.ts` exporting `meta: LanguageMeta` and `messages: TranslationDictionary`. TypeScript and `test/renderer/src/core/i18n/i18n.test.tsx` enforce 100% key parity across every locale.
+- React components use `useI18n()` (`{ t, language, setLanguage, dir }`); imperative DOM widgets (CodeMirror tables and toolbars) call `t(key, vars)`.

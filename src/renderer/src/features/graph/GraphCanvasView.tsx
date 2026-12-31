@@ -8,10 +8,11 @@
  * Keep 2D/3D canvas props and WebGL material caching cleanly isolated here.
  */
 
-import React, { useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import Graph3D from './3d/Graph3D'
 import Graph2D, { type Graph2DFrameContext, type TimelapseRefState } from './2d/Graph2D'
+import PulseLoader from '../../components/PulseLoader'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { usePerformanceStore } from './usePerformanceStore'
 import {
@@ -106,6 +107,36 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
   setIsEngineReady
 }) => {
   const last3dHudUpdateRef = useRef<number>(0)
+  const [isSwitchingMode, setIsSwitchingMode] = useState(false)
+  const prev3DModeRef = useRef(is3DMode)
+
+  useEffect(() => {
+    if (prev3DModeRef.current === is3DMode) return
+    prev3DModeRef.current = is3DMode
+    setIsSwitchingMode(true)
+    const fallback = window.setTimeout(() => setIsSwitchingMode(false), 650)
+    return () => window.clearTimeout(fallback)
+  }, [is3DMode])
+
+  const clearSwitching = () => {
+    if (isSwitchingMode) setIsSwitchingMode(false)
+  }
+
+  const switchOverlay = isSwitchingMode ? (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 25,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        pointerEvents: 'none'
+      }}
+    >
+      <PulseLoader size="md" delayMs={0} message="" />
+    </div>
+  ) : null
 
   if (is3DMode) {
     const hasShortestPath = Boolean(shortestPath && shortestPath.edgeKeys.size > 0)
@@ -115,7 +146,9 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
     const isLarge3DGraph = graphData.nodes.length > 1000
 
     return (
-      <Graph3D
+      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+        {switchOverlay}
+        <Graph3D
         key={`3d-graph-${graphData.nodes.length > 0 ? 'ready' : 'empty'}`}
         ref={graphRef}
         width={dimensions.width}
@@ -193,6 +226,7 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           ;(window as any)._luminaFrameStart = performance.now()
         }}
         onRenderFramePost={() => {
+          clearSwitching()
           const now = performance.now()
           const frameTime = now - ((window as any)._luminaFrameStart || now)
           const fps = (window as any)._luminaLastFrame
@@ -214,7 +248,7 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
         d3VelocityDecay={0.4}
         showNavInfo={false}
         linkDirectionalParticles={(link: any) => {
-          if (!enablePulses || (window as any)._luminaIsDragging) return 0
+          if (graphData.nodes.length > 500 || !enablePulses || (window as any)._luminaIsDragging) return 0
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
           if (hasShortestPath && shortestPath!.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
@@ -262,38 +296,48 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           }
           return getClusterEdgeColor(link, 0.95, themeColors.rgb)
         }}
-        onEngineStop={() => setIsEngineReady(true)}
+        onEngineStop={() => {
+          clearSwitching()
+          setIsEngineReady(true)
+        }}
       />
+      </div>
     )
   }
 
   return (
-    <Graph2D
-      key={`2d-graph-${graphData.nodes.length > 0 ? 'ready' : 'empty'}`}
-      ref={graphRef}
-      isOpen={isOpen}
-      dimensions={dimensions}
-      graphData={graphData}
-      paintNode={paintNode}
-      hoverNode={hoverNode}
-      setHoverNode={setHoverNode}
-      defaultLineColor={defaultLineColor}
-      accentRgb={themeColors.rgb}
-      onNavigate={onNavigate}
-      onNodeClick={onNodeClick}
-      setIsEngineReady={setIsEngineReady}
-      onNodePositionChanged={onNodePositionChanged}
-      isCentralNode={isCentralNode}
-      layoutMode={layoutMode}
-      showClusters={showClusters}
-      clusters={clusters}
-      enablePulses={enablePulses}
-      shortestPathEdgeKeys={shortestPath?.edgeKeys ?? null}
-      focusNodeSet={focusNodeSet}
-      frameContextRef={frameContextRef}
-      timelapseRef={timelapseRef}
-      isTimelapsePlaying={isTimelapsePlaying}
-      timelineBounds={timelineBounds}
-    />
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      {switchOverlay}
+      <Graph2D
+        key={`2d-graph-${graphData.nodes.length > 0 ? 'ready' : 'empty'}`}
+        ref={graphRef}
+        isOpen={isOpen}
+        dimensions={dimensions}
+        graphData={graphData}
+        paintNode={paintNode}
+        hoverNode={hoverNode}
+        setHoverNode={setHoverNode}
+        defaultLineColor={defaultLineColor}
+        accentRgb={themeColors.rgb}
+        onNavigate={onNavigate}
+        onNodeClick={onNodeClick}
+        setIsEngineReady={(ready: boolean) => {
+          if (ready) clearSwitching()
+          setIsEngineReady(ready)
+        }}
+        onNodePositionChanged={onNodePositionChanged}
+        isCentralNode={isCentralNode}
+        layoutMode={layoutMode}
+        showClusters={showClusters}
+        clusters={clusters}
+        enablePulses={enablePulses}
+        shortestPathEdgeKeys={shortestPath?.edgeKeys ?? null}
+        focusNodeSet={focusNodeSet}
+        frameContextRef={frameContextRef}
+        timelapseRef={timelapseRef}
+        isTimelapsePlaying={isTimelapsePlaying}
+        timelineBounds={timelineBounds}
+      />
+    </div>
   )
 }

@@ -229,7 +229,21 @@ export class ImageWidget extends WidgetType {
         }
       }
 
-      const finalWidth = newWidth !== undefined ? newWidth : currentWidth
+      // Preserve rendered width when switching alignment (e.g. small floated left -> center)
+      // so the image never suddenly jumps to 100% width.
+      const renderedImgWidth =
+        newWidth === undefined &&
+        newAlign !== undefined &&
+        newAlign !== currentAlign &&
+        currentWidth === 'auto'
+          ? Math.round(img.getBoundingClientRect().width)
+          : 0
+      const finalWidth =
+        newWidth !== undefined
+          ? newWidth
+          : renderedImgWidth >= 48
+            ? `${renderedImgWidth}px`
+            : currentWidth
       const finalAlign = newAlign !== undefined ? newAlign : currentAlign
 
       const newParts = [actualAlt]
@@ -240,10 +254,19 @@ export class ImageWidget extends WidgetType {
       const newText = `![${newAlt}](${finalUrl})`
 
       if (this.onUpdate) {
-        this.onUpdate(newText)
         this.altText = newAlt
+        this.actualAlt = actualAlt
+        this.url = finalUrl
         this.width = finalWidth !== 'auto' ? finalWidth : 'auto'
         this.align = finalAlign
+        if (wrap.__imageWidget) {
+          wrap.__imageWidget.altText = newAlt
+          wrap.__imageWidget.actualAlt = actualAlt
+          wrap.__imageWidget.url = finalUrl
+        }
+        img.alt = actualAlt
+        if (caption) caption.textContent = actualAlt
+        this.onUpdate(newText)
         return
       }
 
@@ -364,6 +387,8 @@ export class ImageWidget extends WidgetType {
         updateImage(undefined, undefined, newAlt)
       },
       getDocRange: () => {
+        // Inside table cells, updates go through `onUpdate` rather than raw document offsets
+        if (this.onUpdate) return null
         const found = locateImageMatch()
         if (!found) return null
         return {

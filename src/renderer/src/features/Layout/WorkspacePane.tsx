@@ -76,11 +76,11 @@ const GraphTabPane = React.memo<PaneSpecialTabProps>(({ paneId, onNavigate }) =>
                 justifyContent: 'center'
               }}
             >
-              <PulseLoader size="md" delayMs={0} message="Loading graph…" />
+              <PulseLoader size="md" delayMs={0} message="" />
             </div>
           }
         >
-          <Graph embedded={true} isOpen={isSelected} onNavigate={onNavigate} />
+          {isSelected ? <Graph embedded={true} isOpen={true} onNavigate={onNavigate} /> : null}
         </React.Suspense>
       </GlobalErrorHandler>
     </div>

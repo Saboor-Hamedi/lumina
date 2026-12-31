@@ -135,6 +135,16 @@ export function setupTablePresentationActions(wrap: HTMLElement, view: EditorVie
       if (raw && /^https?:\/\//i.test(raw)) openTableLink(view, raw)
       return
     }
+    const anchor = event.target.closest<HTMLAnchorElement>('a[href]')
+    if (anchor && (event.ctrlKey || event.metaKey)) {
+      const href = anchor.getAttribute('href') || ''
+      if (/^(https?:|mailto:)/i.test(href)) {
+        event.preventDefault()
+        event.stopPropagation()
+        openTableLink(view, href)
+        return
+      }
+    }
     if (view.state.readOnly) return
     const button = event.target.closest<HTMLButtonElement>('.cm-table-checkbox')
     if (!button) return

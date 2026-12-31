@@ -11,6 +11,7 @@ export type TableInlineToken =
   | { type: 'wikilink'; textChildren: TableInlineToken[]; url: string }
   | { type: 'link'; textChildren: TableInlineToken[]; url: string }
   | { type: 'image'; alt: string; url: string; raw: string }
+  | { type: 'br' }
 
 export type CellInlineMatch = { token: TableInlineToken; end: number }
 
@@ -47,9 +48,17 @@ export function parseCellInline(raw: string): TableInlineToken[] {
 }
 export function matchCellMarkAt(raw: string, from: number): CellInlineMatch | null {
   const rest = raw.slice(from)
+  // Explicit HTML line break `<br>` / `<br/>` / `<br />` inside GFM table cells
+  let m = rest.match(/^<br\s*\/?>/i)
+  if (m) {
+    return {
+      token: { type: 'br' },
+      end: from + m[0].length
+    }
+  }
   // Bold with `**` or `__` — greedy on the outside, lazy on the
   // content so we catch the nearest closer.
-  let m = rest.match(/^\*\*([\s\S]+?)\*\*/)
+  m = rest.match(/^\*\*([\s\S]+?)\*\*/)
   if (m) {
     return {
       token: { type: 'strong', delim: '**', children: parseCellInline(m[1]) },

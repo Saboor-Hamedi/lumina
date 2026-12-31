@@ -66,13 +66,37 @@ function renderTextWithHighlight(text: string): Node {
   return frag
 }
 
-export function buildCellSourceDom(raw: string, view?: EditorView): DocumentFragment {
+export function buildCellSourceDom(
+  raw: string,
+  view?: EditorView,
+  ownerCell?: HTMLElement | null
+): DocumentFragment {
   const frag = document.createDocumentFragment()
   const tokens = parseCellInline(raw)
-  for (const tok of tokens) frag.appendChild(renderCellToken(tok, view))
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i]
+    if (tok.type === 'image') {
+      if (i === 0 || tokens[i - 1].type !== 'text') {
+        frag.appendChild(document.createTextNode(''))
+      }
+      frag.appendChild(renderCellToken(tok, view, ownerCell))
+      if (i === tokens.length - 1 || tokens[i + 1].type !== 'text') {
+        frag.appendChild(document.createTextNode(''))
+      }
+    } else {
+      frag.appendChild(renderCellToken(tok, view, ownerCell))
+    }
+  }
   return frag
 }
-export function renderCellToken(tok: TableInlineToken, view?: EditorView): Node {
+export function renderCellToken(
+  tok: TableInlineToken,
+  view?: EditorView,
+  ownerCell?: HTMLElement | null
+): Node {
+  if (tok.type === 'br') {
+    return document.createElement('br')
+  }
   if (tok.type === 'text') {
     return renderTextWithHighlight(tok.text)
   }
@@ -198,32 +222,49 @@ export function renderCellToken(tok: TableInlineToken, view?: EditorView): Node 
     wrap.appendChild(markSpan)
 
     if (view) {
+      let lastKnownRaw = tok.raw
       const onUpdate = (newText: string) => {
         markSpan.textContent = newText
-        const cell = wrap.closest('th, td')
+        // `source.blur()` runs renderCellSourceDecorated() when opening the image lightbox,
+        // which detaches the original `wrap` node. Always fall back to the persistent `ownerCell`
+        // so lightbox renames still update the live table cell and Markdown document!
+        const cell = (wrap.closest('th, td') as HTMLElement | null) || ownerCell || null
         if (cell) {
           const sourceEl = cell.querySelector<HTMLElement>('.cm-atomic-table-cell-source')
           if (!sourceEl) return
 
           let text = ''
-          for (const child of sourceEl.childNodes) {
-            if (child.nodeType === Node.TEXT_NODE) text += child.nodeValue ?? ''
-            else if (child instanceof Element && child.classList.contains('cm-atomic-image-wrap')) {
-              const mark = child.querySelector('.cm-atomic-mark')
-              if (mark) text += mark.textContent
-            } else text += child.textContent
+          if (wrap.isConnected) {
+            for (const child of sourceEl.childNodes) {
+              if (child.nodeType === Node.TEXT_NODE) text += child.nodeValue ?? ''
+              else if (child instanceof HTMLBRElement) text += '<br>'
+              else if (child instanceof Element && child.classList.contains('cm-atomic-image-wrap')) {
+                const mark = child.querySelector('.cm-atomic-mark')
+                if (mark) text += mark.textContent
+              } else text += child.textContent
+            }
+          } else {
+            const currentRaw = (cell as TableCellElement).dataset.raw ?? ''
+            if (lastKnownRaw && currentRaw.includes(lastKnownRaw)) {
+              text = currentRaw.replace(lastKnownRaw, newText)
+            } else {
+              // Fallback: match by image URL if alt text changed earlier while detached
+              const escapedUrl = tok.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+              const urlRe = new RegExp(`!\\[[^\\]]*\\]\\(${escapedUrl}\\)`)
+              text = urlRe.test(currentRaw) ? currentRaw.replace(urlRe, newText) : currentRaw
+            }
           }
 
+          lastKnownRaw = newText
           ;(cell as TableCellElement).dataset.raw = text
 
-          // FORCE the DOM to rebuild immediately so the deleted widget actually vanishes
-          // before CodeMirror diffs the table state!
+          // FORCE the DOM to rebuild immediately so the updated image/caption appears right away
           renderCellSourceDecorated(sourceEl)
 
-          dispatchModelFromDom(view, cell as HTMLElement)
+          dispatchModelFromDom(view, cell, { immediate: true })
         }
       }
-      const widget = new ImageWidget(tok.alt, tok.url, 0, tok.raw.length, onUpdate)
+      const widget = new ImageWidget(tok.alt, tok.url, 0, tok.raw.length, onUpdate, false)
       const dom = widget.toDOM(view)
       wrap.appendChild(dom)
     }
@@ -234,7 +275,22 @@ export function renderCellToken(tok: TableInlineToken, view?: EditorView): Node 
 }
 export function renderTokensTo(tokens: TableInlineToken[], view?: EditorView): DocumentFragment {
   const frag = document.createDocumentFragment()
-  for (const tok of tokens) frag.appendChild(renderCellToken(tok, view))
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i]
+    if (tok.type === 'image') {
+      // Ensure editable text slots exist before and after every image widget so users
+      // can always place a caret and type above or below an image in an empty cell.
+      if (i === 0 || tokens[i - 1].type !== 'text') {
+        frag.appendChild(document.createTextNode(''))
+      }
+      frag.appendChild(renderCellToken(tok, view))
+      if (i === tokens.length - 1 || tokens[i + 1].type !== 'text') {
+        frag.appendChild(document.createTextNode(''))
+      }
+    } else {
+      frag.appendChild(renderCellToken(tok, view))
+    }
+  }
   return frag
 }
 export function makeCellMark(text: string): HTMLSpanElement {
@@ -258,7 +314,7 @@ export function renderCellSourceDecorated(source: HTMLElement): void {
     return
   }
   const view = (source.parentElement as TableCellHTMLElement | null)?.__view
-  source.replaceChildren(buildCellSourceDom(raw, view))
+  source.replaceChildren(buildCellSourceDom(raw, view, source.parentElement))
 }
 // Caret utilities — encode positions as character offsets within the
 // element's textContent so we can survive the full-DOM re-render that
@@ -397,7 +453,6 @@ export const MARK_WRAP_CLASSES = [
   'cm-atomic-em-wrap',
   'cm-atomic-strike-wrap',
   'cm-atomic-highlight-wrap',
-  'cm-atomic-link-wrap',
   'cm-atomic-inline-code-wrap',
   'cm-atomic-image-wrap'
 ]
@@ -529,6 +584,8 @@ export function extractCellSourceText(el: HTMLElement): string {
   for (const child of el.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
       text += child.nodeValue ?? ''
+    } else if (child instanceof HTMLBRElement) {
+      text += '<br>'
     } else if (child instanceof Element && child.classList.contains('cm-atomic-image-wrap')) {
       const mark = child.querySelector('.cm-atomic-mark')
       if (mark) text += mark.textContent ?? ''
@@ -832,6 +889,8 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
     for (const child of el.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
         text += child.nodeValue
+      } else if (child instanceof HTMLBRElement) {
+        text += '<br>'
       } else if (child instanceof Element && child.classList.contains('cm-atomic-image-wrap')) {
         const mark = child.querySelector('.cm-atomic-mark')
         if (mark) text += mark.textContent
@@ -1180,9 +1239,32 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
         return
       }
 
+      // Shift+Enter: insert a real line break (<br>) inside the cell (works for sentences & under images)
+      if (event.shiftKey) {
+        const sel = source.ownerDocument?.defaultView?.getSelection()
+        if (sel && sel.rangeCount > 0 && source.contains(sel.anchorNode)) {
+          const range = sel.getRangeAt(0)
+          range.deleteContents()
+          const br = document.createElement('br')
+          range.insertNode(br)
+          // Place a zero-width-free editable text node right after `<br>` so the caret
+          // visibly moves onto the new line immediately.
+          const afterText = document.createTextNode('')
+          if (br.nextSibling) br.parentNode?.insertBefore(afterText, br.nextSibling)
+          else br.parentNode?.appendChild(afterText)
+          const nextRange = document.createRange()
+          nextRange.setStart(afterText, 0)
+          nextRange.collapse(true)
+          sel.removeAllRanges()
+          sel.addRange(nextRange)
+          commit(false)
+        }
+        return
+      }
+
       const thead = cell.closest('table')?.querySelector('thead tr')
       const colCount = thead ? thead.querySelectorAll('th').length : 1
-      moveCellFocus(view, cell, event.shiftKey ? -colCount : colCount)
+      moveCellFocus(view, cell, colCount)
       return
     }
   }
@@ -1620,6 +1702,13 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       return
     }
 
+    if (event.key === 'Delete') {
+      // Keep native forward-delete inside the active cell editor instead of letting
+      // table grid selection or outer CodeMirror handlers swallow or block it.
+      event.stopPropagation()
+      return
+    }
+
     if (event.key === '|') {
       handlePipeKey(event)
       return
@@ -1740,6 +1829,25 @@ export function makeCell(tag: 'th' | 'td', text: string, view: EditorView): Tabl
       // image preview, the cell box itself) to route focus into it.
       const target = event.target
       if (target instanceof Element && target.closest('button, input, textarea, select')) return
+      if (target instanceof Element) {
+        const imgWrap = target.closest('.cm-atomic-image-wrap')
+        if (imgWrap && source.contains(imgWrap) && !target.closest('img, .image-widget-caption, .cm-image-toolbar, .image-resize-handle, .image-widget-resize-handle')) {
+          event.preventDefault()
+          const r = imgWrap.getBoundingClientRect()
+          const sel = window.getSelection()
+          const range = document.createRange()
+          if (event.clientY < r.top + r.height / 2) {
+            range.setStartBefore(imgWrap)
+          } else {
+            range.setStartAfter(imgWrap)
+          }
+          range.collapse(true)
+          source.focus({ preventScroll: true })
+          sel?.removeAllRanges()
+          sel?.addRange(range)
+          return
+        }
+      }
       if (target instanceof Node && source.contains(target)) return
       event.preventDefault()
       source.focus({ preventScroll: true })

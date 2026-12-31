@@ -1,63 +1,63 @@
 # The Built-in Terminal
 
-The terminal is a place where you can type commands and see the results without leaving Lumina. You do not need to be a programmer to use it — it is simply another tool, like a calculator for your computer.
+The terminal lets you run commands and read their output without leaving Lumina. You do not need to be a programmer to use it; it is just another utility built into your workspace.
 
 ---
 
-## Opening and closing the terminal
+## Opening & Closing
 
-Press `Ctrl + J` to open the terminal below your note. Press it again to hide it.
+Press `Ctrl + J` to open the terminal below your note, and press `Ctrl + J` again to hide it.
 
-You can also use the close button in the terminal header when you are finished with a session.
+You can also click the close button in the terminal header when you are finished with a session.
 
 ---
 
-## What you can do with it
+## What You Can Do
 
-- **Run commands** on your own computer.
-- **Keep several terminals open** at once, each in its own session.
+- **Run commands** directly on your computer.
+- **Keep multiple sessions open** at once.
 - **Switch between sessions** without losing your place.
-- **Rename a session** so you remember what it is for.
-- **See at a glance** whether a session is running or has stopped.
-  - A green dot means it is running.
+- **Rename a session** so you remember what it is running.
+- **Check session status at a glance**:
+  - A green dot means the session is running.
   - A red dot means it has stopped.
 
 ---
 
-## Choosing your shell
+## Choosing a Shell
 
-A "shell" is the program that understands your commands. Lumina finds the shells already installed on your computer, so you do not have to set anything up.
+A shell is the program that runs your commands. Lumina detects the shells already installed on your machine automatically.
 
 **On Windows**, you can choose from:
 
 - Git Bash
 - PowerShell
-- PowerShell 7, if it is installed
+- PowerShell 7 (if installed)
 - Command Prompt
-- Windows Subsystem for Linux (WSL), if you have it ready
+- Windows Subsystem for Linux (WSL), if enabled
 
-**On macOS and Linux**, Lumina looks for Zsh, Bash, Fish, and the standard system shell.
+**On macOS and Linux**, Lumina looks for Zsh, Bash, Fish, and your default system shell.
 
-Open the shell menu in the terminal header and pick the one you prefer.
-
----
-
-## Making the terminal comfortable
-
-- **Resize it:** drag the top edge to make the terminal taller or shorter.
-- **Resize the session list:** drag the left edge to widen or narrow it.
-- **Reset the session list width:** double-click the divider.
-- **Maximize:** give the terminal the whole workspace. Your note tabs stay visible at the top.
-- **Minimize:** click the same button again to bring your note back.
+Open the shell menu in the terminal header to pick the one you prefer.
 
 ---
 
-## Good to know
+## Adjusting the Layout
 
-- Commands run on your computer, so they can change files. Only run commands you understand or trust.
-- Closing a session ends whatever is running inside it.
-- When you quit Lumina, it closes any terminals that are still open, so nothing is left running in the background.
+- **Resize height**: Drag the top edge up or down.
+- **Resize the session list**: Drag the left edge wider or narrower.
+- **Reset the session list width**: Double-click the divider.
+- **Maximize**: Expand the terminal to fill the workspace while keeping your note tabs visible at the top.
+- **Minimize**: Click the same button again to return to your note.
 
 ---
 
-> **Tip:** If you are new to terminals, open one and explore it gently. Your notes live in their own tabs and stay safe while you look around.
+## Good to Know
+
+- Commands run directly on your computer and can modify files. Only run commands you understand and trust.
+- Closing a session ends whatever process is running inside it.
+- Quitting Lumina closes any open terminals cleanly so nothing is left running in the background.
+
+---
+
+> **Tip:** If you are new to terminals, open one and try simple commands like listing files. Your notes stay safe in their own tabs while you explore.

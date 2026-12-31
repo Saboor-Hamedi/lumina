@@ -221,21 +221,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   vertical-align: bottom;
-  color: color-mix(in srgb, var(--text-accent) 65%, var(--text-main)) !important;
+  cursor: text;
+  color: color-mix(in srgb, var(--text-accent) 72%, var(--text-main)) !important;
   text-decoration: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--text-accent) 45%, transparent);
-  padding: 0 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-accent) 42%, transparent);
+  padding: 0 3px;
   border-radius: 3px;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition: background 90ms ease, border-color 90ms ease, color 90ms ease;
 }
 
 .cm-atomic-table td a:hover,
 .cm-atomic-table th a:hover,
 .cm-atomic-table td a:focus-visible,
 .cm-atomic-table th a:focus-visible {
-  background: color-mix(in srgb, var(--text-accent) 10%, transparent);
+  background: color-mix(in srgb, var(--text-accent) 13%, transparent);
   color: var(--text-main) !important;
   border-bottom-color: var(--text-accent);
+  text-decoration: none;
 }
 
 /* Table Markdown Source Container & Editor — borderless & rock-steady (zero shake) */
@@ -575,18 +577,31 @@
   background: var(--bg-app, #18181b) !important;
 }
 
-/* Invisible scrollbar while maintaining full native scrolling */
+/* Subtle horizontal & vertical scrollbar so wide tables stay clearly scrollable */
 .cm-table-scroll-container::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-  background: transparent !important;
+  width: 6px;
+  height: 6px;
+  background: transparent;
+}
+.cm-table-scroll-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+.cm-table-scroll-container::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text-main) 14%, transparent);
+  border-radius: 999px;
+}
+.cm-atomic-table:hover .cm-table-scroll-container::-webkit-scrollbar-thumb,
+.cm-table-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-main) 28%, transparent);
+}
+.cm-table-scroll-container::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .cm-atomic-table table {
   display: table !important;
-  width: 100% !important;
-  min-width: 100% !important;
+  width: 100%;
+  min-width: 0;
   table-layout: fixed !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
@@ -600,14 +615,13 @@
 /* Table cells */
 .cm-atomic-table th,
 .cm-atomic-table td {
-  min-width: 0 !important;
+  min-width: 0;
   padding: 0 !important;
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08)) !important;
   border-top: none !important;
   border-left: none !important;
   vertical-align: top !important;
   text-align: left;
-  transition: background 0.15s ease;
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -732,7 +746,8 @@
 }
 
 .cm-atomic-table:not(.cm-table-keyboard-nav) td:hover:not(:focus-within):not(.cm-table-cell-selected) {
-  background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel)) !important;
+  background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel));
+  transition: none !important;
 }
 
 .cm-atomic-table-cell-source:empty::before {
@@ -882,7 +897,52 @@
 /* --- CONTEXT MENU is imported from tablemenu.css --- */
 
 
+.cm-atomic-table .cm-atomic-image-wrap {
+  display: block;
+  margin: 4px 0;
+  max-width: 100%;
+}
+.cm-atomic-table .cm-image-widget-wrapper,
+.cm-atomic-table .cm-image-card,
+.cm-atomic-table .image-widget-body {
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+.cm-atomic-table .cm-image-widget-wrapper.align-center {
+  align-items: center !important;
+}
+.cm-atomic-table .cm-image-widget-wrapper.align-center .cm-image-card {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.cm-atomic-table .cm-image-widget-wrapper .image-widget-caption {
+  width: 100% !important;
+  text-align: center !important;
+  align-self: center !important;
+}
+.cm-atomic-table .cm-image-widget-wrapper.is-floated {
+  float: none !important;
+  display: flex !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+}
+.cm-atomic-table .image-widget-body img {
+  max-width: 100% !important;
+  height: auto;
+}
+.cm-atomic-table .cm-image-widget-wrapper.has-custom-width .image-widget-body img {
+  max-width: 100% !important;
+  width: 100% !important;
+  height: auto !important;
+}
 .cm-atomic-image-wrap .cm-atomic-mark { display: none !important; }
+.cm-atomic-table-cell-source:has(.cm-atomic-image-wrap) {
+  padding-top: 6px !important;
+  padding-bottom: 14px !important;
+  min-height: 28px;
+  cursor: text;
+}
 
 .cm-atomic-table th {
   resize: none !important;

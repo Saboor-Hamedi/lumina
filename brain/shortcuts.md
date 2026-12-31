@@ -1,8 +1,8 @@
 # Keyboard Shortcuts
 
-Most actions in Lumina have a keyboard shortcut, and you can rebind any of them in **Settings → Keyboard Shortcuts** (`Ctrl + ,`).
+Most actions in Lumina have a keyboard shortcut, and you can rebind any of them in **Settings -> Keyboard Shortcuts** (`Ctrl + ,`).
 
-> On macOS, replace `Ctrl` with `⌘` (Command).
+> On macOS, replace `Ctrl` with `Cmd`.
 
 ## Navigation & Windows
 
@@ -20,17 +20,17 @@ Most actions in Lumina have a keyboard shortcut, and you can rebind any of them 
 | `Ctrl + G` | Open Knowledge Graph |
 | `Alt + G` | Open Local Graph |
 | `Ctrl + J` | Toggle built-in terminal |
-| `Ctrl + Shift + R` | Open Lumina Studio Screen Recorder |
-| `Ctrl + Alt + B` | Toggle Studio App Backdrop Frame |
+| `Ctrl + Shift + R` | Open Screen Recorder |
+| `Ctrl + Alt + B` | Toggle App Backdrop Frame |
 | `Ctrl + Alt + D` | Open Documentation |
 | `Ctrl + /` or `Ctrl + ?` | Open Keyboard Shortcuts and focus search |
 | `Ctrl + Shift + .` | Focus breadcrumbs |
 | `Ctrl + Tab` / `Ctrl + Shift + Tab` | Next / previous tab |
-| `Ctrl + 1` … `Ctrl + 9` | Jump to tab 1–9 |
+| `Ctrl + 1` ... `Ctrl + 9` | Jump to tab 1-9 |
 | `Ctrl + W` | Close current tab |
 | `Ctrl + \` | Split editor vertically |
 | `Ctrl + Alt + \` | Split editor horizontally |
-| `Escape` | Close active modal, menu, or search bar |
+| `Escape` | Close active modal, menu, or search bar (or return to Command Mode from setting pickers) |
 
 ## Files & Notes
 
@@ -59,12 +59,12 @@ Most actions in Lumina have a keyboard shortcut, and you can rebind any of them 
 | `Alt + Up` / `Alt + Down` | Move line or selection up / down |
 | `Shift + Alt + Up` / `Down` | Duplicate line or selection up / down |
 | `Tab` / `Shift + Tab` | Indent / outdent lines and lists |
-| `Shift + Enter` | Insert soft line break inside a list item |
-| Select + `*` `_` `` ` `` `~` `=` `$` `%` | Wrap selected words or paragraphs (`*` cycles `*` → `**` → `***` → plain; `=` twice highlights `==text==`) |
+| `Shift + Enter` | Insert soft line break inside a list item or table cell (`<br>`) |
+| Select + `*` `_` `` ` `` `~` `=` `$` `%` | Wrap selected text (`*` cycles `*` -> `**` -> `***` -> plain; `=` twice highlights `==text==`) |
 
 ## Markdown Formatting
 
-All formatting shortcuts work in the Editor (and inline marks also work inside table cells). You can rebind any of them under **Settings → Keyboard Shortcuts → Formatting**.
+All formatting shortcuts work in the Editor (and inline marks also work inside table cells). Rebind any of them under **Settings -> Keyboard Shortcuts -> Formatting**.
 
 | Shortcut | Action |
 | :--- | :--- |
@@ -76,7 +76,7 @@ All formatting shortcuts work in the Editor (and inline marks also work inside t
 | `Ctrl + Shift + M` | Toggle inline math (`$math$`) |
 | `Ctrl + Shift + C` | Toggle comment (`%%comment%%`) |
 | `Ctrl + Shift + K` | Clear formatting |
-| `Ctrl + Alt + 1` … `6` | Toggle Heading 1 through Heading 6 |
+| `Ctrl + Alt + 1` ... `6` | Toggle Heading 1 through Heading 6 |
 | `Ctrl + Alt + 0` | Clear heading (normal text) |
 | `Ctrl + Shift + 8` | Toggle bullet list (`- `) |
 | `Ctrl + Shift + 7` | Toggle numbered list (`1. `) |
@@ -103,7 +103,7 @@ All formatting shortcuts work in the Editor (and inline marks also work inside t
 
 ## Lumina Canvas
 
-All 28 Canvas shortcuts can be customized in **Settings → Keyboard Shortcuts → Canvas**.
+All 28 Canvas shortcuts can be customized in **Settings -> Keyboard Shortcuts -> Canvas**.
 
 | Shortcut | Action |
 | :--- | :--- |
@@ -125,4 +125,4 @@ All 28 Canvas shortcuts can be customized in **Settings → Keyboard Shortcuts �
 | `Ctrl + Enter` | Finish editing text inside a shape or sticky note |
 | `Delete` / `Backspace` | Delete selected items |
 | `Space + Drag` | Pan around the canvas |
-| `←` / `→` / `Space` / `Esc` | Step through slides / exit Slide Presentation |
+| `Left` / `Right` / `Space` / `Esc` | Step through slides / exit Slide Presentation |

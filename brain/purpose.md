@@ -1,246 +1,230 @@
-# Lumina — Purpose, Architecture & Future Roadmap
+# Lumina: Purpose, Architecture & Roadmap
 
-> **Architectural Source of Truth**: This document defines Lumina's core purpose, mental model, system architecture, architectural decision log, development invariants, known limitations, and strategic future roadmap.
+This document covers Lumina's purpose, mental model, system architecture, key engineering decisions, invariants, known limitations, and roadmap.
 
-**Version**: `v3.3.5` | **Status**: Active Production | **Knowledge Classification**: Evergreen Architecture  
-**Last Verified**: December 2026 | **Target Audience**: Core Developers & Lumina AI Agents
+**Version**: `v4.1.4` | **Status**: Active Production | **Audience**: Core Developers & Lumina AI Agents
 
 ---
 
-## Onboarding Path ("Start Here" Sequence)
+## Reading Guide
 
-To quickly orient yourself within Lumina's architecture, follow this recommended reading sequence:
-1. **Fresh AI Session / New Contributor**: Read [Section 1 (Executive Summary)](#1-executive-summary--the-vision) → [Section 2 (Mental Model)](#2-core-mental-model--design-philosophy) → [Section 5 (Architectural Invariants)](#5-architectural-guardrails--developer-invariants).
-2. **Layout & UI Engineers**: Read [Section 3 (Three-Pane Layout Rhythm)](#3-system-architecture--layout-hierarchy) → [Section 4 (Decision Log)](#4-architectural-decision-log-the-why).
-3. **AI & Prompt Engineers**: Read [Section 3 (Context Engine & Surgical Updates)](#context-engine--prompt-assembly) → [Section 7 (Terminology Glossary)](#7-terminology-glossary).
-4. **Roadmap & Feature Planning**: Read [Section 6 (Known Limitations)](#6-known-limitations--deliberate-trade-offs) → [Section 8 (Future Roadmap)](#8-strategic-future-roadmap--upcoming-capabilities).
+1. **New Contributors & AI Sessions**: Start with [Section 1 (Overview)](#1-overview--vision) -> [Section 2 (Mental Model)](#2-mental-model--design-principles) -> [Section 5 (Developer Invariants)](#5-developer-invariants).
+2. **Layout & UI Work**: Read [Section 3 (System Architecture)](#3-system-architecture--layout) -> [Section 4 (Decision Log)](#4-architectural-decision-log).
+3. **AI & Prompt Work**: Read [Section 3 (Context Engine)](#context-engine--prompt-assembly) -> [Section 7 (Glossary)](#7-glossary).
+4. **Planning**: Read [Section 6 (Known Limitations)](#6-known-limitations--trade-offs) -> [Section 8 (Roadmap)](#8-roadmap).
 
 ---
 
 ## Table of Contents
-1. [Executive Summary & The Vision](#1-executive-summary--the-vision)
-2. [Core Mental Model & Design Philosophy](#2-core-mental-model--design-philosophy)
-3. [System Architecture & Layout Hierarchy](#3-system-architecture--layout-hierarchy)
-4. [Architectural Decision Log (The "Why")](#4-architectural-decision-log-the-why)
-5. [Architectural Guardrails & Developer Invariants](#5-architectural-guardrails--developer-invariants)
-6. [Known Limitations & Deliberate Trade-offs](#6-known-limitations--deliberate-trade-offs)
-7. [Terminology Glossary](#7-terminology-glossary)
-8. [Strategic Future Roadmap & Upcoming Capabilities](#8-strategic-future-roadmap--upcoming-capabilities)
+
+1. [Overview & Vision](#1-overview--vision)
+2. [Mental Model & Design Principles](#2-mental-model--design-principles)
+3. [System Architecture & Layout](#3-system-architecture--layout)
+4. [Architectural Decision Log](#4-architectural-decision-log)
+5. [Developer Invariants](#5-developer-invariants)
+6. [Known Limitations & Trade-offs](#6-known-limitations--trade-offs)
+7. [Glossary](#7-glossary)
+8. [Roadmap](#8-roadmap)
 
 ---
 
-## 1. Executive Summary & The Vision
+## 1. Overview & Vision
 
-**Lumina** is a modern, local-first knowledge management workspace and AI-assisted thinking environment designed for researchers, engineers, writers, and deep thinkers.
+Lumina is a local-first knowledge workspace and AI-assisted thinking tool built for researchers, engineers, and writers.
 
-In an era of locked cloud silos, proprietary document formats, and intrusive data harvesting, Lumina is built upon three foundational human promises:
+It is grounded in three commitments:
 
-1. **Absolute Data Sovereignty**: You own your thoughts forever. Every note, sketch, and roadmap is stored directly on your computer's filesystem as plain, human-readable Markdown files and portable JSON. There are no proprietary database locks, no subscription walls on your personal data, and no cloud gatekeepers.
-2. **Absolute Privacy & Offline Sovereignty**: Your privacy is non-negotiable. Lumina functions completely offline with zero telemetry, zero analytics tracking, and zero hidden network requests. When you choose to use AI, your thoughts are sent only to the provider you explicitly configure, or kept entirely offline on your local hardware via local models.
-3. **Pure Focus & Frictionless Thought**: Tools should disappear into the act of thinking. Lumina provides a calm, beautiful, and distraction-free environment where typing feels tactile and immediate, navigation is instantaneous, and ideas fluidly transition between text, knowledge graphs, and infinite visual canvases.
+1. **Data Ownership**: Every note, sketch, and diagram lives on your computer as plain Markdown (`.md`) or portable JSON (`.canvas`). No proprietary database lock-in, no subscription walls around your own files.
+2. **Offline Privacy**: Lumina runs offline with no telemetry, analytics, or background tracking. When you enable AI, requests go only to the provider you choose, or stay entirely on your own hardware through Ollama.
+3. **Low-Friction Focus**: Typing, searching, graphing, reading PDFs, and sketching on a canvas happen in one unified app with fast startup and responsive controls.
 
 ---
 
-## 2. Core Mental Model & Design Philosophy
+## 2. Mental Model & Design Principles
 
-### The Plaintext Axiom
-The filesystem is the database. Notes are never converted into binary blobs or opaque database rows. If you open your Lumina workspace directory in any other text editor, operating system terminal, or script, you find standard Markdown files organized in clean folders. External changes made by git or other editors are detected instantly and synchronized into the workspace without friction.
+### The Filesystem Is the Database
+Notes are never packed into opaque binary blobs. If you open your Lumina workspace in another editor, a terminal, or git, you see ordinary Markdown files in normal folders. External edits from git or other tools are detected and reflected automatically.
 
-### Connected Thinking & The Knowledge Graph
-Knowledge is rarely a flat list of files; it is an interconnected web of thoughts.
-- **Bidirectional Wikilinks**: Linking concepts using double brackets creates living, associative connections between ideas.
-- **Interactive Knowledge Graph**: Two- and three-dimensional force-directed graph visualizers reveal the natural topography of your thinking — surfacing emergent topical hubs, unexpected connections across disciplines, and isolated thoughts that need integration.
-- **Topological Awareness**: The AI companion reads the 1-to-2 hop graph neighborhood around your active note, understanding the contextual neighborhood of your work before answering questions.
+### Connected Notes & Knowledge Graph
+Knowledge is rarely a flat list of files.
+- **Bidirectional Wikilinks**: Linking concepts with `[[Note]]` builds a live web of backlinks.
+- **2D & 3D Knowledge Graph**: Force-directed, cluster, radial, and timeline layouts expose hubs, semantic communities, and orphan notes.
+- **Graph-Aware AI Context**: The AI assistant reads the 1-to-2 hop neighborhood around your active note so answers reflect related material.
 
 ### Spatial Thinking on an Infinite Canvas
-Linear documents are only one dimension of thought. Complex architectures, brainstorms, and system designs require spatial freedom.
-- **Infinite 2D Workspace**: A smooth, hardware-accelerated spatial plane where cards, notes, sticky thoughts, and vector geometry coexist.
-- **Magnetic Snap & Smart Directional Connectors**: Connectors snap intelligently to card ports and automatically choose optimal collision-free paths, flipping direction dynamically as concepts move in space.
-- **Portable Canvas Architecture**: All visual diagrams are stored alongside your notes in an open, portable canvas format, ensuring complete longevity.
+Some ideas work better on a board than in a linear document.
+- **Infinite 2D Plane**: Hardware-accelerated canvas mixing cards, notes, sticky notes, freehand drawing, and vector shapes.
+- **Magnetic Ports & Smart Routing**: Connectors snap to shape edges and route cleanly around obstacles as you move cards.
+- **Portable `.canvas` Files**: Stored right beside your notes in an open JSON format.
 
-### Multi-Provider Pluggable Intelligence
-AI in Lumina is a thinking partner, not an automated content mill. Lumina connects pluggably to world-class reasoning models:
-- **Cloud Intelligence**: DeepSeek, OpenAI, Anthropic Claude, and Groq.
-- **Local On-Device Models**: Fully offline Ollama models running directly on your local hardware with zero external network access.
-- **Modular Operational Modes**:
-  - *Plan Mode*: High-level strategic roadmaps, architectural blueprints, and deep structural outlines without touching disk files.
-  - *Code Mode*: Technical precision and file scaffolding for engineering workflows.
-  - *Deep Mode*: Extended chain-of-thought reasoning for difficult multi-step analytical challenges.
-  - *Creative Mode*: Divergent associative brainstorming and conceptual synthesis.
+### Pluggable AI Providers
+AI in Lumina acts as a workspace partner rather than an autopilot:
+- **Cloud Providers**: DeepSeek (Lumina AI), OpenAI, Anthropic Claude, OpenRouter, and Groq.
+- **Local Models**: Offline Ollama models running directly on your machine.
+- **Operational Modes**:
+  - *Plan Mode*: Outlines, architecture plans, and step-by-step breakdowns without modifying disk files.
+  - *Code Mode*: Technical assistance and scaffolding for engineering work.
+  - *Deep Mode*: Extended reasoning for multi-step analysis.
+  - *Creative Mode*: Brainstorming and conceptual exploration.
 
-### High-Fidelity Themed Document & Topography Export
-Thinking is meant to be shared and archived with aesthetic integrity. Lumina treats document generation and export as a core cognitive extension:
-- **Theme-Synchronized PDF Engine**: Converts individual notes or merged multi-document vaults into publication-ready PDFs. Every visual aspect — typography, syntax-highlighted code blocks, tables, callouts, and inline math — exactly preserves the active user theme (Dark, Light, Porcelain, or custom palettes) via sandboxed offscreen styling.
-- **Interactive Live Preview**: Real-time sandboxed preview pane (`PDFPreview`, `DOCSPreview`, `HTMLPreview`, `MarkdownPreview`, `TEXTPreview`) rendering the exact document output with zoom and layout inspection before writing to disk.
-- **Batch Vault Synthesis**: Multi-select notes or whole folder hierarchies to export into unified single volumes (with automatic hierarchical Table of Contents and dynamic page bookmarks) or cleanly structured standalone document bundles with live progress streaming.
-- **Vector & Image Knowledge Topography**: Instant export of 2D knowledge graphs to high-resolution PNG images or scalable SVG vectors directly from the graph workspace for papers, presentations, and archival documentation.
-- **Zero-Dependency Offline Assets**: Embedded images (`asset://`), local attachments, and dynamic Mermaid diagrams are automatically bundled inline as vector SVG and data URIs, producing self-contained, standalone documents.
+### Themed Document & Graph Export
+- **Theme-Synchronized PDFs**: Export single notes or merged multi-note bundles to PDF while preserving your active theme's typography, code highlighting, tables, callouts, and KaTeX math.
+- **Live Sandboxed Preview**: Inspect `PDFPreview`, `DOCSPreview`, `HTMLPreview`, `MarkdownPreview`, and `TEXTPreview` before writing to disk.
+- **Batch Vault Export**: Export multi-selected notes or whole folders into a single volume (with a generated Table of Contents) or individual files.
+- **Graph Export**: Export 2D knowledge graphs as high-resolution PNG or scalable SVG.
+- **Self-Contained Assets**: Local images and Mermaid diagrams are inlined as SVG or data URIs so exported files work offline anywhere.
 
 ---
 
-## 3. System Architecture & Layout Hierarchy
+## 3. System Architecture & Layout
 
-### The Detached Workspace Layout Rhythm
-The Lumina interface is organized into balanced horizontal regions:
-- **Navigation Pane (Left)**: Houses the workspace directory tree, folder hierarchies, tag filters, and global views.
-- **Thinking Canvas & Editor (Center)**: The central sanctuary for reading, writing, PDFs, and spatial canvas exploration.
-- **Inspector Pane (Right)**: Hosts document outlines, note metadata, and local graph previews.
-- **Detached Lumina AI Side Dock (Right or Left)**: An isolated, full-window-height draggable AI side frame docked on the right by default (draggable to the left edge, collapsible to a slim Activity Bar-width rail, and always accessible even in Zen Mode), persisted in `settings.json`. Supports inline Live Voice across all AI models (with Quiet-Listen and silent note-capture), workspace tool execution, and inline Gmail email drafting (`draftEmail`) with contact memory lookup and human-in-the-loop review before sending.
+### Workspace Layout Rhythm
+The interface splits into balanced horizontal columns:
+- **Left Sidebar**: 4-tab File Explorer (`Notes`, `Canvas`, `PDF`, `Images`), folder tree, and search.
+- **Center Editor / Tabs**: Markdown editor, PDF reader, Knowledge Graph, and Canvas tabs.
+- **Right Inspector**: Note outline, metadata, and local graph.
+- **AI Side Dock (Right or Left)**: Full-height draggable AI panel (collapsible to a slim rail, accessible even in Zen Mode) supporting inline Live Voice, workspace tools, and Gmail email drafting with human review before sending.
 
-### The Curtain Sidebar Principle
-Sidebars behave like stationary curtains. When opened or closed, the internal content remains anchored against the screen edges while the outer viewport boundary expands or contracts over it. Internal controls, tabs, and explorer trees never awkwardly crush or squish during sidebar animations.
+### Curtain Sidebars & Shared Panel Geometry
+Sidebars clip content cleanly instead of crushing internal layouts during resize. Sidebar, Editor, and Agent panels share matching rounded card corners and subtle borders, and opening the Sidebar and Agent together preserves comfortable editor and table widths.
 
-### 32-Pixel Vertical Rhythm
-The top headers across all three panels — the file explorer header, the central workspace tab bar, and the right inspector panel — adhere strictly to an exact 32-pixel height. This guarantees an uninterrupted horizontal datum line across the entire screen, preserving visual harmony and calm.
+### 32-Pixel Header Rhythm
+The top headers across the file explorer, central tab bar, and right inspector share an exact 32-pixel height so the top edge forms one continuous line across the window.
 
 ### Context Engine & Prompt Assembly
-When interacting with the AI companion, Lumina constructs a multi-layered context hierarchy:
-1. **Explicit Mentions**: Specific notes or topics tagged directly by the user take absolute precedence.
-2. **Active Editor Workspace**: The currently open note, unsaved draft buffers, and cursor focus are provided so the AI sees exactly what you are looking at.
-3. **Open Tab Working Set**: Snippets from other active tabs provide immediate working memory.
-4. **Knowledge Graph Topology**: Incoming backlinks and outgoing references from the active note provide associative depth.
-5. **Persistent User Memory**: Structured user identity, workflow preferences, and learned facts are woven in seamlessly so explanations match your expertise level.
+When you send a prompt, Lumina assembles context in priority order:
+1. **Explicit Mentions**: Notes, folders, or PDFs tagged with `@`.
+2. **Active Editor**: The open note, unsaved draft buffer, and cursor position.
+3. **Open Tabs**: Snippets from other open tabs as immediate working memory.
+4. **Graph Neighborhood**: Incoming backlinks and outgoing links from the active note.
+5. **Persistent Memory**: User identity, preferences, and learned facts across sessions.
 
-### Surgical Note Modification Philosophy
-Lumina avoids destructive full-file rewrites whenever possible. When updating an existing document, the system targets specific sections or paragraphs, preserving frontmatter, document metadata, custom formatting, and unmentioned sections with surgical precision.
+### Surgical Note Edits
+Rather than rewriting whole files, Lumina targets specific sections or paragraphs when editing an existing note so frontmatter, formatting, and untouched sections stay intact.
 
 ### Unified Thinking Stream
-All model reasoning — including initial problem decomposition, tool deliberation, and post-execution reflection — is presented in a single, cohesive thinking stream with live duration timers, ensuring full transparency without jarring layout shifts.
+Model reasoning (problem breakdown, tool selection, and post-tool reflection) streams in one collapsible block with a live duration timer.
 
-### Persistent Multi-Tier Memory
-User memory is structured into three clear tiers:
-1. **User Identity**: Name, professional background, role, and domain expertise.
-2. **User Preferences**: Preferred communication styles, technical depth, formatting habits, and language conventions.
-3. **Learned Facts**: Explicit insights and project details curated across sessions.
+### Three-Tier Memory
+1. **User Identity**: Name, role, and domain background.
+2. **User Preferences**: Tone, technical depth, formatting habits, and language conventions.
+3. **Learned Facts**: Contacts and project details saved across sessions.
 
-### Sandboxed Document Export & Native Tauri 2.0 Architecture
-- **Tauri 2.0 + Rust Core (`src-tauri` + `crates/lumina_core`)**: File scanning, Rayon fuzzy search, ConPTY/PTY terminal sessions, Google OAuth, and in-app GitHub Release downloading/installing run natively in Rust without a bundled Chromium or Node.js runtime.
-- **Document Export Engine (`src/renderer/src/features/export/exportEngine.ts`)**: Theme-synchronized export pipelines for HTML, Markdown, Plain Text, Word (`.doc`), ZIP, and print-ready PDF with live sandboxed previews, KaTeX math tokenization, and Mermaid SVG rendering.
-- **Precision Paper & Ink UI**: Dual left/right Activity Bars, parallel StatusBar, uniform 160px tabs (with `Alt`-key Close Others mode), `220px` default sidebars, and 6 DRY UI primitives in `src/renderer/src/ui/`.
+### Tauri 2.0 & Rust Core
+- **Native Core (`src-tauri` + `crates/lumina_core`)**: File scanning, Rayon fuzzy search, ConPTY/PTY terminals, Google OAuth, `enc:v1:` secret encryption, Rust-accelerated graph building (`build_rich_graph_data`), and native PDF/file exports run in Rust without bundling Chromium or Node.js.
+- **Document Export Engine (`src/renderer/src/features/export/exportEngine.ts`)**: Theme-aware export pipelines for HTML, Markdown, Plain Text, Word (`.doc`), ZIP, and PDF with KaTeX and Mermaid rendering.
+- **UI Primitives**: Dual left/right Activity Bars, compact Status Bar, uniform 160px tabs, and shared UI primitives in `src/renderer/src/ui/`.
 
-### Modular Knowledge Graph Architecture
-The knowledge topography engine (`src/renderer/src/features/graph/`) operates across specialized, decoupled modules:
-- **Modular Directory Hierarchy**:
-  - `graph/2d/`: High-performance HTML5 2D canvas renderer (`Graph2D.tsx`), radar HUD (`GraphMiniMap.tsx`), and inline graph widgets (`InlineGraph.tsx`).
-  - `graph/3d/`: Hardware-accelerated WebGL force-directed space (`Graph3D.tsx`).
-  - `graph/utils/`: High-resolution vector & raster export (`graphExport.ts`), layout coordinate persistence, and geometry transforms.
-  - `graph/css/`: Domain stylesheets (`Graph.css`, `GraphSidebar.css`) with low-profile shadows and theme-adaptive variable injection.
-- **Worker-Driven Physics**: D3 force simulations run off-thread in `physics.worker.ts`, preserving 60+ FPS UI fluidity even across thousands of nodes.
+### Knowledge Graph Engine
+The graph subsystem (`src/renderer/src/features/graph/`) is split into focused modules:
+- `graph/2d/`: Batched HTML5 Canvas renderer (`Graph2D.tsx`), spatial hash hit-testing (`utils/spatialIndex.ts`), radar minimap (`GraphMiniMap.tsx`), and inline graph (`InlineGraph.tsx`).
+- `graph/3d/`: WebGL force-directed 3D renderer (`Graph3D.tsx`) with spherical default force and `PulseLoader` transition overlay.
+- `graph/utils/`: Export (`graphExport.ts`), layout persistence, edge caching, cluster hulls, landmarks, and builders.
+- `physics.worker.ts`: Off-thread `d3-force` simulation keeping UI interactions smooth on large vaults.
 
 ---
 
-## 4. Architectural Decision Log (The "Why")
+## 4. Architectural Decision Log
 
-To prevent well-intentioned regressions, the rationales behind key architectural decisions are documented below:
+### Decision 1: Immediate `localStorage` Reads for Sidebar Layout
+- **Context**: Sidebar open/closed state and widths must persist across restarts without a layout jump on startup.
+- **Decision**: Read initial layout state synchronously from `localStorage` and defer global store syncs.
+- **Rationale**: Synchronous global store writes during mount triggered cascading re-renders. Reading `localStorage` before first paint avoids layout flicker.
 
-### Decision 1: LocalStorage as the Sidebar State Source of Truth
-- **Context**: Sidebar open/closed states and custom panel widths must persist across app reboots.
-- **Decision**: Local component state paired immediately with `localStorage` is the primary source of truth. Writes to global Zustand stores are deferred.
-- **Rationale**: Synchronous global store updates during React component mounts caused cascading re-renders and circular update warnings. `localStorage` reads synchronously before initial paint, eliminating sidebar layout flashes without state overhead.
+### Decision 2: Direct Flex Siblings for Resizers
+- **Context**: Users drag 5px dividers to resize the left and right panels.
+- **Decision**: Keep resizer dividers as direct flex children of the main shell rather than nesting them inside sidebars.
+- **Rationale**: Sidebars use CSS `contain: inline-size layout` for rendering speed, which traps absolutely positioned children inside the panel box.
 
-### Decision 2: Direct Flex Siblings for Layout Resizers
-- **Context**: Users drag 5px dividing knobs to resize the left and right sidebars.
-- **Decision**: The resizer dividers are direct flex children of the application shell container, never nested inside the sidebar panels.
-- **Rationale**: The sidebar panels utilize CSS `contain: inline-size layout` for optimal rendering performance. Any child elements inside a layout containment box have their absolute positioning coordinates trapped within that box. Placing resizers inside sidebars caused knobs to visually render inside the sidebar rather than in the dividing gutter.
+### Decision 3: Plaintext Files Over an Embedded Database
+- **Context**: Storing notes in SQLite would make single-query indexing easy.
+- **Decision**: Keep every note as an individual Markdown file on disk.
+- **Rationale**: Users must always be able to inspect, back up, edit, and version-control their notes with git or any external tool, even if Lumina is uninstalled.
 
-### Decision 3: Plaintext Files Over Embedded Databases
-- **Context**: Storing notes in an embedded SQLite database would offer rapid single-query indexing.
-- **Decision**: Reject database storage in favor of individual Markdown files on disk.
-- **Rationale**: User sovereignty is a core human promise. A proprietary or single-file database traps user data if the application is uninstalled or damaged. Filesystem-based notes ensure the user can inspect, copy, or edit their life's work via git, command line, or external editors forever.
+### Decision 4: Off-Thread Workers for Embeddings & Graph Physics
+- **Context**: Computing 384-dimensional vector embeddings and running force-directed physics are CPU-heavy.
+- **Decision**: Run embeddings (`indexer-worker.js`) and graph physics (`physics.worker.ts`) in background workers instead of on the main UI thread.
+- **Rationale**: Heavy work on the UI thread causes typing stutter and dropped frames. Workers keep editor input responsive.
 
-### Decision 4: Off-Thread Worker for Vector Embeddings
-- **Context**: Semantic search and knowledge indexing require computing 384-dimensional vector embeddings via neural models.
-- **Decision**: Embedding generation is delegated to a separate background worker thread (`indexer-worker.js`), never computed on the main Electron thread or UI process.
-- **Rationale**: Neural feature extraction is CPU-intensive. Running embeddings on the UI or main event loop introduces noticeable 100–300ms frame drops and typing stutter. A dedicated worker thread keeps the editor silky smooth at 60 FPS while background indexing proceeds silently.
+### Decision 5: Live Sandboxed Previews for Exports
+- **Context**: Checking export layout by writing files and opening external viewers is slow and creates throwaway files.
+- **Decision**: Render styled HTML with active theme tokens into sandboxed preview frames before saving to disk.
+- **Rationale**: Gives immediate feedback on pagination, typography, code highlighting, and tables of contents with no disk clutter.
 
-### Decision 5: Live Sandboxed IPC Previews for Document Exports
-- **Context**: Verifying export formatting previously required writing files to disk and opening external applications, leading to repeated trial-and-error cycles.
-- **Decision**: Stream styled document HTML over IPC into sandboxed preview frames (`src/export/preview/`) with active theme token variables before writing to disk.
-- **Rationale**: Provides instant visual feedback for pagination, typography, code block syntax highlighting, and table-of-contents layout without disk clutter.
-
-### Decision 6: LocalStorage Node Persistence with Elastic Central Physics
-- **Context**: Users arranging knowledge graph topologies lost customized node placements upon navigation or reload. Conversely, pinning the active central node frozen in space degraded local navigation.
-- **Decision**: Persist peripheral dragged node coordinates in `localStorage`, but enforce elastic spring release on central/focused notes so they smoothly return to equilibrium.
-- **Rationale**: Gives users manual layout agency over graph clusters while maintaining automatic force-directed centering for active document exploration.
+### Decision 6: Persistent Dragged Nodes with Elastic Center
+- **Context**: Users who arrange graph nodes manually lose their layout on reload, while permanently pinning the active node hurts local navigation.
+- **Decision**: Persist dragged peripheral node positions while letting the active central node relax elastically back toward equilibrium.
+- **Rationale**: Balances manual control over clusters with automatic centering when exploring notes.
 
 ---
 
-## 5. Architectural Guardrails & Developer Invariants
+## 5. Developer Invariants
 
-To keep Lumina performant, reliable, and maintainable, development adheres to the following foundational invariants:
-
-1. **Direct Flex Sibling Rule for Resizers**: Draggable layout resizers must always remain direct flex children of the outer application container. They must never be nested inside elements with layout containment to avoid coordinate trapping.
-2. **Non-Blocking UI Thread**: The main user interface thread must never freeze or stutter. All heavy computations — vector embeddings, file system scanning, text indexing, image processing, and PDF exports — are offloaded to background worker threads or asynchronous queues.
-3. **Non-Destructive User Data Guarantee**: User text is sacred. The AI and system operations must never overwrite, truncate, or delete user notes without clear user intent. Unsaved in-memory editor drafts always take precedence over disk state.
-4. **Multilingual & Bidirectional Equality**: Persian, Arabic, Hebrew, CJK, and Latin scripts are first-class citizens. Unicode text normalization, RTL line detection, and IME composition guards operate universally across the editor, search bars, and spatial canvas.
-5. **Natural Human-Readable Naming**: File and folder names reflect human language. The system avoids synthetic database keys, random hash filenames, or hidden directory redirection.
-6. **Isolated System Components**: Background maintenance systems (such as internal knowledge indexing and backup synchronizers) must remain strictly decoupled from user-facing workspace notification systems. Specifically, `Indexing.jsx` is dedicated exclusively to user note progress.
+1. **Direct Flex Sibling Rule**: Layout resizers must stay direct flex children of the outer app container, never nested inside layout-contained sidebars.
+2. **Non-Blocking UI Thread**: File scanning, embeddings, graph physics, image processing, and exports stay off the UI thread or asynchronous.
+3. **Never Clobber User Text**: Unsaved in-memory drafts always take precedence over disk state, and automated tools never delete or overwrite notes without explicit user intent.
+4. **Full Bidirectional & Script Parity**: RTL scripts (Dari, Persian, Arabic, Urdu, Hebrew), CJK, and Latin scripts are treated equally with `unicode-bidi: plaintext`, proper IME composition guards, and OS-native font fallbacks.
+5. **Human-Readable Filenames**: Files and folders use normal names on disk rather than synthetic hashes or hidden database IDs.
+6. **Isolated Background Systems**: Internal indexing and sync maintenance stay decoupled from user-facing workspace status (`Indexing.jsx` tracks only user note indexing).
 
 ---
 
-## 6. Known Limitations & Deliberate Trade-offs
+## 6. Known Limitations & Trade-offs
 
-Understanding what is intentionally deferred or bounded prevents futile debugging:
+### 1. Large File Size Cap
+- **Limitation**: Files larger than `MAX_WORKSPACE_TEXT_BYTES` (~2 MB) skip deep vector chunking.
+- **Trade-off**: Keeps memory and index size bounded if someone drops giant logs or raw CSVs into their vault.
+- **Workaround**: Split large documents into chapter notes or keep raw datasets outside the vault.
 
-### 1. File Size Limits & Large Document Thresholds
-- **Limitation**: Files exceeding `MAX_WORKSPACE_TEXT_BYTES` (~2MB) are marked as oversized and bypass full deep vector chunking.
-- **Trade-off**: Protects memory and vector store bounds from gigantic log files, scraped data dumps, or raw CSVs accidentally placed in the vault.
-- **Workaround**: Split monolithic data dumps into chapter-sized notes or store raw datasets outside the active markdown vault.
+### 2. Single Active Workspace per Window
+- **Limitation**: Each Lumina window operates on one workspace root at a time.
+- **Trade-off**: Keeps wikilink resolution, file watching, and graph indexing simple and fast.
+- **Workaround**: Organize areas as top-level folders inside one vault until multi-vault federation lands.
 
-### 2. Single Active Workspace Root
-- **Limitation**: Lumina operates on one active workspace folder at a time per window.
-- **Trade-off**: Simplifies bidirectional link resolution, file-watching trees, and local graph indexes. Multi-vault federation is scheduled for upcoming architecture (see Section 8).
-- **Workaround**: Use topic-level root folders within a single master vault.
+### 3. Canvas Coordinate Range
+- **Limitation**: The infinite canvas is calibrated for roughly +/-20,000 pixels on each axis; extreme coordinates (like 500,000px) can introduce browser sub-pixel drift.
+- **Workaround**: Group boards into reasonable clusters and use the minimap to jump between areas.
 
-### 3. Spatial Canvas Coordinate Bounds
-- **Limitation**: The infinite canvas operates stably up to ±20,000 pixels in either axis. Placing elements at extreme distant coordinates (e.g. 500,000px) can cause minor sub-pixel rendering inaccuracies in browser matrix math.
-- **Workaround**: Group related concepts within reasonable spatial clusters and utilize the radar minimap to navigate.
-
-### 4. Local Model Hardware Dependence
-- **Limitation**: Local intelligence through Ollama requires sufficient host RAM/VRAM. On lower-end machines, initial model load can take several seconds.
-- **Trade-off**: Preserves 100% offline privacy and zero API costs.
-- **Workaround**: Lumina implements an abortable request controller and dynamic timeouts so users are never stuck waiting on an unresponsive local model.
+### 4. Local Model Hardware Requirements
+- **Limitation**: Running Ollama locally depends on available RAM/VRAM, and initial model loads can take a few seconds on modest hardware.
+- **Trade-off**: Gives complete offline privacy with zero API cost.
+- **Workaround**: Requests are abortable with dynamic timeouts so the UI never hangs on a slow local model.
 
 ---
 
-## 7. Terminology Glossary
+## 7. Glossary
 
-To ensure consistent communication across agents, developers, and UI components:
-
-- **Unified Thinking Stream**: The single, consolidated reasoning block at the top of an AI response that records initial problem decomposition, tool deliberation, and post-execution reflection with live duration timers.
-- **Surgical Update**: The AI technique of replacing only a targeted section, subheading, or opening paragraph without rewriting or risking the rest of the document.
-- **Context Engine**: The multi-tiered subsystem responsible for gathering user mentions, open editor drafts, tab snippets, graph backlinks, and persistent memories into the AI system prompt.
-- **Curtain Sidebar**: The responsive layout pattern where sidebars clip stationary content from the screen edges during resizing rather than compressing or breaking internal element layouts.
-- **Plaintext Axiom**: The foundational principle that every note is a standard Markdown file directly on disk, guaranteeing lifetime data sovereignty without database locks.
-- **Knowledge Topography**: The structural layout of notes, clusters, central hubs, and orphan thoughts revealed by the 2D/3D force-directed knowledge graph.
-- **Theme-Synchronized PDF Pipeline**: The print-to-PDF rendering system that injects CSS custom properties and active theme tokens into an offscreen render window, ensuring exports match dark, light, or porcelain themes with exact color fidelity.
-- **Batch Vault Synthesis**: The engine that compiles multi-selected files or entire directory trees into unified single-volume exports with auto-generated tables of contents and bookmarks, or processes them concurrently into discrete file bundles.
-- **Elastic Central Physics**: Dynamic force relaxation on central/focused graph nodes upon drag release, gently guiding active notes back toward visual equilibrium while preserving custom coordinates for peripheral nodes.
+- **Unified Thinking Stream**: The single collapsible reasoning block at the top of an AI reply tracking initial breakdown, tool use, and reflection with a live timer.
+- **Surgical Update**: Editing only a targeted section or paragraph of a note instead of rewriting the whole file.
+- **Context Engine**: The subsystem that gathers `@mentions`, active drafts, open tabs, graph links, and persistent memory into the AI prompt.
+- **Curtain Sidebar**: A sidebar pattern that clips stationary content cleanly during resize instead of squishing internal controls.
+- **Plaintext Axiom**: The rule that every note stays a standard Markdown file on disk.
+- **Theme-Synchronized PDF Pipeline**: Export rendering that injects active theme CSS tokens into an offscreen print window so PDFs match your chosen theme.
+- **Batch Vault Synthesis**: Exporting multiple selected notes or whole folders into either a single combined document with a Table of Contents or separate files.
+- **Elastic Central Physics**: Graph behavior where dragged peripheral nodes keep their positions while the focused central node eases back toward equilibrium.
 
 ---
 
-## 8. Strategic Future Roadmap & Upcoming Capabilities
+## 8. Roadmap
 
-Lumina is evolving from a local markdown editor into a comprehensive cognitive workspace. The following strategic pillars define upcoming development:
-
-### A. Agentic In-Document Workflows
-- **One-Click Thought Synthesis**: Instantly generate structured executive summaries, key takeaways, and flashcards from dense research notes.
-- **Automated Diagramming**: Automatic extraction of sequence diagrams, entity relationship charts, and concept roadmaps into interactive Mermaid diagrams directly within the active note.
-- **Interactive Action Item Extraction**: Intelligent aggregation of scattered task lists across multiple project folders into a unified operational view.
+### A. In-Document AI Workflows
+- **One-Click Summaries & Flashcards**: Generate structured summaries, key points, and study cards from long research notes.
+- **Diagram Extraction**: Extract sequence diagrams, entity charts, and roadmaps directly into Mermaid or Canvas.
+- **Cross-Folder Task Rollup**: Gather scattered `- [ ]` tasks across project folders into one actionable view.
 
 ### B. Next-Generation Spatial Canvas
-- **Visual Wikilink Bridges**: Two-way interactive links connecting canvas cards directly to notes in the workspace tree.
-- **Hierarchical Group Containers**: Nestable canvas frames and swimlanes for organizing complex system architectures and sprint boards.
-- **Intelligent Auto-Layout**: One-click orthogonal and radial layout engines that automatically arrange complex node webs into clean, readable presentations.
+- **Two-Way Wikilink Cards**: Deeper bidirectional linking between canvas cards and workspace notes.
+- **Nested Frames & Swimlanes**: Hierarchical containers for complex system diagrams and sprint boards.
+- **Expanded Auto-Layout**: One-click orthogonal and radial layout options for large boards.
 
-### C. Knowledge Graph Synthesis & Cross-Vault Federation
-- **Multi-Vault Federation**: Fluidly traverse and link across multiple separate local knowledge vaults (e.g. personal research, work projects, and client archives) with unified search and cross-vault wikilinking.
-- **Associative Discovery Engine**: AI-assisted discovery of conceptual gaps and surprising thematic bridges between historically disconnected note folders.
+### C. Cross-Vault Federation
+- **Multi-Vault Linking**: Search and link across separate local vaults (personal, work, client archives) from one window.
+- **Associative Bridge Discovery**: Surface conceptual gaps and links between disconnected areas of your vault.
 
-### D. Deep On-Device Local Intelligence
-- **Zero-Cloud Local Workflows**: Seamless integration with local neural engines and small language models for complete privacy on mobile hardware and air-gapped environments.
-- **Local Vector Indexing with High Recall**: Instant semantic recall powered by lightweight on-device embeddings that require negligible RAM and zero external API credits.
+### D. On-Device Intelligence
+- **Lightweight Local Workflows**: Tighter integration with small local models for air-gapped and low-RAM machines.
+- **Fast Local Semantic Recall**: Low-memory on-device embeddings with high recall.
 
-### E. Temporal Note Lineage & Version Timelines
-- **Visual Note Diffing**: Intuitive side-by-side time-travel comparisons showing how complex documents and research papers evolved over days, weeks, and months.
-- **Local Snapshot Recovery**: Lightweight, automatic recovery points that protect against accidental edits without requiring manual git commands.
+### E. Note History & Local Snapshots
+- **Visual Diffing**: Side-by-side timeline comparisons showing how a note evolved over time.
+- **Automatic Local Snapshots**: Lightweight recovery points without requiring manual git commits.

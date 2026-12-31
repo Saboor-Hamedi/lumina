@@ -482,6 +482,11 @@ export function createImageResizeControls(ctx: ImageResizeHandleContext): {
     onCommitWidth('auto', getAlign())
   }
 
+  handle.onpointerdown = (e: PointerEvent) => {
+    // Stop table cell pointerdown listeners from hijacking focus during resize drag
+    e.stopPropagation()
+  }
+
   handle.onmousedown = (e: MouseEvent) => {
     if (view.state.readOnly) return
     e.preventDefault()
@@ -491,7 +496,10 @@ export function createImageResizeControls(ctx: ImageResizeHandleContext): {
     const renderedWidth =
       img.getBoundingClientRect().width || body.offsetWidth || img.naturalWidth || 240
     const startWidth = Math.round(renderedWidth)
-    const maxWidth = Math.max(180, (view.contentDOM?.clientWidth || 720) - 28)
+    const tableCell = wrap.closest<HTMLElement>('td, th')
+    const maxWidth = tableCell
+      ? Math.max(80, Math.round(tableCell.getBoundingClientRect().width) - 24)
+      : Math.max(180, (view.contentDOM?.clientWidth || 720) - 28)
     const hadCustomWidth = wrap.classList.contains('has-custom-width')
     const prevBodyWidth = body.style.width
     const prevCardWidth = card.style.width
@@ -523,7 +531,8 @@ export function createImageResizeControls(ctx: ImageResizeHandleContext): {
           deltaX = -deltaX
         }
 
-        const newWidth = Math.max(100, Math.min(maxWidth, Math.round(startWidth + deltaX)))
+        const minW = tableCell ? 48 : 100
+        const newWidth = Math.max(minW, Math.min(maxWidth, Math.round(startWidth + deltaX)))
         currentWidth = newWidth
         wrap.classList.add('has-custom-width')
         body.style.width = `${newWidth}px`

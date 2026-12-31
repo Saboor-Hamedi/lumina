@@ -50,8 +50,8 @@
 }
 .cm-atomic-table .cm-table-scroll-container:has(> .cm-table-sheet-gutter) > table {
   margin-left: 34px !important;
-  width: calc(100% - 34px) !important;
-  min-width: calc(100% - 34px) !important;
+  width: calc(100% - 34px);
+  min-width: 0;
   margin-right: 0 !important;
   box-sizing: border-box !important;
 }
@@ -470,16 +470,16 @@
   border-color: transparent transparent var(--text-accent) transparent;
 }
 
-/* Freeze First Column (pins Column A next to the 34px row gutter) */
+/* Freeze First Column (pins Column A cleanly to the left edge) */
 .cm-atomic-table.cm-table-freeze-first-col thead th:first-child {
   position: sticky;
-  left: 34px;
+  left: 0;
   z-index: 4;
   background: color-mix(in srgb, var(--text-main) 5%, var(--bg-panel)) !important;
 }
 .cm-atomic-table.cm-table-freeze-first-col tbody tr:not(.cm-table-empty-row) > td:first-child {
   position: sticky;
-  left: 34px;
+  left: 0;
   z-index: 3;
 }
 .cm-atomic-table.cm-table-freeze-first-col tbody tr:not(.cm-table-empty-row) > td:first-child:not(.cm-table-cell-selected):not(.cm-table-cell-active):not([data-rule-color]) {
@@ -533,22 +533,33 @@
 .cm-atomic-table .cm-table-column-resize-edge {
   position: absolute;
   top: 0;
-  right: 0;
+  right: -4px;
   bottom: 0;
   z-index: 7;
-  width: 6px;
+  width: 7px;
   cursor: col-resize;
   background: transparent;
 }
-.cm-atomic-table th.cm-table-resizing-column .cm-table-column-resize-edge::after {
+.cm-atomic-table th.cm-table-resizing-column .cm-table-column-resize-edge::after,
+.cm-atomic-table th .cm-table-column-resize-edge:hover::after {
   content: '';
   position: absolute;
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
-  width: 1px;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
   background: var(--border-strong, var(--text-muted));
-  opacity: .65;
+  opacity: 0.78;
+}
+/* Keep the very last column's resize grip inside the scrollport so it is never clipped */
+.cm-atomic-table thead th:last-child .cm-table-column-resize-edge {
+  right: 0;
+  width: 8px;
+}
+.cm-atomic-table thead th:last-child.cm-table-resizing-column .cm-table-column-resize-edge::after,
+.cm-atomic-table thead th:last-child .cm-table-column-resize-edge:hover::after {
+  left: auto;
+  right: 0;
 }
 .cm-table-drop-marker {
   position: fixed;

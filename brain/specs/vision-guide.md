@@ -1,74 +1,69 @@
-# Lumina — Strategic Future Roadmap & Vision Guide
+# Lumina: Strategic Roadmap & Vision Guide
 
-> **Guiding Principle**: Lumina is strictly a **local-first, plaintext Markdown** knowledge system. All content resides as real `.md` files and directories on disk. We do not use SQLite, proprietary databases, or closed storage layers. Everything is transparent, portable, fast, and user-owned.
+> **Guiding Principle**: Lumina is a local-first, plaintext Markdown workspace. Notes live as ordinary `.md` files and folders on disk rather than inside proprietary databases or closed cloud formats.
 
 ---
 
-## 1. Local AI & Knowledge Intelligence (No Databases, 100% Filesystem)
+## 1. Local AI & Filesystem Indexing
 
-### A. High-Performance Filesystem In-Memory Index & BM25
-- **Pure In-Memory Indexing**: Fast in-memory inverted index built on vault load and incrementally updated via `chokidar` file watchers.
-- **BM25 Scoring & Fuzzy Hybrid Matching**: Combines Fuse.js fuzzy title matching with BM25 term weighting across note bodies directly from memory for sub-millisecond retrieval.
-- **Local Dense Embeddings (`@xenova/transformers`)**: On-device vector generation cached in `.lumina/cache/embeddings.json` (or float arrays in binary chunks) without external servers or databases.
+### A. In-Memory Index & Hybrid Search
+- **In-Memory Indexing**: Build an inverted index on vault load and update it incrementally as files change on disk.
+- **BM25 + Fuzzy Matching**: Combine fuzzy title search with BM25 term weighting across note bodies for fast retrieval.
+- **Local Dense Embeddings**: Store on-device embeddings locally in `.lumina/cache/` without external databases or required cloud servers.
 
-### B. Contextual Note Connections & "Ghost Links"
-- **Unlinked References Discovery**: Automatically scans open documents for mentions of existing note titles that haven't been wrapped in `[[wikilinks]]`.
-- **Semantic Relationship Recommendations**: Inspects note embeddings to recommend related thoughts under a dedicated "Suggested Connections" tab in the right inspector.
-- **Auto-Backlink Aggregator**: Lists backlinking files and context snippets with 1-click conversion to permanent links.
+### B. Contextual Connections & Unlinked Mentions
+- **Unlinked References**: Scan open documents for plain-text mentions of existing note titles that are not yet linked with `[[wikilinks]]`.
+- **Related Notes**: Use local embeddings to surface related notes in the right inspector alongside Suggested Bridges in the Knowledge Graph.
+- **Backlink Aggregator**: Show incoming links with surrounding context and one-click link insertion.
 
-### C. Agentic In-Document Workflows
-- **One-Click Thought Synthesis**:
-  - *Extract Action Items & Tasks*: Automatically scans headings and checklists to build consolidated task views.
-  - *Generate Flashcards / Q&A*: Generates spaced-repetition cards directly formatted as Markdown callouts.
-  - *Executive Summarizer*: Generates TL;DR metadata banners at the top of long notes.
-  - *Automated Visual Roadmaps*: Generates Mermaid.js diagrams directly from textual notes.
+### C. In-Document AI Workflows
+- **Task Extraction**: Scan headings and checklists across folders into a consolidated task view.
+- **Study Flashcards**: Generate Q&A cards formatted as clean Markdown callouts.
+- **Summaries**: Generate brief top-of-note summaries for long research notes.
+- **Diagram Extraction**: Turn written notes into Mermaid or native `.canvas` diagrams.
 
 ---
 
 ## 2. Knowledge Graph & Spatial Thinking
 
-### A. Infinite Canvas / Spatial Whiteboard — Production Delivered (v1.0.62)
-- **Visual Node Arrangement**: A boundless 2D canvas (`.canvas`) where markdown notes, geometric shapes, sticky notes, PDFs, and images are placed, organized, and interconnected.
-- **12+ Scalable Vector Shapes**: Built-in SVG shapes (rectangles, diamonds, cylinders, actor stickmen, clouds, stars, callout bubbles) with real-time centered Markdown editing.
-- **Smart Connection Engine**: Magnetic port snapping with dynamic aspect-ratio-aware sockets, obstacle-avoiding 90° orthogonal dogleg paths, Bezier curves, and customizable terminal markers.
-- **Card Nodes & Markdown Previews**: Render full markdown cards with `MemoizedMarkdownPreview` and "Open in Tab" integration.
-- **Sticky Thoughts & Minimalist Ergonomics**: Headerless sticky notes with soft ambient drop shadows, subtle hover action pills, and `Ctrl + Enter` / `Escape` keyboard shortcuts.
-- **Radar MiniMap & Alignment Toolbar**: Interactive overview radar with draggable viewport box, paired with marquee multi-selection alignment tools.
-- **Format**: Saved as clean, portable, human-readable `.canvas` JSON.
+### A. Infinite Canvas (`.canvas`) — Shipped
+- **Visual Workspace**: Boundless 2D board for notes, geometric shapes, sticky notes, PDFs, and images.
+- **Vector Shapes & Markdown**: Built-in shapes (rectangles, diamonds, cylinders, actors, clouds, stars, callouts) with live Markdown editing.
+- **Smart Connectors**: Magnetic ports with obstacle-avoiding orthogonal elbows, Bezier curves, and straight arrows.
+- **Cards, Sticky Notes & Minimap**: Embedded Markdown cards with "Open in Tab", sticky notes, freehand brushes, slide decks, and an overview minimap.
+- **Open Format**: Saved as readable `.canvas` JSON next to your notes.
 
-### B. Graph Clustering & Evolution Timeline
-- **Community Detection**: In-memory Louvain or label propagation algorithms run in `physics.worker.js` to automatically color-code topic clusters without heavy overhead.
-- **Graph Time Machine (Timeline Filter)**: An interactive timeline slider at the bottom of the 2D/3D graph to visualize how the vault grew over days, weeks, and months.
-- **Depth-Based Filtering**: Filter graph exploration by 1-hop, 2-hop, or N-hop neighborhoods from the active note.
+### B. Graph Clustering & Timeline
+- **Community Detection**: Off-thread clustering in `physics.worker.ts` powers color-coded topic islands and cluster hulls.
+- **Timeline & Timelapse**: Replay how a vault grew over time and filter by 1-hop or 2-hop neighborhoods (`Alt + Click`).
 
 ---
 
-## 3. Writing, Reading & Document Experience
+## 3. Writing & Reading Experience
 
-### A. Zen / Focused Writing Mode (`F11` / Command Palette)
-- **Distraction-Free Workspace**: Smoothly slides both left and right sidebars out of view, centers the active document with a comfortable reading width, and hides toolbars.
-- **Typewriter Scrolling**: Keeps the active line of code/prose centered vertically on screen.
-- **Ambient Focus Metrics**: Subtle, non-intrusive word counter and reading timer in the margin.
+### A. Zen Mode (`Ctrl + .`)
+- **Distraction-Free View**: Hides sidebars, tabs, title bar, status bar, and breadcrumbs immediately while keeping Command Palette panel toggles available.
+- **Typewriter Scrolling** (Planned): Keep the active line centered vertically during long writing sessions.
+- **Quiet Metrics**: Subtle word count and reading time in the status bar.
 
-### B. Side-by-Side Split Panes
-- **Vertical & Horizontal Split**: View or edit two notes simultaneously (e.g. drafting on the right while referencing notes or research on the left).
-- **Linked Scrolling**: Synchronized scrolling between source note and translation/summary note when desired.
+### B. Split Panes
+- **Vertical & Horizontal Splits**: Edit or read two views side by side (`Ctrl + \` and `Ctrl + Alt + \`), including independent 2D/3D graph panes.
+- **Linked Scrolling** (Planned): Optional synchronized scrolling between a source note and a translation or summary.
 
-### C. Native PDF & EPUB Annotation
-- **Local Asset Reader**: In-app PDF/EPUB viewer rendering from local vault assets.
-- **Text Selection & Highlight Clips**: Select text in PDFs and create direct deep links and quote blocks inside markdown notes (`[[file.pdf#page=12]]`).
+### C. PDF & EPUB Annotation
+- **Built-In PDF Reader**: Shipped with local full-text and semantic indexing plus `[p. X]` AI citations.
+- **Deep Quote Links** (Planned): Highlight passages in PDFs or EPUBs and insert deep links (`[[file.pdf#page=12]]`) directly into notes.
 
 ---
 
-## 4. Portability, Publishing & Sync (User Sovereignty)
+## 4. Portability, Publishing & Extensibility
 
-### A. Zero-Database Peer-to-Peer / Encrypted Sync
-- **File-Level Synchronization**: Optional encrypted sync over WebDAV, Git, or S3-compatible cloud storage, preserving native file hierarchies.
-- **Conflict Resolution**: Graceful diffing and file conflict resolution banners if external edits happen simultaneously.
+### A. File-Level Encrypted Sync
+- **Standard Sync Targets**: Optional encrypted sync over WebDAV, Git, or S3-compatible storage while keeping your real folder tree intact.
+- **Conflict Handling**: Clear diff banners when external edits happen at the same time.
 
-### B. One-Click Digital Garden & Web Export
-- **Static Site Generation**: Export chosen folders or tagged notes into a sleek, static documentation website or digital garden.
-- **Clean Markdown / HTML / PDF Bundling**: High-fidelity export preserving formatting, KaTeX math formulas, syntax-highlighted code blocks, and diagrams.
+### B. Static Site & Digital Garden Export
+- **Web Publishing**: Export selected folders or tags into a static documentation site with preserved theme styling, KaTeX math, syntax highlighting, and diagrams.
 
-### C. Lightweight Plugin Architecture
-- **Hook-Based Extensibility**: Expose safe renderer hooks for community themes, custom editor slash commands, and tailored AI prompt recipes without modifying core code.
+### C. Lightweight Plugin Hooks
+- **Safe Extensibility**: Expose renderer hooks for custom themes, slash commands, and AI prompt templates without modifying core code.

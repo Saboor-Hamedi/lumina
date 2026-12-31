@@ -85,17 +85,25 @@ export function applyTableGeometry(table: HTMLTableElement, model: TableModel): 
   if (model.columnWidths?.length) {
     const widths = getColumnWidths(model)
     const totalWidth = widths.reduce((sum, width) => sum + width, 0)
+    const lastIdx = widths.length - 1
+    table.style.setProperty('table-layout', 'fixed', 'important')
     table.style.setProperty('width', '100%', 'important')
     table.style.setProperty('min-width', `${totalWidth}px`, 'important')
+    table.style.setProperty('max-width', 'none', 'important')
     Array.from(table.querySelectorAll<HTMLTableRowElement>('tr')).forEach((row) => {
       Array.from(row.children).forEach((cell, index) => {
         if (!(cell instanceof HTMLElement)) return
         const width = widths[index]
         if (width != null) {
-          const pct = totalWidth > 0 ? ((width / totalWidth) * 100).toFixed(4) : ''
-          cell.style.setProperty('width', pct ? `${pct}%` : `${width}px`, 'important')
-          cell.style.setProperty('min-width', `${width}px`, 'important')
-          cell.style.removeProperty('max-width')
+          if (index === lastIdx) {
+            cell.style.setProperty('width', 'auto', 'important')
+            cell.style.setProperty('min-width', `${width}px`, 'important')
+            cell.style.removeProperty('max-width')
+          } else {
+            cell.style.setProperty('width', `${width}px`, 'important')
+            cell.style.setProperty('min-width', `${width}px`, 'important')
+            cell.style.setProperty('max-width', `${width}px`, 'important')
+          }
         }
       })
     })

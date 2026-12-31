@@ -64,6 +64,14 @@ export function createTableHeaderDOM(
         if (next.columnWidths?.length) next.columnWidths.push(110)
       }
       dispatchModel(view, wrap, next)
+      if (direction === 'right') {
+        requestAnimationFrame(() => {
+          const scroller = wrap.querySelector<HTMLElement>('.cm-table-scroll-container')
+          if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+            scroller.scrollTo({ left: scroller.scrollWidth, behavior: 'smooth' })
+          }
+        })
+      }
     })
     return button
   }

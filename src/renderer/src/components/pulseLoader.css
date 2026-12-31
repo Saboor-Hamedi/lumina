@@ -36,6 +36,11 @@
   height: 34px;
 }
 
+.lumina-pulse-loader.size-lg .lumina-pulse-emblem {
+  width: 52px;
+  height: 52px;
+}
+
 .lumina-pulse-dot {
   width: 7px;
   height: 7px;
@@ -48,6 +53,16 @@
 .lumina-pulse-loader.size-md .lumina-pulse-dot {
   width: 9px;
   height: 9px;
+}
+
+.lumina-pulse-loader.size-lg .lumina-pulse-dot {
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--text-accent, #8b5cf6) 65%, transparent);
+}
+
+.lumina-pulse-loader.size-lg .lumina-pulse-ring {
+  border-width: 1.75px;
 }
 
 .lumina-pulse-ring {
@@ -123,6 +138,14 @@
 
 .lumina-pulse-loader.tone-current .lumina-pulse-ring {
   border-color: currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lumina-pulse-dot,
+  .lumina-pulse-ring {
+    animation: none;
+    opacity: 0.7;
+  }
 }
 
 .lumina-pulse-message:empty {

@@ -1,12 +1,12 @@
 # Basic Markdown Syntax
 
-Welcome to the fundamentals of Markdown. These are the core elements you'll use every single day for structuring documents, formatting text, creating lists, and embedding media.
+These are the core Markdown elements you will use every day to structure notes, format text, build lists, and add links or images.
 
 ---
 
 ## Headings
 
-Headings are created using the hash `#` symbol. The number of hashes determines the heading level (H1 to H6).
+Use `#` characters to create headings from H1 to H6:
 
 ```markdown
 # Heading Level 1
@@ -19,7 +19,7 @@ Headings are created using the hash `#` symbol. The number of hashes determines 
 
 ### Alternative Style (Setext)
 
-For Heading 1 and Heading 2, you can also use underline syntax:
+For Heading 1 and Heading 2, underline syntax also works:
 
 ```markdown
 Heading Level 1
@@ -30,22 +30,22 @@ Heading Level 2
 ```
 
 > [!TIP]
-> Heading Level 1 (`#`) is usually reserved for the document title. Most platforms use the first H1 as the page title automatically.
+> Keep Heading 1 (`#`) for the document title. Most tools treat the first H1 as the page title automatically.
 
 ---
 
 ## Paragraphs & Line Breaks
 
-Paragraphs are blocks of text separated by blank lines.
+Separate paragraphs with a blank line:
 
 ```markdown
 This is a paragraph. It contains some text.
-This is still the same paragraph because there's no blank line.
+This is still the same paragraph because there is no blank line.
 
-This is a new paragraph because there's a blank line between them.
+This is a new paragraph because there is a blank line between them.
 ```
 
-For a soft line break without starting a new paragraph, add **two spaces** at the end of a line or use `<br>`:
+For a soft line break inside the same paragraph, end the line with **two spaces** or use `<br>`:
 
 ```markdown
 This line ends with two spaces.  
@@ -56,7 +56,7 @@ This is the next line in the same paragraph.
 
 ## Text Emphasis
 
-Combine asterisks (`*`) or underscores (`_`) for italic, bold, and combined formatting:
+Use asterisks (`*`) or underscores (`_`) for italic, bold, strikethrough, and highlights:
 
 ```markdown
 *This is italic* or _This is italic_
@@ -67,13 +67,13 @@ Combine asterisks (`*`) or underscores (`_`) for italic, bold, and combined form
 ```
 
 > [!TIP]
-> **Smart Selection Wrapping:** Select any text and press `*`, `_`, `` ` ``, `~`, `(`, `[`, `{`, `"`, or `'` to wrap it without overwriting your selection. The inner text stays selected, so pressing `*` twice turns `word` into `**word**`.
+> **Selection Wrapping:** Select any text and press `*`, `_`, `` ` ``, `~`, `(`, `[`, `{`, `"`, or `'` to wrap it without replacing your selection. The inner text stays selected, so pressing `*` twice turns `word` into `**word**`.
 
 ---
 
 ## Lists
 
-### Unordered Lists (Bullet Points)
+### Unordered Lists
 
 Use `-`, `*`, or `+`:
 
@@ -85,7 +85,7 @@ Use `-`, `*`, or `+`:
 - Item 3
 ```
 
-### Ordered Lists (Numbered)
+### Ordered Lists
 
 Use numbers followed by a period:
 
@@ -98,18 +98,18 @@ Use numbers followed by a period:
 ```
 
 > [!NOTE]
-> Markdown automatically handles list numbering sequentially even if the raw numbers differ.
+> Markdown renders ordered lists sequentially even if the raw numbers in the source are out of order.
 
 ### Smart List Editing in Lumina
 
-Lumina includes smart list continuation and Markdown quality-of-life behaviors out of the box:
+Lumina handles common list-editing mechanics automatically:
 
-- **Auto-renumbering ordered lists:** Inserting an item in the middle of a numbered list (`Enter`), indenting/outdenting (`Tab` / `Shift + Tab`), moving lines (`Alt + Up / Down`), or duplicating lines (`Shift + Alt + Up / Down`) automatically renumbers sibling items at that indentation level in a single undoable step.
-- **Smart nested exit:** Pressing `Enter` on an indented empty item (`    - `) outdents it one level (`  - `) instead of wiping the whole line. Pressing `Enter` on an empty root item (`- `) exits the list cleanly.
-- **Quoted lists:** Lists inside blockquotes (`> - item`, `> 1. item`) continue with the quote prefix intact; pressing `Enter` on an empty quoted bullet drops the bullet while keeping `> `.
-- **Soft list continuation (`Shift + Enter`):** Inserts an aligned continuation line inside a list item for multi-paragraph bullets without creating a new marker.
-- **Smart Backspace:** Pressing `Backspace` at the end of an empty list, task, or quote marker (`- `, `1. `, `- [ ] `, `> `) outdents if nested or removes the entire marker in one press.
-- **Code-fence safe:** List, task, and blockquote continuation automatically stay inactive inside fenced code blocks (```` ``` ````).
+- **Auto-renumbering ordered lists:** Inserting an item in the middle (`Enter`), indenting/outdenting (`Tab` / `Shift + Tab`), moving lines (`Alt + Up / Down`), or duplicating lines (`Shift + Alt + Up / Down`) renumbers sibling items at that level in a single undoable step.
+- **Smart nested exit:** Pressing `Enter` on an indented empty item (`    - `) outdents it one level (`  - `) instead of erasing the whole line. Pressing `Enter` on an empty root item (`- `) exits the list.
+- **Quoted lists:** Lists inside blockquotes (`> - item`, `> 1. item`) keep the quote prefix; pressing `Enter` on an empty quoted bullet drops the bullet while keeping `> `.
+- **Soft continuation (`Shift + Enter`):** Inserts an aligned continuation line inside a list item without creating a new marker.
+- **Smart Backspace:** Pressing `Backspace` at the end of an empty list, task, or quote marker (`- `, `1. `, `- [ ] `, `> `) outdents if nested or removes the marker in one press.
+- **Code-fence safe:** List, task, and blockquote continuation stay off inside fenced code blocks (```` ``` ````).
 
 ---
 
@@ -134,7 +134,7 @@ Lumina includes smart list continuation and Markdown quality-of-life behaviors o
 
 ### Internal / Relative Links
 ```markdown
-[Architecture Guide](01-architecture.md)
+[Architecture Guide](../purpose.md)
 [Code Reference](../references/02-code-and-syntax.md)
 ```
 
@@ -142,7 +142,7 @@ Lumina includes smart list continuation and Markdown quality-of-life behaviors o
 
 ## Images
 
-Images share a syntax similar to links, prefixed with an exclamation mark `!`:
+Images use the same syntax as links, prefixed with `!`:
 
 ```markdown
 ![Lumina Logo](./assets/logo.png)
@@ -150,7 +150,7 @@ Images share a syntax similar to links, prefixed with an exclamation mark `!`:
 ```
 
 ### Resized Images
-Use standard HTML tags when you need custom width or height constraints:
+In Lumina you can resize images directly in Markdown (`![Lumina Logo|400px|center](./assets/logo.png)`), or use standard HTML:
 
 ```html
 <img src="./assets/logo.png" width="400" alt="Lumina Logo" />
@@ -160,11 +160,11 @@ Use standard HTML tags when you need custom width or height constraints:
 
 ## Blockquotes
 
-Blockquotes are formatted with the greater-than `>` character:
+Start lines with `>` to create a blockquote:
 
 ```markdown
 > "Simplicity is prerequisite for reliability."
-> — Edsger W. Dijkstra
+> - Edsger W. Dijkstra
 
 > Nested blockquote level 1
 >> Nested blockquote level 2
@@ -172,13 +172,13 @@ Blockquotes are formatted with the greater-than `>` character:
 ```
 
 > [!TIP]
-> Pressing `Enter` on an empty nested blockquote (`>> `) steps down one level (`> `) before exiting the quote. Blockquotes containing lists (`> - item`, `> 1. item`, `> - [ ] task`) automatically continue as quoted lists.
+> Pressing `Enter` on an empty nested blockquote (`>> `) steps down one level (`> `) before exiting the quote. Blockquotes containing lists (`> - item`, `> 1. item`, `> - [ ] task`) continue as quoted lists automatically.
 
 ---
 
 ## Horizontal Rules
 
-Three or more dashes (`---`), asterisks (`***`), or underscores (`___`) on their own line create a horizontal divider:
+Three or more dashes (`---`), asterisks (`***`), or underscores (`___`) on their own line draw a divider:
 
 ```markdown
 ---
