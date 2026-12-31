@@ -8,8 +8,11 @@ const simulationFns = {
   alpha: vi.fn(),
   alphaTarget: vi.fn(),
   restart: vi.fn(),
-  alphaDecay: vi.fn()
+  alphaDecay: vi.fn(),
+  tick: vi.fn()
 }
+
+const registeredForces = new Map()
 
 const chainableForce = (fnMap = {}) => {
   const obj = {}
@@ -29,18 +32,32 @@ const forceFunctions = {
   iterations: vi.fn()
 }
 
+const configureSimulationMock = () => {
+  registeredForces.clear()
+  simulationFns.force.mockImplementation((...args) => {
+    const [name, force] = args
+    if (args.length >= 2) {
+      if (force === null) registeredForces.delete(name)
+      else registeredForces.set(name, force)
+      return simulationFns
+    }
+    return registeredForces.get(name)
+  })
+  simulationFns.alphaDecay.mockReturnValue(simulationFns)
+  simulationFns.alpha.mockReturnValue(simulationFns)
+  simulationFns.alphaTarget.mockReturnValue(simulationFns)
+  simulationFns.restart.mockReturnValue(simulationFns)
+  simulationFns.stop.mockReturnValue(simulationFns)
+  simulationFns.tick.mockReturnValue(simulationFns)
+  simulationFns.on.mockImplementation((evt, cb) => {
+    if (evt === 'tick') simulationFns._tick = cb
+    return simulationFns
+  })
+}
+
 vi.mock('d3-force', () => ({
   forceSimulation: vi.fn(() => {
-    simulationFns.force.mockReturnValue(simulationFns)
-    simulationFns.alphaDecay.mockReturnValue(simulationFns)
-    simulationFns.alpha.mockReturnValue(simulationFns)
-    simulationFns.alphaTarget.mockReturnValue(simulationFns)
-    simulationFns.restart.mockReturnValue(simulationFns)
-    simulationFns.stop.mockReturnValue(simulationFns)
-    simulationFns.on.mockImplementation((evt, cb) => {
-      if (evt === 'tick') simulationFns._tick = cb
-      return simulationFns
-    })
+    configureSimulationMock()
     return simulationFns
   }),
   forceManyBody: vi.fn(() =>
@@ -56,6 +73,7 @@ vi.mock('d3-force', () => ({
   forceCollide: vi.fn(() =>
     chainableForce({ radius: forceFunctions.radius, iterations: forceFunctions.iterations })
   ),
+  forceRadial: vi.fn(() => chainableForce({ strength: forceFunctions.strength, radius: forceFunctions.radius })),
   forceCenter: vi.fn(),
   forceX: vi.fn(() => chainableForce({ strength: forceFunctions.strength })),
   forceY: vi.fn(() => chainableForce({ strength: forceFunctions.strength }))
@@ -81,7 +99,7 @@ describe('physics.worker', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     vi.resetModules()
-    simulationFns.force.mockReturnValue(simulationFns)
+    configureSimulationMock()
     // Re-import to get fresh module-level state (simulation/nodes/positionsBuffer).
     // The worker assigns self.onmessage (self === globalThis.self === selfMock)
     workerModule = await loadWorker()
@@ -155,6 +173,8 @@ describe('physics.worker', () => {
     sendMessage('INIT', { nodes, links: [], settings: {} })
 
     sendMessage('DRAG', { id: 'a', x: 10, y: 20 })
+    // Release the buffer locked by INIT's initial emitPositions()
+    sendMessage('RELEASE_BUFFER', { buffer: new Float32Array(2).buffer })
 
     // Access internal node via simulate a tick to check mutation
     // We can instead verify by forcing a tick and reading positions buffer

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { TABLE_CONFIG } from '../../../../../src/renderer/src/features/table/tableConfig'
+import { TABLE_CONFIG } from '../../../../../src/renderer/src/features/table/shared/tableConfig'
 
 describe('TABLE_CONFIG', () => {
   it('is deeply frozen', () => {

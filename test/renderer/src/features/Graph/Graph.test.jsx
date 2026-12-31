@@ -27,12 +27,51 @@ vi.mock('three', () => {
   class MeshBasicMaterial {
     constructor() {}
   }
+  class MeshLambertMaterial {
+    constructor() {}
+  }
   class SphereGeometry {
+    constructor() {}
+  }
+  class OctahedronGeometry {
+    constructor() {}
+  }
+  class IcosahedronGeometry {
+    constructor() {}
+  }
+  class BufferGeometry {
+    setAttribute() {}
+  }
+  class BufferAttribute {
+    constructor() {}
+  }
+  class PointsMaterial {
+    constructor() {}
+  }
+  class Color {
+    constructor() {}
+  }
+  class FogExp2 {
+    constructor() {}
+  }
+  class CanvasTexture {
     constructor() {}
   }
   return {
     MeshBasicMaterial,
+    MeshLambertMaterial,
     SphereGeometry,
+    OctahedronGeometry,
+    IcosahedronGeometry,
+    BufferGeometry,
+    BufferAttribute,
+    PointsMaterial,
+    Color,
+    FogExp2,
+    CanvasTexture,
+    Points: class Points {
+      constructor() {}
+    },
     Mesh: class Mesh {
       constructor() {
         this.scale = { set: vi.fn() }

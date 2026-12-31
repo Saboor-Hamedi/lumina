@@ -92,6 +92,13 @@ function applySettingDomSideEffects(keys: string[], settings: Settings): void {
   if (keySet.has('theme') && settings.theme) {
     root.setAttribute('data-theme', settings.theme)
   }
+  if (keySet.has('graphLayoutMode') && settings.graphLayoutMode && typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem('lumina_graph_layout_mode', String(settings.graphLayoutMode))
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
   if (keySet.has('language')) {
     applyLanguageDomAttributes(settings.language)
   }

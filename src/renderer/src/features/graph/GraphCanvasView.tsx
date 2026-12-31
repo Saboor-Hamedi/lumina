@@ -22,7 +22,7 @@ import {
 import { getClusterEdgeColor } from './utils/graphAtmosphere'
 import { GRAPH_NODE_COLORS } from './graphs'
 
-const sharedSphereGeometry = new THREE.SphereGeometry(1, 24, 24)
+const sharedSphereGeometry = new THREE.SphereGeometry(1, 12, 12)
 const sharedTagGeometry = new THREE.OctahedronGeometry(1.12, 0)
 const sharedMentionGeometry = new THREE.IcosahedronGeometry(1.06, 0)
 const materialCache: Record<string, THREE.MeshLambertMaterial> = {}
@@ -140,10 +140,7 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           mesh.scale.set(r, r, r)
           return mesh
         }}
-        linkVisibility={(link: any) => {
-          if (!(window as any)._luminaIsDragging) return true
-          return link.source === hoverNode || link.target === hoverNode
-        }}
+        linkVisibility={() => true}
         linkColor={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
@@ -180,23 +177,16 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
         onNodeDrag={() => {
           if (!(window as any)._luminaIsDragging) {
             ;(window as any)._luminaIsDragging = true
-            usePerformanceStore.getState().setDragging(true)
+            document.body.style.cursor = 'grabbing'
           }
         }}
         onNodeDragEnd={(node: any) => {
           ;(window as any)._luminaIsDragging = false
-          usePerformanceStore.getState().setDragging(false)
+          document.body.style.cursor = ''
           setHoverNode(null)
-          if (isCentralNode(node)) {
-            node.fx = null
-            node.fy = null
-            node.fz = null
-          } else {
-            node.fx = node.x
-            node.fy = node.y
-            node.fz = node.z
-            onNodePositionChanged(node)
-          }
+          node.fx = null
+          node.fy = null
+          node.fz = null
           if (graphRef.current) graphRef.current.d3ReheatSimulation()
         }}
         onRenderFramePre={() => {

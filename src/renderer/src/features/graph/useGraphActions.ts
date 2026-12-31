@@ -162,7 +162,7 @@ export function useGraphActions({
           id: newId,
           title: cleanTitle,
           code: `# ${cleanTitle}\n${backlinkBlock}`,
-          tags: [],
+          tags: '',
           timestamp: Date.now(),
           createdAt: nowIso
         })

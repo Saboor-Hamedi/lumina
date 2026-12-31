@@ -65,13 +65,19 @@ export interface DrawNodeOptions {
   timelapseReveal?: number
 }
 
+const stringColorCache = new Map<string, string>()
+
 export const stringToColor = (str: string): string => {
+  const cached = stringColorCache.get(str)
+  if (cached !== undefined) return cached
   let hash = 0
   for (let i = 0; i < str.length; i++) {
     hash = str.charCodeAt(i) + ((hash << 5) - hash)
   }
   const h = Math.abs(hash) % 360
-  return `hsl(${h}, 68%, 60%)`
+  const color = `hsl(${h}, 68%, 60%)`
+  if (stringColorCache.size < 1024) stringColorCache.set(str, color)
+  return color
 }
 
 interface CanvasThemePalette {
@@ -301,19 +307,23 @@ export const drawNode = (
   // Viewport culling: skip off-screen nodes immediately
   const bounds = options?.viewportBounds
   if (bounds) {
-    const pad = r + 60
+    const pad = showText ? r + 60 : r + 8
     if (nx + pad < bounds.minX || nx - pad > bounds.maxX || ny + pad < bounds.minY || ny - pad > bounds.maxY) {
       return
     }
   }
 
-  const label = (node.label || node.id || '').replace(/[*"']/g, '')
   const isPathNode = Boolean(options?.isPathNode)
   const isFocusRoot = Boolean(options?.isFocusRoot)
   const isFocusDimmed = Boolean(options?.isFocusDimmed)
   const isHub = (node.pageRank ?? 0) >= 0.72 && (node.linkCount || 0) >= 2
   const accentRgb = options?.accentRgb || '167, 139, 250'
   const palette = getCanvasThemePalette()
+  const isFastLOD = Boolean(
+    (window as any)._luminaIsLargeGraph ||
+      (window as any)._luminaIsDragging ||
+      ((window as any)._luminaPanUntil || 0) > performance.now()
+  )
 
   // Compute elastic scale & alpha during timelapse birth
   let birthScale = 1
@@ -380,43 +390,54 @@ export const drawNode = (
         : '#0e1017'
 
   ctx.globalAlpha = baseAlpha
-  if (node.group === 'ghost' && hasStroke) {
-    // Unresolved / Ghost note: solid muted filled disk with crisp dashed rim (never empty inside)
-    ctx.globalAlpha = 1.0
-    ctx.beginPath()
-    ctx.arc(nx, ny, drawR + 0.5, 0, 2 * Math.PI, false)
-    ctx.fillStyle = opaqueMask
-    ctx.fill()
+  const screenR = drawR * globalScale
+  const isHighlightedNode = isHovered || isActive || isPathNode || isFocusRoot
+  const drawMask = !isFastLOD && (screenR >= 4 || isHighlightedNode)
 
-    ctx.globalAlpha = baseAlpha
+  if (node.group === 'ghost' && hasStroke) {
+    // Unresolved / Ghost note: avoid expensive setLineDash() unless zoomed in or hovered
+    if (drawMask) {
+      ctx.globalAlpha = 1.0
+      ctx.beginPath()
+      ctx.arc(nx, ny, drawR + 0.5, 0, 2 * Math.PI, false)
+      ctx.fillStyle = opaqueMask
+      ctx.fill()
+      ctx.globalAlpha = baseAlpha
+    }
+
     ctx.beginPath()
     ctx.arc(nx, ny, drawR, 0, 2 * Math.PI, false)
     ctx.fillStyle = palette.isLight ? '#cbd5e1' : '#333b4a'
     ctx.fill()
-    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([2.2, 1.8])
-    ctx.strokeStyle = isHovered
-      ? nodeFillColor
-      : palette.isLight
-        ? 'rgba(71, 85, 105, 0.7)'
-        : 'rgba(148, 163, 184, 0.55)'
-    ctx.lineWidth = Math.max(0.55, 0.9 / Math.max(0.6, Math.sqrt(globalScale)))
-    ctx.stroke()
-    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([])
+    const useDash = isHovered && !isFastLOD
+    if (isHighlightedNode || (!isFastLOD && screenR >= 10 && screenR <= 48)) {
+      if (useDash && typeof ctx.setLineDash === 'function') ctx.setLineDash([2.2, 1.8])
+      ctx.strokeStyle = isHovered
+        ? nodeFillColor
+        : palette.isLight
+          ? 'rgba(71, 85, 105, 0.7)'
+          : 'rgba(148, 163, 184, 0.55)'
+      ctx.lineWidth = Math.max(0.45, 0.8 / Math.max(0.6, Math.sqrt(globalScale)))
+      ctx.stroke()
+      if (useDash && typeof ctx.setLineDash === 'function') ctx.setLineDash([])
+    }
     ctx.fillStyle = nodeFillColor
   } else if (node.group === 'tag' && hasLineTo) {
     // Tag node: crisp solid rotated diamond
     const d = drawR * 1.15
-    ctx.globalAlpha = 1.0
-    ctx.beginPath()
-    ctx.moveTo(nx, ny - d - 0.8)
-    ctx.lineTo(nx + d + 0.8, ny)
-    ctx.lineTo(nx, ny + d + 0.8)
-    ctx.lineTo(nx - d - 0.8, ny)
-    ctx.closePath()
-    ctx.fillStyle = opaqueMask
-    ctx.fill()
+    if (drawMask) {
+      ctx.globalAlpha = 1.0
+      ctx.beginPath()
+      ctx.moveTo(nx, ny - d - 0.8)
+      ctx.lineTo(nx + d + 0.8, ny)
+      ctx.lineTo(nx, ny + d + 0.8)
+      ctx.lineTo(nx - d - 0.8, ny)
+      ctx.closePath()
+      ctx.fillStyle = opaqueMask
+      ctx.fill()
+      ctx.globalAlpha = baseAlpha
+    }
 
-    ctx.globalAlpha = baseAlpha
     ctx.beginPath()
     ctx.moveTo(nx, ny - d)
     ctx.lineTo(nx + d, ny)
@@ -425,7 +446,7 @@ export const drawNode = (
     ctx.closePath()
     ctx.fillStyle = nodeFillColor
     ctx.fill()
-    if (hasStroke) {
+    if (hasStroke && (!isFastLOD && screenR >= 5 || isHighlightedNode)) {
       ctx.strokeStyle = palette.isLight ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.35)'
       ctx.lineWidth = Math.max(0.45, 0.7 / Math.max(0.6, Math.sqrt(globalScale)))
       ctx.stroke()
@@ -433,20 +454,22 @@ export const drawNode = (
   } else if (node.group === 'mention' && hasLineTo) {
     // Mention node: crisp solid hexagon
     const rad = drawR * 1.08
-    ctx.globalAlpha = 1.0
-    ctx.beginPath()
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI / 3) * i - Math.PI / 6
-      const px = nx + (rad + 0.8) * Math.cos(a)
-      const py = ny + (rad + 0.8) * Math.sin(a)
-      if (i === 0) ctx.moveTo(px, py)
-      else ctx.lineTo(px, py)
+    if (drawMask) {
+      ctx.globalAlpha = 1.0
+      ctx.beginPath()
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 6
+        const px = nx + (rad + 0.8) * Math.cos(a)
+        const py = ny + (rad + 0.8) * Math.sin(a)
+        if (i === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+      ctx.fillStyle = opaqueMask
+      ctx.fill()
+      ctx.globalAlpha = baseAlpha
     }
-    ctx.closePath()
-    ctx.fillStyle = opaqueMask
-    ctx.fill()
 
-    ctx.globalAlpha = baseAlpha
     ctx.beginPath()
     for (let i = 0; i < 6; i++) {
       const a = (Math.PI / 3) * i - Math.PI / 6
@@ -458,17 +481,14 @@ export const drawNode = (
     ctx.closePath()
     ctx.fillStyle = nodeFillColor
     ctx.fill()
-    if (hasStroke) {
+    if (hasStroke && (!isFastLOD && screenR >= 5 || isHighlightedNode)) {
       ctx.strokeStyle = palette.isLight ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.35)'
       ctx.lineWidth = Math.max(0.45, 0.7 / Math.max(0.6, Math.sqrt(globalScale)))
       ctx.stroke()
     }
   } else {
-    // Screen-space LOD: skip redundant backing disks & expensive radial gradients when zoomed far out
-    const screenR = drawR * globalScale
-    const isHighlightedNode = isHovered || isActive || isPathNode || isFocusRoot
-
-    if (screenR >= 3.5 || isHighlightedNode) {
+    // Screen-space LOD: skip redundant backing disks & expensive radial gradients when zoomed out or large
+    if (drawMask) {
       // Opaque solid backing disk so lines terminate cleanly outside the ball
       ctx.globalAlpha = 1.0
       ctx.beginPath()
@@ -484,10 +504,12 @@ export const drawNode = (
     ctx.fillStyle = nodeFillColor
     ctx.fill()
 
-    // Tactile spherical shading overlay (only when large enough on screen to read)
+    // Tactile spherical shading overlay (skip on large graphs, rapid pan/drag, or huge zoomed-in disks)
     if (
       !isDimmed &&
-      (screenR >= 5.5 || isHighlightedNode) &&
+      !isFastLOD &&
+      screenR >= 8 &&
+      screenR <= 36 &&
       drawR >= 2.2 &&
       typeof ctx.createRadialGradient === 'function'
     ) {
@@ -509,7 +531,7 @@ export const drawNode = (
     }
 
     // Grounded subtle rim so every ball sits cleanly against both dark & light canvases
-    if (!isDimmed && hasStroke) {
+    if (!isDimmed && hasStroke && ((!isFastLOD && screenR >= 5) || isHighlightedNode)) {
       ctx.globalAlpha = baseAlpha
       ctx.beginPath()
       ctx.arc(nx, ny, drawR, 0, 2 * Math.PI, false)
@@ -565,11 +587,15 @@ export const drawNode = (
   const isHighPriorityLabel = isHovered || isActive || isSearchMatch || isPathNode || isFocusRoot
   const isTopHub = isHub && globalScale >= 0.35
 
-  // Draw text only when needed (skip during drag; apply collision avoidance for non-priority labels)
+  // Draw text only when needed (skip during drag; keep screen-space font compact even when zoomed far in)
   if (!isDragging && showText && (isHighPriorityLabel || isTopHub || globalScale > 1.25)) {
+    const label = (node.label || node.id || '').replace(/[*"']/g, '')
     const displayLabel =
       !isHighPriorityLabel && label.length > 26 ? `${label.slice(0, 25)}…` : label
-    const fontSize = isHighPriorityLabel ? 5.2 : isTopHub ? 4.8 : 3.8
+    // Target crisp ~9–11px screen-space height across zoom levels instead of giant zoomed-in billboards
+    const screenPx = isHighPriorityLabel ? 10.5 : isTopHub ? 9.5 : 8.5
+    const safeScale = Math.max(0.5, globalScale)
+    const fontSize = Math.min(5.2, screenPx / safeScale)
     ctx.font = `${isActive || isPathNode || isFocusRoot || isTopHub ? '600 ' : '400 '}${fontSize}px Inter, -apple-system, sans-serif`
 
     // Label collision avoidance for non-priority labels so zoomed views stay crisp
@@ -579,7 +605,7 @@ export const drawNode = (
       const approxWidth = Math.min(displayLabel.length, 26) * fontSize * 0.56
       const approxHeight = fontSize * 1.35
       const lx1 = nx - approxWidth / 2
-      const ly1 = ny + drawR + 2
+      const ly1 = ny + drawR + Math.min(2, 3 / safeScale)
       const lx2 = nx + approxWidth / 2
       const ly2 = ly1 + approxHeight
       for (let i = 0; i < placedLabels.length; i++) {
@@ -606,12 +632,12 @@ export const drawNode = (
             : Math.min(1, (globalScale - 1.15) / 0.75)) * birthAlpha
       ctx.globalAlpha = Math.max(0, Math.min(1, textAlpha))
 
-      // Subtle pill backdrop behind high-priority labels for crystal legibility over dense edges
-      const textY = ny + drawR + 2
+      // Subtle pill backdrop behind high-priority labels (no expensive software shadowBlur)
+      const textY = ny + drawR + Math.min(2, 3 / safeScale)
       if (isHighPriorityLabel && typeof ctx.measureText === 'function' && typeof ctx.fillRect === 'function') {
         const tw = ctx.measureText(displayLabel).width
-        const padX = 2.6
-        const padY = 1.1
+        const padX = Math.min(2.4, 4 / safeScale)
+        const padY = Math.min(1.0, 1.8 / safeScale)
         const rx = nx - tw / 2 - padX
         const ry = textY - padY
         const rw = tw + padX * 2
@@ -619,14 +645,11 @@ export const drawNode = (
         ctx.fillStyle = palette.labelBg
         if (typeof ctx.roundRect === 'function') {
           ctx.beginPath()
-          ctx.roundRect(rx, ry, rw, rh, 2.2)
+          ctx.roundRect(rx, ry, rw, rh, Math.min(2.0, 3.2 / safeScale))
           ctx.fill()
         } else {
           ctx.fillRect(rx, ry, rw, rh)
         }
-      } else {
-        ctx.shadowColor = palette.shadowColor
-        ctx.shadowBlur = 2 / Math.max(0.4, globalScale)
       }
 
       ctx.fillStyle = isPathNode
@@ -638,7 +661,6 @@ export const drawNode = (
           : palette.textMain
       ctx.fillText(displayLabel, nx, textY)
 
-      ctx.shadowBlur = 0
       ctx.globalAlpha = 1.0
     }
   }

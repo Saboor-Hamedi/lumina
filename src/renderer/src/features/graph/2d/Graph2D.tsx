@@ -25,6 +25,13 @@ import {
   getClusterEdgeColor,
   getLinkCurvature
 } from '../utils/graphAtmosphere'
+import {
+  buildFlatEdgeCache,
+  EDGE_FLAG_GHOST,
+  GraphSpatialIndex,
+  SegmentScratchBuffer,
+  type FlatEdgeCache
+} from '../utils/spatialIndex'
 
 export interface Graph2DFrameContext {
   viewportBounds: ViewportBounds | null
@@ -114,6 +121,36 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
     const frameSettingsRef = useRef(useSettingsStore.getState().settings)
     const cachedHullsRef = useRef<{ ts: number; hulls: ClusterHull[] }>({ ts: 0, hulls: [] })
     const hasShortestPath = Boolean(shortestPathEdgeKeys && shortestPathEdgeKeys.size > 0)
+    const isLargeGraph = graphData.nodes.length > 500 || graphData.links.length > 1000
+    const useBatchedLinks = graphData.links.length > 250
+
+    // Pre-indexed SoA flat edge cache & reusable Float32Array scratch buffers (zero per-frame GC)
+    const flatEdgeCacheRef = useRef<FlatEdgeCache | null>(null)
+    const scratchRef = useRef<{
+      base: SegmentScratchBuffer
+      ghost: SegmentScratchBuffer
+      active: SegmentScratchBuffer
+      shortest: SegmentScratchBuffer
+    } | null>(null)
+    if (!scratchRef.current) {
+      scratchRef.current = {
+        base: new SegmentScratchBuffer(1024),
+        ghost: new SegmentScratchBuffer(512),
+        active: new SegmentScratchBuffer(64),
+        shortest: new SegmentScratchBuffer(32)
+      }
+    }
+
+    useEffect(() => {
+      flatEdgeCacheRef.current = useBatchedLinks
+        ? buildFlatEdgeCache(graphData.nodes, graphData.links)
+        : null
+    }, [graphData, useBatchedLinks])
+
+    // Keep global fast-LOD flag synced without per-node store reads
+    useEffect(() => {
+      ;(window as any)._luminaIsLargeGraph = isLargeGraph
+    }, [isLargeGraph])
 
     return (
       <ForceGraph2D
@@ -123,25 +160,38 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
         graphData={graphData}
         nodeCanvasObject={paintNode}
         onNodeHover={(node: any) => {
-          if ((window as any)._luminaIsDragging) return
+          if ((window as any)._luminaIsDragging || ((window as any)._luminaPanUntil || 0) > performance.now()) return
           setHoverNode(node)
         }}
         nodePointerAreaPaint={(node: any, color: string, ctx: CanvasRenderingContext2D) => {
+          // Skip offscreen shadow hit-test canvas work while rapidly panning/dragging
+          if ((window as any)._luminaIsDragging || ((window as any)._luminaPanUntil || 0) > performance.now()) {
+            return
+          }
           if (timelapseRef?.current.active) {
             const order = typeof node.timelapseOrder === 'number' ? node.timelapseOrder : 0
             if (order > timelapseRef.current.progress) return
           }
+          const nx = node.x
+          const ny = node.y
+          if (typeof nx !== 'number' || typeof ny !== 'number') return
+          const bounds = frameContextRef?.current?.viewportBounds
+          if (bounds && (nx + 40 < bounds.minX || nx - 40 > bounds.maxX || ny + 40 < bounds.minY || ny - 40 > bounds.maxY)) {
+            return
+          }
           const sizeMult = frameSettingsRef.current.graphNodeSize || 1.5
           const baseR = node.val ? Math.min(20, Math.max(4, Math.sqrt(node.val) * 3)) : 4
-          const r = baseR * sizeMult + 5
-          const hitRadius = (window as any)._luminaIsDragging ? Math.max(r + 20, 25) : r
+          const hitRadius = baseR * sizeMult + 5
 
           ctx.fillStyle = color
           ctx.beginPath()
-          ctx.arc(node.x, node.y, hitRadius, 0, 2 * Math.PI, false)
+          ctx.arc(nx, ny, hitRadius, 0, 2 * Math.PI, false)
           ctx.fill()
         }}
-        linkVisibility={(link: any) => {
+        linkVisibility={
+          useBatchedLinks
+            ? false
+            : (link: any) => {
           if (timelapseRef?.current.active) {
             const prog = timelapseRef.current.progress
             const srcOrder = typeof link.source?.timelapseOrder === 'number' ? link.source.timelapseOrder : 0
@@ -155,16 +205,6 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           // Shortest path edges are always visible
           if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return true
-          }
-
-          if ((window as any)._luminaIsDragging || (window as any)._luminaIsPanning) {
-            if (hoverNode) {
-              return link.source === hoverNode || link.target === hoverNode
-            }
-            if ((window as any)._luminaIsPanning) {
-              const weight = (link.source.val || 1) + (link.target.val || 1)
-              return weight > 3
-            }
           }
 
           const isSelected =
@@ -192,8 +232,9 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           }
 
           return true
-        }}
-        linkCurvature={graphData.nodes.length > 500 ? 0 : getLinkCurvature}
+        }
+        }
+        linkCurvature={useBatchedLinks ? 0 : getLinkCurvature}
         linkColor={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
@@ -271,7 +312,7 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
         }}
         linkDirectionalArrowRelPos={0.85}
         linkDirectionalParticles={(link: any) => {
-          if (!enablePulses || (window as any)._luminaIsDragging) return 0
+          if (isLargeGraph || !enablePulses || (window as any)._luminaIsDragging) return 0
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
           if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(srcId, tgtId))) {
@@ -330,14 +371,11 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           }
         }}
         onRenderFramePre={(ctx: CanvasRenderingContext2D, globalScale: number) => {
-          const TARGET_FPS = 60
-          const FRAME_MIN_TIME = 1000 / TARGET_FPS
           const now = performance.now()
-
-          if (!(window as any)._luminaLastVsyncFrame) (window as any)._luminaLastVsyncFrame = now
-          const delta = now - (window as any)._luminaLastVsyncFrame
-
-          ;(window as any)._luminaLastVsyncFrame = now - (delta % FRAME_MIN_TIME)
+          const isPanning = ((window as any)._luminaPanUntil || 0) > now
+          const isDragging = Boolean((window as any)._luminaIsDragging)
+          ;(window as any)._luminaIsPanning = isPanning
+          ;(window as any)._luminaIsLargeGraph = isLargeGraph
           ;(window as any)._luminaGlobalScale = globalScale
           ;(window as any)._luminaFrameStart = now
           ;(window as any)._luminaNodesRenderTime = 0
@@ -345,42 +383,62 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           // Snapshot settings once per frame
           frameSettingsRef.current = useSettingsStore.getState().settings
 
-          // Reset label collision rects & compute viewport world bounds once per frame
+          // Reset label collision rects & compute viewport world bounds in O(1) via transform matrix
+          let bounds: ViewportBounds | null = null
           if (frameContextRef) {
             frameContextRef.current.placedLabels.length = 0
-            const fg = (ref as React.MutableRefObject<any>)?.current
-            if (fg && typeof fg.screen2GraphCoords === 'function' && dimensions.width > 0 && dimensions.height > 0) {
-              try {
-                const topLeft = fg.screen2GraphCoords(0, 0)
-                const bottomRight = fg.screen2GraphCoords(dimensions.width, dimensions.height)
-                if (
-                  topLeft &&
-                  bottomRight &&
-                  Number.isFinite(topLeft.x) &&
-                  Number.isFinite(bottomRight.x)
-                ) {
-                  frameContextRef.current.viewportBounds = {
-                    minX: Math.min(topLeft.x, bottomRight.x),
-                    maxX: Math.max(topLeft.x, bottomRight.x),
-                    minY: Math.min(topLeft.y, bottomRight.y),
-                    maxY: Math.max(topLeft.y, bottomRight.y)
+            if (dimensions.width > 0 && dimensions.height > 0) {
+              if (typeof ctx.getTransform === 'function') {
+                const m = ctx.getTransform()
+                const dpr = m.a / (globalScale || 1)
+                if (m.a !== 0 && Number.isFinite(m.e) && Number.isFinite(m.f)) {
+                  const invScale = 1 / m.a
+                  const minX = -m.e * invScale
+                  const minY = -m.f * invScale
+                  const maxX = (dimensions.width * dpr - m.e) * invScale
+                  const maxY = (dimensions.height * dpr - m.f) * invScale
+                  bounds = {
+                    minX: Math.min(minX, maxX),
+                    maxX: Math.max(minX, maxX),
+                    minY: Math.min(minY, maxY),
+                    maxY: Math.max(minY, maxY)
+                  }
+                  frameContextRef.current.viewportBounds = bounds
+                }
+              } else {
+                const fg = (ref as React.MutableRefObject<any>)?.current
+                if (fg && typeof fg.screen2GraphCoords === 'function') {
+                  try {
+                    const topLeft = fg.screen2GraphCoords(0, 0)
+                    const bottomRight = fg.screen2GraphCoords(dimensions.width, dimensions.height)
+                    if (
+                      topLeft &&
+                      bottomRight &&
+                      Number.isFinite(topLeft.x) &&
+                      Number.isFinite(bottomRight.x)
+                    ) {
+                      bounds = {
+                        minX: Math.min(topLeft.x, bottomRight.x),
+                        maxX: Math.max(topLeft.x, bottomRight.x),
+                        minY: Math.min(topLeft.y, bottomRight.y),
+                        maxY: Math.max(topLeft.y, bottomRight.y)
+                      }
+                      frameContextRef.current.viewportBounds = bounds
+                    }
+                  } catch {
+                    frameContextRef.current.viewportBounds = null
                   }
                 }
-              } catch {
-                frameContextRef.current.viewportBounds = null
               }
             }
           }
 
           const palette = getCanvasThemePalette()
 
-          // Subtle adaptive architectural dot grid (bounded dot count, zero per-frame allocations)
-          drawAdaptiveDotGrid(
-            ctx,
-            frameContextRef?.current?.viewportBounds ?? null,
-            globalScale,
-            palette.isLight
-          )
+          // Subtle adaptive architectural dot grid (skip during rapid pan/drag on huge graphs)
+          if (!isLargeGraph || (!isPanning && !isDragging)) {
+            drawAdaptiveDotGrid(ctx, bounds, globalScale, palette.isLight)
+          }
 
           // Render lightweight geometric layout guides (Radial rings / Timeline axis)
           drawLayoutGuides(
@@ -394,11 +452,10 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           )
 
           // Render translucent Semantic Cluster Territories behind edges & nodes.
-          // Always draw cached hulls (even during pan/zoom) so backgrounds never disappear or flicker.
           if (showClusters && clusters && clusters.size > 0) {
             const hullInterval = graphData.nodes.length > 800 ? 650 : 160
             if (
-              !(window as any)._luminaIsPanning &&
+              !isPanning &&
               (now - cachedHullsRef.current.ts > hullInterval || cachedHullsRef.current.hulls.length === 0)
             ) {
               cachedHullsRef.current = {
@@ -409,6 +466,150 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
             if (cachedHullsRef.current.hulls.length > 0) {
               drawNebulaGlows(ctx, cachedHullsRef.current.hulls, palette.isLight, globalScale)
               drawClusterHulls(ctx, cachedHullsRef.current.hulls, globalScale, palette.isLight)
+            }
+          }
+
+          // Zero-GC SoA batched link renderer: collapses 15,000-40,000 Canvas draw calls into 2-4 strokes
+          const edgeCache = flatEdgeCacheRef.current
+          if (useBatchedLinks && edgeCache && edgeCache.count > 0 && scratchRef.current) {
+            const nodes = graphData.nodes
+            const settings = frameSettingsRef.current
+            const rgb = cachedRgbRef.current
+            const hoverId = hoverNode?.id ?? null
+            const selectedId = selectedSnippet?.id ?? null
+            const ghostOpacity = settings.graphGhostLinkOpacity ?? 0.3
+            const showGhostLinks =
+              ghostOpacity > 0 && !(isLargeGraph && (isPanning || isDragging) && globalScale < 0.9)
+            const timelapseActive = Boolean(timelapseRef?.current.active)
+            const timelapseProg = timelapseActive ? timelapseRef!.current.progress : 1
+            const scaleNorm = Math.max(0.5, globalScale)
+            const hasActiveFocus = Boolean(hoverId || selectedId || hasShortestPath || focusNodeSet)
+
+            const bMinX = bounds ? bounds.minX - 20 : -Infinity
+            const bMaxX = bounds ? bounds.maxX + 20 : Infinity
+            const bMinY = bounds ? bounds.minY - 20 : -Infinity
+            const bMaxY = bounds ? bounds.maxY + 20 : Infinity
+
+            const { base, ghost, active, shortest } = scratchRef.current
+            base.reset()
+            ghost.reset()
+            active.reset()
+            shortest.reset()
+
+            const { count, srcIndices, dstIndices, flags } = edgeCache
+            for (let i = 0; i < count; i++) {
+              const si = srcIndices[i]
+              const di = dstIndices[i]
+              if (si < 0 || di < 0) continue
+              const s = nodes[si]
+              const t = nodes[di]
+              if (!s || !t) continue
+              const sx = s.x
+              const sy = s.y
+              const tx = t.x
+              const ty = t.y
+              if (sx === undefined || sy === undefined || tx === undefined || ty === undefined) continue
+
+              // Viewport AABB culling (4 float comparisons)
+              if (bounds) {
+                if (
+                  (sx < bMinX && tx < bMinX) ||
+                  (sx > bMaxX && tx > bMaxX) ||
+                  (sy < bMinY && ty < bMinY) ||
+                  (sy > bMaxY && ty > bMaxY)
+                ) {
+                  continue
+                }
+              }
+
+              if (timelapseActive) {
+                if ((s.timelapseOrder || 0) > timelapseProg || (t.timelapseOrder || 0) > timelapseProg) {
+                  continue
+                }
+              }
+
+              if (hasShortestPath && shortestPathEdgeKeys!.has(makeUndirectedEdgeKey(s.id, t.id))) {
+                shortest.push(sx, sy, tx, ty)
+                continue
+              }
+
+              if (
+                (hoverId !== null && (s.id === hoverId || t.id === hoverId)) ||
+                (selectedId !== null && (s.snippetId === selectedId || t.snippetId === selectedId))
+              ) {
+                active.push(sx, sy, tx, ty)
+                continue
+              }
+
+              if (focusNodeSet && (!focusNodeSet.has(s.id) || !focusNodeSet.has(t.id))) {
+                continue
+              }
+
+              if ((flags[i] & EDGE_FLAG_GHOST) !== 0) {
+                if (!showGhostLinks) continue
+                if (globalScale < 0.7 && ghostOpacity < 0.5) continue
+                ghost.push(sx, sy, tx, ty)
+              } else {
+                base.push(sx, sy, tx, ty)
+              }
+            }
+
+            // Stroke 1: Normal edges
+            if (base.length > 0) {
+              const alpha = hasActiveFocus
+                ? (settings.graphLinkDimOpacity ?? 0.04)
+                : palette.isLight
+                  ? 0.16
+                  : 0.14
+              const d = base.data
+              ctx.beginPath()
+              for (let i = 0; i < base.length; i += 4) {
+                ctx.moveTo(d[i], d[i + 1])
+                ctx.lineTo(d[i + 2], d[i + 3])
+              }
+              ctx.strokeStyle = `rgba(${rgb}, ${alpha})`
+              ctx.lineWidth = Math.max(0.18, 0.55 / scaleNorm)
+              ctx.stroke()
+            }
+
+            // Stroke 2: Ghost / unresolved edges
+            if (ghost.length > 0) {
+              const gAlpha = hasActiveFocus ? Math.min(0.03, ghostOpacity * 0.15) : ghostOpacity * 0.32
+              const d = ghost.data
+              ctx.beginPath()
+              for (let i = 0; i < ghost.length; i += 4) {
+                ctx.moveTo(d[i], d[i + 1])
+                ctx.lineTo(d[i + 2], d[i + 3])
+              }
+              ctx.strokeStyle = `rgba(${rgb}, ${gAlpha})`
+              ctx.lineWidth = Math.max(0.12, 0.38 / scaleNorm)
+              ctx.stroke()
+            }
+
+            // Stroke 3: Hover / selected edges
+            if (active.length > 0) {
+              const d = active.data
+              ctx.beginPath()
+              for (let i = 0; i < active.length; i += 4) {
+                ctx.moveTo(d[i], d[i + 1])
+                ctx.lineTo(d[i + 2], d[i + 3])
+              }
+              ctx.strokeStyle = `rgba(${rgb}, ${settings.graphLinkHighlightOpacity ?? 0.85})`
+              ctx.lineWidth = Math.max(0.55, 1.15 / scaleNorm)
+              ctx.stroke()
+            }
+
+            // Stroke 4: Shortest path edges
+            if (shortest.length > 0) {
+              const d = shortest.data
+              ctx.beginPath()
+              for (let i = 0; i < shortest.length; i += 4) {
+                ctx.moveTo(d[i], d[i + 1])
+                ctx.lineTo(d[i + 2], d[i + 3])
+              }
+              ctx.strokeStyle = 'rgba(251, 191, 36, 0.95)'
+              ctx.lineWidth = Math.max(1.1, 2.0 / scaleNorm)
+              ctx.stroke()
             }
           }
         }}
@@ -439,42 +640,34 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
           }
         }}
         backgroundColor="transparent"
-        autoPauseRedraw={!isTimelapsePlaying && !enablePulses}
+        autoPauseRedraw={isLargeGraph ? !isTimelapsePlaying : !isTimelapsePlaying && !enablePulses}
         enableNodeDrag={true}
         enableZoomInteraction={true}
         enablePanInteraction={true}
         minZoom={0.05}
         maxZoom={20}
+        cooldownTicks={0}
         d3AlphaDecay={0.05}
         d3VelocityDecay={0.4}
         onNodeDrag={(node: any) => {
           if (!(window as any)._luminaIsDragging) {
             ;(window as any)._luminaIsDragging = true
-            usePerformanceStore.getState().setDragging(true)
+            document.body.style.cursor = 'grabbing'
             if (onWorkerDragStart) onWorkerDragStart()
           }
           if (onWorkerDrag) onWorkerDrag(node)
         }}
         onNodeDragEnd={(node: any) => {
           ;(window as any)._luminaIsDragging = false
-          usePerformanceStore.getState().setDragging(false)
+          document.body.style.cursor = ''
           if (setHoverNode) setHoverNode(null)
-          const isCentral = isCentralNode ? isCentralNode(node) : false
-          if (isCentral) {
-            node.fx = null
-            node.fy = null
-          } else {
-            node.fx = node.x
-            node.fy = node.y
-          }
-          if (onWorkerDragEnd) onWorkerDragEnd(node, isCentral)
+          // Release the node after drag so the graph flows naturally like Obsidian
+          node.fx = null
+          node.fy = null
+          if (onWorkerDragEnd) onWorkerDragEnd(node, true)
         }}
         onZoom={() => {
-          ;(window as any)._luminaIsPanning = true
-          if ((window as any)._luminaPanTimeout) clearTimeout((window as any)._luminaPanTimeout)
-          ;(window as any)._luminaPanTimeout = setTimeout(() => {
-            ;(window as any)._luminaIsPanning = false
-          }, 150)
+          ;(window as any)._luminaPanUntil = performance.now() + 140
         }}
         onEngineStop={() => setIsEngineReady(true)}
       />
@@ -501,6 +694,7 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       centerAt: (...args: any[]) => fgRef.current?.centerAt?.(...args),
       d3Force: (...args: any[]) => fgRef.current?.d3Force?.(...args),
       d3ReheatSimulation: (...args: any[]) => fgRef.current?.d3ReheatSimulation?.(...args),
+      resumeAnimation: () => fgRef.current?.resumeAnimation?.(),
       getGraphBbox: (...args: any[]) => fgRef.current?.getGraphBbox?.(...args),
       screen2GraphCoords: (...args: any[]) => fgRef.current?.screen2GraphCoords?.(...args),
       graph2ScreenCoords: (...args: any[]) => fgRef.current?.graph2ScreenCoords?.(...args),
@@ -523,6 +717,12 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
   const workerRef = useRef<Worker | null>(null)
   const hasFittedInitialTickRef = useRef(false)
   const draggingNodeIdRef = useRef<string | null>(null)
+  const pendingDragRef = useRef<{ id: string; x: number; y: number } | null>(null)
+  const dragRafRef = useRef<number | null>(null)
+  const panWrapRef = useRef<HTMLDivElement | null>(null)
+  const panGlideRafRef = useRef<number | null>(null)
+  const spatialIndexRef = useRef<GraphSpatialIndex>(new GraphSpatialIndex(96))
+  const lastSpatialRebuildRef = useRef(0)
 
   useEffect(() => {
     if (fgRef.current) {
@@ -572,25 +772,31 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
       const { type, positions } = e.data
       if (type === 'TICK' && fgRef.current && props.graphData.nodes) {
         const draggedId = draggingNodeIdRef.current
-        for (let i = 0; i < props.graphData.nodes.length; i++) {
-          const n = props.graphData.nodes[i]
+        const nodes = props.graphData.nodes
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i]
           if (draggedId && n.id === draggedId) continue
           n.x = positions[i * 2]
           n.y = positions[i * 2 + 1]
         }
-        // Skip heavy canvas reheat while tab is hidden, OS window is resizing, or actively panning
+        // Keep O(1) spatial hash grid warm (throttled while settling to avoid tick overhead)
+        const now = performance.now()
+        if (now - lastSpatialRebuildRef.current > 120 || !hasFittedInitialTickRef.current) {
+          lastSpatialRebuildRef.current = now
+          spatialIndexRef.current.rebuild(nodes)
+        }
+        // Repaint without reheating ForceGraph2D's disabled main-thread simulation
+        // (calling d3ReheatSimulation() here made two simulations fight each other and stuttered drag).
         const isResizing =
           typeof document !== 'undefined' &&
           document.documentElement.classList.contains('is-window-resizing')
-        if (props.isOpen !== false && !isResizing && !(window as any)._luminaIsPanning) {
-          fgRef.current.d3ReheatSimulation()
+        if (props.isOpen !== false && !isResizing) {
+          fgRef.current.resumeAnimation?.()
         }
         if (!hasFittedInitialTickRef.current && props.graphData.nodes.length > 0) {
           hasFittedInitialTickRef.current = true
           props.setIsEngineReady(true)
-          requestAnimationFrame(() => {
-            fgRef.current?.zoomToFit?.(300, 60)
-          })
+          fgRef.current?.zoomToFit?.(0, 60)
         }
 
         workerRef.current?.postMessage(
@@ -610,18 +816,16 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
   // Switch layout mode smoothly without re-creating the worker & auto-fit camera cleanly
   const prevLayoutModeRef = useRef<GraphLayoutMode | undefined>(props.layoutMode)
   useEffect(() => {
-    if (workerRef.current && props.layoutMode) {
+    if (workerRef.current && props.layoutMode && prevLayoutModeRef.current !== props.layoutMode) {
+      prevLayoutModeRef.current = props.layoutMode
       workerRef.current.postMessage({
         type: 'SET_LAYOUT',
         payload: { layoutMode: props.layoutMode }
       })
-      if (prevLayoutModeRef.current !== props.layoutMode) {
-        prevLayoutModeRef.current = props.layoutMode
-        const fitTimer = setTimeout(() => {
-          fgRef.current?.zoomToFit?.(420, 72)
-        }, 380)
-        return () => clearTimeout(fitTimer)
-      }
+      const fitTimer = setTimeout(() => {
+        fgRef.current?.zoomToFit?.(360, 72)
+      }, 360)
+      return () => clearTimeout(fitTimer)
     }
     prevLayoutModeRef.current = props.layoutMode
     return undefined
@@ -667,33 +871,163 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
     const handleReset = () => {
       workerRef.current?.postMessage({ type: 'RESET_POSITIONS' })
     }
+    const handleReleaseDrag = () => {
+      if (dragRafRef.current !== null) {
+        cancelAnimationFrame(dragRafRef.current)
+        dragRafRef.current = null
+      }
+      pendingDragRef.current = null
+      if ((window as any)._luminaIsDragging) {
+        ;(window as any)._luminaIsDragging = false
+        document.body.style.cursor = ''
+        if (draggingNodeIdRef.current) {
+          const id = draggingNodeIdRef.current
+          draggingNodeIdRef.current = null
+          workerRef.current?.postMessage({ type: 'DRAG_END', payload: { id, isCentral: true } })
+        }
+      }
+    }
     window.addEventListener('reset-graph-positions', handleReset)
-    return () => window.removeEventListener('reset-graph-positions', handleReset)
+    window.addEventListener('pointerup', handleReleaseDrag)
+    window.addEventListener('mouseup', handleReleaseDrag)
+    window.addEventListener('blur', handleReleaseDrag)
+    return () => {
+      window.removeEventListener('reset-graph-positions', handleReset)
+      window.removeEventListener('pointerup', handleReleaseDrag)
+      window.removeEventListener('mouseup', handleReleaseDrag)
+      window.removeEventListener('blur', handleReleaseDrag)
+      handleReleaseDrag()
+      if (panGlideRafRef.current !== null) {
+        cancelAnimationFrame(panGlideRafRef.current)
+        panGlideRafRef.current = null
+      }
+    }
+  }, [])
+
+  // Kinetic Obsidian-smooth inertia glide when releasing a pan gesture on empty canvas
+  useEffect(() => {
+    const el = panWrapRef.current
+    if (!el) return
+    let active = false
+    let lastX = 0
+    let lastY = 0
+    let lastT = 0
+    let vx = 0
+    let vy = 0
+
+    const stopGlide = () => {
+      if (panGlideRafRef.current !== null) {
+        cancelAnimationFrame(panGlideRafRef.current)
+        panGlideRafRef.current = null
+      }
+    }
+
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0 || (window as any)._luminaIsDragging) return
+      stopGlide()
+      active = true
+      lastX = e.clientX
+      lastY = e.clientY
+      lastT = performance.now()
+      vx = 0
+      vy = 0
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (!active) return
+      if ((window as any)._luminaIsDragging) {
+        active = false
+        return
+      }
+      const now = performance.now()
+      const dt = Math.max(1, now - lastT)
+      const dx = e.clientX - lastX
+      const dy = e.clientY - lastY
+      vx = vx * 0.45 + (dx / dt) * 16.67 * 0.55
+      vy = vy * 0.45 + (dy / dt) * 16.67 * 0.55
+      lastX = e.clientX
+      lastY = e.clientY
+      lastT = now
+    }
+
+    const onUp = () => {
+      if (!active) return
+      active = false
+      if ((window as any)._luminaIsDragging) return
+      const speed = Math.hypot(vx, vy)
+      if (speed < 1.2 || performance.now() - lastT > 80) return
+      const fg = fgRef.current
+      if (!fg || typeof fg.centerAt !== 'function' || typeof fg.screen2GraphCoords !== 'function') {
+        return
+      }
+
+      const step = () => {
+        vx *= 0.89
+        vy *= 0.89
+        if (Math.hypot(vx, vy) < 0.25 || (window as any)._luminaIsDragging) {
+          panGlideRafRef.current = null
+          return
+        }
+        const z = typeof fg.zoom === 'function' ? fg.zoom() || 1 : 1
+        const center = fg.centerAt()
+        if (center && Number.isFinite(center.x) && Number.isFinite(center.y)) {
+          ;(window as any)._luminaPanUntil = performance.now() + 80
+          fg.centerAt(center.x - vx / z, center.y - vy / z, 0)
+        }
+        panGlideRafRef.current = requestAnimationFrame(step)
+      }
+      panGlideRafRef.current = requestAnimationFrame(step)
+    }
+
+    el.addEventListener('pointerdown', onDown, { passive: true })
+    window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('pointerup', onUp, { passive: true })
+    el.addEventListener('wheel', stopGlide, { passive: true })
+    return () => {
+      stopGlide()
+      el.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      el.removeEventListener('wheel', stopGlide)
+    }
   }, [])
 
   return (
-    <SafeGraph2DInner
-      {...props}
-      ref={fgRef}
-      onWorkerDragStart={() => workerRef.current?.postMessage({ type: 'DRAG_START' })}
-      onWorkerDrag={(node: any) => {
-        draggingNodeIdRef.current = node.id
-        workerRef.current?.postMessage({
-          type: 'DRAG',
-          payload: { id: node.id, x: node.x, y: node.y }
-        })
-      }}
-      onWorkerDragEnd={(node: any, isCentral?: boolean) => {
-        draggingNodeIdRef.current = null
-        workerRef.current?.postMessage({
-          type: 'DRAG_END',
-          payload: { id: node.id, x: node.x, y: node.y, isCentral }
-        })
-        if (!isCentral) {
-          props.onNodePositionChanged?.(node)
-        }
-      }}
-    />
+    <div ref={panWrapRef} style={{ width: '100%', height: '100%' }}>
+      <SafeGraph2DInner
+        {...props}
+        ref={fgRef}
+        onWorkerDragStart={() => workerRef.current?.postMessage({ type: 'DRAG_START' })}
+        onWorkerDrag={(node: any) => {
+          draggingNodeIdRef.current = node.id
+          pendingDragRef.current = { id: node.id, x: node.x, y: node.y }
+          if (dragRafRef.current === null) {
+            dragRafRef.current = requestAnimationFrame(() => {
+              dragRafRef.current = null
+              const payload = pendingDragRef.current
+              if (payload && workerRef.current) {
+                workerRef.current.postMessage({ type: 'DRAG', payload })
+              }
+            })
+          }
+        }}
+        onWorkerDragEnd={(node: any, isCentral?: boolean) => {
+          draggingNodeIdRef.current = null
+          if (dragRafRef.current !== null) {
+            cancelAnimationFrame(dragRafRef.current)
+            dragRafRef.current = null
+          }
+          pendingDragRef.current = null
+          workerRef.current?.postMessage({
+            type: 'DRAG_END',
+            payload: { id: node.id, x: node.x, y: node.y, isCentral }
+          })
+          if (!isCentral) {
+            props.onNodePositionChanged?.(node)
+          }
+        }}
+      />
+    </div>
   )
 })
 

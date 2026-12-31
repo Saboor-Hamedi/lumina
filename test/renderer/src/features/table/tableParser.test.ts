@@ -3,7 +3,7 @@ import {
   parseCellInline,
   matchCellMarkAt,
   type TableInlineToken
-} from '../../../../../src/renderer/src/features/table/tableParser'
+} from '../../../../../src/renderer/src/features/table/data/tableParser'
 
 const types = (tokens: TableInlineToken[]): string[] => tokens.map((t) => t.type)
 

@@ -4,6 +4,7 @@ import {
   forceLink,
   forceCenter,
   forceCollide,
+  forceRadial,
   forceX,
   forceY,
   Simulation
@@ -118,6 +119,7 @@ function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
 
     ;(sim.force('charge') as any)?.strength(baseCharge * 0.55 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
+    sim.force('radial', null)
     sim.force(
       'x',
       forceX((d: any) => nodeTarget.get(d.id)?.x ?? 0).strength(0.32)
@@ -157,6 +159,7 @@ function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
 
     ;(sim.force('charge') as any)?.strength(baseCharge * 0.4 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
+    sim.force('radial', null)
     sim.force(
       'x',
       forceX((d: any) => ringTargets.get(d.id)?.x ?? 0).strength(0.34)
@@ -180,6 +183,7 @@ function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
 
     ;(sim.force('charge') as any)?.strength(baseCharge * 0.35 * (currentSettings.repelForce ?? 1))
     sim.force('center', null)
+    sim.force('radial', null)
     sim.force(
       'x',
       forceX((d: any) => ((d.timeNorm ?? 0.5) - 0.5) * spanX).strength(0.46)
@@ -191,11 +195,22 @@ function applyLayoutForces(sim: Simulation<any, any>, mode: LayoutMode) {
     return
   }
 
-  // Default 'force' galaxy layout
-  ;(sim.force('charge') as any)?.strength(baseCharge * (currentSettings.repelForce ?? 1))
+  // Default 'force' galaxy layout — preserve balanced circular shape
+  const orbitRadius = Math.min(460, Math.max(180, Math.sqrt(Math.max(1, nodeCount)) * 32))
+  const balancedCharge = (nodeCount <= 8 ? -220 : -520) * (currentSettings.repelForce ?? 1)
+  const circularCenterStrength = Math.max(0.08, centerStrength)
+  ;(sim.force('charge') as any)?.strength(balancedCharge)
   sim.force('center', forceCenter(0, 0))
-  sim.force('x', forceX(0).strength(centerStrength))
-  sim.force('y', forceY(0).strength(centerStrength))
+  sim.force(
+    'radial',
+    forceRadial(
+      (d: any) => (d.val && d.val > 3 ? orbitRadius * 0.48 : orbitRadius * 0.9),
+      0,
+      0
+    ).strength(0.16)
+  )
+  sim.force('x', forceX(0).strength(circularCenterStrength))
+  sim.force('y', forceY(0).strength(circularCenterStrength))
 }
 
 self.onmessage = (e: MessageEvent) => {
@@ -222,15 +237,17 @@ self.onmessage = (e: MessageEvent) => {
     const baseCharge = nodeCount <= 8 ? -280 : -1100
     const centerStrength = nodeCount <= 8 ? 0.15 : (currentSettings.centerForce ?? 0.04)
 
-    const alphaDecay = nodeCount > 1000 ? 0.08 : nodeCount > 300 ? 0.06 : 0.05
+    const alphaDecay = nodeCount > 2000 ? 0.1 : nodeCount > 1000 ? 0.08 : nodeCount > 300 ? 0.06 : 0.05
+    const chargeForce = forceManyBody()
+      .strength(baseCharge * (currentSettings.repelForce ?? 1))
+      .distanceMax(nodeCount > 2000 ? 550 : nodeCount > 1000 ? 800 : 1200)
+    // Higher Barnes-Hut theta dramatically speeds up repulsion on thousands of nodes
+    if (typeof (chargeForce as any).theta === 'function') {
+      ;(chargeForce as any).theta(nodeCount > 2000 ? 1.45 : nodeCount > 800 ? 1.2 : 0.9)
+    }
 
     simulation = forceSimulation(nodes)
-      .force(
-        'charge',
-        forceManyBody()
-          .strength(baseCharge * (currentSettings.repelForce ?? 1))
-          .distanceMax(nodeCount > 1000 ? 850 : 1200)
-      )
+      .force('charge', chargeForce)
       .force(
         'link',
         forceLink(links)
@@ -238,7 +255,7 @@ self.onmessage = (e: MessageEvent) => {
           .distance((link: any) => (nodeCount <= 8 ? 72 : 48) + ((link.value ?? 1) * 14))
           .strength(0.08 * (currentSettings.linkForce ?? 1))
       )
-      .force('collide', forceCollide().radius(22).iterations(1))
+      .force('collide', nodeCount > 2500 ? null : forceCollide().radius(22).iterations(1))
       .force('center', forceCenter(0, 0))
       .force('x', forceX(0).strength(centerStrength))
       .force('y', forceY(0).strength(centerStrength))
@@ -246,6 +263,8 @@ self.onmessage = (e: MessageEvent) => {
 
     if (currentLayoutMode !== 'force') {
       applyLayoutForces(simulation, currentLayoutMode)
+    } else {
+      applyLayoutForces(simulation, 'force')
     }
 
     // Pre-warm off the main thread so the very first rendered frame is already settled
@@ -256,9 +275,14 @@ self.onmessage = (e: MessageEvent) => {
 
     positionsBuffer = new Float32Array(nodes.length * 2)
     isBufferLocked = false
+    let lastEmitTs = 0
 
     const emitPositions = () => {
       if (isBufferLocked) return
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      // Throttle emits on huge graphs so the worker never starves the main thread
+      if (nodes.length > 1000 && lastEmitTs > 0 && now - lastEmitTs < 16) return
+      lastEmitTs = now
       isBufferLocked = true
 
       for (let i = 0; i < nodes.length; i++) {
@@ -306,7 +330,12 @@ self.onmessage = (e: MessageEvent) => {
   } else if (type === 'DRAG_START') {
     if (!isDraggingNode) {
       isDraggingNode = true
-      if (simulation) simulation.alphaTarget(0.3).restart()
+      if (simulation) {
+        const nCount = nodes.length
+        const dragAlphaTarget = nCount > 2000 ? 0.08 : nCount > 500 ? 0.15 : 0.3
+        if (nCount > 1200) simulation.force('collide', null)
+        simulation.alphaTarget(dragAlphaTarget).restart()
+      }
     }
   } else if (type === 'DRAG') {
     const node = nodeById.get(payload.id)
@@ -318,6 +347,9 @@ self.onmessage = (e: MessageEvent) => {
     }
   } else if (type === 'DRAG_END') {
     isDraggingNode = false
+    if (simulation && nodes.length > 1200 && nodes.length <= 2500) {
+      simulation.force('collide', forceCollide().radius(22).iterations(1))
+    }
     const node = nodeById.get(payload.id)
     if (node) {
       if (payload.isCentral) {

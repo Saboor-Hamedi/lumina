@@ -380,6 +380,13 @@ export function useGraphViewportAndTimelapse({
         hasInitialRender.current = true
         prevSelectedId.current = selectedSnippet?.id
 
+        // Only animate camera when the active note actually changes (initial fit is handled
+        // instantaneously by Graph2D/Graph3D so 2D<->3D switches never fly forward and snap back).
+        if (!didSnippetChange && isFirstRender && !selectedSnippet) {
+          return
+        }
+
+        const duration = isFirstRender ? 0 : 320
         setTimeout(() => {
           if (!graphRef.current) return
           if (selectedSnippet) {
@@ -396,21 +403,15 @@ export function useGraphViewportAndTimelapse({
                     z: (node.z || 0) * distRatio
                   },
                   { x: node.x || 0, y: node.y || 0, z: node.z || 0 },
-                  400
+                  duration
                 )
               } else if (graphRef.current.centerAt) {
-                graphRef.current.centerAt(node.x || 0, node.y || 0, 400)
-                graphRef.current.zoom(1.0, 400)
+                graphRef.current.centerAt(node.x || 0, node.y || 0, duration)
+                graphRef.current.zoom(1.0, duration)
               }
             }
-          } else if (isFirstRender) {
-            if (is3DMode && graphRef.current.cameraPosition) {
-              graphRef.current.zoomToFit(400, 50)
-            } else if (!is3DMode && graphRef.current.zoomToFit) {
-              graphRef.current.zoomToFit(400, 50)
-            }
           }
-        }, 100)
+        }, 40)
       }
     }
   }, [selectedSnippet, isBuildingGraph, graphNodes, is3DMode, embedded, graphRef])

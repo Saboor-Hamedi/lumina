@@ -136,6 +136,7 @@ describe('commandPaletteFilter', () => {
       title: 'Theme',
       category: 'Appearance',
       description: 'Color theme',
+      keywords: ['theme', 'dark', 'light'],
       type: 'enum',
       options: [
         { label: 'Dark', value: 'dark' },
@@ -164,6 +165,7 @@ describe('commandPaletteFilter', () => {
       title: 'Font Size',
       category: 'Editor',
       description: 'Editor font size',
+      keywords: ['font', 'size'],
       type: 'number',
       min: 10,
       max: 24,

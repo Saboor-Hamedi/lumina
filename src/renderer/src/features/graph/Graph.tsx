@@ -79,6 +79,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
   )
   const showClusters = useSettingsStore((s) => s.settings.graphShowClusters ?? false)
   const enablePulses = useSettingsStore((s) => s.settings.graphEnablePulses ?? true)
+  const graphShowTexts = useSettingsStore((s) => s.settings.graphShowTexts !== false)
   const graphNodeSize = useSettingsStore((s) => s.settings.graphNodeSize || 1.5)
 
   const setLayoutMode = useCallback(
@@ -345,9 +346,9 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
         (node.val ? Math.min(10, Math.max(3, Math.sqrt(node.val) * 2.6)) : 3) * rankBoost
       const r = baseR * graphNodeSize + 2.5
 
-      const label = (node.label || node.id || '').replace(/[*"']/g, '')
       const isSearchMatch =
-        normalizedSearchQuery !== '' && label.toLowerCase().includes(normalizedSearchQuery)
+        normalizedSearchQuery !== '' &&
+        String(node.label || node.id || '').toLowerCase().includes(normalizedSearchQuery)
       const isSearchDimmed = normalizedSearchQuery !== '' && !isSearchMatch
       const isPathNode = Boolean(
         (shortestPath && shortestPath.nodeIds.has(node.id)) ||
@@ -360,7 +361,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
       )
 
       const showText =
-        useSettingsStore.getState().settings.graphShowTexts !== false &&
+        graphShowTexts &&
         (isActive ||
           isHovered ||
           isSearchMatch ||
@@ -411,6 +412,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
       pathEndId,
       focusRootId,
       focusNodeSet,
+      graphShowTexts,
       themeColors.rgb
     ]
   )

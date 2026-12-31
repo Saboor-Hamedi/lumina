@@ -47,7 +47,7 @@ vi.mock('../../../../../src/renderer/src/features/roadmap/useStoreProgress', () 
   getTrackStats: vi.fn()
 }))
 
-vi.mock('../../../../../src/renderer/src/features/table/tableModel', () => ({
+vi.mock('../../../../../src/renderer/src/features/table/data/tableModel', () => ({
   parseTable: vi.fn()
 }))
 
@@ -59,7 +59,7 @@ import {
 import {
   getTrackStats
 } from '../../../../../src/renderer/src/features/roadmap/useStoreProgress'
-import { parseTable } from '../../../../../src/renderer/src/features/table/tableModel'
+import { parseTable } from '../../../../../src/renderer/src/features/table/data/tableModel'
 
 describe('roadmapProgressBarPlugin', () => {
   function makeState(docText = '# Track\n| # | Note |\n|---|---|\n| ● | A |') {

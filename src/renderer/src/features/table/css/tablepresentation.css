@@ -492,7 +492,7 @@
 }
 .cm-atomic-table .cm-table-sheet-row {
   pointer-events: auto;
-  border-right: 1px solid var(--border-subtle);
+  border-right: none;
   padding-right: 8px;
 }
 .cm-atomic-table .cm-table-gutter-grip {
@@ -540,26 +540,22 @@
   cursor: col-resize;
   background: transparent;
 }
-.cm-atomic-table .cm-table-column-resize-edge:hover::after,
-.cm-atomic-table .cm-table-column-resize-edge:active::after,
 .cm-atomic-table th.cm-table-resizing-column .cm-table-column-resize-edge::after {
   content: '';
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  top: 2px;
+  bottom: 2px;
   left: 2px;
   width: 1px;
-  background: var(--text-accent);
-  opacity: .38;
+  background: var(--border-strong, var(--text-muted));
+  opacity: .65;
 }
-.cm-atomic-table th.cm-table-resizing-column .cm-table-column-resize-edge::after { opacity: .7; }
 .cm-table-drop-marker {
   position: fixed;
   pointer-events: none;
   z-index: 100001;
-  background: var(--text-accent);
-  opacity: .9;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--text-accent) 18%, transparent);
+  background: var(--text-muted, var(--text-main));
+  opacity: .85;
 }
 .cm-table-drop-marker.is-column { width: 2px; }
 .cm-table-drop-marker.is-row { height: 2px; }

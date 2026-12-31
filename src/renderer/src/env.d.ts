@@ -5,9 +5,26 @@
 declare module 'd3-force-3d'
 declare module 'three' {
   export const SphereGeometry: any
+  export const OctahedronGeometry: any
+  export const IcosahedronGeometry: any
+  export const BufferGeometry: any
+  export const BufferAttribute: any
   export type MeshBasicMaterial = any
   export const MeshBasicMaterial: any
+  export type MeshLambertMaterial = any
+  export const MeshLambertMaterial: any
+  export type PointsMaterial = any
+  export const PointsMaterial: any
+  export type Mesh = any
   export const Mesh: any
+  export type Points = any
+  export const Points: any
+  export type Color = any
+  export const Color: any
+  export type FogExp2 = any
+  export const FogExp2: any
+  export type CanvasTexture = any
+  export const CanvasTexture: any
 }
 
 declare module '*.css' {

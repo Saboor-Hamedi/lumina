@@ -45,6 +45,7 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
 
     const reheatTimeoutRef = useRef<NodeJS.Timeout | null>(null)
     const hasInitCameraRef = useRef(false)
+    const isInitialLayoutMountRef = useRef(true)
     const layoutModeRef = useRef<GraphLayoutMode>(layoutMode)
     layoutModeRef.current = layoutMode
 
@@ -325,7 +326,9 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     if (!internalRef.current) return
     const fg = internalRef.current
 
-    const initTimer = setTimeout(() => {
+    const applyInitialSetup = () => {
+      const fg = internalRef.current
+      if (!fg) return
       const initialSettings = useSettingsStore.getState().settings
 
       const centerForce = initialSettings.graphCenterForce ?? 0.05
@@ -356,7 +359,8 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
         const maxRadius = 1000
         const orphanPull = 0.5
 
-        graphData.nodes.forEach((n: any) => {
+        for (let i = 0; i < graphData.nodes.length; i++) {
+          const n = graphData.nodes[i]
           const nx = Number.isFinite(n.x) ? n.x : 0
           const ny = Number.isFinite(n.y) ? n.y : 0
           const nz = Number.isFinite(n.z) ? n.z : 0
@@ -377,26 +381,26 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
             n.vy = vy - ny * strength * alpha
             n.vz = vz - nz * strength * alpha
           }
-        })
+        }
       })
 
       if (fg.cameraPosition && !hasInitCameraRef.current) {
         hasInitCameraRef.current = true
         const camDist = Math.min(1200, Math.max(320, Math.sqrt(Math.max(1, graphData.nodes.length)) * 85))
-        setTimeout(() => fg.cameraPosition({ z: camDist }, { x: 0, y: 0, z: 0 }, 0), 100)
+        fg.cameraPosition({ z: camDist }, { x: 0, y: 0, z: 0 }, 0)
       }
       if (fg.controls) {
         const controls = fg.controls()
         if (controls) {
-          controls.staticMoving = true
-          controls.dynamicDampingFactor = 1
-          controls.enableDamping = false
-          controls.dampingFactor = 1
-          controls.panSpeed = 0.85
-          controls.rotateSpeed = 1.6
-          controls.zoomSpeed = 1.2
+          controls.staticMoving = false
+          controls.dynamicDampingFactor = 0.14
+          controls.enableDamping = true
+          controls.dampingFactor = 0.12
+          controls.panSpeed = 0.9
+          controls.rotateSpeed = 1.4
+          controls.zoomSpeed = 1.15
           controls.autoRotate = initialSettings.graphAnimate !== false
-          controls.autoRotateSpeed = 0.5
+          controls.autoRotateSpeed = 0.45
         }
       }
 
@@ -406,25 +410,37 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       fg.d3Force('radial', null)
       fg.d3Force('center', null)
 
-      fg.d3Force(
-        'custom_collide',
-        forceCollide()
-          .radius((n: any) => {
-            const base = n.val ? Math.min(8, Math.max(2, Math.sqrt(n.val) * 2.2)) : 2
-            const sizeMult = initialSettings.graphNodeSize || 1.5
-            return base * sizeMult + 2
-          })
-          .strength(0.8)
-          .iterations(1)
-      )
+      if (graphData.nodes.length <= 1500) {
+        fg.d3Force(
+          'custom_collide',
+          forceCollide()
+            .radius((n: any) => {
+              const base = n.val ? Math.min(8, Math.max(2, Math.sqrt(n.val) * 2.2)) : 2
+              const sizeMult = initialSettings.graphNodeSize || 1.5
+              return base * sizeMult + 2
+            })
+            .strength(0.8)
+            .iterations(1)
+        )
+      }
 
       if (fg.d3Force('charge')) {
-        fg.d3Force('charge').strength(-500 * repelForce)
+        const cf = fg.d3Force('charge')
+        cf.strength(-500 * repelForce)
+        if (typeof cf.theta === 'function') {
+          cf.theta(graphData.nodes.length > 1500 ? 1.4 : graphData.nodes.length > 600 ? 1.2 : 0.9)
+        }
+        if (typeof cf.distanceMax === 'function') {
+          cf.distanceMax(graphData.nodes.length > 1500 ? 600 : 1100)
+        }
       }
 
       if (fg.d3Force('link')) fg.d3Force('link').distance(140).strength(linkForce)
       apply3DLayoutForce(fg, layoutModeRef.current, graphData.nodes)
-    }, 150)
+    }
+
+    applyInitialSetup()
+    const initTimer = setTimeout(applyInitialSetup, 0)
 
     return () => {
       unsubscribe()
@@ -437,6 +453,10 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
   useEffect(() => {
     const fg = internalRef.current
     if (!fg) return
+    if (isInitialLayoutMountRef.current) {
+      isInitialLayoutMountRef.current = false
+      return
+    }
     if (layoutMode !== 'force') {
       const nodes = graphData.nodes
       for (let i = 0; i < nodes.length; i++) {
@@ -491,13 +511,13 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       const fg = internalRef.current
       const controls = fg?.controls?.()
       if (controls) {
-        controls.staticMoving = true
-        controls.dynamicDampingFactor = 1
-        controls.enableDamping = false
-        controls.dampingFactor = 1
-        controls.panSpeed = 0.85
-        controls.rotateSpeed = 1.6
-        controls.zoomSpeed = 1.2
+        controls.staticMoving = false
+        controls.dynamicDampingFactor = 0.14
+        controls.enableDamping = true
+        controls.dampingFactor = 0.12
+        controls.panSpeed = 0.9
+        controls.rotateSpeed = 1.4
+        controls.zoomSpeed = 1.15
       }
       const renderer = fg?.renderer?.()
       if (renderer) {
@@ -528,9 +548,23 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       }
     }
 
+    const handleReleaseDrag = () => {
+      if ((window as any)._luminaIsDragging) {
+        ;(window as any)._luminaIsDragging = false
+        document.body.style.cursor = ''
+      }
+    }
+    window.addEventListener('pointerup', handleReleaseDrag)
+    window.addEventListener('mouseup', handleReleaseDrag)
+    window.addEventListener('blur', handleReleaseDrag)
+
     tryAttach(10)
 
     return () => {
+      window.removeEventListener('pointerup', handleReleaseDrag)
+      window.removeEventListener('mouseup', handleReleaseDrag)
+      window.removeEventListener('blur', handleReleaseDrag)
+      handleReleaseDrag()
       if (retryTimer) clearTimeout(retryTimer)
       if (attachedEl) {
         attachedEl.removeEventListener('wheel', handleWheel, { capture: true })
@@ -567,16 +601,18 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     <ForceGraph3D
       ref={internalRef}
       graphData={graphData}
-      nodeResolution={24}
+      nodeResolution={12}
       nodeOpacity={0.94}
       linkOpacity={0.28}
       rendererConfig={{
         antialias: true,
         alpha: true,
         premultipliedAlpha: false,
-        preserveDrawingBuffer: true
+        preserveDrawingBuffer: false,
+        powerPreference: 'high-performance'
       }}
-      cooldownTicks={150}
+      warmupTicks={graphData.nodes.length > 1000 ? 18 : 32}
+      cooldownTicks={graphData.nodes.length > 1000 ? 28 : 45}
       onEngineStop={() => {
         if (typeof window !== 'undefined') (window as any)._luminaPhysicsActive = false
       }}

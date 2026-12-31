@@ -66,7 +66,7 @@ function buildGeometrySignature(model: TableModel): string {
   const rh = model.rowHeights?.length ? model.rowHeights.join(',') : ''
   const merges = model.options?.merges?.length
     ? model.options.merges
-        .map((m) => `${m.row}:${m.col}:${m.rowSpan}x${m.colSpan}`)
+        .map((m) => `${m.r}:${m.c}:${m.rows}x${m.cols}`)
         .join(',')
     : ''
   return `${model.header.length}|${model.rows.length}|${model.headerHeight || 0}|${cw}|${rh}|${merges}`

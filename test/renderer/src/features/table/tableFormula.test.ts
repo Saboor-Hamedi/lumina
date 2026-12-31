@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTableFormulas, isTableFormula } from '@renderer/features/table/tableFormula'
-import { encodeTableOptions, parseTableOptions } from '@renderer/features/table/tableOptions'
-import type { TableModel } from '@renderer/features/table/tableModel'
+import { calculateTableFormulas, isTableFormula } from '@renderer/features/table/data/tableFormula'
+import { encodeTableOptions, parseTableOptions } from '@renderer/features/table/data/tableOptions'
+import type { TableModel } from '@renderer/features/table/data/tableModel'
 
 function makeModel(rows: string[][]): TableModel {
   const cols = rows[0]?.length ?? 1

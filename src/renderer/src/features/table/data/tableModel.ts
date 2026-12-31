@@ -271,7 +271,7 @@ export function serializeTable(model: TableModel): string {
 export function reconcileColumnWidths(
   widths: number[] | undefined,
   colCount: number,
-  defaultWidth = TABLE_CONFIG.reconciledColumnWidth
+  defaultWidth: number = TABLE_CONFIG.reconciledColumnWidth
 ): number[] {
   const out = Array.isArray(widths) ? [...widths] : []
   while (out.length < colCount) out.push(defaultWidth)
@@ -282,7 +282,7 @@ export function reconcileColumnWidths(
 export function reconcileRowHeights(
   heights: number[] | undefined,
   rowCount: number,
-  defaultHeight = TABLE_CONFIG.defaultRowHeight
+  defaultHeight: number = TABLE_CONFIG.defaultRowHeight
 ): number[] {
   const out = Array.isArray(heights) ? [...heights] : []
   while (out.length < rowCount) out.push(defaultHeight)

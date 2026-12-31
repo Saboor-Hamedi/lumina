@@ -5,7 +5,7 @@ describe('graphs utils', () => {
   describe('stringToColor', () => {
     it('returns an hsl color string', () => {
       const color = stringToColor('javascript')
-      expect(color).toMatch(/^hsl\(\d+, 70%, 55%\)$/)
+      expect(color).toMatch(/^hsl\(\d+, 68%, 60%\)$/)
     })
 
     it('returns consistent color for the same string', () => {
@@ -119,13 +119,13 @@ describe('graphs utils', () => {
 
     it('draws label when showText and active', () => {
       drawNode(ctx, node, 5, '#fff', true, false, false, false, true, true, 2)
-      expect(ctx.fillText).toHaveBeenCalledWith('Note', 10, 27)
+      expect(ctx.fillText).toHaveBeenCalledWith('Note', 10, 26.5)
     })
 
     it('strips quotes and asterisks from label', () => {
       const quoted = { id: "Note*'\"", x: 0, y: 0, val: 1 }
       drawNode(ctx, quoted, 5, '#fff', true, false, false, false, true, true, 2)
-      expect(ctx.fillText).toHaveBeenCalledWith('Note', 0, 7)
+      expect(ctx.fillText).toHaveBeenCalledWith('Note', 0, 6.5)
     })
 
     it('skips label when showText is false', () => {

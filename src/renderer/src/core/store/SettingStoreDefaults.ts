@@ -32,6 +32,10 @@ export const SILENT_SETTING_KEYS = new Set([
   'sidebarCollapsedSections',
   'explorerSectionWeights',
   'drawGridMode',
+  'graphLayoutMode',
+  'graphColorMode',
+  'graphShowClusters',
+  'graphEnablePulses',
   'aiAvailableModelsByProvider',
   'activeModelProvider',
   'noteOrder',
@@ -200,7 +204,10 @@ export function createInitialSettings(): Settings {
     graphNodeColor: '#40bafa',
     graphSidebarOpen: true,
     graph3DMode: false,
-    graphLayoutMode: 'force',
+    graphLayoutMode:
+      (typeof localStorage !== 'undefined' &&
+        (localStorage.getItem('lumina_graph_layout_mode') as any)) ||
+      'force',
     graphColorMode: 'default',
     graphShowClusters: false,
     graphEnablePulses: true,

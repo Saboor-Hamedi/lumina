@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { extractSortKey, naturalCompare, sortTableRows } from '../../../../../src/renderer/src/features/table/tableSort'
+import { extractSortKey, naturalCompare, sortTableRows } from '../../../../../src/renderer/src/features/table/data/tableSort'
 
 describe('tableSort.js', () => {
   describe('extractSortKey', () => {

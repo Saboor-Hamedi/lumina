@@ -50,9 +50,7 @@ export function redistributeColumnWidths(
 ): number[] {
   if (!widths?.length) return widths
   const scrollContainer = wrap?.querySelector<HTMLElement>('.cm-table-scroll-container')
-  // The sheet gutter occupies 34px beside the cells, so distribute deleted
-  // column widths across the actual grid area rather than the full scrollport.
-  const containerWidth = Math.max(minColW, getContainerContentWidth(scrollContainer) - 34)
+  const containerWidth = Math.max(minColW, getContainerContentWidth(scrollContainer))
   if (!containerWidth) return widths
 
   const total = widths.reduce((s, w) => s + w, 0)
@@ -97,46 +95,15 @@ function applyWidths(table: HTMLTableElement, widths: number[]): void {
 /**
  * Compute a new width vector for the entire table.
  *
- * Resizing a shared divider changes only its adjacent pair and keeps the
- * grid width fixed. A one-column table can grow or shrink on its own.
+ * Resizing a column adjusts only that column's width so dragging its divider
+ * left or right never shifts or squishes neighboring columns.
  */
 function computeWidthVector(initialWidths: number[], columnIndex: number, delta: number): number[] {
   const n = initialWidths.length
   const next = [...initialWidths]
 
   if (columnIndex >= 0 && columnIndex < n) {
-    if (n === 1) {
-      next[0] = Math.max(MIN_COLUMN_WIDTH, Math.round(initialWidths[0] + delta))
-      return next
-    }
-    const rightNeighbor = columnIndex + 1
-
-    if (rightNeighbor < n) {
-      // ── Pair-wise resize ──────────────────────────────────────────
-      // Moving the divider between column[i] and column[i+1] keeps
-      // their combined width constant → total stays unchanged.
-      const pairTotal = initialWidths[columnIndex] + initialWidths[rightNeighbor]
-      let newLeft = Math.round(initialWidths[columnIndex] + delta)
-      // Clamp so neither column falls below MIN_COLUMN_WIDTH
-      newLeft = Math.max(MIN_COLUMN_WIDTH, Math.min(pairTotal - MIN_COLUMN_WIDTH, newLeft))
-      next[columnIndex] = newLeft
-      next[rightNeighbor] = pairTotal - newLeft
-      // ── IMPORTANT: do NOT run the slack-fill below for pair-wise. ─
-      // The pair conserves the total; running the slack-fill would
-      // also move other columns and create the "last column jumps"
-      // symptom the user sees.
-      return next
-    }
-
-    // The final edge resizes the last two columns as a pair so the table
-    // keeps its right edge aligned with the scrollport.
-    const left = columnIndex - 1
-    const pairTotal = initialWidths[left] + initialWidths[columnIndex]
-    const newRight = Math.max(MIN_COLUMN_WIDTH,
-      Math.min(pairTotal - MIN_COLUMN_WIDTH, Math.round(initialWidths[columnIndex] + delta)))
-    next[left] = pairTotal - newRight
-    next[columnIndex] = newRight
-    return next
+    next[columnIndex] = Math.max(MIN_COLUMN_WIDTH, Math.round(initialWidths[columnIndex] + delta))
   }
 
   return next

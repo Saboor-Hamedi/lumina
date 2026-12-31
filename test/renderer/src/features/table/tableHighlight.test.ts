@@ -5,7 +5,7 @@ import {
   toggleCellInlineMark,
   setSelectionCharOffsets,
   setCaretCharOffset
-} from '../../../../../src/renderer/src/features/table/tableCell'
+} from '../../../../../src/renderer/src/features/table/cell/tableCell'
 
 function createMockCell(raw: string) {
   const table = document.createElement('table')

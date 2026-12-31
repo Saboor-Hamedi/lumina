@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseTable, serializeTable, readModelFromDom } from '../../../../../src/renderer/src/features/table/tableModel.js'
+import { parseTable, serializeTable, readModelFromDom } from '../../../../../src/renderer/src/features/table/data/tableModel'
 
 describe('tableModel.js column widths handling', () => {
   it('serializes column widths into HTML comments', () => {
