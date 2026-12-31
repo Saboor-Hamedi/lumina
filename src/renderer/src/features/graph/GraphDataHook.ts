@@ -214,10 +214,21 @@ export function useGraphDataPipeline({
   const [isBuildingGraph, setIsBuildingGraph] = useState(true)
   const hasBuiltGraphRef = useRef(false)
   const wasAIWritingRef = useRef(false)
+  const lastBuiltInputsRef = useRef<{ snippets: any[]; embeddings: any } | null>(null)
 
   useEffect(() => {
     // Skip rebuilding completely while the Graph tab/modal is hidden so AI writes never burn CPU off-screen
     if (isOpen === false) return
+
+    // Skip rebuilding when simply returning to the Graph tab with unchanged data
+    if (
+      hasBuiltGraphRef.current &&
+      lastBuiltInputsRef.current &&
+      lastBuiltInputsRef.current.snippets === graphSnippets &&
+      lastBuiltInputsRef.current.embeddings === embeddingsCache
+    ) {
+      return
+    }
 
     const justFinishedAIWrite = wasAIWritingRef.current && !isAIWriting
     wasAIWritingRef.current = isAIWriting
@@ -253,6 +264,7 @@ export function useGraphDataPipeline({
 
       const rawData = await buildGraphDataWithRustFallback(graphSnippets)
       if (cancelled) return
+      lastBuiltInputsRef.current = { snippets: graphSnippets, embeddings: embeddingsCache }
       const semantic = buildSemanticLinks(
         rawData.nodes,
         rawData.links,

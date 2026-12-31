@@ -73,7 +73,6 @@ const Graph2DInner = forwardRef<any, Graph2DInnerProps>(
       paintNode,
       hoverNode,
       setHoverNode,
-      defaultLineColor,
       accentRgb,
       onNavigate,
       onNodeClick,
@@ -486,15 +485,6 @@ const SafeGraph2DInner = Graph2DInner as any
 
 export interface Graph2DProps
   extends Omit<Graph2DInnerProps, 'onWorkerDragStart' | 'onWorkerDrag' | 'onWorkerDragEnd'> {
-  dimensions: { width: number; height: number }
-  graphData: { nodes: any[]; links: any[] }
-  paintNode: (node: any, ctx: CanvasRenderingContext2D, globalScale: number) => void
-  hoverNode: any
-  setHoverNode: (node: any) => void
-  defaultLineColor: string
-  onNavigate?: (snippet: any) => void
-  setIsEngineReady: (ready: boolean) => void
-  onNodePositionChanged?: (node: any) => void
   [key: string]: any
 }
 
@@ -632,15 +622,24 @@ const Graph2D = forwardRef<any, Graph2DProps>(function Graph2DWrapper(props, ref
   }, [props.layoutMode])
 
   useEffect(() => {
-    return useSettingsStore.subscribe((state) => {
+    return useSettingsStore.subscribe((state, prevState) => {
+      const next = state.settings
+      const prev = prevState.settings
+      if (
+        next.graphRepelForce === prev.graphRepelForce &&
+        next.graphLinkForce === prev.graphLinkForce &&
+        next.graphCenterForce === prev.graphCenterForce
+      ) {
+        return
+      }
       if (workerRef.current) {
         workerRef.current.postMessage({
           type: 'UPDATE_SETTINGS',
           payload: {
             settings: {
-              repelForce: state.settings.graphRepelForce ?? 0.3,
-              linkForce: state.settings.graphLinkForce ?? 0.05,
-              centerForce: state.settings.graphCenterForce ?? 0.05
+              repelForce: next.graphRepelForce ?? 0.3,
+              linkForce: next.graphLinkForce ?? 0.05,
+              centerForce: next.graphCenterForce ?? 0.05
             }
           }
         })

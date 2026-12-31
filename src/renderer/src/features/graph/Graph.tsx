@@ -451,16 +451,21 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
     [isCentralNode]
   )
 
-  if (isOpen === false) return null
+  const hasEverOpenedRef = useRef(isOpen !== false)
+  if (isOpen !== false) {
+    hasEverOpenedRef.current = true
+  }
+  if (!hasEverOpenedRef.current) return null
 
   return (
     <div
       ref={containerRef}
       className="nexus-embedded-graph"
+      aria-hidden={isOpen === false || undefined}
       style={{
         width: '100%',
         height: '100%',
-        display: 'flex',
+        display: isOpen === false ? 'none' : 'flex',
         flexDirection: 'row',
         position: 'relative',
         overflow: 'hidden'
