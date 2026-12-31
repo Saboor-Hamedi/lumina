@@ -3,7 +3,7 @@ import { Decoration, type EditorView } from '@codemirror/view'
 import type { Range } from '@codemirror/state'
 import { useKeyboardShortcuts } from '../../../core/shortcuts'
 import { updateSearchHighlights } from '../../../core/editor'
-import { applyTableSearchHighlight, clearTableSearchHighlight } from '../../table/tableCell'
+import { applyTableSearchHighlight, clearTableSearchHighlight } from '../../table/cell/tableCell'
 import ToolTip from '../../../components/atoms/ToolTip'
 import '../../../assets/find.css'
 

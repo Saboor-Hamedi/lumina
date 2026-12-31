@@ -1,7 +1,7 @@
 /**
  * Table Data Model & Serialization Utilities
  */
-import { TABLE_CONFIG } from './tableConfig'
+import { TABLE_CONFIG } from '../shared/tableConfig'
 import { encodeTableOptions, parseTableOptions, type TableOptions } from './tableOptions'
 
 export type CellAlignment = '' | 'left' | 'center' | 'right'

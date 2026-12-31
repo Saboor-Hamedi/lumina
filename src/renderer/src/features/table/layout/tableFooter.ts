@@ -138,11 +138,11 @@ function countWords(model: TableModel): number {
   if (model.rows) model.rows.forEach((row) => row.forEach(count))
   return n
 }
-import type { TableModel } from './tableModel'
+import type { TableModel } from '../data/tableModel'
 import type { EditorView } from '@codemirror/view'
-import { readModelFromDom } from './tableModel'
-import { dispatchModel, flushPendingTableDispatch } from './tableShared'
-import { spliceTableOptions } from './tableOptions'
+import { readModelFromDom } from '../data/tableModel'
+import { dispatchModel, flushPendingTableDispatch } from '../shared/tableShared'
+import { spliceTableOptions } from '../data/tableOptions'
 
 export function addTableFooterActions(footer: HTMLElement, wrap: HTMLElement, view: EditorView): void {
   if (view.state.readOnly) return

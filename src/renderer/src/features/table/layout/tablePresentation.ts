@@ -1,9 +1,9 @@
-import { calculateTableFormulas, columnName, describeFormulaError, isTableFormula } from './tableFormula'
-import { encodeTableOptions, type ColumnType, type ColorRule } from './tableOptions'
-import { readModelFromDom, type TableModel } from './tableModel'
-import { dispatchModel, openTableLink } from './tableShared'
+import { calculateTableFormulas, columnName, describeFormulaError, isTableFormula } from '../data/tableFormula'
+import { encodeTableOptions, type ColumnType, type ColorRule } from '../data/tableOptions'
+import { readModelFromDom, type TableModel } from '../data/tableModel'
+import { dispatchModel, openTableLink } from '../shared/tableShared'
 import type { EditorView } from '@codemirror/view'
-import { setupFormulaRangePicking } from './tableFormulaInteraction'
+import { setupFormulaRangePicking } from '../data/tableFormulaInteraction'
 
 const matchesRule = (raw: string, rule: ColorRule) => {
   if (rule.operator === 'contains') return raw.toLowerCase().includes(rule.value.toLowerCase())

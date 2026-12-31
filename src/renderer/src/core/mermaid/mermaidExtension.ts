@@ -1,7 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { Decoration, WidgetType, EditorView, ViewPlugin, keymap } from '@codemirror/view'
 import { StateField, StateEffect, type Extension, type Transaction } from '@codemirror/state'
-import { treeGrowthEffect } from '../../features/table/tableParserProgress'
+import { treeGrowthEffect } from '../../features/table/data/tableParserProgress'
 import { copyMermaidAsImage } from './mermaidAsImage'
 import { openMermaidLightbox } from './mermaidBox'
 import { computeMermaidFit, getMermaidNaturalSize } from './mermaidFit'

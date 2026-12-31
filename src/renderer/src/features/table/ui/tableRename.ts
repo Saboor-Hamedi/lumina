@@ -1,8 +1,8 @@
-import { serializeTable, readModelFromDom } from './tableModel'
-import { findCurrentTableRange, dispatchModel } from './tableShared'
-import { TABLE_CONFIG } from './tableConfig'
+import { serializeTable, readModelFromDom } from '../data/tableModel'
+import { findCurrentTableRange, dispatchModel } from '../shared/tableShared'
+import { TABLE_CONFIG } from '../shared/tableConfig'
 import type { EditorView } from '@codemirror/view'
-import type { TableModel } from './tableModel'
+import type { TableModel } from '../data/tableModel'
 
 /**
  * Creates the Table Title display and interactive Rename Dropdown popover.

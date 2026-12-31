@@ -7,9 +7,9 @@
 import { syntaxTree } from '@codemirror/language'
 import type { EditorView } from '@codemirror/view'
 import type { SyntaxNode } from '@lezer/common'
-import { encodeTableOptions } from './tableOptions'
-import { readModelFromDom, type TableModel, type TableWidgetRange } from './tableModel'
-import { TABLE_CONFIG } from './tableConfig'
+import { encodeTableOptions } from '../data/tableOptions'
+import { readModelFromDom, type TableModel, type TableWidgetRange } from '../data/tableModel'
+import { TABLE_CONFIG } from '../shared/tableConfig'
 
 export interface TableLineInfo {
   text: string

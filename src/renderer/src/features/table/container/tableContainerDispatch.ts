@@ -13,8 +13,8 @@ import {
   serializeTable,
   type TableCellPosition,
   type TableModel
-} from './tableModel'
-import { TABLE_CONFIG } from './tableConfig'
+} from '../data/tableModel'
+import { TABLE_CONFIG } from '../shared/tableConfig'
 import {
   cellColIndex,
   cellRowIndex,

@@ -26,8 +26,8 @@ import {
   type EditorState,
   type Range as StateRange
 } from '@codemirror/state'
-import { treeGrowthEffect, treeProgressPlugin } from './tableParserProgress'
-import { setupTableFormattingToolbar } from './tableToolbar'
+import { treeGrowthEffect, treeProgressPlugin } from './data/tableParserProgress'
+import { setupTableFormattingToolbar } from './ui/tableToolbar'
 import './css/table.css'
 import './css/tableheader.css'
 import './css/tablefooter.css'
@@ -37,22 +37,22 @@ import './css/tableresizecell.css'
 import './css/tabletoolbar.css'
 import './css/tablemenu.css'
 import './css/tablepresentation.css'
-import { setupTableSelection } from './tableSelection'
-import { setupTableColResizing } from './tableResize'
-import { setupTableReordering } from './tableDragDrop'
-import { encodeTableOptions } from './tableOptions'
-import { applyTablePresentation, setupTablePresentationActions } from './tablePresentation'
-import { createTableHeaderDOM } from './tableHeader'
-import { createTableFooterDOM, updateTableFooterCount, addTableFooterActions } from './tableFooter'
-import { parseTable, type TableModel } from './tableModel'
+import { setupTableSelection } from './ui/tableSelection'
+import { setupTableColResizing } from './layout/tableResize'
+import { setupTableReordering } from './layout/tableDragDrop'
+import { encodeTableOptions } from './data/tableOptions'
+import { applyTablePresentation, setupTablePresentationActions } from './layout/tablePresentation'
+import { createTableHeaderDOM } from './layout/tableHeader'
+import { createTableFooterDOM, updateTableFooterCount, addTableFooterActions } from './layout/tableFooter'
+import { parseTable, type TableModel } from './data/tableModel'
 import {
   renderCellSourceDecorated,
   makeCell,
   disposeCellListeners,
   updateActiveMarkForSource
-} from './tableCell'
-import { TABLE_CONFIG } from './tableConfig'
-import { configureTableShared } from './tableShared'
+} from './cell/tableCell'
+import { TABLE_CONFIG } from './shared/tableConfig'
+import { configureTableShared } from './shared/tableShared'
 import {
   applyTableGeometry,
   cellColIndex,
@@ -65,20 +65,20 @@ import {
   tableModelSignature,
   tableStartFrom,
   type TableCellDom
-} from './tableContainerDom'
+} from './container/tableContainerDom'
 import {
   appendRow,
   dispatchModel,
   dispatchModelFromDom,
   flushPendingTableDispatch,
   moveCellFocus
-} from './tableContainerDispatch'
+} from './container/tableContainerDispatch'
 import {
   arrowDownIntoTable,
   arrowUpIntoTable,
   backspaceAtTableBoundary,
   preventTableDeletion
-} from './tableContainerKeymap'
+} from './container/tableContainerKeymap'
 
 export {
   findCurrentTableRange,

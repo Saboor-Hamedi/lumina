@@ -1,7 +1,7 @@
-import { dispatchModel } from './tableShared'
-import { readModelFromDom } from './tableModel'
+import { dispatchModel } from '../shared/tableShared'
+import { readModelFromDom } from '../data/tableModel'
 import type { EditorView } from '@codemirror/view'
-import type { CellAlignment, TableModel } from './tableModel'
+import type { CellAlignment, TableModel } from '../data/tableModel'
 
 type TableInsertWrapper = HTMLElement & {
   __view?: EditorView

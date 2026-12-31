@@ -2,7 +2,7 @@ import { StateField, StateEffect, type EditorState, type Range } from '@codemirr
 import { EditorView, Decoration, type DecorationSet, WidgetType } from '@codemirror/view'
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { getTrackStats, type TrackStats } from './useStoreProgress'
-import { parseTable } from '../table/tableModel'
+import { parseTable } from '../table/data/tableModel'
 
 export const forceRoadmapUpdateEffect = StateEffect.define<unknown>()
 

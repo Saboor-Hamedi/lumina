@@ -1,6 +1,6 @@
-import { readModelFromDom } from './tableModel'
-import { TABLE_CONFIG } from './tableConfig'
-import type { TableModel } from './tableModel'
+import { readModelFromDom } from '../data/tableModel'
+import { TABLE_CONFIG } from '../shared/tableConfig'
+import type { TableModel } from '../data/tableModel'
 
 type ResizeTarget = {
   type: 'column' | 'row'

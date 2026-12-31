@@ -1,9 +1,9 @@
-import { readModelFromDom } from './tableModel'
-import { dispatchModel, flushPendingTableDispatch } from './tableShared'
-import { applyTableFilter } from './tablePresentation'
-import { columnName } from './tableFormula'
-import type { CellRange } from './tableGrid'
-import type { ColumnType, ColorRule } from './tableOptions'
+import { readModelFromDom } from '../data/tableModel'
+import { dispatchModel, flushPendingTableDispatch } from '../shared/tableShared'
+import { applyTableFilter } from '../layout/tablePresentation'
+import { columnName } from '../data/tableFormula'
+import type { CellRange } from '../layout/tableGrid'
+import type { ColumnType, ColorRule } from '../data/tableOptions'
 import type { EditorView } from '@codemirror/view'
 
 const openFilters = new WeakMap<HTMLElement, () => void>()

@@ -1,8 +1,8 @@
-import { dispatchModel } from './tableShared'
-import { readModelFromDom } from './tableModel'
-import { icons } from './tableIcons'
+import { dispatchModel } from '../shared/tableShared'
+import { readModelFromDom } from '../data/tableModel'
+import { icons } from '../ui/tableIcons'
 import type { EditorView } from '@codemirror/view'
-import { moveTableColumnOptions } from './tableOptions'
+import { moveTableColumnOptions } from '../data/tableOptions'
 
 type Axis = 'row' | 'column'
 type Bounds = { start: number; size: number }

@@ -13,7 +13,7 @@ import {
   type Panel
 } from '@codemirror/view'
 import { EditorState, StateEffect, StateField, type Extension } from '@codemirror/state'
-import { dispatchWithStableHistory } from '../../table/tableViewport'
+import { dispatchWithStableHistory } from '../../table/layout/tableViewport'
 import { indentOnInput, type LanguageDescription } from '@codemirror/language'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands'

@@ -1,7 +1,7 @@
-import { serializeTableOnly, readModelFromDom, parseMarkdownTableText, splitRowCells } from './tableModel'
-import { dispatchModel } from './tableShared'
+import { serializeTableOnly, readModelFromDom, parseMarkdownTableText, splitRowCells } from '../data/tableModel'
+import { dispatchModel } from '../shared/tableShared'
 import type { EditorView } from '@codemirror/view'
-import type { TableModel } from './tableModel'
+import type { TableModel } from '../data/tableModel'
 
 /** Keep the rendered table in place while its Markdown is open underneath. */
 export function createTableViewModeToggleDOM(

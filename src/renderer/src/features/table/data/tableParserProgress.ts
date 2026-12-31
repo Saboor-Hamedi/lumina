@@ -21,7 +21,7 @@
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { StateEffect } from '@codemirror/state'
 import { ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view'
-import { TABLE_CONFIG } from './tableConfig'
+import { TABLE_CONFIG } from '../shared/tableConfig'
 
 // Broadcasts that lezer's incremental parser has advanced past where
 // it was last observed. Consumers (tables, images, inline-preview)

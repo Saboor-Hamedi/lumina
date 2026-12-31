@@ -1,5 +1,5 @@
 import type { EditorView } from '@codemirror/view'
-import type { TableCellPosition, TableModel, TableWidgetRange } from './tableModel'
+import type { TableCellPosition, TableModel, TableWidgetRange } from '../data/tableModel'
 
 // Cell code talks to the table extension through this small runtime bridge,
 // avoiding a direct tableCell ↔ tableExtension module dependency.

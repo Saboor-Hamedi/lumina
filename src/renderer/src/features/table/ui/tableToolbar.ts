@@ -1,5 +1,5 @@
-import './css/table.css'
-import { toggleCellInlineMark, getSelectionCharOffsets, setSelectionCharOffsets } from './tableCell'
+import '../css/table.css'
+import { toggleCellInlineMark, getSelectionCharOffsets, setSelectionCharOffsets } from '../cell/tableCell'
 
 const WRAP_CLASSES: Record<string, string> = {
   '**': 'cm-atomic-strong-wrap',

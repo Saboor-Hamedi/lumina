@@ -1,13 +1,13 @@
-import { icons } from './tableIcons'
-import { createTableTitleDOM } from './tableRename'
-import { createTableQuickActionsDOM } from './tableActions'
-import { createTableViewModeToggleDOM } from './tableSourceView'
-import { dispatchModel, findCurrentTableRange } from './tableShared'
-import { readModelFromDom } from './tableModel'
-import { openTableFilter } from './tableTools'
-import { spliceTableOptions } from './tableOptions'
+import { icons } from '../ui/tableIcons'
+import { createTableTitleDOM } from '../ui/tableRename'
+import { createTableQuickActionsDOM } from '../ui/tableActions'
+import { createTableViewModeToggleDOM } from '../ui/tableSourceView'
+import { dispatchModel, findCurrentTableRange } from '../shared/tableShared'
+import { readModelFromDom } from '../data/tableModel'
+import { openTableFilter } from '../ui/tableTools'
+import { spliceTableOptions } from '../data/tableOptions'
 import type { EditorView } from '@codemirror/view'
-import type { TableModel } from './tableModel'
+import type { TableModel } from '../data/tableModel'
 
 type TableHeaderWrapper = HTMLElement
 

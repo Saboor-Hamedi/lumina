@@ -1,7 +1,7 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate'
 import { calculateTableFormulas, columnName } from './tableFormula'
 import { readModelFromDom, type TableModel } from './tableModel'
-import { dispatchModel, flushPendingTableDispatch } from './tableShared'
+import { dispatchModel, flushPendingTableDispatch } from '../shared/tableShared'
 import type { EditorView } from '@codemirror/view'
 
 const MAX_CELLS = 100000

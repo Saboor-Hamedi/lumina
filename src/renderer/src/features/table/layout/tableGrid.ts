@@ -1,5 +1,5 @@
-import { dispatchModel, flushPendingTableDispatch } from './tableShared'
-import { readModelFromDom } from './tableModel'
+import { dispatchModel, flushPendingTableDispatch } from '../shared/tableShared'
+import { readModelFromDom } from '../data/tableModel'
 import type { EditorView } from '@codemirror/view'
 
 export type CellRange = { minR: number; maxR: number; minC: number; maxC: number }

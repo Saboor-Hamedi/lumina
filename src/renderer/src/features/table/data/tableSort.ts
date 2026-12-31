@@ -11,7 +11,7 @@
  */
 
 import { readModelFromDom } from './tableModel'
-import { dispatchModel } from './tableShared'
+import { dispatchModel } from '../shared/tableShared'
 import type { EditorView } from '@codemirror/view'
 
 type SortDirection = 'asc' | 'desc'

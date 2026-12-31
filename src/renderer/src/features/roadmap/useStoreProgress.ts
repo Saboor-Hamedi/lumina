@@ -1,5 +1,5 @@
 import { useSettingsStore } from '../../core/store/SettingStore'
-import type { TableModel } from '../table/tableModel'
+import type { TableModel } from '../table/data/tableModel'
 
 export const STATUS_UNREAD = 0 as const
 export const STATUS_IN_PROGRESS = 1 as const

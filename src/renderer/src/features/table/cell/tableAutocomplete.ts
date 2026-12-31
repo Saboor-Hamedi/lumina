@@ -1,5 +1,5 @@
-import { useWorkspaceStore } from '../../core/store/workspaceStore'
-import type { WorkspaceNote } from '../../core/store/workspaceStore'
+import { useWorkspaceStore } from '../../../core/store/workspaceStore'
+import type { WorkspaceNote } from '../../../core/store/workspaceStore'
 
 type AutocompleteMatch = WorkspaceNote & { title: string }
 

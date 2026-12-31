@@ -1,9 +1,9 @@
-import { placeCaretAtEnd, flushPendingTableDispatch } from './tableShared'
+import { placeCaretAtEnd, flushPendingTableDispatch } from '../shared/tableShared'
 import type { EditorView } from '@codemirror/view'
 import { undo, redo } from '@codemirror/commands'
-import { pasteTableGrid, copyTableRange, updateSelectedTableCells } from './tableGrid'
-import { tableColumnDivider } from './tableResize'
-import { updateTableFooterSelectionStats } from './tableFooter'
+import { pasteTableGrid, copyTableRange, updateSelectedTableCells } from '../layout/tableGrid'
+import { tableColumnDivider } from '../layout/tableResize'
+import { updateTableFooterSelectionStats } from '../layout/tableFooter'
 
 type GridSelection = { minR: number; maxR: number; minC: number; maxC: number }
 type TableSelectionWrapper = HTMLElement & {

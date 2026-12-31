@@ -1,16 +1,16 @@
 import { undo, redo } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
-import { getActiveShortcut, matchesShortcutEvent } from '../../core/shortcuts/defaultShortcuts'
-import { useSettingsStore } from '../../core/store/SettingStore'
-import { ImageWidget } from '../media'
+import { getActiveShortcut, matchesShortcutEvent } from '../../../core/shortcuts/defaultShortcuts'
+import { useSettingsStore } from '../../../core/store/SettingStore'
+import { ImageWidget } from '../../media'
 import { TableAutocomplete } from './tableAutocomplete'
-import { openCellMenu, cellColIndex, cellRowIndex } from './tableMenu'
-import { readModelFromDom } from './tableModel'
-import { isTableFormula } from './tableFormula'
-import { spliceTableOptions } from './tableOptions'
-import { parseCellInline, type TableInlineToken } from './tableParser'
-import { icons } from './tableIcons'
-import { applyColumnSort } from './tableSort'
+import { openCellMenu, cellColIndex, cellRowIndex } from '../ui/tableMenu'
+import { readModelFromDom } from '../data/tableModel'
+import { isTableFormula } from '../data/tableFormula'
+import { spliceTableOptions } from '../data/tableOptions'
+import { parseCellInline, type TableInlineToken } from '../data/tableParser'
+import { icons } from '../ui/tableIcons'
+import { applyColumnSort } from '../data/tableSort'
 import {
   findCurrentTableRange,
   placeCaretAtEnd,
@@ -19,7 +19,7 @@ import {
   flushPendingTableDispatch,
   moveCellFocus,
   openTableLink
-} from './tableShared'
+} from '../shared/tableShared'
 
 interface TableCellElement extends HTMLTableCellElement {
   __view?: EditorView

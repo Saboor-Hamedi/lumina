@@ -1,5 +1,5 @@
 import { getFontCss } from '../constants/defaults';
-import { parseMarkdownTableText, splitRowCells } from '../../table/tableModel';
+import { parseMarkdownTableText, splitRowCells } from '../../table/data/tableModel';
 import type { DrawElement } from '../types/draw';
 
 export interface DrawTableCell {
