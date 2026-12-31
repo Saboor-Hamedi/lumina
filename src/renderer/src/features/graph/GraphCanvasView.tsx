@@ -20,6 +20,7 @@ import {
   type GraphLayoutMode
 } from './utils/graphAnalytics'
 import { getClusterEdgeColor } from './utils/graphAtmosphere'
+import { GRAPH_NODE_COLORS } from './graphs'
 
 const sharedSphereGeometry = new THREE.SphereGeometry(1, 24, 24)
 const sharedTagGeometry = new THREE.OctahedronGeometry(1.12, 0)
@@ -133,7 +134,7 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
               : node.group === 'mention'
                 ? sharedMentionGeometry
                 : sharedSphereGeometry
-          const color = isGhost ? '#475569' : nodeColorFn(node)
+          const color = isGhost ? GRAPH_NODE_COLORS.ghost3D : nodeColorFn(node)
           const opacity = isGhost ? 0.78 : 0.96
           const mesh = new THREE.Mesh(geometry, getMaterial(color, opacity))
           mesh.scale.set(r, r, r)

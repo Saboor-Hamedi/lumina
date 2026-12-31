@@ -25,7 +25,7 @@ import PulseLoader from '../../components/PulseLoader'
 import '../canvas/css/canvas-toolbar.css'
 import '../canvas/css/canvas-studio.css'
 import './css/Graph.css'
-import { getNodeColor, drawNode } from './graphs'
+import { getNodeColor, drawNode, computeNodeLegendColors } from './graphs'
 import type { GraphColorMode, GraphLayoutMode } from './utils/graphAnalytics'
 import {
   exportGraphAsPNG,
@@ -235,6 +235,11 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
   const nodeColorFn = useCallback(
     (node: any) => getNodeColor(node, selectedSnippet?.id, themeColors.hex, colorMode),
     [selectedSnippet, themeColors.hex, colorMode]
+  )
+
+  const nodeLegendColors = useMemo(
+    () => computeNodeLegendColors(rawGraphData.nodes, themeColors.hex, colorMode, is3DMode),
+    [rawGraphData.nodes, themeColors.hex, colorMode, is3DMode]
   )
 
   const handleFocusBack = useCallback(() => {
@@ -642,6 +647,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
         setSearchQuery={setSearchQuery}
         nodeCount={rawGraphData.nodes.length}
         nodeBreakdown={nodeBreakdown}
+        nodeLegendColors={nodeLegendColors}
         onRecenter={handleRecenter}
         is3DMode={is3DMode}
         onToggle3D={handleToggle3D}

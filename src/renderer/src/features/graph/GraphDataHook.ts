@@ -20,6 +20,7 @@ import {
   findShortestPath
 } from './utils/graphAnalytics'
 import { loadNodePositions } from './utils/graphExport'
+import { invalidateCanvasThemeCache } from './graphs'
 
 /**
  * Offloads graph construction to the Rust `build_rich_graph_data` IPC command for large
@@ -141,6 +142,7 @@ export function useGraphThemeColors() {
 
   useEffect(() => {
     const updateTheme = () => {
+      invalidateCanvasThemeCache()
       setThemeColors(getActiveThemeColors())
     }
     updateTheme()

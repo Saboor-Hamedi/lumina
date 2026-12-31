@@ -157,6 +157,29 @@ export function getCanvasThemePalette(): CanvasThemePalette {
   return cachedCanvasTheme
 }
 
+/** Canonical color constants shared by 2D canvas, 3D WebGL, and the sidebar legend. */
+export const GRAPH_NODE_COLORS = {
+  ghost: 'rgba(150,150,150,0.3)',
+  ghostBorder: 'rgba(148,163,184,0.85)',
+  ghost3D: '#475569',
+  tag: '#14b8a6',
+  mention: '#ff79c6'
+} as const
+
+export interface NodeLegendColors {
+  noteBackground: string
+  noteTitle: string
+  ghostBackground: string
+  ghostBorder: string
+  tagBackground: string
+  mentionBackground: string
+}
+
+/** Invalidates the cached canvas theme palette when `:root` style variables change dynamically. */
+export function invalidateCanvasThemeCache(): void {
+  cachedCanvasTheme = null
+}
+
 export const getNodeColor = (
   node: GraphNode,
   selectedSnippetId?: string,
@@ -167,9 +190,9 @@ export const getNodeColor = (
     const palette = getCanvasThemePalette()
     return palette.isLight ? palette.textAccent : '#ffffff'
   }
-  if (node.group === 'ghost') return 'rgba(150,150,150,0.3)'
-  if (node.group === 'tag') return '#14b8a6' // Teal for Tags
-  if (node.group === 'mention') return '#ff79c6' // Pink/Accent for Mentions
+  if (node.group === 'ghost') return GRAPH_NODE_COLORS.ghost
+  if (node.group === 'tag') return GRAPH_NODE_COLORS.tag
+  if (node.group === 'mention') return GRAPH_NODE_COLORS.mention
 
   if (colorMode === 'cluster' && node.clusterColor) {
     return node.clusterColor
@@ -198,6 +221,58 @@ export const getNodeColor = (
   if (node.primaryTag) return stringToColor(node.primaryTag)
 
   return defaultNodeColor
+}
+
+/**
+ * Computes live legend swatch colors directly from `getNodeColor` and the active renderer mode
+ * so sidebar swatches always mirror the real node colors on both 2D and 3D canvases.
+ */
+export function computeNodeLegendColors(
+  nodes: GraphNode[],
+  defaultNodeColor = '#40bafa',
+  colorMode: GraphColorMode = 'default',
+  is3DMode = false
+): NodeLegendColors {
+  let noteBackground = defaultNodeColor
+  let noteTitle = `Notes (${colorMode})`
+
+  if (colorMode === 'recency') {
+    noteBackground = 'linear-gradient(135deg, hsl(220, 28%, 44%), hsl(155, 80%, 60%))'
+    noteTitle = 'Notes (older slate → recent emerald)'
+  } else if (colorMode === 'centrality') {
+    noteBackground = 'linear-gradient(135deg, hsl(238, 58%, 52%), hsl(38, 90%, 62%))'
+    noteTitle = 'Notes (low rank indigo → hub amber)'
+  } else {
+    const counts = new Map<string, number>()
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i]
+      if (n.group === 'ghost' || n.group === 'tag' || n.group === 'mention') continue
+      const c = getNodeColor(n, undefined, defaultNodeColor, colorMode)
+      counts.set(c, (counts.get(c) || 0) + 1)
+    }
+
+    if (counts.size === 1) {
+      const [onlyColor] = counts.keys()
+      noteBackground = onlyColor
+    } else if (counts.size > 1) {
+      const topColors = Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([color]) => color)
+      noteBackground =
+        topColors.length === 1 ? topColors[0] : `linear-gradient(135deg, ${topColors.join(', ')})`
+      noteTitle = `Notes (${counts.size} active colors · ${colorMode})`
+    }
+  }
+
+  return {
+    noteBackground,
+    noteTitle,
+    ghostBackground: is3DMode ? GRAPH_NODE_COLORS.ghost3D : GRAPH_NODE_COLORS.ghost,
+    ghostBorder: is3DMode ? 'rgba(148,163,184,0.55)' : GRAPH_NODE_COLORS.ghostBorder,
+    tagBackground: GRAPH_NODE_COLORS.tag,
+    mentionBackground: GRAPH_NODE_COLORS.mention
+  }
 }
 
 export const drawNode = (

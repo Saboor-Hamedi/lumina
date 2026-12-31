@@ -24,6 +24,7 @@ import PerformancePanel from './PerformancePanel'
 import type { GraphColorMode, GraphLayoutMode } from './utils/graphAnalytics'
 import type { SuggestedBridge } from './utils/graphBuilder'
 import type { GraphLandmark } from './utils/graphLandmarks'
+import type { NodeLegendColors } from './graphs'
 import { useI18n } from '../../core/i18n'
 
 export interface GraphSidebarProps {
@@ -34,6 +35,7 @@ export interface GraphSidebarProps {
   setSearchQuery?: (q: string) => void
   nodeCount?: number
   nodeBreakdown?: { total: number; notes: number; ghosts: number; tags: number; mentions: number }
+  nodeLegendColors?: NodeLegendColors
   onRecenter?: (e?: any) => void
   is3DMode?: boolean
   onToggle3D?: () => void
@@ -68,6 +70,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   setSearchQuery,
   nodeCount: _nodeCount,
   nodeBreakdown,
+  nodeLegendColors,
   onRecenter,
   is3DMode,
   onToggle3D,
@@ -641,28 +644,67 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
       {/* Compact Color-Coded Node Legend */}
       {nodeBreakdown && nodeBreakdown.total > 0 && (
         <div className="nexus-node-legend" aria-label="Graph node legend">
-          <span className="nexus-legend-item" title="Notes">
-            <span className="nexus-legend-swatch is-note" aria-hidden="true" />
+          <span
+            className="nexus-legend-item"
+            title={nodeLegendColors?.noteTitle || 'Notes'}
+          >
+            <span
+              className="nexus-legend-swatch is-note"
+              style={
+                nodeLegendColors?.noteBackground
+                  ? { background: nodeLegendColors.noteBackground }
+                  : undefined
+              }
+              aria-hidden="true"
+            />
             <span className="nexus-legend-count">{nodeBreakdown.notes.toLocaleString()}</span>
             <span className="nexus-legend-label">Notes</span>
           </span>
           {nodeBreakdown.ghosts > 0 && (
             <span className="nexus-legend-item" title="Unresolved wikilinks (ghost nodes)">
-              <span className="nexus-legend-swatch is-ghost" aria-hidden="true" />
+              <span
+                className="nexus-legend-swatch is-ghost"
+                style={
+                  nodeLegendColors
+                    ? {
+                        background: nodeLegendColors.ghostBackground,
+                        borderColor: nodeLegendColors.ghostBorder,
+                        borderStyle: is3DMode ? 'solid' : 'dashed'
+                      }
+                    : undefined
+                }
+                aria-hidden="true"
+              />
               <span className="nexus-legend-count">{nodeBreakdown.ghosts.toLocaleString()}</span>
               <span className="nexus-legend-label">Unresolved</span>
             </span>
           )}
           {nodeBreakdown.tags > 0 && (
             <span className="nexus-legend-item" title="Tags (#tag)">
-              <span className="nexus-legend-swatch is-tag" aria-hidden="true" />
+              <span
+                className="nexus-legend-swatch is-tag"
+                style={
+                  nodeLegendColors?.tagBackground
+                    ? { background: nodeLegendColors.tagBackground }
+                    : undefined
+                }
+                aria-hidden="true"
+              />
               <span className="nexus-legend-count">{nodeBreakdown.tags.toLocaleString()}</span>
               <span className="nexus-legend-label">Tags</span>
             </span>
           )}
           {nodeBreakdown.mentions > 0 && (
             <span className="nexus-legend-item" title="Mentions (@mention)">
-              <span className="nexus-legend-swatch is-mention" aria-hidden="true" />
+              <span
+                className="nexus-legend-swatch is-mention"
+                style={
+                  nodeLegendColors?.mentionBackground
+                    ? { background: nodeLegendColors.mentionBackground }
+                    : undefined
+                }
+                aria-hidden="true"
+              />
               <span className="nexus-legend-count">{nodeBreakdown.mentions.toLocaleString()}</span>
               <span className="nexus-legend-label">Mentions</span>
             </span>

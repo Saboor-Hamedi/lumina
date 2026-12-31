@@ -388,8 +388,10 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
       if (fg.controls) {
         const controls = fg.controls()
         if (controls) {
-          controls.enableDamping = true
-          controls.dampingFactor = 0.1
+          controls.staticMoving = true
+          controls.dynamicDampingFactor = 1
+          controls.enableDamping = false
+          controls.dampingFactor = 1
           controls.autoRotate = initialSettings.graphAnimate !== false
           controls.autoRotateSpeed = 0.5
         }
@@ -484,6 +486,13 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
 
     const tryAttach = (attemptsLeft: number) => {
       const fg = internalRef.current
+      const controls = fg?.controls?.()
+      if (controls) {
+        controls.staticMoving = true
+        controls.dynamicDampingFactor = 1
+        controls.enableDamping = false
+        controls.dampingFactor = 1
+      }
       const renderer = fg?.renderer?.()
       if (renderer) {
         attachedRenderer = renderer
