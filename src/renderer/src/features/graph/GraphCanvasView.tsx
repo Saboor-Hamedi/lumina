@@ -107,6 +107,12 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
   const last3dHudUpdateRef = useRef<number>(0)
 
   if (is3DMode) {
+    const hasShortestPath = Boolean(shortestPath && shortestPath.edgeKeys.size > 0)
+    const liveSettings = useSettingsStore.getState().settings
+    const highlightOpacity = liveSettings.graphLinkHighlightOpacity ?? 0.85
+    const dimOpacity = liveSettings.graphLinkDimOpacity ?? 0.04
+    const isLarge3DGraph = graphData.nodes.length > 1000
+
     return (
       <Graph3D
         key={`3d-graph-${graphData.nodes.length > 0 ? 'ready' : 'empty'}`}
@@ -140,7 +146,7 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
         linkColor={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
-          if (shortestPath && shortestPath.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPath!.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 'rgba(251, 191, 36, 0.95)'
           }
           if (focusNodeSet && (!focusNodeSet.has(srcId) || !focusNodeSet.has(tgtId))) {
@@ -154,13 +160,10 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
               link.target?.snippetId === selectedSnippet.id)
           const isActive = hoverNode ? isHoverConnected : isSelectedConnected
 
-          const { settings } = useSettingsStore.getState()
           if (isActive) {
-            const highlightOpacity = settings.graphLinkHighlightOpacity ?? 0.85
             return getClusterEdgeColor(link, highlightOpacity, themeColors.rgb)
           }
-          if (hoverNode || selectedSnippet || shortestPath) {
-            const dimOpacity = settings.graphLinkDimOpacity ?? 0.04
+          if (hoverNode || selectedSnippet || hasShortestPath) {
             return `rgba(${themeColors.rgb}, ${dimOpacity})`
           }
           return getClusterEdgeColor(link, 0.24, themeColors.rgb)
@@ -213,14 +216,14 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           }
         }}
         backgroundColor="rgba(0,0,0,0)"
-        d3AlphaDecay={0.05}
+        d3AlphaDecay={isLarge3DGraph ? 0.085 : 0.05}
         d3VelocityDecay={0.4}
         showNavInfo={false}
         linkDirectionalParticles={(link: any) => {
           if (!enablePulses || (window as any)._luminaIsDragging) return 0
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
-          if (shortestPath && shortestPath.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPath!.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 3
           }
           const isHover = hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)
@@ -238,13 +241,16 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           const tgtRank = typeof link.target === 'object' ? link.target.pageRank ?? 0 : 0
           const srcVal = typeof link.source === 'object' ? link.source.val ?? 1 : 1
           const tgtVal = typeof link.target === 'object' ? link.target.val ?? 1 : 1
+          if (graphData.links.length > 1000) {
+            return (srcRank >= 0.55 && tgtRank >= 0.55) || srcVal + tgtVal >= 10 ? 1 : 0
+          }
           if ((srcRank >= 0.45 && tgtRank >= 0.45) || srcVal + tgtVal >= 8) return 1
           return 0
         }}
         linkDirectionalParticleWidth={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
-          if (shortestPath && shortestPath.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPath!.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return 2.4
           }
           if (hoverNode && (srcId === hoverNode.id || tgtId === hoverNode.id)) {
@@ -253,11 +259,11 @@ export const GraphCanvasView: React.FC<GraphCanvasViewProps> = ({
           return 1.35
         }}
         linkDirectionalParticleSpeed={0.006}
-        linkDirectionalParticleResolution={8}
+        linkDirectionalParticleResolution={isLarge3DGraph ? 6 : 8}
         linkDirectionalParticleColor={(link: any) => {
           const srcId = getLinkEndpointId(link.source)
           const tgtId = getLinkEndpointId(link.target)
-          if (shortestPath && shortestPath.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
+          if (hasShortestPath && shortestPath!.edgeKeys.has(makeUndirectedEdgeKey(srcId, tgtId))) {
             return '#fbbf24'
           }
           return getClusterEdgeColor(link, 0.95, themeColors.rgb)

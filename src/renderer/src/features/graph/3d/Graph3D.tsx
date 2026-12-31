@@ -433,11 +433,12 @@ const Graph3D = React.forwardRef<any, Graph3DProps>(
     const fg = internalRef.current
     if (!fg) return
     if (layoutMode !== 'force') {
-      graphData.nodes.forEach((n: any) => {
-        n.fx = null
-        n.fy = null
-        n.fz = null
-      })
+      const nodes = graphData.nodes
+      for (let i = 0; i < nodes.length; i++) {
+        nodes[i].fx = null
+        nodes[i].fy = null
+        nodes[i].fz = null
+      }
     }
     apply3DLayoutForce(fg, layoutMode, graphData.nodes)
     fg.d3ReheatSimulation?.()

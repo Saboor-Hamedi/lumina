@@ -144,7 +144,8 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
     graphAnalytics,
     focusNodeSet,
     shortestPath,
-    centralNodeId
+    centralNodeId,
+    nodeBreakdown
   } = useGraphDataPipeline({
     graphSnippets,
     embeddingsCache,
@@ -635,6 +636,7 @@ const Graph: React.FC<GraphProps> = React.memo(({ isOpen = true, onNavigate, emb
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         nodeCount={rawGraphData.nodes.length}
+        nodeBreakdown={nodeBreakdown}
         onRecenter={handleRecenter}
         is3DMode={is3DMode}
         onToggle3D={handleToggle3D}

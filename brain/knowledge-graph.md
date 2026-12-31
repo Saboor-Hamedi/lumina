@@ -39,9 +39,9 @@ Lumina's Knowledge Graph visualizes your entire workspace as an interactive 2D o
 ## Layout Modes & Interactive Controls
 
 - **Force**: Organic physics-driven network where connected notes pull together and orphans drift to the edge.
-- **Cluster**: Pulls each detected community toward its own spatial anchor.
-- **Radial**: Concentric orbital rings placing **HUBS** in the inner core and **OUTER** / peripheral notes on outer rings.
-- **Timeline**: Chronological horizontal axis from **Oldest** (left) to **Newest** (right) with date ticks.
+- **Cluster**: Non-overlapping, size-aware island packing in both 2D (golden-angle spiral, largest cluster anchored at center) and 3D (scaled Fibonacci shell), with hubs centered inside each island and `LABEL · N` titles placed cleanly above each hull.
+- **Radial**: Concentric orbital rings partitioned into proportional cluster angular sectors, placing **HUBS** in the inner core and **OUTER** / peripheral notes on outer rings.
+- **Timeline**: Chronological horizontal swimlanes grouped by cluster from **Oldest** (left) to **Newest** (right) with date ticks (and `z` depth by PageRank in 3D).
 - **2D / 3D Toggle**: Switch between crisp Canvas 2D and interactive Three.js 3D.
 - **Time-Travel / Timelapse**: Replay the birth and growth of your workspace over time.
 - **Interactions**: Click to open a note, click an unresolved **Ghost node** to create it as a real Markdown note pre-populated with a `## Referenced by` backlink list, `Alt+Click` to toggle 1-hop / 2-hop focus isolation (with a `← Back` breadcrumb trail), `Shift+Click` two nodes to highlight the shortest conceptual path, or use Spotlight filters (**All**, **Hubs**, **Orphans**).
@@ -49,10 +49,12 @@ Lumina's Knowledge Graph visualizes your entire workspace as an interactive 2D o
 ## Visual Style & Performance Design
 
 - **Minimalist Editorial / Swiss Palette**: Uses muted, cohesive cluster tones (slate blue, sage, warm sand, dusty terracotta, muted iris, steel teal, soft clay, pale ochre, cool pewter, dusty rose) and quiet hairline curved edges in 2D (automatically switching to straight lines above 500 nodes for speed).
-- **Solid, Shaded 2D Nodes**: Every 2D node (note, hub, ghost, tag diamond, mention hexagon) paints a fully opaque backing disk first so edges never bleed inside, with subtle spherical shading on notes and solid muted slate fill + dashed rim on ghost notes.
-- **Smooth Semantic 3D Shapes**: Shared WebGL geometries (`SphereGeometry(1, 24, 24)` for notes/hubs, `OctahedronGeometry` for `#tag` diamonds, `IcosahedronGeometry` for `@mention`) with matte `MeshLambertMaterial` + subtle emissive fill, single-draw-call deterministic starfield, dark-mode `FogExp2` depth fade, and zero expensive `linkCurvature` in 3D.
-- **No Rectangle Spawn Flash**: Unpositioned nodes initialize on a deterministic golden-angle phyllotaxis spiral (2D) / Fibonacci sphere (3D) with hubs at the center, and `physics.worker.ts` pre-warms silently off the main thread before emitting the first frame.
-- **Ambient Energy Pulses**: When **Energy Pulses** is enabled in either 2D or 3D, particles flow along shortest paths (`3` amber orbs), hovered/selected links (`2` cluster-colored orbs), and hub-to-hub backbone highways (`1` subtle orb, or all non-ghost links when `<= 120` links). Turning Pulses off pauses idle 2D redraws to save CPU.
+- **Solid, Shaded 2D Nodes with Screen-Space LOD**: Every 2D node paints a fully opaque backing disk so edges never bleed inside, with subtle spherical shading on notes and solid muted slate fill + dashed rim on ghost notes. When zoomed far out, redundant backing disks (`< 3.5px`) and radial gradients (`< 5.5px`) are skipped automatically for smooth panning/zooming on 2,000+ node vaults.
+- **Smooth Semantic 3D Shapes**: Shared WebGL geometries (`SphereGeometry(1, 24, 24)` for notes/hubs, `OctahedronGeometry` for `#tag` diamonds, `IcosahedronGeometry` for `@mention`) with matte `MeshLambertMaterial` + subtle emissive fill, single-draw-call deterministic starfield, dark-mode `FogExp2` depth fade, zero expensive `linkCurvature` in 3D, and faster `alphaDecay` / lower particle resolution (`6`) above 1,000 nodes.
+- **Rust-Accelerated Graph Building**: Vaults with ≥ 150 notes offload graph construction (notes, ghosts, `#tags`, `@mentions`, deduped links) to the async `build_rich_graph_data` Tauri IPC command in `lumina_core`, with seamless fallback to the JS builder outside Tauri or on error.
+- **Node Count Breakdown**: The footer pill displays `notes / total` (e.g. `1,000 / 2,314`) whenever unresolved ghosts, `#tags`, or `@mentions` are present, with a hover tooltip showing exact counts for each group.
+- **No Rectangle Spawn Flash & Snappy Layout Switches**: Unpositioned nodes initialize on a deterministic golden-angle phyllotaxis spiral (2D) / Fibonacci sphere (3D) with hubs at the center, `physics.worker.ts` pre-warms silently off-thread on init and `SET_LAYOUT`, and hull recomputation throttles to `650ms` above 800 nodes.
+- **Ambient Energy Pulses**: When **Energy Pulses** is enabled in either 2D or 3D, particles flow along shortest paths (`3` amber orbs), hovered/selected links (`2` cluster-colored orbs), and hub-to-hub backbone highways (`1` subtle orb, tightened above `1,000` links, or all non-ghost links when `<= 120` links). Turning Pulses off pauses idle 2D redraws to save CPU.
 - **Adaptive Dot Grid**: Bounded world-space architectural dot grid in 2D that doubles spacing on zoom-out (capped at 900 dots).
 
 ## Actionable Workflows & Persistence

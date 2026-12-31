@@ -33,6 +33,7 @@ export interface GraphSidebarProps {
   searchQuery?: string
   setSearchQuery?: (q: string) => void
   nodeCount?: number
+  nodeBreakdown?: { total: number; notes: number; ghosts: number; tags: number; mentions: number }
   onRecenter?: (e?: any) => void
   is3DMode?: boolean
   onToggle3D?: () => void
@@ -66,6 +67,7 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
   searchQuery,
   setSearchQuery,
   nodeCount: _nodeCount,
+  nodeBreakdown,
   onRecenter,
   is3DMode,
   onToggle3D,
@@ -653,7 +655,18 @@ const GraphSidebar: React.FC<GraphSidebarProps> = ({
           <span>{settings.graphAnimate !== false ? t('graph.animating') : t('graph.paused')}</span>
         </button>
         {typeof _nodeCount === 'number' && (
-          <span className="nexus-node-count-pill">{t('graph.nodesCount', { count: _nodeCount })}</span>
+          <span
+            className="nexus-node-count-pill"
+            title={
+              nodeBreakdown
+                ? `Notes: ${nodeBreakdown.notes.toLocaleString()} · Unresolved: ${nodeBreakdown.ghosts.toLocaleString()} · Tags: ${nodeBreakdown.tags.toLocaleString()} · Mentions: ${nodeBreakdown.mentions.toLocaleString()}`
+                : undefined
+            }
+          >
+            {nodeBreakdown && nodeBreakdown.notes !== nodeBreakdown.total
+              ? `${nodeBreakdown.notes.toLocaleString()} / ${nodeBreakdown.total.toLocaleString()}`
+              : t('graph.nodesCount', { count: _nodeCount })}
+          </span>
         )}
       </div>
     </aside>

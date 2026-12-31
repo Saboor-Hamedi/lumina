@@ -21,6 +21,91 @@ import {
 } from './utils/graphAnalytics'
 import { loadNodePositions } from './utils/graphExport'
 
+/**
+ * Offloads graph construction to the Rust `build_rich_graph_data` IPC command for large
+ * vaults (>= 150 notes), mapping `snippet_id` -> `snippetId` for frontend parity.
+ * Seamlessly falls back to the JS builder outside Tauri or on any IPC failure.
+ */
+async function buildGraphDataWithRustFallback(snippets: any[]): Promise<{ nodes: any[]; links: any[] }> {
+  const api = typeof window !== 'undefined' ? (window as any).api : null
+  if (!api || typeof api.buildRichGraphData !== 'function' || snippets.length < 150) {
+    return buildGraphData(snippets)
+  }
+
+  try {
+    const wikiRegex = /\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g
+    const tagRegex = /(?:^|\s)(#[\w-]+)/g
+    const mentionRegex = /(?:^|\s)(@[\w-]+)/g
+
+    const richInputs = snippets.map((s) => {
+      let code = typeof s.code === 'string' ? s.code : ''
+      code = code.replace(/```[\s\S]*?```/g, '').replace(/`[^`]+`/g, '')
+
+      const wikilinks: string[] = []
+      const tags: string[] = []
+      const mentions: string[] = []
+
+      if (s.tags) {
+        const rawTags: unknown[] = Array.isArray(s.tags)
+          ? s.tags
+          : typeof s.tags === 'string'
+            ? s.tags.split(',')
+            : []
+        for (let i = 0; i < rawTags.length; i++) {
+          const t = String(rawTags[i]).trim()
+          if (t) tags.push(t)
+        }
+      }
+
+      wikiRegex.lastIndex = 0
+      let match: RegExpExecArray | null
+      while ((match = wikiRegex.exec(code)) !== null) {
+        const target = match[1].trim()
+        if (target) wikilinks.push(target)
+      }
+
+      tagRegex.lastIndex = 0
+      while ((match = tagRegex.exec(code)) !== null) {
+        tags.push(match[1])
+      }
+
+      mentionRegex.lastIndex = 0
+      while ((match = mentionRegex.exec(code)) !== null) {
+        mentions.push(match[1])
+      }
+
+      return {
+        id: String(s.id ?? s.title ?? ''),
+        title: String(s.title || 'Untitled'),
+        wikilinks,
+        tags,
+        mentions
+      }
+    })
+
+    const res = await api.buildRichGraphData(richInputs)
+    if (res && Array.isArray(res.nodes) && Array.isArray(res.links)) {
+      const nodes = res.nodes.map((n: any) => ({
+        id: n.id,
+        label: n.label,
+        group: n.group,
+        val: typeof n.val === 'number' ? n.val : 1,
+        snippetId: n.snippet_id ?? n.snippetId ?? undefined
+      }))
+      const links = res.links.map((l: any) => ({
+        source: l.source,
+        target: l.target,
+        value: typeof l.value === 'number' ? l.value : 1
+      }))
+      return { nodes, links }
+    }
+  } catch {
+    // Fall back silently to JS graph builder so the graph never breaks
+  }
+
+  return buildGraphData(snippets)
+}
+
 /** Reads the active CSS theme's accent RGB and hex values from `:root`. */
 export const getActiveThemeColors = () => {
   if (typeof document !== 'undefined') {
@@ -155,7 +240,7 @@ export function useGraphDataPipeline({
     let timer: ReturnType<typeof setTimeout> | null = null
     let cancelled = false
 
-    const runBuild = () => {
+    const runBuild = async () => {
       if (cancelled) return
       // Never stutter the canvas mid-drag or mid-pan; retry gently once pointer interaction settles
       if (
@@ -166,7 +251,8 @@ export function useGraphDataPipeline({
         return
       }
 
-      const rawData = buildGraphData(graphSnippets)
+      const rawData = await buildGraphDataWithRustFallback(graphSnippets)
+      if (cancelled) return
       const semantic = buildSemanticLinks(
         rawData.nodes,
         rawData.links,
@@ -444,6 +530,22 @@ export function useGraphDataPipeline({
     return maxId
   }, [selectedSnippet, graphData.nodes])
 
+  const nodeBreakdown = useMemo(() => {
+    let notes = 0
+    let ghosts = 0
+    let tags = 0
+    let mentions = 0
+    const all = rawGraphData.nodes
+    for (let i = 0; i < all.length; i++) {
+      const g = all[i].group
+      if (g === 'ghost') ghosts++
+      else if (g === 'tag') tags++
+      else if (g === 'mention') mentions++
+      else notes++
+    }
+    return { total: all.length, notes, ghosts, tags, mentions }
+  }, [rawGraphData.nodes])
+
   return {
     rawGraphData,
     graphData,
@@ -452,6 +554,7 @@ export function useGraphDataPipeline({
     graphAnalytics,
     focusNodeSet,
     shortestPath,
-    centralNodeId
+    centralNodeId,
+    nodeBreakdown
   }
 }
