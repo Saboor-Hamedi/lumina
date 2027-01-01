@@ -1,6 +1,6 @@
-# Lumina Share (`share.luminatabula.com`)
+# Brinsharp Share (`share.luminatabula.com`)
 
-Tiny serverless static-site host for Lumina's 1-click **Share** button.
+Tiny serverless static-site host for Brinsharp's 1-click **Share** button.
 
 ## Deploy to Vercel (3 steps)
 

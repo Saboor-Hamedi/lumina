@@ -139,7 +139,7 @@ Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releas
 ```bash
 # 1. Clone the repository
 git clone https://github.com/Saboor-Hamedi/brinsharp.git
-cd lumina
+cd brinsharp
 
 # 2. Install frontend dependencies
 npm install
@@ -175,7 +175,7 @@ Brinsharp moved off Electron + N-API onto **Tauri 2.0** to keep the app lean, na
 ## Architecture
 
 ```text
-lumina/
+brinsharp/
 ├── crates/lumina_core/        # Native Rust core (Rayon scanner, fuzzy search, graph builder)
 ├── src-tauri/                 # Tauri 2.0 Rust backend
 │   ├── tauri.conf.json        # Window, bundle, and CSP configuration

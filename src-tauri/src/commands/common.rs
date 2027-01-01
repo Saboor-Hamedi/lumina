@@ -540,4 +540,4 @@ pub(super) fn command_no_window(program: &str) -> Command {
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
     cmd
-}"
+}
