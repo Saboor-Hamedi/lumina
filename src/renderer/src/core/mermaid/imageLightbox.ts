@@ -986,4 +986,4 @@ export function attachLightbox(
   })
 }
 
-export default openImageLightbox
+export default openImageLightbox

@@ -505,4 +505,4 @@ export const luminaQueryIndexTool = aiSdk.tool({
   }
 })
 
-export const queryIndexTool = luminaQueryIndexTool
+export const queryIndexTool = luminaQueryIndexTool

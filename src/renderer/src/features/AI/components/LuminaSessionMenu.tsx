@@ -75,7 +75,7 @@ export const LuminaSessionMenu: React.FC<LuminaSessionMenuProps> = ({
       return
     }
     const markdown = messages
-      .map((m: any) => `### ${m.role === 'user' ? 'User' : 'Lumina AI'}\n\n${m.content || ''}`)
+      .map((m: any) => `### ${m.role === 'user' ? 'User' : 'Brinsharp AI'}\n\n${m.content || ''}`)
       .join('\n\n---\n\n')
     navigator.clipboard.writeText(`# ${session.title || 'Chat'}\n\n${markdown}`)
     onClose()

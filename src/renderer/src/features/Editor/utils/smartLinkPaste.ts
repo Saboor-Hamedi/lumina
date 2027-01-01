@@ -115,4 +115,4 @@ export function trySmartLinkPaste(view: EditorView, clipboardText: string): bool
   })
 
   return true
-}
+}

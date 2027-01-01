@@ -105,7 +105,7 @@ export async function summarizeNotes(inputNotes: any | any[], options: Summarize
 
   const sourceLinks = validNotes.map((n) => `- [[${n.title}]]`).join('\n')
   const headerSection = `# ${finalTitle}\n\n**Source Notes:**\n${sourceLinks}\n\n---\n\n`
-  const initialCode = `${headerSection}> ⏳ *Summarizing with Lumina AI...*\n`
+  const initialCode = `${headerSection}> ⏳ *Summarizing with Brinsharp AI...*\n`
 
   const newId = generateId()
   const newNote = {
@@ -123,7 +123,7 @@ export async function summarizeNotes(inputNotes: any | any[], options: Summarize
   if (storeState.setSelectedNote) storeState.setSelectedNote(newNote)
 
   try {
-    const systemPrompt = `You are Lumina AI, an intelligent personal knowledge assistant.
+    const systemPrompt = `You are Brinsharp AI, an intelligent personal knowledge assistant.
 Analyze the provided note(s) and generate an insightful, highly adaptive, and compact summary in clean Markdown.
 
 Adapt intelligently to the content:
@@ -223,4 +223,4 @@ Formatting & Length Guidelines:
     )
     return failedNote
   }
-}
+}

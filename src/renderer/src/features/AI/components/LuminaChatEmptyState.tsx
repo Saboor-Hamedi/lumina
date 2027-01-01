@@ -49,7 +49,7 @@ const useStarterPrompts = (): StarterPrompt[] => {
 }
 
 /**
- * Quiet greeting with subtle 3D Lumina watermark above the composer.
+ * Quiet greeting with subtle 3D Brinsharp watermark above the composer.
  */
 export const ChatEmptyHero: React.FC = React.memo(() => (
   <div className="chat-empty-hero chat-welcome-h1-hero">
@@ -59,7 +59,7 @@ export const ChatEmptyHero: React.FC = React.memo(() => (
 ChatEmptyHero.displayName = 'ChatEmptyHero'
 
 /**
- * Centered 3D Lumina watermark positioned behind the empty-state Composer.
+ * Centered 3D Brinsharp watermark positioned behind the empty-state Composer.
  */
 export const ChatWelcomeWatermark: React.FC = React.memo(() => (
   <div className="chat-welcome-watermark-stage is-centered-backdrop" aria-hidden="true">
@@ -105,7 +105,7 @@ export const ChatWelcomeShortcuts: React.FC<ChatEmptyProps> = React.memo(({ onSe
 ChatWelcomeShortcuts.displayName = 'ChatWelcomeShortcuts'
 
 /**
- * Compact empty state screen used when Lumina Chat is docked in the narrow sidebar.
+ * Compact empty state screen used when Brinsharp Chat is docked in the narrow sidebar.
  */
 export const ChatEmptyState: React.FC<ChatEmptyProps> = React.memo(({ onSendPrompt }) => (
   <div className="chat-empty lumina-chat-empty-modern">
@@ -128,4 +128,4 @@ export const ChatEmptyState: React.FC<ChatEmptyProps> = React.memo(({ onSendProm
 ))
 ChatEmptyState.displayName = 'ChatEmptyState'
 
-export default ChatEmptyState
+export default ChatEmptyState

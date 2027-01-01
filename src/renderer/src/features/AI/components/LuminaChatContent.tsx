@@ -577,7 +577,7 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
 
         {/* Lumina Dock Status Bar — matches main app 28px StatusBar so composer aligns flush with Sidebar & Editor */}
         {!isModal && !isSidebar && (
-          <div className="lumina-dock-statusbar" role="status" aria-label="Lumina Status Bar">
+          <div className="lumina-dock-statusbar" role="status" aria-label="Brinsharp Status Bar">
             <div className="lumina-dock-statusbar-left">
               <ToolTip text="New Chat" position="top">
                 <button

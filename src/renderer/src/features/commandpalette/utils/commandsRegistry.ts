@@ -490,7 +490,7 @@ export const COMMANDS_REGISTRY: LuminaCommand[] = [
   // --- Developer & System ---
   {
     id: 'developer.reloadWindow',
-    title: 'Developer: Reload Lumina Window',
+    title: 'Developer: Reload Brinsharp Window',
     category: 'Developer',
     shortcut: 'Ctrl + R',
     keywords: ['reload', 'refresh', 'reboot', 'restart ui'],

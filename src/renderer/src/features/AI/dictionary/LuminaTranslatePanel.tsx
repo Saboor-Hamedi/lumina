@@ -323,7 +323,7 @@ export const LuminaTranslatePanel: React.FC<LuminaTranslatePanelProps> = ({
                 onClick={() => void playAudio(entry.word, entry.audioUrl)}
                 disabled={speaking}
                 aria-label="Play pronunciation"
-                title="Listen with Lumina voice"
+                title="Listen with Brinsharp voice"
               >
                 <Volume2 size={12} className={speaking ? 'animate-pulse' : undefined} />
               </button>

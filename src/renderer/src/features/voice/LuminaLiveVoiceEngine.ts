@@ -114,7 +114,7 @@ function isLikelySttHallucination(text: string): boolean {
 }
 
 const LIVE_VOICE_SYSTEM_PROMPT =
-  'You are Lumina, a calm, sharp, deeply intelligent real-time voice assistant built directly into the Lumina workspace and notes app. ' +
+  'You are Brinsharp, a calm, sharp, deeply intelligent real-time voice assistant built directly into the Brinsharp workspace and notes app. ' +
   QUIET_LISTEN_LANGUAGE_RULE +
   ' ' +
   'You have live visibility into the user\'s permanent memory (name, role, preferences, learned facts), workspace folders, currently open note or PDF (including unsaved edits), open tabs, and relevant notes provided below. ' +
@@ -963,7 +963,7 @@ export class LuminaLiveVoiceEngine {
         const geminiKey = this.getGeminiKey()
         if (!canUseDeepSeekVoice && !openaiKey && !geminiKey) {
           this.emit({
-            error: 'No voice service available. Enable local dictation in Settings → Voice, or sign in to Lumina AI.',
+            error: 'No voice service available. Enable local dictation in Settings → Voice, or sign in to Brinsharp AI.',
             statusDetail: 'Voice unavailable'
           })
           this.scheduleResumeListening(epoch, 1500)
@@ -994,7 +994,7 @@ export class LuminaLiveVoiceEngine {
                 body: form,
                 signal: this.abortController.signal
               })
-              if (!sttRes.ok) throw new Error(`Lumina AI voice error (HTTP ${sttRes.status})`)
+              if (!sttRes.ok) throw new Error(`Brinsharp AI voice error (HTTP ${sttRes.status})`)
               const sttData = (await sttRes.json()) as { text?: string }
               transcript = sttData.text || ''
             } else if (p === 'gemini') {
@@ -1013,7 +1013,7 @@ export class LuminaLiveVoiceEngine {
                   ].filter(Boolean)
                 )
               )
-              let gemErr = 'Lumina AI voice transcription failed'
+              let gemErr = 'Brinsharp AI voice transcription failed'
               let ok = false
               for (const model of modelCandidates) {
                 const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
@@ -1041,7 +1041,7 @@ export class LuminaLiveVoiceEngine {
                   break
                 }
                 const errBody = await sttRes.text().catch(() => '')
-                gemErr = `Lumina AI voice error (HTTP ${sttRes.status})${errBody ? `: ${errBody.slice(0, 120)}` : ''}`
+                gemErr = `Brinsharp AI voice error (HTTP ${sttRes.status})${errBody ? `: ${errBody.slice(0, 120)}` : ''}`
                 if (sttRes.status === 401 || sttRes.status === 403) break
               }
               if (!ok) throw new Error(gemErr)

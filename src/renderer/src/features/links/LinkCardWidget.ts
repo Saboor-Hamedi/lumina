@@ -373,7 +373,7 @@ export function createLinkCardElement(opts: CreateLinkCardOptions): HTMLElement 
     linkHint.innerHTML = LINK_ICONS.externalLg
     mediaSlot.appendChild(linkHint)
 
-    mediaSlot.setAttribute('data-tooltip', 'Open in Lumina Browser')
+    mediaSlot.setAttribute('data-tooltip', 'Open in Brinsharp Browser')
     mediaSlot.setAttribute('data-tooltip-pos', 'top')
     mediaSlot.addEventListener('click', (e) => {
       e.preventDefault()

@@ -307,7 +307,7 @@ function initializeMermaid(mermaid: any): void {
   const borders = isDark ? darkBorders : lightBorders
   const sectionLabelColor = isDark ? '#f4f4f5' : '#0f172a'
 
-  // Editorial Studio Theme tokens (adapts seamlessly to Dark & Light Lumina themes)
+  // Editorial Studio Theme tokens (adapts seamlessly to Dark & Light Brinsharp themes)
   const primaryNodeBg = isDark ? '#1c2333' : '#ffffff'
   const secondaryNodeBg = isDark ? '#232c40' : '#f8fafc'
   const tertiaryNodeBg = isDark ? '#161c28' : '#f1f5f9'
@@ -977,7 +977,7 @@ class MermaidWidget extends WidgetType {
 
     // 1-click conversion from Note Mermaid block into a live interactive `.canvas` diagram
     const openInCanvasBtn = createActionButton(
-      'Open in Lumina Canvas',
+      'Open in Brinsharp Canvas',
       OPEN_CANVAS_ICON_SVG,
       async (e, btn) => {
         e.preventDefault()

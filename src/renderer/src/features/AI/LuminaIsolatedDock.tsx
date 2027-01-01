@@ -325,7 +325,7 @@ export const LuminaIsolatedDock: React.FC = () => {
   }, [isResizing, isActivelyFloating, setMouseInteracting])
 
   const collapseAction = (
-    <ToolTip text={`Collapse Lumina (${shortcutLabel})`} position="bottom">
+    <ToolTip text={`Collapse Brinsharp (${shortcutLabel})`} position="bottom">
       <button
         type="button"
         className="session-header-btn"
@@ -333,7 +333,7 @@ export const LuminaIsolatedDock: React.FC = () => {
           e.stopPropagation()
           close()
         }}
-        aria-label="Collapse Lumina"
+        aria-label="Collapse Brinsharp"
         data-testid="lumina-dock-close-btn"
       >
         {side === 'right' ? <PanelRightClose size={13} /> : <PanelLeftClose size={13} />}
@@ -388,16 +388,16 @@ export const LuminaIsolatedDock: React.FC = () => {
         data-testid="lumina-isolated-dock"
         data-side={side}
         data-open={String(isOpen)}
-        aria-label="Lumina AI Panel"
+        aria-label="Brinsharp AI Panel"
       >
         <div
           className={`lumina-isolated-rail side-${side}${isOpen ? ' is-hidden' : ''}`}
           onPointerDown={handleDragPointerDown}
-          title={`Click to open Lumina (${shortcutLabel}) • Drag to move left/right`}
+          title={`Click to open Brinsharp (${shortcutLabel}) • Drag to move left/right`}
           aria-hidden={isOpen}
         >
           <ToolTip
-            text={`Open Lumina (${shortcutLabel})`}
+            text={`Open Brinsharp (${shortcutLabel})`}
             position={side === 'right' ? 'left' : 'right'}
           >
             <button
@@ -405,7 +405,7 @@ export const LuminaIsolatedDock: React.FC = () => {
               className="lumina-isolated-rail-btn"
               onClick={handleOpenDock}
               tabIndex={isOpen ? -1 : 0}
-              aria-label="Open Lumina AI"
+              aria-label="Open Brinsharp AI"
               data-testid="lumina-dock-open-btn"
             >
               {side === 'right' ? <PanelRightOpen size={14} /> : <PanelLeftOpen size={14} />}
@@ -418,7 +418,7 @@ export const LuminaIsolatedDock: React.FC = () => {
             className={`lumina-isolated-dock-body${isOpen ? '' : ' is-hidden'}`}
             aria-hidden={!isOpen}
           >
-            <GlobalErrorHandler source="Lumina AI">
+            <GlobalErrorHandler source="Brinsharp AI">
               <React.Suspense
                 fallback={
                   <div className="lumina-isolated-dock-loader">

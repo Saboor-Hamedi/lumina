@@ -321,7 +321,7 @@ pub(super) fn workspace_display_name(path: &Path) -> String {
         .and_then(|s| s.to_str())
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "Lumina".to_string())
+        .unwrap_or_else(|| "Brinsharp".to_string())
 }
 
 fn record_recent_workspace_in_cfg(cfg: &mut Value, new_path: &str) {
@@ -540,4 +540,4 @@ pub(super) fn command_no_window(program: &str) -> Command {
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     }
     cmd
-}
+}"

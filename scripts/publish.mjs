@@ -102,7 +102,7 @@ try {
 
   const tagName = `v${version}`
 
-  console.log(`\n🚀 Lumina Automated Release Pipeline`)
+  console.log(`\n🚀 Brinsharp Automated Release Pipeline`)
   console.log(`──────────────────────────────────────────`)
   console.log(`Version: ${version}`)
   console.log(`Tag:     ${tagName}\n`)

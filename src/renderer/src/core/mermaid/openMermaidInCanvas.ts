@@ -179,7 +179,7 @@ export async function openMermaidInCanvas(
       freshState.setSelectedNote(readyCanvasNote)
     }
 
-    emitToast(`Opened "${finalTitle}" in Lumina Canvas`, 'success')
+    emitToast(`Opened "${finalTitle}" in Brinsharp Canvas`, 'success')
     return {
       success: true,
       id: readyCanvasNote.id,
@@ -195,4 +195,4 @@ export async function openMermaidInCanvas(
       error: err?.message || 'Failed to open Mermaid diagram in Canvas.'
     }
   }
-}
+}

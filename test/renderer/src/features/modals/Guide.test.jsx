@@ -22,7 +22,7 @@ describe('Guide.jsx Modal', () => {
 
   it('renders guide modal title and initial step badge', () => {
     render(<Guide {...defaultProps()} />)
-    expect(screen.getByText('Lumina Guide')).toBeInTheDocument()
+    expect(screen.getByText('Brinsharp Guide')).toBeInTheDocument()
 
     // Step counter is rendered as a plain <span> with text "Step N of M"
     const stepCounter = screen.getByText(/Step 1 of/)

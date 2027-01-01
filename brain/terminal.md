@@ -1,6 +1,6 @@
 # The Built-in Terminal
 
-The terminal lets you run commands and read their output without leaving Lumina. You do not need to be a programmer to use it; it is just another utility built into your workspace.
+The terminal lets you run commands and read their output without leaving Brinsharp. You do not need to be a programmer to use it; it is just another utility built into your workspace.
 
 ---
 
@@ -26,7 +26,7 @@ You can also click the close button in the terminal header when you are finished
 
 ## Choosing a Shell
 
-A shell is the program that runs your commands. Lumina detects the shells already installed on your machine automatically.
+A shell is the program that runs your commands. Brinsharp detects the shells already installed on your machine automatically.
 
 **On Windows**, you can choose from:
 
@@ -36,7 +36,7 @@ A shell is the program that runs your commands. Lumina detects the shells alread
 - Command Prompt
 - Windows Subsystem for Linux (WSL), if enabled
 
-**On macOS and Linux**, Lumina looks for Zsh, Bash, Fish, and your default system shell.
+**On macOS and Linux**, Brinsharp looks for Zsh, Bash, Fish, and your default system shell.
 
 Open the shell menu in the terminal header to pick the one you prefer.
 
@@ -56,7 +56,7 @@ Open the shell menu in the terminal header to pick the one you prefer.
 
 - Commands run directly on your computer and can modify files. Only run commands you understand and trust.
 - Closing a session ends whatever process is running inside it.
-- Quitting Lumina closes any open terminals cleanly so nothing is left running in the background.
+- Quitting Brinsharp closes any open terminals cleanly so nothing is left running in the background.
 
 ---
 

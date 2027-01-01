@@ -185,13 +185,13 @@ const CURATED_FALLBACK_RELEASES: ReleaseNoteEntry[] = [
     id: 211,
     tagName: 'v2.1.1',
     version: '2.1.1',
-    name: 'Lumina 2.1.1',
+    name: 'Brinsharp 2.1.1',
     publishedAt: '2026-04-20T00:00:00Z',
     prerelease: false,
     isLatest: true,
     isInstalled: true,
     isNewerThanCurrent: false,
-    htmlUrl: 'https://github.com/Saboor-Hamedi/lumina/releases/tag/v2.1.1',
+    htmlUrl: 'https://github.com/Saboor-Hamedi/brinsharp/releases/tag/v2.1.1',
     body: `### New
 - **Release Notes Tab**: Built-in \`What's New\` tab with local ETag release cache (\`github_releases_cache.json\`) and offline fallback.
 - **Window Transparency**: Native Win32 layered window opacity slider (\`20% – 100%\`) in Appearance settings.
@@ -211,13 +211,13 @@ const CURATED_FALLBACK_RELEASES: ReleaseNoteEntry[] = [
     id: 210,
     tagName: 'v2.1.0',
     version: '2.1.0',
-    name: 'Lumina 2.1.0',
+    name: 'Brinsharp 2.1.0',
     publishedAt: '2026-04-12T00:00:00Z',
     prerelease: false,
     isLatest: false,
     isInstalled: false,
     isNewerThanCurrent: false,
-    htmlUrl: 'https://github.com/Saboor-Hamedi/lumina/releases/tag/v2.1.0',
+    htmlUrl: 'https://github.com/Saboor-Hamedi/brinsharp/releases/tag/v2.1.0',
     body: `### New
 - **Islands UI Layout**: Floating workspace panels with \`10px\` border radius and synchronized \`100ms\` collapse transitions.
 - **Split-Pane Graph & Editor**: Independent 2D/3D Knowledge Graph and Markdown split views.
@@ -228,13 +228,13 @@ const CURATED_FALLBACK_RELEASES: ReleaseNoteEntry[] = [
     id: 153,
     tagName: 'v1.5.3',
     version: '1.5.3',
-    name: 'Lumina 1.5.3',
+    name: 'Brinsharp 1.5.3',
     publishedAt: '2026-03-28T00:00:00Z',
     prerelease: false,
     isLatest: false,
     isInstalled: false,
     isNewerThanCurrent: false,
-    htmlUrl: 'https://github.com/Saboor-Hamedi/lumina/releases/tag/v1.5.3',
+    htmlUrl: 'https://github.com/Saboor-Hamedi/brinsharp/releases/tag/v1.5.3',
     body: `### New
 - **Tauri 2.0 Rust Core**: Direct \`crates/lumina_core\` linking with multithreaded Rayon vault indexing and sub-millisecond search.
 - **Integrated ConPTY Terminal**: Multi-tab terminal dock with automatic shell discovery.`,
@@ -244,13 +244,13 @@ const CURATED_FALLBACK_RELEASES: ReleaseNoteEntry[] = [
     id: 150,
     tagName: 'v1.5.0',
     version: '1.5.0',
-    name: 'Lumina 1.5.0',
+    name: 'Brinsharp 1.5.0',
     publishedAt: '2026-03-15T00:00:00Z',
     prerelease: false,
     isLatest: false,
     isInstalled: false,
     isNewerThanCurrent: false,
-    htmlUrl: 'https://github.com/Saboor-Hamedi/lumina/releases/tag/v1.5.0',
+    htmlUrl: 'https://github.com/Saboor-Hamedi/brinsharp/releases/tag/v1.5.0',
     body: `### New
 - **Spatial Canvas (\`.canvas\`)**: Infinite whiteboard with pan/zoom, vector shapes, magnetic snapping, and orthogonal connectors.
 - **Document Export**: Export notes to PDF, HTML, Word (\`.doc\`), Markdown Bundle, and ZIP.`,
@@ -260,13 +260,13 @@ const CURATED_FALLBACK_RELEASES: ReleaseNoteEntry[] = [
     id: 142,
     tagName: 'v1.4.2',
     version: '1.4.2',
-    name: 'Lumina 1.4.2',
+    name: 'Brinsharp 1.4.2',
     publishedAt: '2026-02-25T00:00:00Z',
     prerelease: false,
     isLatest: false,
     isInstalled: false,
     isNewerThanCurrent: false,
-    htmlUrl: 'https://github.com/Saboor-Hamedi/lumina/releases/tag/v1.4.2',
+    htmlUrl: 'https://github.com/Saboor-Hamedi/brinsharp/releases/tag/v1.4.2',
     body: `### New
 - **50 Built-In Themes**: Token-driven theme engine across light and dark palettes.
 - **KaTeX & Mermaid**: Live math blocks and zoomable Mermaid diagram lightboxes.`,
@@ -479,7 +479,7 @@ export const ReleaseNotesTab: React.FC = () => {
               <div className="release-notes-article-header">
                 <div className="release-notes-article-title-wrap">
                   <h2 className="release-notes-article-title">
-                    {selectedRelease.name || `Lumina ${selectedRelease.version}`}
+                    {selectedRelease.name || `Brinsharp ${selectedRelease.version}`}
                   </h2>
                   <div className="release-notes-article-meta">
                     <span>v{selectedRelease.version}</span>
@@ -526,7 +526,7 @@ export const ReleaseNotesTab: React.FC = () => {
                     )
                   }}
                 >
-                  {selectedRelease.body || `Release notes for Lumina v${selectedRelease.version}.`}
+                  {selectedRelease.body || `Release notes for Brinsharp v${selectedRelease.version}.`}
                 </ReactMarkdown>
               </div>
 

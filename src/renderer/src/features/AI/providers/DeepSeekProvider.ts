@@ -56,7 +56,7 @@ export class DeepSeekProvider extends BaseProvider {
     this.baseUrl = getLuminaProChatUrl()
     this.defaultModel = 'deepseek-chat'
     this.id = 'deepseek'
-    this.name = 'Lumina AI'
+    this.name = 'Brinsharp AI'
   }
 
   async *chatStream(
@@ -95,7 +95,7 @@ export class DeepSeekProvider extends BaseProvider {
       }
 
       if (isLuminaOffline()) {
-        throw new Error("You're offline. Connect to the internet to use Lumina AI.")
+        throw new Error("You're offline. Connect to the internet to use Brinsharp AI.")
       }
 
       const authHeaders = buildLuminaProAuthHeaders()
@@ -143,12 +143,12 @@ export class DeepSeekProvider extends BaseProvider {
           }
           throw new Error(
             parsedErr?.error ||
-              'Lumina AI token limit reached. Upgrade to Lumina Pro in Settings → AI Assistant to continue.'
+              'Brinsharp AI token limit reached. Upgrade to Brinsharp Pro in Settings → AI Assistant to continue.'
           )
         }
 
         throw new Error(
-          'Lumina AI is temporarily unavailable. Please try again in a moment, or switch providers in Settings.'
+          'Brinsharp AI is temporarily unavailable. Please try again in a moment, or switch providers in Settings.'
         )
       }
 

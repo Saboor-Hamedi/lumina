@@ -225,4 +225,4 @@ export const LuminaAuditBadge: React.FC<LuminaAuditBadgeProps> = React.memo(
   }
 )
 
-export default LuminaAuditBadge
+export default LuminaAuditBadge

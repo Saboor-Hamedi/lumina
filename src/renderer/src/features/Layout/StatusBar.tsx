@@ -106,7 +106,7 @@ const STATUS_BAR_ITEM_META: StatusBarItemMeta[] = [
   },
   {
     id: 'plan',
-    label: 'Lumina AI Plan',
+    label: 'Brinsharp AI Plan',
     labelKey: 'statusbar.item.plan',
     group: 'left',
     menuGroup: 'Settings',

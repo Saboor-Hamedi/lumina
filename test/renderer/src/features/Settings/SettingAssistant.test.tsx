@@ -24,7 +24,7 @@ describe('SettingAssistant', () => {
     expect(screen.getByText('Active Intelligence Provider')).toBeInTheDocument()
     expect(screen.getByText('Primary AI Brain')).toBeInTheDocument()
 
-    const select = screen.getByDisplayValue('Lumina AI (Built-in)')
+    const select = screen.getByDisplayValue('Brinsharp AI (Built-in)')
     expect(select).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'OpenRouter (Free & All Models)' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'OpenAI' })).toBeInTheDocument()
@@ -33,16 +33,16 @@ describe('SettingAssistant', () => {
     expect(screen.getByRole('option', { name: 'Ollama (Local / Offline)' })).toBeInTheDocument()
   })
 
-  it('shows the built-in Lumina AI configuration by default', () => {
+  it('shows the built-in Brinsharp AI configuration by default', () => {
     render(<SettingAssistant />)
-    expect(screen.getByRole('heading', { name: 'Lumina AI (Built-in)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Brinsharp AI (Built-in)' })).toBeInTheDocument()
     expect(screen.getByText('Ready out of the box — no API key needed.')).toBeInTheDocument()
-    expect(screen.getByText('Lumina AI Model')).toBeInTheDocument()
+    expect(screen.getByText('Brinsharp AI Model')).toBeInTheDocument()
   })
 
   it('updates activeProvider when the dropdown changes', () => {
     render(<SettingAssistant />)
-    fireEvent.change(screen.getByDisplayValue('Lumina AI (Built-in)'), {
+    fireEvent.change(screen.getByDisplayValue('Brinsharp AI (Built-in)'), {
       target: { value: 'openai' }
     })
     expect(useSettingsStore.getState().settings.activeProvider).toBe('openai')
@@ -77,8 +77,8 @@ describe('SettingAssistant', () => {
 
   it('updates the deepseek model selection', () => {
     render(<SettingAssistant />)
-    const select = screen.getByDisplayValue('Lumina Fast (Default)')
-    expect(screen.getByRole('option', { name: 'Lumina Reasoning' })).toBeInTheDocument()
+    const select = screen.getByDisplayValue('Brinsharp Fast (Default)')
+    expect(screen.getByRole('option', { name: 'Brinsharp Reasoning' })).toBeInTheDocument()
     fireEvent.change(select, { target: { value: 'deepseek-reasoner' } })
     expect(useSettingsStore.getState().settings.activeProvider).toBe('deepseek')
   })

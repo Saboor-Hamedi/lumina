@@ -163,7 +163,7 @@ export class LuminaRecorderEngine {
 
     const prevTitle = typeof document !== 'undefined' ? document.title : ''
     if (typeof document !== 'undefined') {
-      document.title = 'Lumina'
+      document.title = 'Brinsharp'
     }
 
     try {

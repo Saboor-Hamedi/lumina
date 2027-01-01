@@ -131,7 +131,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     type: 'function',
     function: {
       name: 'list_notes',
-      description: 'List notes and folders in the user\'s Lumina workspace.',
+      description: 'List notes and folders in the user\'s Brinsharp workspace.',
       parameters: {
         type: 'object',
         properties: {
@@ -144,7 +144,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     type: 'function',
     function: {
       name: 'read_note',
-      description: 'Read the full text content of a note from the user\'s Lumina workspace by title or keyword.',
+      description: 'Read the full text content of a note from the user\'s Brinsharp workspace by title or keyword.',
       parameters: {
         type: 'object',
         properties: {
@@ -158,7 +158,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     type: 'function',
     function: {
       name: 'create_note',
-      description: 'Create and save a new Markdown note in the user\'s Lumina workspace.',
+      description: 'Create and save a new Markdown note in the user\'s Brinsharp workspace.',
       parameters: {
         type: 'object',
         properties: {
@@ -203,7 +203,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     type: 'function',
     function: {
       name: 'rename_note',
-      description: 'Rename an existing note in the user\'s Lumina workspace.',
+      description: 'Rename an existing note in the user\'s Brinsharp workspace.',
       parameters: {
         type: 'object',
         properties: {
@@ -233,7 +233,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     type: 'function',
     function: {
       name: 'delete_note',
-      description: 'Delete a note from the user\'s Lumina workspace by title.',
+      description: 'Delete a note from the user\'s Brinsharp workspace by title.',
       parameters: {
         type: 'object',
         properties: {
@@ -247,7 +247,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     type: 'function',
     function: {
       name: 'open_note',
-      description: 'Open a note in the Lumina Editor window.',
+      description: 'Open a note in the Brinsharp Editor window.',
       parameters: {
         type: 'object',
         properties: {
@@ -261,7 +261,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     type: 'function',
     function: {
       name: 'toggle_sidebar',
-      description: 'Open or close Lumina\'s left sidebar (File Explorer) or right sidebar (AI dock).',
+      description: 'Open or close Brinsharp\'s left sidebar (File Explorer) or right sidebar (AI dock).',
       parameters: {
         type: 'object',
         properties: {
@@ -277,7 +277,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     function: {
       name: 'create_diagram',
       description:
-        'Create a real native Lumina `.canvas` visual diagram (flowchart, architecture, mind map, sequence, etc.) in the user\'s workspace. Pass Mermaid syntax, `A -> B -> C` flows, or bullet outlines in `content`.',
+        'Create a real native Brinsharp `.canvas` visual diagram (flowchart, architecture, mind map, sequence, etc.) in the user\'s workspace. Pass Mermaid syntax, `A -> B -> C` flows, or bullet outlines in `content`.',
       parameters: {
         type: 'object',
         properties: {
@@ -291,7 +291,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
             type: 'string',
             description: 'Optional existing Markdown note title to embed `![[Title.canvas]]` into automatically.'
           },
-          openInApp: { type: 'boolean', description: 'If true, opens the new canvas tab in Lumina.' }
+          openInApp: { type: 'boolean', description: 'If true, opens the new canvas tab in Brinsharp.' }
         },
         required: ['title', 'content']
       }
@@ -316,7 +316,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
             enum: ['replace', 'append'],
             description: 'For `.canvas` files: "replace" rebuilds the diagram; "append" adds new elements beside existing ones. Defaults to "replace".'
           },
-          openInApp: { type: 'boolean', description: 'If true, opens the updated diagram in Lumina.' }
+          openInApp: { type: 'boolean', description: 'If true, opens the updated diagram in Brinsharp.' }
         },
         required: ['title', 'content']
       }
@@ -364,7 +364,7 @@ export const BOT_TOOLS: BotToolDefinition[] = [
     type: 'function',
     function: {
       name: 'toggle_zen_mode',
-      description: 'Enter or exit Zen Mode in Lumina.',
+      description: 'Enter or exit Zen Mode in Brinsharp.',
       parameters: {
         type: 'object',
         properties: {
@@ -1352,4 +1352,4 @@ export async function executeBotTool(
       error: err instanceof Error ? err.message : 'Tool execution failed.'
     })
   }
-}
+}

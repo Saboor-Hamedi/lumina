@@ -558,4 +558,4 @@ export function mergeBatchMarkdown(notes: BatchExportNoteInput[]): string {
     })
     .filter(Boolean)
     .join('\n\n---\n\n')
-}
+}

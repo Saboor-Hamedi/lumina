@@ -157,7 +157,7 @@ export const LuminaAnalyticsDropdown: React.FC<LuminaAnalyticsDropdownProps> = (
   const handleExport = (e: React.MouseEvent) => {
     e.stopPropagation()
     const report = {
-      app: 'Lumina AI Telemetry',
+      app: 'Brinsharp AI Telemetry',
       timestamp: new Date().toISOString(),
       metrics: {
         totalTokens: stats.totalTokens,

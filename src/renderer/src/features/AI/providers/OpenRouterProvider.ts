@@ -16,7 +16,7 @@ const MAX_TOOL_STEPS = 30
 
 const OPENROUTER_HEADERS = {
   'HTTP-Referer': 'https://lumina.app',
-  'X-Title': 'Lumina'
+  'X-Title': 'Brinsharp'
 }
 
 interface ParsedOpenRouterError {

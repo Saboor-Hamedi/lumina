@@ -12,7 +12,7 @@ interface UndoChangesInput {
  */
 export const undoChangesTool = aiSdk.tool({
   description:
-    'Undo recent file/note changes made by Lumina AI. Can revert a specific file by name/path or revert all files modified in the last AI turn.',
+    'Undo recent file/note changes made by Brinsharp AI. Can revert a specific file by name/path or revert all files modified in the last AI turn.',
   inputSchema: aiSdk.jsonSchema<UndoChangesInput>({
     type: 'object',
     properties: {

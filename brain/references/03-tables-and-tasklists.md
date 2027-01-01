@@ -40,7 +40,7 @@ Set column alignment with colons (`:`) in the separator row:
 | Left Aligned | Center Aligned | Right Aligned |
 |:-------------|:--------------:|--------------:|
 | Items | Count | Price |
-| Lumina Core | 1 | $0.00 |
+| Brinsharp Core | 1 | $0.00 |
 | Cloud Sync | 3 | $12.50 |
 ```
 
@@ -59,7 +59,7 @@ Table cells support **bold**, *italic*, ~~strikethrough~~, ==highlight==, `inlin
 | [[Architecture]] | *Reviewed* | System overview |
 ```
 
-### Interactive Table Editing in Lumina
+### Interactive Table Editing in Brinsharp
 
 - **Line Breaks in Cells (`Shift + Enter`)**: Press `Shift + Enter` inside any cell to insert a `<br>` line break without leaving the cell.
 - **Auto-Wrap Selection**: Select text inside a cell and press `` ` ``, `"`, `'`, `(`, `[`, `{`, `*`, `_`, `~`, or `=` to wrap it instead of replacing it (`=` wraps in `==highlight==`; pressing `*` twice turns `*word*` into `**word**`).
@@ -92,7 +92,7 @@ Create interactive checklists with `- [ ]` and `- [x]`:
   - [x] Generate print stylesheet
   - [ ] Add header/footer pagination
 
-### Smart Task Editing in Lumina
+### Smart Task Editing in Brinsharp
 
 - **Toggle or convert (`Ctrl + Shift + X` / `Cmd + Shift + X`)**: Toggles `- [ ]` and `- [x]` on the current line or multi-line selection, and converts plain lines, bullets, or numbered items into tasks (keeping indentation and blockquote prefixes like `> - [ ]`).
 - **Continuation & nested exit (`Enter`)**: Pressing `Enter` on a task starts a fresh `- [ ] `. Pressing `Enter` on an empty indented task outdents one level; pressing `Enter` on an empty root task exits the list.

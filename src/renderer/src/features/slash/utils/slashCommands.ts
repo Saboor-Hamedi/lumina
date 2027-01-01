@@ -295,7 +295,7 @@ export const EDITOR_SLASH_COMMANDS: SlashCommand[] = [
   // --- AI & AUTOMATION ---
   {
     id: 'ai-inline',
-    label: 'Ask Lumina AI',
+    label: 'Ask Brinsharp AI',
     keywords: ['ai', 'ask', 'generate', 'write', 'summarize', 'spark'],
     desc: 'Generate or expand text with AI',
     icon: 'Sparkles',
@@ -383,9 +383,9 @@ export const EDITOR_SLASH_COMMANDS: SlashCommand[] = [
   },
   {
     id: 'email',
-    label: 'Lumina Mail',
+    label: 'Brinsharp Mail',
     keywords: ['email', 'mail', 'gmail', 'inbox', 'compose'],
-    desc: 'Open Lumina Mail modal',
+    desc: 'Open Brinsharp Mail modal',
     icon: 'Mail',
     category: SLASH_CATEGORIES.AI_TOOLS,
     execute: (view, from, to) => {

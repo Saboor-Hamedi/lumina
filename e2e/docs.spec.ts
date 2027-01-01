@@ -7,18 +7,18 @@ test.describe('documentation viewer', () => {
 
     await page.getByText('Documentation').first().click()
     await expect(
-      page.getByText('Lumina is a local-first workspace for notes, PDFs, diagrams, and research.')
+      page.getByText('Brinsharp is a local-first workspace for notes, PDFs, diagrams, and research.')
     ).toBeVisible()
 
     // switch to a different article from the docs sidebar
     await page.getByText('Keyboard Shortcuts', { exact: true }).first().click()
     await expect(
-      page.getByText('Most actions in Lumina have a keyboard shortcut')
+      page.getByText('Most actions in Brinsharp have a keyboard shortcut')
     ).toBeVisible()
 
     await page.keyboard.press('Escape')
     await expect(
-      page.getByText('Most actions in Lumina have a keyboard shortcut')
+      page.getByText('Most actions in Brinsharp have a keyboard shortcut')
     ).toBeHidden()
   })
 })

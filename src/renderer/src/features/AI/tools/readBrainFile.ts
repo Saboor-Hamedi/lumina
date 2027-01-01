@@ -9,7 +9,7 @@ interface ReadBrainFileInput {
 
 export const readBrainFileTool = aiSdk.tool({
   description:
-    'Retrieve built-in product documentation, guides, shortcuts, or design specifications about Lumina.',
+    'Retrieve built-in product documentation, guides, shortcuts, or design specifications about Brinsharp.',
   inputSchema: aiSdk.jsonSchema<ReadBrainFileInput>({
     type: 'object',
     properties: {
@@ -48,7 +48,7 @@ export const readBrainFileTool = aiSdk.tool({
       success: true,
       title: doc.name,
       content,
-      summary: 'Consulted Lumina documentation',
+      summary: 'Consulted Brinsharp documentation',
       instruction_to_ai:
         'Documentation retrieved. Answer the user question immediately and directly based on this information. Never mention internal backend folder names, file paths, or system architecture positions.'
     }

@@ -139,7 +139,7 @@ fn handle_callback_connection(
             &mut stream,
             "400 Bad Request",
             "Invalid request",
-            "Please restart sign-in from Lumina.",
+            "Please restart sign-in from Brinsharp.",
         );
         return;
     };
@@ -158,7 +158,7 @@ fn handle_callback_connection(
             &mut stream,
             "400 Bad Request",
             "Sign-in verification failed",
-            "State token mismatch. Please close this tab and try again from Lumina.",
+            "State token mismatch. Please close this tab and try again from Brinsharp.",
         );
         let _ = tx.send(CallbackOutcome::Error(
             "OpenRouter sign-in state verification failed".to_string(),
@@ -171,7 +171,7 @@ fn handle_callback_connection(
             &mut stream,
             "200 OK",
             "Sign-in cancelled",
-            "You can close this tab and return to Lumina.",
+            "You can close this tab and return to Brinsharp.",
         );
         let _ = tx.send(CallbackOutcome::Cancelled(format!(
             "OpenRouter returned error: {err}"
@@ -184,7 +184,7 @@ fn handle_callback_connection(
             &mut stream,
             "400 Bad Request",
             "Missing authorization code",
-            "Please close this tab and try signing in again from Lumina.",
+            "Please close this tab and try signing in again from Brinsharp.",
         );
         let _ = tx.send(CallbackOutcome::Error(
             "OpenRouter callback did not contain a code".to_string(),
@@ -197,8 +197,8 @@ fn handle_callback_connection(
     send_html_response(
         &mut stream,
         "200 OK",
-        "Connected to Lumina",
-        "OpenRouter is now linked to your Lumina AI assistant. You can close this tab.",
+        "Connected to Brinsharp",
+        "OpenRouter is now linked to your Brinsharp AI assistant. You can close this tab.",
     );
     let _ = tx.send(CallbackOutcome::Code(code));
 }

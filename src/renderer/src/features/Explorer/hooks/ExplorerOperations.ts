@@ -414,7 +414,7 @@ export function useExplorerOperations({
                 id: `node-${Date.now()}`,
                 type: 'text',
                 title: 'Idea Board',
-                text: 'Welcome to Lumina Canvas! Double-click to add ideas or connect cards.',
+                text: 'Welcome to Brinsharp Canvas! Double-click to add ideas or connect cards.',
                 x: 120,
                 y: 120,
                 width: 260,

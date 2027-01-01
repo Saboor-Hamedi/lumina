@@ -210,7 +210,7 @@ pub async fn login_with_google(app: tauri::AppHandle, client_id: String) -> Resu
                                 }
                             }
                             if state_param != oauth_state {
-                                let body = "<html><body><h2>Invalid OAuth state. Please try again from Lumina.</h2></body></html>";
+                                let body = "<html><body><h2>Invalid OAuth state. Please try again from Brinsharp.</h2></body></html>";
                                 let resp = format!("HTTP/1.1 400 Bad Request\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
                                 let _ = stream.write_all(resp.as_bytes());
                                 auth_error = Some("Invalid OAuth state.".to_string());
@@ -223,7 +223,7 @@ pub async fn login_with_google(app: tauri::AppHandle, client_id: String) -> Resu
                                 auth_error = Some(format!("Google returned error: {}", err_param));
                                 break;
                             }
-                            let body = "<html><body style=\"font-family:system-ui,sans-serif;background:#111118;color:#f8fafc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0\"><div style=\"text-align:center;padding:32px;border:1px solid rgba(255,255,255,0.1);border-radius:12px;background:#181822\"><h2>Signed in to Lumina</h2><p style=\"color:#94a3b8;margin:8px 0 20px\">Authentication succeeded. You can close this tab or click below to return.</p><button onclick=\"window.close()\" style=\"padding:10px 20px;border-radius:8px;border:none;background:#8b5cf6;color:#fff;font-weight:600;cursor:pointer\">Return to Lumina</button></div></body></html>";
+                            let body = "<html><body style=\"font-family:system-ui,sans-serif;background:#111118;color:#f8fafc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0\"><div style=\"text-align:center;padding:32px;border:1px solid rgba(255,255,255,0.1);border-radius:12px;background:#181822\"><h2>Signed in to Brinsharp</h2><p style=\"color:#94a3b8;margin:8px 0 20px\">Authentication succeeded. You can close this tab or click below to return.</p><button onclick=\"window.close()\" style=\"padding:10px 20px;border-radius:8px;border:none;background:#8b5cf6;color:#fff;font-weight:600;cursor:pointer\">Return to Brinsharp</button></div></body></html>";
                             let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
                             let _ = stream.write_all(resp.as_bytes());
                             if let Some(win) = app.get_webview_window("main") {

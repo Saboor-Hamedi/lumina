@@ -142,16 +142,16 @@ export const CalendarDropdown: React.FC<CalendarDropdownProps> = memo(({ isOpen,
     }
   })()
   const displayName = (() => {
-    if (!isLoggedIn || !user) return 'Lumina'
+    if (!isLoggedIn || !user) return 'Brinsharp'
     if (user.name && user.name.trim()) {
       const parts = user.name.trim().split(/\s+/)
       return parts.length >= 2 ? `${parts[0]} ${parts[parts.length - 1]}` : parts[0]
     }
     if (user.email) {
       const local = user.email.split('@')[0].replace(/\d+/g, '').replace(/[._-]+/g, ' ').trim()
-      return local || 'Lumina'
+      return local || 'Brinsharp'
     }
-    return 'Lumina'
+    return 'Brinsharp'
   })()
 
   return (

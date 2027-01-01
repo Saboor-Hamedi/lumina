@@ -25,13 +25,13 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
     let mut tools = vec![
         json!({
             "name": "lumina_vault_overview",
-            "description": "Get an instant overview of the user's Lumina workspace (note count, folders, top tags, recent notes, and knowledge graph stats). Call this FIRST whenever the user asks about 'Lumina', 'my workspace', or 'my notes'. Omit local directory paths unless the user explicitly asks where the workspace is stored.",
+            "description": "Get an instant overview of the user's Brinsharp workspace (note count, folders, top tags, recent notes, and knowledge graph stats). Call this FIRST whenever the user asks about 'Brinsharp', 'my workspace', or 'my notes'. Omit local directory paths unless the user explicitly asks where the workspace is stored.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "includePath": {
                         "type": "boolean",
-                        "description": "Set true ONLY if the user explicitly asks for the local directory path of their Lumina workspace (default: false)"
+                        "description": "Set true ONLY if the user explicitly asks for the local directory path of their Brinsharp workspace (default: false)"
                     }
                 }
             },
@@ -39,7 +39,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
         }),
         json!({
             "name": "lumina_list_notes",
-            "description": "List notes in the user's Lumina workspace with optional folder or tag filter.",
+            "description": "List notes in the user's Brinsharp workspace with optional folder or tag filter.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -52,7 +52,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
         }),
         json!({
             "name": "lumina_search_notes",
-            "description": "Fast native fuzzy search across note titles, tags, and markdown content in the Lumina workspace.",
+            "description": "Fast native fuzzy search across note titles, tags, and markdown content in the Brinsharp workspace.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -65,7 +65,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
         }),
         json!({
             "name": "lumina_read_note",
-            "description": "Read the full markdown content of a Lumina note by relative path or title.",
+            "description": "Read the full markdown content of a Brinsharp note by relative path or title.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -77,7 +77,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
         }),
         json!({
             "name": "lumina_get_graph",
-            "description": "Inspect the Lumina Knowledge Graph: hubs, orphans, and connections/backlinks for an optional note title.",
+            "description": "Inspect the Brinsharp Knowledge Graph: hubs, orphans, and connections/backlinks for an optional note title.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -89,7 +89,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
         }),
         json!({
             "name": "lumina_list_tags",
-            "description": "List all tags used across the Lumina workspace along with note counts.",
+            "description": "List all tags used across the Brinsharp workspace along with note counts.",
             "inputSchema": {
                 "type": "object",
                 "properties": {}
@@ -101,7 +101,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
     if !read_only {
         tools.push(json!({
             "name": "lumina_create_note",
-            "description": "Create a new markdown note in the Lumina workspace.",
+            "description": "Create a new markdown note in the Brinsharp workspace.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -114,7 +114,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
         }));
         tools.push(json!({
             "name": "lumina_update_note",
-            "description": "Replace or append markdown content in an existing Lumina note.",
+            "description": "Replace or append markdown content in an existing Brinsharp note.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -132,7 +132,7 @@ pub(crate) fn list_tools_schema(read_only: bool) -> Vec<Value> {
         }));
         tools.push(json!({
             "name": "lumina_create_diagram",
-            "description": "Create or update an interactive native Lumina Draw `.canvas` diagram (flowchart, architecture, mindmap, concept-map, or timeline) from semantic nodes, edges, and optional frame groups. Lumina computes zero-overlap coordinates, native shapes, Knowledge Cards, Section Frames, and smart bound connectors matching Lumina's design language.",
+            "description": "Create or update an interactive native Brinsharp Draw `.canvas` diagram (flowchart, architecture, mindmap, concept-map, or timeline) from semantic nodes, edges, and optional frame groups. Brinsharp computes zero-overlap coordinates, native shapes, Knowledge Cards, Section Frames, and smart bound connectors matching Brinsharp's design language.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -298,7 +298,7 @@ pub(crate) fn handle_tool_call(
                 .file_name()
                 .and_then(|n| n.to_str())
                 .filter(|s| !s.trim().is_empty())
-                .unwrap_or("Lumina");
+                .unwrap_or("Brinsharp");
 
             let path_line = if include_path {
                 format!("- Directory: {}\n", vault_path.display())
@@ -307,7 +307,7 @@ pub(crate) fn handle_tool_call(
             };
 
             tool_ok(format!(
-                "Lumina Workspace Overview\n\
+                "Brinsharp Workspace Overview\n\
                  - Workspace: {}\n\
                  {}\
                  - Mode: {}\n\
@@ -374,10 +374,10 @@ pub(crate) fn handle_tool_call(
             }
 
             if lines.is_empty() {
-                tool_ok("No matching notes found in your Lumina workspace.".to_string())
+                tool_ok("No matching notes found in your Brinsharp workspace.".to_string())
             } else {
                 tool_ok(format!(
-                    "Showing {} note(s) in Lumina workspace:\n{}",
+                    "Showing {} note(s) in Brinsharp workspace:\n{}",
                     lines.len(),
                     lines.join("\n")
                 ))
@@ -579,7 +579,7 @@ pub(crate) fn handle_tool_call(
                 }
             }
             if counts.is_empty() {
-                tool_ok("No tags found in your Lumina workspace.".to_string())
+                tool_ok("No tags found in your Brinsharp workspace.".to_string())
             } else {
                 let mut pairs: Vec<(String, usize)> = counts.into_iter().collect();
                 pairs.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
@@ -593,7 +593,7 @@ pub(crate) fn handle_tool_call(
 
         "lumina_create_note" => {
             if options.read_only {
-                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+                return Ok(tool_err("Brinsharp MCP Server is running in --read-only mode."));
             }
             let rel = args
                 .get("path")
@@ -635,7 +635,7 @@ pub(crate) fn handle_tool_call(
 
         "lumina_update_note" => {
             if options.read_only {
-                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+                return Ok(tool_err("Brinsharp MCP Server is running in --read-only mode."));
             }
             let rel = args
                 .get("path")
@@ -696,7 +696,7 @@ pub(crate) fn handle_tool_call(
 
         "lumina_create_diagram" => {
             if options.read_only {
-                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+                return Ok(tool_err("Brinsharp MCP Server is running in --read-only mode."));
             }
             let raw_title = args
                 .get("title")
@@ -735,7 +735,7 @@ pub(crate) fn handle_tool_call(
             };
             match write_string_atomic(&target, &serialized) {
                 Ok(_) => tool_ok(format!(
-                    "Created native Lumina Draw diagram '{final_rel}' ({node_count} nodes, {edge_count} connectors)."
+                    "Created native Brinsharp Draw diagram '{final_rel}' ({node_count} nodes, {edge_count} connectors)."
                 )),
                 Err(e) => tool_err(format!("Failed to write diagram: {e}")),
             }
@@ -748,7 +748,7 @@ pub(crate) fn handle_tool_call(
 
         "lumina_organize_images" => {
             if options.read_only {
-                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+                return Ok(tool_err("Brinsharp MCP Server is running in --read-only mode."));
             }
             match handle_organize_images(&vault_path, &args) {
                 Ok(text) => tool_ok(text),
@@ -760,7 +760,7 @@ pub(crate) fn handle_tool_call(
 
         "lumina_create_gif" => {
             if options.read_only {
-                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+                return Ok(tool_err("Brinsharp MCP Server is running in --read-only mode."));
             }
             match handle_create_gif(&vault_path, &args) {
                 Ok(text) => tool_ok(text),
@@ -770,7 +770,7 @@ pub(crate) fn handle_tool_call(
 
         "lumina_save_media" => {
             if options.read_only {
-                return Ok(tool_err("Lumina MCP Server is running in --read-only mode."));
+                return Ok(tool_err("Brinsharp MCP Server is running in --read-only mode."));
             }
             match handle_save_media(&vault_path, &args) {
                 Ok(text) => tool_ok(text),

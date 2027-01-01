@@ -815,7 +815,7 @@ pub async fn select_workspace(window: tauri::WebviewWindow) -> Result<Value, Str
     let chosen = tauri::async_runtime::spawn_blocking(move || {
         crate::export::pick_directory_native(
             parent_hwnd,
-            "Select Lumina Workspace Folder".to_string(),
+            "Select Brinsharp Workspace Folder".to_string(),
             "Select Folder".to_string(),
         )
     })

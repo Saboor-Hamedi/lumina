@@ -36,7 +36,7 @@ export const SettingVoice: React.FC = () => {
   const statusText = loading && !status
     ? 'Checking...'
     : status?.managed
-      ? `Installed in Lumina${status.version ? ` (${status.version})` : ''} · ${formatBytes(status.sizeBytes)}`
+      ? `Installed in Brinsharp${status.version ? ` (${status.version})` : ''} · ${formatBytes(status.sizeBytes)}`
       : status?.systemFound
         ? `Ready (system copy${status.version ? ` ${status.version}` : ''})`
         : 'Not installed'
@@ -59,7 +59,7 @@ export const SettingVoice: React.FC = () => {
           <div className="row-info">
             <div className="row-label">{t('settings.voice.engineStatus')}</div>
             <div className="row-hint">
-              {progressMsg || error || `${statusText} · Free & offline. Uninstall only removes Lumina's copy.`}
+              {progressMsg || error || `${statusText} · Free & offline. Uninstall only removes Brinsharp's copy.`}
             </div>
           </div>
 

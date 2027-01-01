@@ -1,6 +1,6 @@
 # Telegram Bot Integration
 
-Lumina Desktop includes a built-in, private **Telegram Bot** so you can chat with your workspace, create or edit notes, generate `.canvas` diagrams, search and download local files, control the Lumina UI, and receive scheduled reminders or daily digests from your phone.
+Brinsharp Desktop includes a built-in, private **Telegram Bot** so you can chat with your workspace, create or edit notes, generate `.canvas` diagrams, search and download local files, control the Brinsharp UI, and receive scheduled reminders or daily digests from your phone.
 
 Configure it in **Settings -> Bot** (`src/renderer/src/features/Settings/SettingBot.tsx`).
 
@@ -8,11 +8,11 @@ Configure it in **Settings -> Bot** (`src/renderer/src/features/Settings/Setting
 
 ## How It Works
 
-- **Free long-polling (no server or webhook needed)**: Lumina connects directly to `https://api.telegram.org` via `getUpdates` (`allowed_updates: ['message', 'callback_query']`) while the desktop app is running.
+- **Free long-polling (no server or webhook needed)**: Brinsharp connects directly to `https://api.telegram.org` via `getUpdates` (`allowed_updates: ['message', 'callback_query']`) while the desktop app is running.
 - **Headless runner**: `BotRunner.tsx` mounts in `App.tsx` and automatically starts or stops polling based on `settings.telegramBot.enabled` and `settings.telegramBot.token`.
 - **Encrypted token at rest**: The bot token is saved in `app_config.json` under `settings.telegramBot.token` (never `localStorage`) and encrypted/decrypted automatically by `lumina_core::secrets` with `enc:v1:` authenticated encryption. Legacy plaintext tokens load cleanly and are encrypted on the next save.
 - **Privacy lock (Allowed User IDs)**: Restrict access by entering comma-separated numeric Telegram User IDs. Send `/id` to your bot to find yours. Unauthorized senders are blocked and logged.
-- **Desktop requirement**: Because polling runs inside the desktop app, the bot is only online while Lumina is open and your PC is awake.
+- **Desktop requirement**: Because polling runs inside the desktop app, the bot is only online while Brinsharp is open and your PC is awake.
 
 ---
 
@@ -39,7 +39,7 @@ Configure it in **Settings -> Bot** (`src/renderer/src/features/Settings/Setting
 | Command | Description |
 | :--- | :--- |
 | `/start` or `/help` | Show available commands and AI reply status. |
-| `/ping` | Check if Lumina is online (`Pong! Lumina is online.`). |
+| `/ping` | Check if Brinsharp is online (`Pong! Brinsharp is online.`). |
 | `/status` | Show online status, active AI provider, AI Replies state, active reminder count, and Daily Digest schedule. |
 | `/id` | Print your numeric Telegram User ID for the privacy lock. |
 | `/note <text>` | Save a quick Markdown note straight into your workspace. |
@@ -56,7 +56,7 @@ Any other message is sent to your active AI provider (when **AI Replies** is ena
 ## Available AI Tools (`BOT_TOOLS`)
 
 The bot runs a shared **6-step tool-calling loop** (`runToolCallingLoop()`) across all supported providers:
-- **Lumina AI (`deepseek`)**: Routed through `getLuminaProChatUrl()` with `buildLuminaProAuthHeaders()` and automatic 401/402 session refresh retry.
+- **Brinsharp AI (`deepseek`)**: Routed through `getLuminaProChatUrl()` with `buildLuminaProAuthHeaders()` and automatic 401/402 session refresh retry.
 - **OpenAI (`openai`)**: `https://api.openai.com/v1/chat/completions`
 - **OpenRouter (`openrouter`)**: `https://openrouter.ai/api/v1/chat/completions`
 - **Ollama (`ollama`)**: `/api/chat` (supports object `arguments` as well as JSON strings)
@@ -73,7 +73,7 @@ If a model rejects `tools` with HTTP 400, the loop retries once as plain chat wi
 | `rename_note(oldTitle, newTitle)` | Renames a note and syncs live drafts. |
 | `move_note(title, folder)` | Moves a note into another folder (or root when empty). |
 | `delete_note(title)` | Deletes a note and cleans up its draft entry (**requires confirmation** when triggered from Telegram). |
-| `open_note(title)` | Opens the matching note inside the Lumina Editor window. |
+| `open_note(title)` | Opens the matching note inside the Brinsharp Editor window. |
 | `create_diagram(title, content, folder?, embedInNote?, openInApp?)` | Creates a native `.canvas` diagram using `buildCanvasSceneFromText()`. Optionally embeds `![[Title.canvas]]` into an existing note. |
 | `update_diagram(title, content, mode?, openInApp?)` | Updates an existing `.canvas` diagram (`replace` or `append`) or replaces/appends a fenced ```` ```mermaid ```` block inside an existing Markdown note. |
 | `send_diagram_preview(title, caption?, theme?)` | Renders an existing `.canvas` diagram (via `exportToSvgString`) or in-note Mermaid block to PNG (`rasterizeSvgToPngBytes`) and sends it to Telegram via `sendPhoto`. |
@@ -92,7 +92,7 @@ If a model rejects `tools` with HTTP 400, the loop retries once as plain chat wi
 
 When the AI calls `delete_note` or `clear_note` during a Telegram chat:
 1. `executeBotTool` verifies the note exists and queues a `PendingBotAction` (expires after **5 minutes**) instead of executing right away.
-2. Lumina sends a Telegram prompt with **inline keyboard buttons**:
+2. Brinsharp sends a Telegram prompt with **inline keyboard buttons**:
    - **Yes, delete** / **Yes, clear** (`callback_data: "confirm:<id>"`)
    - **Cancel** (`callback_data: "cancel:<id>"`)
 3. Tapping a button triggers a `callback_query` (checked against `allowedUserIds`), runs or cancels the action, answers the callback, and edits the message to remove the buttons.
@@ -123,11 +123,11 @@ When the AI calls `delete_note` or `clear_note` during a Telegram chat:
 
 ## Known Limitations
 
-- Requires Lumina Desktop to stay open (there is no hosted 24/7 cloud runner).
+- Requires Brinsharp Desktop to stay open (there is no hosted 24/7 cloud runner).
 - Leaving **Allowed User IDs** empty allows any Telegram user who finds your bot username to message it. Always set your numeric ID.
 - File uploads from PC are capped at **25 MB**, and secret/credential files are blocked by `is_blocked_secret_path()`.
-- Incoming attachments (photos, voice notes, PDFs sent from Telegram to Lumina) are not yet processed; only text messages and inline button callbacks are handled.
-- Per-chat conversation history (`chatHistoryMap`) and `lastUpdateOffset` live in memory and reset when Lumina restarts.
+- Incoming attachments (photos, voice notes, PDFs sent from Telegram to Brinsharp) are not yet processed; only text messages and inline button callbacks are handled.
+- Per-chat conversation history (`chatHistoryMap`) and `lastUpdateOffset` live in memory and reset when Brinsharp restarts.
 
 ---
 

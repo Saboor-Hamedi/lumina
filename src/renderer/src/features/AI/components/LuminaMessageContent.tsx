@@ -422,4 +422,4 @@ export const MessageContent: React.FC<MessageContentProps> = React.memo(
 )
 
 export const LuminaMessageContent = MessageContent
-export default MessageContent
+export default MessageContent

@@ -1,6 +1,6 @@
 # Zen Mode & the Command Palette
 
-Lumina gives you two fast ways to stay focused and move around: **Zen Mode** clears the screen, and the **Command Palette** finds any note, action, or setting from the keyboard.
+Brinsharp gives you two fast ways to stay focused and move around: **Zen Mode** clears the screen, and the **Command Palette** finds any note, action, or setting from the keyboard.
 
 ---
 
@@ -14,7 +14,7 @@ What changes when you turn it on:
 - Only your note remains visible.
 - The switch happens immediately with no animation delay.
 
-Press `Ctrl + .` again when you are ready to come back. Lumina restores your exact previous layout, including any panels you had open.
+Press `Ctrl + .` again when you are ready to come back. Brinsharp restores your exact previous layout, including any panels you had open.
 
 When the title bar is hidden, you can still move the window by dragging the top edge of the app.
 

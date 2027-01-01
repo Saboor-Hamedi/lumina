@@ -416,4 +416,4 @@ export class LuminaMemory {
 }
 
 export const luminaMemory = new LuminaMemory()
-export default luminaMemory
+export default luminaMemory

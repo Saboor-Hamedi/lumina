@@ -1,8 +1,8 @@
-# Lumina: Purpose, Architecture & Roadmap
+# Brinsharp: Purpose, Architecture & Roadmap
 
-This document covers Lumina's purpose, mental model, system architecture, key engineering decisions, invariants, known limitations, and roadmap.
+This document covers Brinsharp's purpose, mental model, system architecture, key engineering decisions, invariants, known limitations, and roadmap.
 
-**Version**: `v4.1.4` | **Status**: Active Production | **Audience**: Core Developers & Lumina AI Agents
+**Version**: `v4.1.4` | **Status**: Active Production | **Audience**: Core Developers & Brinsharp AI Agents
 
 ---
 
@@ -30,12 +30,12 @@ This document covers Lumina's purpose, mental model, system architecture, key en
 
 ## 1. Overview & Vision
 
-Lumina is a local-first knowledge workspace and AI-assisted thinking tool built for researchers, engineers, and writers.
+Brinsharp is a local-first knowledge workspace and AI-assisted thinking tool built for researchers, engineers, and writers.
 
 It is grounded in three commitments:
 
 1. **Data Ownership**: Every note, sketch, and diagram lives on your computer as plain Markdown (`.md`) or portable JSON (`.canvas`). No proprietary database lock-in, no subscription walls around your own files.
-2. **Offline Privacy**: Lumina runs offline with no telemetry, analytics, or background tracking. When you enable AI, requests go only to the provider you choose, or stay entirely on your own hardware through Ollama.
+2. **Offline Privacy**: Brinsharp runs offline with no telemetry, analytics, or background tracking. When you enable AI, requests go only to the provider you choose, or stay entirely on your own hardware through Ollama.
 3. **Low-Friction Focus**: Typing, searching, graphing, reading PDFs, and sketching on a canvas happen in one unified app with fast startup and responsive controls.
 
 ---
@@ -43,7 +43,7 @@ It is grounded in three commitments:
 ## 2. Mental Model & Design Principles
 
 ### The Filesystem Is the Database
-Notes are never packed into opaque binary blobs. If you open your Lumina workspace in another editor, a terminal, or git, you see ordinary Markdown files in normal folders. External edits from git or other tools are detected and reflected automatically.
+Notes are never packed into opaque binary blobs. If you open your Brinsharp workspace in another editor, a terminal, or git, you see ordinary Markdown files in normal folders. External edits from git or other tools are detected and reflected automatically.
 
 ### Connected Notes & Knowledge Graph
 Knowledge is rarely a flat list of files.
@@ -58,8 +58,8 @@ Some ideas work better on a board than in a linear document.
 - **Portable `.canvas` Files**: Stored right beside your notes in an open JSON format.
 
 ### Pluggable AI Providers
-AI in Lumina acts as a workspace partner rather than an autopilot:
-- **Cloud Providers**: DeepSeek (Lumina AI), OpenAI, Anthropic Claude, OpenRouter, and Groq.
+AI in Brinsharp acts as a workspace partner rather than an autopilot:
+- **Cloud Providers**: DeepSeek (Brinsharp AI), OpenAI, Anthropic Claude, OpenRouter, and Groq.
 - **Local Models**: Offline Ollama models running directly on your machine.
 - **Operational Modes**:
   - *Plan Mode*: Outlines, architecture plans, and step-by-step breakdowns without modifying disk files.
@@ -92,7 +92,7 @@ Sidebars clip content cleanly instead of crushing internal layouts during resize
 The top headers across the file explorer, central tab bar, and right inspector share an exact 32-pixel height so the top edge forms one continuous line across the window.
 
 ### Context Engine & Prompt Assembly
-When you send a prompt, Lumina assembles context in priority order:
+When you send a prompt, Brinsharp assembles context in priority order:
 1. **Explicit Mentions**: Notes, folders, or PDFs tagged with `@`.
 2. **Active Editor**: The open note, unsaved draft buffer, and cursor position.
 3. **Open Tabs**: Snippets from other open tabs as immediate working memory.
@@ -100,7 +100,7 @@ When you send a prompt, Lumina assembles context in priority order:
 5. **Persistent Memory**: User identity, preferences, and learned facts across sessions.
 
 ### Surgical Note Edits
-Rather than rewriting whole files, Lumina targets specific sections or paragraphs when editing an existing note so frontmatter, formatting, and untouched sections stay intact.
+Rather than rewriting whole files, Brinsharp targets specific sections or paragraphs when editing an existing note so frontmatter, formatting, and untouched sections stay intact.
 
 ### Unified Thinking Stream
 Model reasoning (problem breakdown, tool selection, and post-tool reflection) streams in one collapsible block with a live duration timer.
@@ -139,7 +139,7 @@ The graph subsystem (`src/renderer/src/features/graph/`) is split into focused m
 ### Decision 3: Plaintext Files Over an Embedded Database
 - **Context**: Storing notes in SQLite would make single-query indexing easy.
 - **Decision**: Keep every note as an individual Markdown file on disk.
-- **Rationale**: Users must always be able to inspect, back up, edit, and version-control their notes with git or any external tool, even if Lumina is uninstalled.
+- **Rationale**: Users must always be able to inspect, back up, edit, and version-control their notes with git or any external tool, even if Brinsharp is uninstalled.
 
 ### Decision 4: Off-Thread Workers for Embeddings & Graph Physics
 - **Context**: Computing 384-dimensional vector embeddings and running force-directed physics are CPU-heavy.
@@ -177,7 +177,7 @@ The graph subsystem (`src/renderer/src/features/graph/`) is split into focused m
 - **Workaround**: Split large documents into chapter notes or keep raw datasets outside the vault.
 
 ### 2. Single Active Workspace per Window
-- **Limitation**: Each Lumina window operates on one workspace root at a time.
+- **Limitation**: Each Brinsharp window operates on one workspace root at a time.
 - **Trade-off**: Keeps wikilink resolution, file watching, and graph indexing simple and fast.
 - **Workaround**: Organize areas as top-level folders inside one vault until multi-vault federation lands.
 

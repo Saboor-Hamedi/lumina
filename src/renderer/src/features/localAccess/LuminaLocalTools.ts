@@ -64,7 +64,7 @@ function formatCompactEntries(entries: LocalFsEntry[], useFullPath: boolean): st
  */
 export const browseLocalFolderTool = aiSdk.tool({
   description:
-    'Browse a local folder or drive on the user\'s computer (e.g. "B:\\", "B:\\Projects"). Pass empty path "" or "drives" to list all drives. Call IMMEDIATELY without asking verbally — Lumina\'s permission UI handles approval automatically. Returns a compact token-efficient listing.',
+    'Browse a local folder or drive on the user\'s computer (e.g. "B:\\", "B:\\Projects"). Pass empty path "" or "drives" to list all drives. Call IMMEDIATELY without asking verbally — Brinsharp\'s permission UI handles approval automatically. Returns a compact token-efficient listing.',
   inputSchema: aiSdk.jsonSchema<BrowseLocalFolderInput>({
     type: 'object',
     properties: {
@@ -132,7 +132,7 @@ export const browseLocalFolderTool = aiSdk.tool({
  */
 export const searchLocalDriveTool = aiSdk.tool({
   description:
-    'Search a local drive or folder by filename/folder keyword (e.g. root: "B:\\", query: "invoice"). Call IMMEDIATELY without asking verbally — Lumina\'s permission UI handles approval automatically. Returns a compact, token-capped list of matches.',
+    'Search a local drive or folder by filename/folder keyword (e.g. root: "B:\\", query: "invoice"). Call IMMEDIATELY without asking verbally — Brinsharp\'s permission UI handles approval automatically. Returns a compact, token-capped list of matches.',
   inputSchema: aiSdk.jsonSchema<SearchLocalDriveInput>({
     type: 'object',
     properties: {
@@ -196,7 +196,7 @@ export const searchLocalDriveTool = aiSdk.tool({
  */
 export const readLocalFileTool = aiSdk.tool({
   description:
-    'Read a compact text preview (default 6 KB, max 12 KB) of a local text/code/markdown file outside the workspace. Call IMMEDIATELY without asking verbally — Lumina\'s permission UI handles approval automatically. Does not dump binary/PDF bytes.',
+    'Read a compact text preview (default 6 KB, max 12 KB) of a local text/code/markdown file outside the workspace. Call IMMEDIATELY without asking verbally — Brinsharp\'s permission UI handles approval automatically. Does not dump binary/PDF bytes.',
   inputSchema: aiSdk.jsonSchema<ReadLocalFileInput>({
     type: 'object',
     properties: {

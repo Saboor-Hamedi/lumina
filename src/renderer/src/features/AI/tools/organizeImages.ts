@@ -371,7 +371,7 @@ export const listWorkspaceImagesTool = aiSdk.tool({
 
 export const organizeImagesTool = aiSdk.tool({
   description:
-    'Organize images in a Lumina note into a native swipeable Carousel (grouped album), Side-by-Side Columns (```images 2|3|4), Individual standalone images (with optional width & left/center/right alignment), or Ungroup existing groups back to stacked images. Full autonomous permission: automatically resolves .lumina/assets/ paths, deduplicates, updates groupedCarouselGroups live in the editor, and preserves surrounding prose.',
+    'Organize images in a Brinsharp note into a native swipeable Carousel (grouped album), Side-by-Side Columns (```images 2|3|4), Individual standalone images (with optional width & left/center/right alignment), or Ungroup existing groups back to stacked images. Full autonomous permission: automatically resolves .lumina/assets/ paths, deduplicates, updates groupedCarouselGroups live in the editor, and preserves surrounding prose.',
   inputSchema: aiSdk.jsonSchema<OrganizeImagesInput>({
     type: 'object',
     properties: {

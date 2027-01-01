@@ -1,7 +1,7 @@
 /**
  * Project Structure Standard: core/i18n/locales/en.ts
  * Authoritative English UI dictionary (source of truth for all translation keys).
- * User note content is NEVER translated — only Lumina's interface chrome.
+ * User note content is NEVER translated — only Brinsharp's interface chrome.
  */
 
 import type { LanguageMeta } from '../types'
@@ -18,7 +18,7 @@ export const meta: LanguageMeta = {
 export const en = {
   // Language & Common
   'language.label': 'Language',
-  'language.hint': 'Changes Lumina interface language only. Your notes and files stay untouched.',
+  'language.hint': 'Changes Brinsharp interface language only. Your notes and files stay untouched.',
   'language.switchTooltip': 'Switch app language',
   'language.menuTitle': 'App Language',
   'common.cancel': 'Cancel',
@@ -73,7 +73,7 @@ export const en = {
   'statusbar.item.capslock': 'Caps Lock Indicator',
   'statusbar.item.version': "Version & What's New",
   'statusbar.item.donate': 'Donate',
-  'statusbar.item.plan': 'Lumina AI Plan',
+  'statusbar.item.plan': 'Brinsharp AI Plan',
   'statusbar.item.errors': 'Errors',
   'statusbar.item.cursor': 'Cursor Position',
   'statusbar.item.selection': 'Selection',
@@ -92,34 +92,34 @@ export const en = {
   'statusbar.selShort': 'sel',
   'statusbar.words': 'words',
   'statusbar.chars': 'chars',
-  'statusbar.planTooltip': 'Lumina AI ({plan}) · {pct}% remaining — Click to manage or upgrade',
-  'statusbar.planTooltipDefault': 'Lumina AI — Click to view plan or upgrade',
+  'statusbar.planTooltip': 'Brinsharp AI ({plan}) · {pct}% remaining — Click to manage or upgrade',
+  'statusbar.planTooltipDefault': 'Brinsharp AI — Click to view plan or upgrade',
 
   // Support, Donation, Subscription & Login
   'support.donate': 'Donate',
-  'support.donateTooltip': 'Support Lumina — Donate',
-  'support.title': 'Support Lumina',
+  'support.donateTooltip': 'Support Brinsharp — Donate',
+  'support.title': 'Support Brinsharp',
   'support.tab.subscription': 'Subscription',
   'support.tab.donate': 'Donate',
   'support.closeDialog': 'Close donate dialog',
-  'support.scanSubtitle': 'Scan to support Lumina — free, open source, and local-first.',
+  'support.scanSubtitle': 'Scan to support Brinsharp — free, open source, and local-first.',
   'support.chooseAmount': 'Choose an amount (USD)',
   'support.coffee': 'coffee',
   'support.coffees': 'coffees',
   'support.donateViaPaypal': 'Donate ${amount} via PayPal',
-  'support.footerSub': 'Lumina is free forever · Optional Pro unlocks built-in AI capacity',
+  'support.footerSub': 'Brinsharp is free forever · Optional Pro unlocks built-in AI capacity',
   'support.footerDonate': 'Opens securely in your browser · Min ${min}, up to ${max}',
-  'support.thankYou': 'Thank you for supporting Lumina! Opened {provider} in your browser.',
+  'support.thankYou': 'Thank you for supporting Brinsharp! Opened {provider} in your browser.',
   'support.copiedLink': 'Copied {provider} link to clipboard.',
   'support.qr.paypal': 'Scan with your phone camera to donate quickly with Apple Pay, Google Pay, or the PayPal app.',
   'support.qr.bmc': 'Scan with your phone camera to support via Buy Me a Coffee using card, Apple Pay, or Google Pay.',
   'support.qr.saweria': 'Scan with your phone Camera (not bank scanner) to open Saweria & pay via QRIS (BCA, Mandiri, GoPay, OVO, DANA).',
 
   // Subscription & Account Login
-  'sub.plan.pro': 'Lumina Pro',
+  'sub.plan.pro': 'Brinsharp Pro',
   'sub.plan.free': 'Free Account',
   'sub.plan.guest': 'Guest Trial',
-  'sub.planHint': 'Lumina is 100% free — optional Pro expands built-in AI capacity.',
+  'sub.planHint': 'Brinsharp is 100% free — optional Pro expands built-in AI capacity.',
   'sub.remainingCapacity': 'Remaining capacity',
   'sub.remainingPct': '{pct}% remaining',
   'sub.upgradeBrowser': 'Upgrade in Browser',
@@ -130,7 +130,7 @@ export const en = {
   'sub.openLink': 'Open Link',
   'sub.openCheckoutLink': 'Open Checkout Link',
   'sub.hideQr': 'Hide QR',
-  'sub.proActive': 'Lumina Pro is active',
+  'sub.proActive': 'Brinsharp Pro is active',
   'sub.active': 'Active',
   'sub.manageBilling': 'Manage Billing',
   'sub.accountEmail': 'Account Email',
@@ -149,9 +149,9 @@ export const en = {
   'sub.resend': 'Resend',
   'sub.changeEmail': 'Change email',
   'sub.readyOutOfBox': 'Ready out of the box — no API key needed.',
-  'sub.upgradeTitle': 'Upgrade to Lumina Pro',
-  'sub.upgradeDesc': 'Get expanded monthly capacity for Lumina Fast & Reasoning. Pay securely by Card, Apple Pay, or Google Pay — unlocks automatically, cancel anytime.',
-  'sub.aiModel': 'Lumina AI Model',
+  'sub.upgradeTitle': 'Upgrade to Brinsharp Pro',
+  'sub.upgradeDesc': 'Get expanded monthly capacity for Brinsharp Fast & Reasoning. Pay securely by Card, Apple Pay, or Google Pay — unlocks automatically, cancel anytime.',
+  'sub.aiModel': 'Brinsharp AI Model',
   'sub.aiModelHint': 'Fast for everyday writing and edits; Reasoning for deeper multi-step analysis.',
 
   // Settings Navigation
@@ -173,7 +173,7 @@ export const en = {
 
   // Settings: Workspace
   'settings.workspace.title': 'Workspace Configuration',
-  'settings.workspace.subtitle': 'Local note storage directory — works with Lumina, Obsidian vaults, and Notion exports.',
+  'settings.workspace.subtitle': 'Local note storage directory — works with Brinsharp, Obsidian vaults, and Notion exports.',
   'settings.workspace.storageLocation': 'Storage Location',
   'settings.workspace.activeWorkspace': 'Active Workspace',
   'settings.workspace.activeHint': 'Open any local folder, Obsidian vault, or Notion export directory. External YAML frontmatter is stripped automatically and mapped into Note Properties.',
@@ -239,7 +239,7 @@ export const en = {
 
   // Settings: Notifications
   'settings.notif.title': 'Notifications',
-  'settings.notif.subtitle': 'Control when and where Lumina notifications appear.',
+  'settings.notif.subtitle': 'Control when and where Brinsharp notifications appear.',
   'settings.notif.preview': 'Preview',
   'settings.notif.section.general': 'General',
   'settings.notif.enable': 'Enable Notifications',
@@ -265,7 +265,7 @@ export const en = {
   'settings.notif.settingsSaved': 'Settings Saved',
   'settings.notif.settingsSavedHint': 'Confirm whenever you change any setting in Preferences.',
   'settings.notif.appUpdates': 'App Updates',
-  'settings.notif.appUpdatesHint': 'Notify when a new Lumina release is available or ready to install.',
+  'settings.notif.appUpdatesHint': 'Notify when a new Brinsharp release is available or ready to install.',
   'settings.notif.workspaceNotes': 'Workspace & Notes',
   'settings.notif.workspaceNotesHint': 'Notify on clipboard copies, exports, and workspace actions.',
 
@@ -282,8 +282,8 @@ export const en = {
   'settings.adv.subtab.system': 'System & Dev',
   'settings.adv.subtab.graph': 'Graph',
   'settings.adv.section.system': 'System Integration',
-  'settings.adv.launchStartup': 'Launch Lumina on Startup',
-  'settings.adv.launchStartupHint': 'Start Lumina silently in background on boot.',
+  'settings.adv.launchStartup': 'Launch Brinsharp on Startup',
+  'settings.adv.launchStartupHint': 'Start Brinsharp silently in background on boot.',
   'settings.adv.globalSpotlight': 'Global Spotlight Shortcut',
   'settings.adv.globalSpotlightHint': 'Summon the Command Palette globally from any desktop application.',
   'settings.adv.section.dev': 'Developer Options',
@@ -305,8 +305,8 @@ export const en = {
   'settings.update.subtitle': 'Manage application updates and view release notes.',
   'settings.update.checking': 'Checking GitHub release servers for newer versions...',
   'settings.update.available': 'A new version (v{version}) is ready to download.',
-  'settings.update.ready': 'Update downloaded. Restart Lumina to complete installation.',
-  'settings.update.upToDate': 'You are running the latest version of Lumina.',
+  'settings.update.ready': 'Update downloaded. Restart Brinsharp to complete installation.',
+  'settings.update.upToDate': 'You are running the latest version of Brinsharp.',
   'settings.update.checkBtn': 'Check for Updates',
   'settings.update.checkingBtn': 'Checking...',
   'settings.update.restartBtn': 'Restart & Install',
@@ -340,7 +340,7 @@ export const en = {
 
   // Settings: Voice
   'settings.voice.title': 'Voice',
-  'settings.voice.subtitle': 'Local offline dictation and Lumina AI fallback preferences.',
+  'settings.voice.subtitle': 'Local offline dictation and Brinsharp AI fallback preferences.',
   'settings.voice.section.local': 'Local Dictation (Hex)',
   'settings.voice.engineStatus': 'Engine Status',
   'settings.voice.install': 'Install',
@@ -349,9 +349,9 @@ export const en = {
   'settings.voice.uninstall': 'Uninstall',
   'settings.voice.removing': 'Removing...',
   'settings.voice.useLocal': 'Use Local Dictation',
-  'settings.voice.useLocalHint': 'Falls back automatically to Lumina AI when off or unavailable.',
+  'settings.voice.useLocalHint': 'Falls back automatically to Brinsharp AI when off or unavailable.',
   'settings.voice.section.dictation': 'Dictation',
-  'settings.voice.aiFallback': 'Lumina AI Fallback',
+  'settings.voice.aiFallback': 'Brinsharp AI Fallback',
   'settings.voice.aiFallbackHint': 'Used when local dictation is off or unavailable.',
   'settings.voice.ready': 'Ready',
   'settings.voice.notConfigured': 'Not configured',
@@ -392,7 +392,7 @@ export const en = {
   'settings.bot.reminders': 'Reminders',
   'settings.bot.none': 'None',
   'settings.bot.autoConnect': 'Auto-Connect on Startup',
-  'settings.bot.autoConnectHint': 'Runs free long-polling while Lumina is open. Chat memory persists automatically.',
+  'settings.bot.autoConnectHint': 'Runs free long-polling while Brinsharp is open. Chat memory persists automatically.',
   'settings.bot.apiToken': 'Bot API Token',
   'settings.bot.allowedUsers': 'Allowed User IDs',
   'settings.bot.section.behavior': 'Behavior & Privacy',
@@ -439,7 +439,7 @@ export const en = {
 
   // Apps / MCP Settings
   'settings.mcp.title': 'Apps',
-  'settings.mcp.subtitle': 'Connect Claude, Antigravity, or Codex to your Lumina workspace.',
+  'settings.mcp.subtitle': 'Connect Claude, Antigravity, or Codex to your Brinsharp workspace.',
   'settings.mcp.aiApps': 'AI Apps',
   'settings.mcp.detected': 'Detected',
   'settings.mcp.connect': 'Connect',
@@ -591,8 +591,8 @@ export const en = {
   'activity.noteOutline': 'Note Outline',
   'activity.backlinks': 'Backlinks',
   'activity.knowledgeGraph': 'Knowledge Graph',
-  'activity.mail': 'Lumina Mail',
-  'activity.mailUnread': 'Lumina Mail ({count} unread)',
+  'activity.mail': 'Brinsharp Mail',
+  'activity.mailUnread': 'Brinsharp Mail ({count} unread)',
   'calendar.timer.running': 'Focus Running',
   'calendar.timer.ready': 'Timer Ready',
   'calendar.timer.start': 'Start',
@@ -709,7 +709,7 @@ export const en = {
   'meta.type.url': 'URL',
   'meta.type.number': 'Number',
   'editor.placeholder': 'Start writing…',
-  'composer.placeholder': 'Ask Lumina…',
+  'composer.placeholder': 'Ask Brinsharp…',
   'composer.placeholderCompact': 'Ask AI…',
   'composer.placeholderGenerating': 'Draft your next message…',
 } as const

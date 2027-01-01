@@ -39,7 +39,7 @@ struct ParsedBlock {
 pub(crate) fn list_image_tools_schema(read_only: bool) -> Vec<Value> {
     let mut tools = vec![json!({
         "name": "lumina_list_images",
-        "description": "List saved images in the user's Lumina workspace (.lumina/assets/) and optionally inspect how images are currently laid out inside a specific note (individual, carousel, or ```images column grid). Call this before organizing images so you always use real, verified asset paths.",
+        "description": "List saved images in the user's Brinsharp workspace (.lumina/assets/) and optionally inspect how images are currently laid out inside a specific note (individual, carousel, or ```images column grid). Call this before organizing images so you always use real, verified asset paths.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -59,7 +59,7 @@ pub(crate) fn list_image_tools_schema(read_only: bool) -> Vec<Value> {
     if !read_only {
         tools.push(json!({
             "name": "lumina_organize_images",
-            "description": "Organize images inside a Lumina note into a native Carousel (grouped album), Side-by-Side Columns (```images 2|3|4), Individual standalone images (with optional width & left/center/right alignment), or Ungroup existing groups back to stacked images. Automatically normalizes .lumina/assets/ paths, deduplicates, preserves surrounding prose/headings, and syncs groupedCarouselGroups live with the Lumina editor.",
+            "description": "Organize images inside a Brinsharp note into a native Carousel (grouped album), Side-by-Side Columns (```images 2|3|4), Individual standalone images (with optional width & left/center/right alignment), or Ungroup existing groups back to stacked images. Automatically normalizes .lumina/assets/ paths, deduplicates, preserves surrounding prose/headings, and syncs groupedCarouselGroups live with the Brinsharp editor.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

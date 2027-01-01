@@ -60,7 +60,7 @@ export function ScreenLoader({
   showPulse = true,
   showSpinner = true,
   fullscreen = true,
-  title = 'Lumina',
+  title = 'Brinsharp',
   className = '',
   style
 }: ScreenLoaderProps) {

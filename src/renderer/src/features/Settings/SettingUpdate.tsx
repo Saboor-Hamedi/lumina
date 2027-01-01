@@ -40,7 +40,7 @@ export const SettingUpdate: React.FC = () => {
   }
 
   const handleOpenReleases = () => {
-    window.open('https://github.com/Saboor-Hamedi/lumina/releases', '_blank', 'noopener,noreferrer')
+    window.open('https://github.com/Saboor-Hamedi/brinsharp/releases', '_blank', 'noopener,noreferrer')
   }
 
   const formatBytes = (bytes?: number) => {
@@ -69,7 +69,7 @@ export const SettingUpdate: React.FC = () => {
         <div className="settings-row">
           <div className="row-info">
             <div className="row-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>Lumina Desktop</span>
+              <span>Brinsharp Desktop</span>
               <span className="value-badge">v{appVersion || '2.1.1'}</span>
             </div>
             <div className="row-hint">

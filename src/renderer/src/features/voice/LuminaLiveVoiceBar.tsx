@@ -635,7 +635,7 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
     e.stopPropagation()
     if (transcript.length === 0) return
     const text = transcript
-      .map((item) => `${item.role === 'user' ? 'You' : 'Lumina'}: ${item.text}`)
+      .map((item) => `${item.role === 'user' ? 'You' : 'Brinsharp'}: ${item.text}`)
       .join('\n\n')
     try {
       await navigator.clipboard.writeText(text)
@@ -670,7 +670,7 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
       className={`lumina-live-stage-root phase-${phase} ${isMuted ? 'is-muted' : ''} ${standalone ? 'is-standalone' : isInPane ? 'is-in-pane' : ''} ${isDragging ? 'is-dragging' : ''}`}
       style={stageStyle}
       role="dialog"
-      aria-label="Lumina Live"
+      aria-label="Brinsharp Live"
     >
       {/* Balanced top row: orb centered + vertical action rail on its right */}
       <div className="lumina-live-head-row">
@@ -809,7 +809,7 @@ export const LuminaLiveVoiceBar: React.FC<LuminaLiveVoiceBarProps> = ({
                   <div key={item.id} className={`lumina-live-turn is-${item.role}`}>
                     {showSpeaker && (
                       <span className={`lumina-live-turn-speaker is-${item.role}`}>
-                        {item.role === 'user' ? 'You' : 'Lumina'}
+                        {item.role === 'user' ? 'You' : 'Brinsharp'}
                       </span>
                     )}
                     <div className={`lumina-live-caption is-${item.role}`}>{item.text}</div>

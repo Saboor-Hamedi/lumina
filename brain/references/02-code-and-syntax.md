@@ -1,6 +1,6 @@
 # Code Blocks & Syntax Highlighting
 
-Lumina supports syntax highlighting, language labels, and one-click copy for over 150 programming languages.
+Brinsharp supports syntax highlighting, language labels, and one-click copy for over 150 programming languages.
 
 ---
 
@@ -68,7 +68,7 @@ print(f"Hypotenuse: {calculate_hypotenuse(3.0, 4.0)}")
 ````markdown
 ```html
 <div class="card-container">
-  <h2 class="card-title">Welcome to Lumina</h2>
+  <h2 class="card-title">Welcome to Brinsharp</h2>
   <p class="card-description">Local-first Markdown workspace.</p>
 </div>
 ```

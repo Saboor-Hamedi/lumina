@@ -1,6 +1,6 @@
-# Lumina: Feature Scope & Engineering Roadmap
+# Brinsharp: Feature Scope & Engineering Roadmap
 
-This document tracks Lumina's longer-term feature scope on top of its local-first stack (**Tauri 2**, **Rust**, **React 19**, **CodeMirror 6**, **Zustand 5**, and **ONNX/FlexSearch**).
+This document tracks Brinsharp's longer-term feature scope on top of its local-first stack (**Tauri 2**, **Rust**, **React 19**, **CodeMirror 6**, **Zustand 5**, and **ONNX/FlexSearch**).
 
 ---
 

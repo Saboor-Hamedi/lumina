@@ -52,7 +52,7 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
               <span className="pdf-viewer-badge is-size">{formattedSize}</span>
             )}
             {isIndexing && (
-              <ToolTip text="Preparing document for search & Lumina AI" position="top">
+              <ToolTip text="Preparing document for search & Brinsharp AI" position="top">
                 <span className="pdf-viewer-badge is-indexing">
                   {indexStatus?.phase === 'embedding' && indexStatus.chunkCount > 0
                     ? `Indexing ${Math.round((indexStatus.embeddedCount / indexStatus.chunkCount) * 100)}%`
@@ -61,7 +61,7 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
               </ToolTip>
             )}
             {isReady && (
-              <ToolTip text="Searchable & ready for @mention in Lumina AI" position="top">
+              <ToolTip text="Searchable & ready for @mention in Brinsharp AI" position="top">
                 <span className="pdf-viewer-badge is-ready">
                   <Sparkles size={10} />
                   <span>{pageCount === 1 ? '1 page' : `${pageCount} pages`}</span>

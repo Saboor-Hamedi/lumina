@@ -1,12 +1,12 @@
-# Lumina Product Roadmap & Feature Suggestions
+# Brinsharp Product Roadmap & Feature Suggestions
 
-This document tracks high-value polish items and upcoming features for Lumina, ordered by user impact.
+This document tracks high-value polish items and upcoming features for Brinsharp, ordered by user impact.
 
 ---
 
 ## Current Core Capabilities
 
-Lumina already ships with a broad local-first foundation:
+Brinsharp already ships with a broad local-first foundation:
 - **Knowledge Graph**: Interactive 2D and 3D views with batched rendering, spatial indexing, physics worker, cluster hulls, shortest paths, landmarks, and minimap.
 - **Live Markdown Editor**: Native `[[wikilinks]]`, foldable headings, smart lists and task checkboxes, callouts, syntax-highlighted code blocks, KaTeX math, inline images, carousels, and videos.
 - **Interactive Tables**: Cell-level editing, pair-wise column resizing, first-column freeze, `Shift + Enter` line breaks, inline images, and compact link menus.

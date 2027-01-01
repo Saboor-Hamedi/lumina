@@ -80,7 +80,7 @@ export const LuminaAgentUsageView: React.FC<LuminaAgentUsageViewProps> = React.m
 
     const handleExport = () => {
       const report = {
-        app: 'Lumina AI Telemetry',
+        app: 'Brinsharp AI Telemetry',
         timestamp: new Date().toISOString(),
         metrics: {
           totalTokens: stats.totalTokens,

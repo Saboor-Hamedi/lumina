@@ -128,7 +128,7 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
                 src={luminaLogo}
                 width={21}
                 height={21}
-                alt="Lumina"
+                alt="Brinsharp"
                 className="titlebar-app-logo-img"
                 decoding="async"
                 draggable={false}

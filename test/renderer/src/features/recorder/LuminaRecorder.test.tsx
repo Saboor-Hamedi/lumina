@@ -74,7 +74,7 @@ describe('LuminaRecorder feature', () => {
 
     fireEvent.click(activityBtn)
     expect(screen.getByTestId('lumina-recorder')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Lumina Studio Recorder' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Brinsharp Studio Recorder' })).toBeInTheDocument()
 
     const micChip = screen.getByRole('button', { name: /voice mic/i })
     expect(micChip).toHaveAttribute('aria-pressed', 'true')

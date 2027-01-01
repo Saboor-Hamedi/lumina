@@ -1,6 +1,6 @@
 # Images, Side-by-Side Columns, Carousels & Media
 
-Lumina stores images, GIFs, and videos locally in your workspace and embeds them with plain, portable Markdown. The editor and sidebar stay in sync automatically, and both the built-in AI Agent and the Lumina MCP Server can inspect and organize media for you.
+Brinsharp stores images, GIFs, and videos locally in your workspace and embeds them with plain, portable Markdown. The editor and sidebar stay in sync automatically, and both the built-in AI Agent and the Brinsharp MCP Server can inspect and organize media for you.
 
 ## 1. Editor & Sidebar `Images` Tab
 
@@ -15,7 +15,7 @@ All workspace images live in `.lumina/assets/` and appear in the **Images** tab 
 
 ## 2. Three Opt-In Visual Layouts
 
-Consecutive pasted images stay **individual by default**. Lumina never merges separate images unless you ask it to. All three layouts share the same floating **Image Action Panel** (`imageToolbar.ts`) on hover.
+Consecutive pasted images stay **individual by default**. Brinsharp never merges separate images unless you ask it to. All three layouts share the same floating **Image Action Panel** (`imageToolbar.ts`) on hover.
 
 ### A. Side-by-Side Columns (` ```images [2|3|4] `)
 Type ` ```images ` (or ` ```images 2 `, ` ```images 3 `, ` ```images 4 `, ` ```gallery `) and press **Enter** to create a grid, or click **Side-by-side columns** on any image or carousel:
@@ -44,11 +44,11 @@ Click **Group as carousel** (or drag any image directly onto another standalone 
 - **Edit Source (Pencil icon)**: Opens the inline source editor and stays open until you click **Preview** or press `Escape`. (Inside Markdown tables, the pencil button is hidden; click the image to open the lightbox and rename its caption there.)
 
 ### D. Smart Link Grids (` ```links [1|2|3] `)
-URLs follow the same pattern: type ` ```links ` + **Enter**, switch between `1 | 2 | 3` columns without flipping to source, and drag cards within or across grids. External links open in your system browser, while YouTube links open in Lumina's borderless player modal.
+URLs follow the same pattern: type ` ```links ` + **Enter**, switch between `1 | 2 | 3` columns without flipping to source, and drag cards within or across grids. External links open in your system browser, while YouTube links open in Brinsharp's borderless player modal.
 
 ## 3. Animated GIFs & Inline Videos
 
-Lumina renders animated `.gif` files and inline `.mp4`, `.webm`, `.mov`, `.m4v`, and `.ogv` videos with the same layout options as images:
+Brinsharp renders animated `.gif` files and inline `.mp4`, `.webm`, `.mov`, `.m4v`, and `.ogv` videos with the same layout options as images:
 
 - **Standalone Video**: `![Product 3D Showcase|640px|center](.lumina/assets/hero.mp4)` keeps natural aspect framing (no black bars on portrait, square, or landscape clips), shows a centered Play button and duration pill at rest, and reveals a hover playback bar (Play/Pause, scrub bar, timer, Mute/Unmute, Fullscreen). Typing above or below does not interrupt playback.
 - **Silent Loop Mode**: Add `|loop` (`![Hero 3D|600px|loop](.lumina/assets/hero.mp4)`) or click **Loop** in the floating Action Panel to make short clips autoplay and loop silently like high-resolution GIFs.
@@ -58,7 +58,7 @@ Lumina renders animated `.gif` files and inline `.mp4`, `.webm`, `.mov`, `.m4v`,
 
 ## 4. AI Agent & MCP Media Tools
 
-Both the built-in **AI Agent** and the **Lumina MCP Server** (`lumina --mcp`) can inspect, arrange, and create media in your workspace:
+Both the built-in **AI Agent** and the **Brinsharp MCP Server** (`lumina --mcp`) can inspect, arrange, and create media in your workspace:
 
 | Capability | In-App AI Agent Tool | MCP Server Tool |
 | :--- | :--- | :--- |
@@ -84,4 +84,4 @@ Click any image, column tile, table image, or carousel slide to open the floatin
 
 ## 6. Full-Screen Mermaid Carousel
 
-Click any rendered Mermaid diagram to open a full-screen carousel of all Mermaid diagrams in the current note, with zoom/reset, **Copy as Image** (transparent PNG), and **Open in Lumina Canvas**.
+Click any rendered Mermaid diagram to open a full-screen carousel of all Mermaid diagrams in the current note, with zoom/reset, **Copy as Image** (transparent PNG), and **Open in Brinsharp Canvas**.

@@ -82,7 +82,7 @@ function formatCaptureError(err: unknown): string {
   const isLinux = typeof navigator !== 'undefined' && /linux/i.test(navigator.userAgent)
   if (err instanceof Error && err.name === 'NotAllowedError') {
     if (isMac) {
-      return 'Screen recording permission denied. Enable Lumina under macOS System Settings → Privacy & Security → Screen Recording.'
+      return 'Screen recording permission denied. Enable Brinsharp under macOS System Settings → Privacy & Security → Screen Recording.'
     }
     if (isLinux) {
       return 'Screen capture was cancelled or blocked by the desktop portal (PipeWire/XDG Desktop Portal).'
@@ -882,7 +882,7 @@ export const LuminaRecordingDock: React.FC = () => {
             className="lumina-recorder-menu"
             style={{ top: `${menuCoords.top}px`, left: `${menuCoords.left}px` }}
             role="region"
-            aria-label="Lumina Studio Recorder"
+            aria-label="Brinsharp Studio Recorder"
             data-testid="lumina-recorder"
           >
             <div className="lumina-recorder-menu-head">

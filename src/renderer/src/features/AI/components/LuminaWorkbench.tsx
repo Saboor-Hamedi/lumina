@@ -90,7 +90,7 @@ export const LuminaWorkbench: React.FC<LuminaWorkbenchProps> = () => {
 
   const handleExport = () => {
     const report = {
-      app: 'Lumina AI Workbench',
+      app: 'Brinsharp AI Workbench',
       timestamp: new Date().toISOString(),
       provider: activeProvider,
       model: activeModel,

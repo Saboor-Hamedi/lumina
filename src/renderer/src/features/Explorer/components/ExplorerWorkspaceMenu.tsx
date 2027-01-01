@@ -79,7 +79,7 @@ export const ExplorerWorkspaceMenu: React.FC<ExplorerWorkspaceMenuProps> = ({
       { id: 'div-2', type: 'divider' },
       {
         id: 'open-lumina-ai',
-        label: 'Lumina AI',
+        label: 'Brinsharp AI',
         icon: <Sparkles size={14} />,
         onClick: () => window.dispatchEvent(new CustomEvent('open-ai-chat'))
       },

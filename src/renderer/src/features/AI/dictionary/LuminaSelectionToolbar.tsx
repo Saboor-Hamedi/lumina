@@ -250,4 +250,4 @@ export const LuminaSelectionToolbar: React.FC<LuminaSelectionToolbarProps> = ({
   );
 };
 
-export default LuminaSelectionToolbar;
+export default LuminaSelectionToolbar;

@@ -53,10 +53,10 @@ describe('Donate feature', () => {
     it('opens the borderless donate modal when clicking the status bar Donate button', () => {
       render(<DonateButton />)
 
-      expect(screen.queryByText('Support Lumina')).not.toBeInTheDocument()
+      expect(screen.queryByText('Support Brinsharp')).not.toBeInTheDocument()
 
       fireEvent.click(screen.getByTestId('status-bar-donate-btn'))
-      expect(screen.getByText('Support Lumina')).toBeInTheDocument()
+      expect(screen.getByText('Support Brinsharp')).toBeInTheDocument()
       expect(screen.getByTestId('donate-paypal-btn')).toBeInTheDocument()
       expect(screen.getByTestId('donate-bmc-btn')).toBeInTheDocument()
     })

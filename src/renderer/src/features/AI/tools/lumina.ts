@@ -813,7 +813,7 @@ export const useAIStore = create<AIStore>((set, get) => {
       // Strip /brain prefix so questions naturally query the indexed knowledge base
       if (/^\/brain(?:\s+.*)?$/i.test(cleanMessage)) {
         const rawTopic = cleanMessage.replace(/^\/brain\s*/i, '').trim()
-        cleanMessage = rawTopic || 'Lumina documentation and features'
+        cleanMessage = rawTopic || 'Brinsharp documentation and features'
       }
 
       // Explicit slash commands or offline fallbacks
@@ -987,7 +987,7 @@ export const useAIStore = create<AIStore>((set, get) => {
           const assistantMsg: ChatMessage = {
             id: crypto.randomUUID(),
             role: 'assistant',
-            content: `Yes, absolutely! I have a built-in **Lumina Query Index** that lets me search and filter your entire workspace in real time.\n\nI can:\n- **Find all tags** across your workspace notes (or find notes matching any specific tag like \`#research\` or \`#ideas\`)\n- **Filter by folder** (e.g. all notes inside \`AI/\` or \`Projects/\`)\n- **Trace connections** (find which notes link to a specific note, or find backlinks pointing to a note)\n- **Search frontmatter** metadata and keywords\n\nWould you like me to find a specific tag, list all the tags currently used in your workspace, or run a query across a folder?`,
+            content: `Yes, absolutely! I have a built-in **Brinsharp Query Index** that lets me search and filter your entire workspace in real time.\n\nI can:\n- **Find all tags** across your workspace notes (or find notes matching any specific tag like \`#research\` or \`#ideas\`)\n- **Filter by folder** (e.g. all notes inside \`AI/\` or \`Projects/\`)\n- **Trace connections** (find which notes link to a specific note, or find backlinks pointing to a note)\n- **Search frontmatter** metadata and keywords\n\nWould you like me to find a specific tag, list all the tags currently used in your workspace, or run a query across a folder?`,
             timestamp: Date.now()
           }
           set({
@@ -1008,7 +1008,7 @@ export const useAIStore = create<AIStore>((set, get) => {
           const assistantMsg: ChatMessage = {
             id: crypto.randomUUID(),
             role: 'assistant',
-            content: `### 🏷️ Lumina Interactive Badges\n\nLumina features rich interactive visual cards (Badges) rendered directly inside chat messages:\n\n1. **Lumina Health Badge (\`<lumina-health>\`)**: A real-time diagnostic card showing live subsystem checks, IPC latency, read/write disk benchmark on \`lumina-health.md\`, note/folder counts, editor sync status, and memory consumption.\n2. **Lumina Audit Badge (\`<lumina-audit>\`)**: An interactive knowledge graph card showing broken wikilinks, orphan notes without incoming connections, and unlinked mentions with expandable details.\n3. **Lumina Index Badge (\`<lumina-index>\`)**: A visual query card displaying matched notes, folder paths, tags, links, and click-to-open actions.\n4. **Lumina Memory Badge (\`<lumina-memory>\`)**: Displays long-term memory operations (user facts, personal profile, preferences) saved to memory.\n5. **Lumina Activity Card (\`<lumina-activity>\`)**: A live real-time progress card tracking multi-file and folder operations step by step.`,
+            content: `### 🏷️ Brinsharp Interactive Badges\n\nBrinsharp features rich interactive visual cards (Badges) rendered directly inside chat messages:\n\n1. **Brinsharp Health Badge (\`<lumina-health>\`)**: A real-time diagnostic card showing live subsystem checks, IPC latency, read/write disk benchmark on \`lumina-health.md\`, note/folder counts, editor sync status, and memory consumption.\n2. **Brinsharp Audit Badge (\`<lumina-audit>\`)**: An interactive knowledge graph card showing broken wikilinks, orphan notes without incoming connections, and unlinked mentions with expandable details.\n3. **Brinsharp Index Badge (\`<lumina-index>\`)**: A visual query card displaying matched notes, folder paths, tags, links, and click-to-open actions.\n4. **Brinsharp Memory Badge (\`<lumina-memory>\`)**: Displays long-term memory operations (user facts, personal profile, preferences) saved to memory.\n5. **Brinsharp Activity Card (\`<lumina-activity>\`)**: A live real-time progress card tracking multi-file and folder operations step by step.`,
             timestamp: Date.now()
           }
           set({
@@ -1029,7 +1029,7 @@ export const useAIStore = create<AIStore>((set, get) => {
           const assistantMsg: ChatMessage = {
             id: crypto.randomUUID(),
             role: 'assistant',
-            content: `**Lumina Health** is our built-in real-time self-diagnostic system. It runs 8 live subsystem checks: inspecting IPC speed, performing a live read/write benchmark on \`lumina-health.md\`, counting workspace notes and folders, verifying editor sync and open tabs, checking the AI model engine, and monitoring memory footprint. You can ask me anytime *"Tell me about your health"* or *"Check yourself"* to run a live diagnostic pass!`,
+            content: `**Brinsharp Health** is our built-in real-time self-diagnostic system. It runs 8 live subsystem checks: inspecting IPC speed, performing a live read/write benchmark on \`lumina-health.md\`, counting workspace notes and folders, verifying editor sync and open tabs, checking the AI model engine, and monitoring memory footprint. You can ask me anytime *"Tell me about your health"* or *"Check yourself"* to run a live diagnostic pass!`,
             timestamp: Date.now()
           }
           set({
@@ -1050,7 +1050,7 @@ export const useAIStore = create<AIStore>((set, get) => {
           const assistantMsg: ChatMessage = {
             id: crypto.randomUUID(),
             role: 'assistant',
-            content: `**Lumina Link Audit** is our knowledge graph integrity scanner. It analyzes all wikilinks across your workspace to find broken connections (links pointing to notes that don't exist yet), orphan notes (notes with zero incoming links), and unlinked mentions. You can ask me *"Check my links"*, *"Find broken links"*, or *"How many files lack wikilinks?"* anytime!`,
+            content: `**Brinsharp Link Audit** is our knowledge graph integrity scanner. It analyzes all wikilinks across your workspace to find broken connections (links pointing to notes that don't exist yet), orphan notes (notes with zero incoming links), and unlinked mentions. You can ask me *"Check my links"*, *"Find broken links"*, or *"How many files lack wikilinks?"* anytime!`,
             timestamp: Date.now()
           }
           set({
@@ -1072,7 +1072,7 @@ export const useAIStore = create<AIStore>((set, get) => {
               const assistantMsg: ChatMessage = {
                 id: crypto.randomUUID(),
                 role: 'assistant',
-                content: `### 🧠 Lumina Guide: ${doc.title || doc.name}\n\n${doc.content}`,
+                content: `### 🧠 Brinsharp Guide: ${doc.title || doc.name}\n\n${doc.content}`,
                 timestamp: Date.now()
               }
               set({
@@ -1309,11 +1309,11 @@ export const useAIStore = create<AIStore>((set, get) => {
           resolveProviderConfig(settingsObj)
         const provider = AIProviderFactory.createProvider(providerType, { apiKey, baseUrl })
         const providerSystemPromptBase = isOllamaCreationRequest
-          ? `You are Lumina, an assistant that can create items in this workspace using the provided tools. Follow the user's requested name and content. Create files at the workspace root unless the user explicitly names a destination folder. The workspace root is an empty folder value; never create a folder named "root" to mean the root. Invoke createFile for every requested file and createFolder only for folders the user explicitly requested. Confirm only after the tool succeeds. If native tools are unavailable, emit exact <createFile title="Name" folder="">content</createFile> or <createFolder path="Folder"></createFolder> blocks.`
+          ? `You are Brinsharp, an assistant that can create items in this workspace using the provided tools. Follow the user's requested name and content. Create files at the workspace root unless the user explicitly names a destination folder. The workspace root is an empty folder value; never create a folder named "root" to mean the root. Invoke createFile for every requested file and createFolder only for folders the user explicitly requested. Confirm only after the tool succeeds. If native tools are unavailable, emit exact <createFile title="Name" folder="">content</createFile> or <createFolder path="Folder"></createFolder> blocks.`
           : isCompactOllamaConversation
-            ? `You are Lumina, a helpful conversational assistant. Active mode: ${modeCfg.name}. ${modeCfg.systemAddon || ''}\nAnswer the user's actual question directly in plain language. Keep responses concise unless the user asks for detail. Never claim to change workspace files unless a workspace tool has actually succeeded. Never reveal credentials, API keys, or secrets.`
+            ? `You are Brinsharp, a helpful conversational assistant. Active mode: ${modeCfg.name}. ${modeCfg.systemAddon || ''}\nAnswer the user's actual question directly in plain language. Keep responses concise unless the user asks for detail. Never claim to change workspace files unless a workspace tool has actually succeeded. Never reveal credentials, API keys, or secrets.`
           : providerType === 'ollama'
-          ? `${systemPrompt}\n\nLOCAL TOOL-CALL COMPATIBILITY:\nLumina provides workspace tools inside this chat. Never say you cannot access external tools, systems, files, or Ollama. If a requested file's content is included in this prompt, read and answer from it directly. Otherwise call readFile with the requested file title/path before answering. Use provided native tools whenever available. If this model cannot issue native tool calls, you MUST still perform requested workspace creation by emitting exact fallback blocks: <createFolder path="Folder/Path"></createFolder> and <createFile title="Note Title" folder="Folder/Path">complete markdown content</createFile>. Omit the folder attribute for root-level notes. Emit one createFile block per requested note. Do not merely describe the files in chat.`
+          ? `${systemPrompt}\n\nLOCAL TOOL-CALL COMPATIBILITY:\nBrinsharp provides workspace tools inside this chat. Never say you cannot access external tools, systems, files, or Ollama. If a requested file's content is included in this prompt, read and answer from it directly. Otherwise call readFile with the requested file title/path before answering. Use provided native tools whenever available. If this model cannot issue native tool calls, you MUST still perform requested workspace creation by emitting exact fallback blocks: <createFolder path="Folder/Path"></createFolder> and <createFile title="Note Title" folder="Folder/Path">complete markdown content</createFile>. Omit the folder attribute for root-level notes. Emit one createFile block per requested note. Do not merely describe the files in chat.`
           : systemPrompt
         const { contextSummary: sessionDigest } = buildSessionContextDigest(newHistory, 12)
         const sessionMemorySection = sessionDigest

@@ -644,7 +644,7 @@ export const EmailContainer: React.FC<EmailContainerProps> = ({ isOpen, onClose,
           : {})
       }}
       onClick={(e) => e.stopPropagation()}
-      aria-label="Lumina Email Dropdown"
+      aria-label="Brinsharp Email Dropdown"
     >
       {/* Corner Resize Handle */}
       <div
@@ -660,7 +660,7 @@ export const EmailContainer: React.FC<EmailContainerProps> = ({ isOpen, onClose,
             <MailQuestion size={44} className="email-empty-state-icon" />
             <h3>Connect Your Google Account</h3>
             <p style={{ maxWidth: '380px', fontSize: '12px' }}>
-              Log in with your Google Account to view your Gmail inbox, read threads, and compose messages directly inside Lumina.
+              Log in with your Google Account to view your Gmail inbox, read threads, and compose messages directly inside Brinsharp.
             </p>
             <button
               type="button"
@@ -745,7 +745,7 @@ export const EmailContainer: React.FC<EmailContainerProps> = ({ isOpen, onClose,
           </>
         )}
 
-        {/* Compose View (Container-Scoped, Non-blocking to Lumina notes & AI) */}
+        {/* Compose View (Container-Scoped, Non-blocking to Brinsharp notes & AI) */}
         <EmailComposeModal
           isOpen={isComposeOpen}
           onClose={() => setIsComposeOpen(false)}

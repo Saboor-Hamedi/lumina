@@ -200,7 +200,7 @@ export class VoiceService {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('show-toast', {
-            detail: { message: 'Enable local voice or sign in to Lumina AI', type: 'error' }
+            detail: { message: 'Enable local voice or sign in to Brinsharp AI', type: 'error' }
           })
         )
       }
@@ -317,7 +317,7 @@ export class VoiceService {
       if (!hexResult.handled && !deepSeekKey && !canUseDeepSeekPro && !openaiKey && !geminiKey) {
         this.updateState({
           isTranscribing: false,
-          error: 'Enable local voice in Settings > Voice, or sign in to Lumina AI.'
+          error: 'Enable local voice in Settings > Voice, or sign in to Brinsharp AI.'
         })
         return null
       }
@@ -332,7 +332,7 @@ export class VoiceService {
           body: form,
           signal
         })
-        if (!res.ok) throw new Error(`Lumina AI voice error (HTTP ${res.status})`)
+        if (!res.ok) throw new Error(`Brinsharp AI voice error (HTTP ${res.status})`)
         const data = (await res.json()) as { text?: string }
         return (data.text || '').trim()
       }
@@ -354,7 +354,7 @@ export class VoiceService {
             ].filter(Boolean)
           )
         )
-        let gemErr = 'Lumina AI voice transcription failed'
+        let gemErr = 'Brinsharp AI voice transcription failed'
         for (const model of modelCandidates) {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`
           const res = await fetch(endpoint, {
@@ -382,7 +382,7 @@ export class VoiceService {
             if (text) return text
           } else {
             const errBody = await res.text().catch(() => '')
-            gemErr = `Lumina AI voice error (HTTP ${res.status})${errBody ? `: ${errBody.slice(0, 140)}` : ''}`
+            gemErr = `Brinsharp AI voice error (HTTP ${res.status})${errBody ? `: ${errBody.slice(0, 140)}` : ''}`
             if (res.status === 401 || res.status === 403) break
           }
         }
@@ -595,4 +595,4 @@ if (globalVoiceHost.__luminaVoiceService) {
   Object.setPrototypeOf(globalVoiceHost.__luminaVoiceService, VoiceService.prototype)
 }
 export const voiceService =
-  globalVoiceHost.__luminaVoiceService ?? (globalVoiceHost.__luminaVoiceService = new VoiceService())
+  globalVoiceHost.__luminaVoiceService ?? (globalVoiceHost.__luminaVoiceService = new VoiceService())

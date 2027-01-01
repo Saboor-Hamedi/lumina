@@ -34,7 +34,7 @@ export const TOOL_LIST: ToolMeta[] = [
 
 export const STROKE_SWATCHES: { value: string; label: string }[] = [
   { value: DEFAULT_INK_LIGHT, label: 'Obsidian Ink' },
-  { value: '#2563eb', label: 'Lumina Cobalt' },
+  { value: '#2563eb', label: 'Brinsharp Cobalt' },
   { value: '#0f766e', label: 'Deep Teal' },
   { value: '#d97706', label: 'Warm Amber' },
   { value: '#dc2626', label: 'Crimson' },

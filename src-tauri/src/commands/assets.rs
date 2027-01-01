@@ -432,7 +432,7 @@ pub async fn pick_import_files_dialog(window: tauri::WebviewWindow) -> Result<Ve
     tauri::async_runtime::spawn_blocking(move || {
         crate::export::pick_open_files_native(
             parent_hwnd,
-            "Import Files into Lumina".to_string(),
+            "Import Files into Brinsharp".to_string(),
             true,
             "Notes, PDFs, Images & Videos".to_string(),
             vec![

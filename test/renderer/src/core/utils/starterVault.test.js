@@ -15,7 +15,7 @@ describe('starterVault', () => {
 
   it('includes welcome, formatting, math, diagrams, and graph notes', () => {
     const titles = STARTER_NOTES.map((n) => n.title)
-    expect(titles).toContain('Welcome to Lumina')
+    expect(titles).toContain('Welcome to Brinsharp')
     expect(titles).toContain('Markdown & Formatting')
     expect(titles).toContain('Math & Formulas')
     expect(titles).toContain('Diagrams & Visuals')

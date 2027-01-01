@@ -25,7 +25,7 @@ export const SUPPORT_PILLARS: readonly SupportPillar[] = [
   {
     id: 'native',
     title: 'Native Rust & local-first speed',
-    description: 'Keep Lumina lightweight, offline-capable, and blazingly fast on every OS.'
+    description: 'Keep Brinsharp lightweight, offline-capable, and blazingly fast on every OS.'
   },
   {
     id: 'opensource',

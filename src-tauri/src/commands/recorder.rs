@@ -1049,7 +1049,7 @@ pub async fn pick_recording_save_path(
     tauri::async_runtime::spawn_blocking(move || {
         crate::export::pick_save_path_native(
             parent_hwnd,
-            "Save Lumina Recording".to_string(),
+            "Save Brinsharp Recording".to_string(),
             default_name,
             "Video Recording".to_string(),
             extensions,

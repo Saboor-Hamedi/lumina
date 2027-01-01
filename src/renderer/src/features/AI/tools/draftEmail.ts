@@ -74,8 +74,8 @@ export interface EmailDraftPayload {
  */
 export const draftEmailTool = tool({
   description:
-    'Draft an email for the user inside an editable inline Lumina Email card with a Send button. ' +
-    'Automatically checks Lumina memory for the recipient email if only a name is given, and saves new contact emails to memory. ' +
+    'Draft an email for the user inside an editable inline Brinsharp Email card with a Send button. ' +
+    'Automatically checks Brinsharp memory for the recipient email if only a name is given, and saves new contact emails to memory. ' +
     'NEVER sends automatically — the user reviews, edits, and clicks Send.',
   inputSchema: z.object({
     to: z

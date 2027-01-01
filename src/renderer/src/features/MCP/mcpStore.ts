@@ -151,7 +151,7 @@ export const useMcpStore = create<McpStoreState>((set, get) => ({
       window.dispatchEvent(
         new CustomEvent('show-toast', {
           detail: {
-            message: `Connected Lumina to ${updated.name} — restart or start a new chat to use your workspace`,
+            message: `Connected Brinsharp to ${updated.name} — restart or start a new chat to use your workspace`,
             type: 'success',
             duration: 2800
           }

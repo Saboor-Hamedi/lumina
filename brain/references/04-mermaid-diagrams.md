@@ -1,12 +1,12 @@
 # Mermaid Diagrams
 
-Lumina includes a built-in Mermaid renderer that turns plain-text diagram definitions into SVG graphics with transparent PNG export.
+Brinsharp includes a built-in Mermaid renderer that turns plain-text diagram definitions into SVG graphics with transparent PNG export.
 
-- **Full-Screen Mermaid Carousel**: Click any Mermaid diagram to open it in a full-screen carousel that collects every diagram in the current note, with `<` / `>` arrows, keyboard navigation, two-finger trackpad swipe, pagination dots, zoom/reset, **Copy as Image**, and **Open in Lumina Canvas**.
+- **Full-Screen Mermaid Carousel**: Click any Mermaid diagram to open it in a full-screen carousel that collects every diagram in the current note, with `<` / `>` arrows, keyboard navigation, two-finger trackpad swipe, pagination dots, zoom/reset, **Copy as Image**, and **Open in Brinsharp Canvas**.
 
 ## Diagram Authoring Guidelines (Agents & Authors)
 
-When writing `mermaid` blocks for Lumina notes, follow these practices so diagrams stay readable on both light and dark themes:
+When writing `mermaid` blocks for Brinsharp notes, follow these practices so diagrams stay readable on both light and dark themes:
 - **Orientation & Type**: Use `flowchart LR` for pipelines and workflows, `flowchart TD` for layered architectures, `sequenceDiagram` (with `autonumber` and `rect` phases) for request flows, `stateDiagram-v2` for lifecycles, and `erDiagram` for schemas.
 - **Grouping**: Organize related nodes into 2 to 4 `subgraph` layers with short 2 to 5 word labels (use `<br/>` for brief subtitles instead of long single-line labels).
 - **Color Tiers (`classDef`)**: Apply consistent semantic classes instead of unstyled boxes:
@@ -53,7 +53,7 @@ graph TD
 sequenceDiagram
     autonumber
     actor User
-    participant App as Lumina UI
+    participant App as Brinsharp UI
     participant Vault as VaultStore
     participant FS as Local Filesystem
 
@@ -115,7 +115,7 @@ stateDiagram-v2
 ````markdown
 ```mermaid
 gantt
-    title Lumina Polish Roadmap
+    title Brinsharp Polish Roadmap
     dateFormat  YYYY-MM-DD
     section Core Hooks
     Modular Extractions   :done,    des1, 2026-08-30, 2026-08-31

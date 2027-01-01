@@ -54,7 +54,7 @@ export const getEditorContextMenuOptions = (
     {
       id: 'ai-prompt',
       className: 'menu-item-ai',
-      label: hasSelection ? 'Ask Lumina about selection...' : 'Ask Lumina AI...',
+      label: hasSelection ? 'Ask Brinsharp about selection...' : 'Ask Brinsharp AI...',
       icon: <Sparkles size={14} className="menu-ai-icon" />,
       shortcut: `${mod}K`,
       action: () => {

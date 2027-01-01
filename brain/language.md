@@ -1,15 +1,15 @@
 ---
-title: Lumina Multi-Language & Internationalization (i18n)
+title: Brinsharp Multi-Language & Internationalization (i18n)
 category: Features & Architecture
 ---
 
-# Multi-Language Support in Lumina
+# Multi-Language Support in Brinsharp
 
-Lumina ships with **28 interface languages** out of the box, with live switching (no restart required), country flag icons, OS-native script font fallbacks, and full bidirectional (LTR and RTL) text support.
+Brinsharp ships with **28 interface languages** out of the box, with live switching (no restart required), country flag icons, OS-native script font fallbacks, and full bidirectional (LTR and RTL) text support.
 
 ## Your Notes Are Never Translated
 
-Changing Lumina's app language **only changes the interface** (title bar, sidebar tabs, status bar, settings panels, modals, recorder controls, account screens, and table menus).
+Changing Brinsharp's app language **only changes the interface** (title bar, sidebar tabs, status bar, settings panels, modals, recorder controls, account screens, and table menus).
 
 - Your notes, Markdown files, folders, titles, and code blocks are never modified or translated.
 - If you write notes in English and switch the interface to Persian (or write in Persian and switch to English), your note text stays exactly as you wrote it.
@@ -56,7 +56,7 @@ Changing Lumina's app language **only changes the interface** (title bar, sideba
 
 ## Architecture (Developer Reference)
 
-Lumina's i18n engine lives in `src/renderer/src/core/i18n/`:
+Brinsharp's i18n engine lives in `src/renderer/src/core/i18n/`:
 
 - `core/i18n/index.ts` lazy-loads locale bundles on demand with an in-memory LRU cache and retry backoff, keeping initial startup light instead of eagerly bundling all 28 dictionaries.
 - `core/i18n/locales/en.ts` is the TypeScript source of truth (`TranslationKey` and `TranslationDictionary`) and serves as the fallback dictionary.

@@ -287,4 +287,4 @@ export const Template: React.FC<TemplateProps> = ({
   )
 }
 
-export default React.memo(Template)
+export default React.memo(Template)

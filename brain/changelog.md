@@ -1,12 +1,12 @@
-# Lumina v4.1.4 Release Notes
+# Brinsharp v4.1.4 Release Notes
 
 ## What's New
 
 - **28 Interface Languages**: Added a lazy-loaded locale engine with LRU caching, safe retry backoff, OS-native script font fallbacks, and full translation coverage across the UI, Note Actions, Editor placeholder, and Agent Composer.
 - **New Icon System**: Replaced generic icons with borderless soft-solid file glyphs, two-tone rounded folders (including dedicated Calendar/Daily, Code, and Media marks), and matching colorful Left and Right Activity Bars.
-- **Custom Lumina Task Checkboxes**: Rounded, theme-adaptive, zoom-aware checkboxes with an animated SVG checkmark and clean completed-task styling.
+- **Custom Brinsharp Task Checkboxes**: Rounded, theme-adaptive, zoom-aware checkboxes with an animated SVG checkmark and clean completed-task styling.
 - **Command Palette Overhaul**: Fixed height across Search and Command modes so the dialog never jumps, removed the background box from the `>` icon button, aligned the palette flush with the TitleBar (including in Backdrop and Zen modes), improved filtering speed, and made `Escape` return cleanly from setting pickers to Command Mode.
-- **Agent Empty State**: Centered the Composer over a subtle 3D Lumina watermark with minimal quick-action chips, inline Usage and Analytics view, and cleaner typography settings.
+- **Agent Empty State**: Centered the Composer over a subtle 3D Brinsharp watermark with minimal quick-action chips, inline Usage and Analytics view, and cleaner typography settings.
 - **Screen Recorder Upgrades**: Saves MP4 when supported (falling back to WebM), pins the Web Audio graph so audio stays intact on long recordings, stabilizes voice dynamics, and cuts draft-write overhead.
 - **Unified Pulse Boot Loader**: Replaced text-heavy loading screens with a centered `PulseLoader` across app startup, Canvas, and 2D/3D Graph transitions, and added WebView2 anti-throttling flags so backgrounded windows finish loading without stalling.
 - **Simplified Note Header**: Removed the duplicate top-right three-dot menu and moved **Export...** into the **Add property -> Note Actions** menu.

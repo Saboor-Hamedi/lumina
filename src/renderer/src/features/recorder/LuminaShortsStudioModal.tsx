@@ -642,7 +642,7 @@ export const LuminaShortsStudioModal: React.FC<LuminaShortsStudioModalProps> = (
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Lumina Shorts Studio"
+        aria-label="Brinsharp Shorts Studio"
         data-testid="lumina-shorts-studio"
       >
         <div className="lumina-shorts-header">

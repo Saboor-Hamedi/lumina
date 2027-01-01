@@ -180,7 +180,7 @@ export function applySiteFileEdits(
  */
 export const writeSiteFileTool = aiSdk.tool({
   description:
-    'PREFERRED tool for building a NEW interactive website in Lumina (for modifying an existing website, prefer `readSiteFiles` + `patchSiteFile`). Writes ONE file at a time into a shared site folder (`slug`) so advanced multi-file websites never hit payload limits. STRICT FILE ORDER for new sites: Step 1 `index.html` (linking `styles.css` and `app.js`), Step 2 `styles.css`, Step 3 `app.js` with `done: true` on the final file. Always reuse the exact same `slug`. Works in ALL modes including Plan Mode.',
+    'PREFERRED tool for building a NEW interactive website in Brinsharp (for modifying an existing website, prefer `readSiteFiles` + `patchSiteFile`). Writes ONE file at a time into a shared site folder (`slug`) so advanced multi-file websites never hit payload limits. STRICT FILE ORDER for new sites: Step 1 `index.html` (linking `styles.css` and `app.js`), Step 2 `styles.css`, Step 3 `app.js` with `done: true` on the final file. Always reuse the exact same `slug`. Works in ALL modes including Plan Mode.',
   inputSchema: aiSdk.jsonSchema<WriteSiteFileInput>({
     type: 'object',
     properties: {

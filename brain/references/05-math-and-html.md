@@ -1,6 +1,6 @@
 # Math Expressions & HTML
 
-Lumina renders LaTeX math through KaTeX and also supports standard HTML tags when you need extra formatting control.
+Brinsharp renders LaTeX math through KaTeX and also supports standard HTML tags when you need extra formatting control.
 
 ---
 
@@ -55,7 +55,7 @@ When Markdown syntax alone is not enough, you can use standard HTML elements dir
 ```html
 <details>
   <summary>Click to view system specifications</summary>
-  <p>Lumina v4.1.4 runs on Tauri 2 with React 19 and CodeMirror 6.</p>
+  <p>Brinsharp v4.1.4 runs on Tauri 2 with React 19 and CodeMirror 6.</p>
 </details>
 ```
 

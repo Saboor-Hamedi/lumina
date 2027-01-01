@@ -35,7 +35,7 @@ export class AIProviderFactory {
 
   static getAvailableProviders(): ProviderMeta[] {
     return [
-      { id: 'deepseek', name: 'Lumina AI (Built-in)' },
+      { id: 'deepseek', name: 'Brinsharp AI (Built-in)' },
       { id: 'openrouter', name: 'OpenRouter' },
       { id: 'openai', name: 'OpenAI' },
       { id: 'anthropic', name: 'Anthropic' },

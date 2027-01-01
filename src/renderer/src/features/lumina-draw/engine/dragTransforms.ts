@@ -80,7 +80,7 @@ export function createElementFromStyle(
     text: type === 'table' ? 'Column 1\tColumn 2\nItem 1\tItem 2' : type === 'frame' ? 'Section Frame' : undefined,
     cardKind: type === 'card' ? style.cardKind : undefined,
     cardTitle: type === 'card' ? 'Research Insight' : undefined,
-    cardSource: type === 'card' ? 'Lumina Workspace' : undefined,
+    cardSource: type === 'card' ? 'Brinsharp Workspace' : undefined,
     fontFamily: style.fontFamily,
     fontSize: type === 'sticky' ? 15 : type === 'card' ? 16 : style.fontSize,
     textAlign: type === 'sticky' || type === 'frame' || type === 'card' ? 'left' : style.textAlign,

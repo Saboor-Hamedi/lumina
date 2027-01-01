@@ -1,6 +1,6 @@
-# Lumina Knowledge Graph Guide
+# Brinsharp Knowledge Graph Guide
 
-Lumina's Knowledge Graph renders your workspace as an interactive 2D or 3D network of notes, `[[wikilinks]]`, `#tags`, and `@mentions`.
+Brinsharp's Knowledge Graph renders your workspace as an interactive 2D or 3D network of notes, `[[wikilinks]]`, `#tags`, and `@mentions`.
 
 ## Node Colors
 

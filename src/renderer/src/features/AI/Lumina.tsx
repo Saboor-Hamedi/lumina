@@ -270,7 +270,7 @@ export const LuminaChat: React.FC<LuminaChatProps> = ({
                 padding: 0
               }}
             >
-              Lumina AI
+              Brinsharp AI
             </span>
             {activeSession?.title && (
               <>
@@ -348,7 +348,7 @@ export const LuminaChat: React.FC<LuminaChatProps> = ({
               <button
                 className="guide-close-btn"
                 onClick={onClose}
-                aria-label="Close Lumina AI (Esc)"
+                aria-label="Close Brinsharp AI (Esc)"
               >
                 <X size={17} />
               </button>

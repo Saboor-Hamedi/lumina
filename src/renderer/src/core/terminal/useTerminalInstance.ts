@@ -79,7 +79,7 @@ export function createTauriPtyTransport(session: TerminalSession): PtyTransport 
         let cancelled = false
         const welcomeTimer = setTimeout(() => {
           if (!cancelled && dataHandlers.has(cb)) {
-            cb(`Lumina Terminal [${session.name}]\r\n$ `)
+            cb(`Brinsharp Terminal [${session.name}]\r\n$ `)
           }
         }, 20)
         return () => {

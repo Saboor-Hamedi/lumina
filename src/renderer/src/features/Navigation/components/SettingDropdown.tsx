@@ -368,7 +368,7 @@ export const SettingDropdown: React.FC<SettingDropdownProps> = ({
       />
       <DropdownItem
         icon={<Mail size={14} style={{ color: '#60a5fa' }} />}
-        label="Lumina Mail"
+        label="Brinsharp Mail"
         shortcut="Inbox"
         isFocused={focusedIndex === 2}
         onClick={() => {

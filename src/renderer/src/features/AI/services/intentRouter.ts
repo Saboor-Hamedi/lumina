@@ -295,7 +295,7 @@ Execution: First call \`createFolder\` for each directory in the plan, then for 
 User: "Go for option B" or "Option B" or "choose B" or "use option 2"
 Execution: The user has chosen an option for their note! In <think>, acknowledge the choice, verify the target section, and immediately call \`updateFile\` with title="current", sectionHeader="Opening", and replace="<selected Option content>" to update the note in the editor!
 
-User: "update that paragraph again, with different wordings" or "update Lumina"
+User: "update that paragraph again, with different wordings" or "update Brinsharp"
 Execution: The user wants to update the note! NEVER offer choices like Option A, Option B in chat.
 In <think>:
 - User asked to: update the opening paragraph with refined phrasing.
@@ -385,7 +385,7 @@ Execution: Immediately invoke the \`diagnoseSystem\` tool! Do NOT merely say you
       return `\n**EXEMPLAR FOR WORKSPACE INDEX QUERY**:
 User: "Can you find me a tag or query?"
 Execution:
-In chat: Warmly explain that you have the built-in Lumina Query Index to search across tags, folders, backlinks, outgoing links, and frontmatter. Invite the user to search for a specific tag (e.g. #research) or list all workspace tags right away.
+In chat: Warmly explain that you have the built-in Brinsharp Query Index to search across tags, folders, backlinks, outgoing links, and frontmatter. Invite the user to search for a specific tag (e.g. #research) or list all workspace tags right away.
 
 User: "Find me all the tags in the workspace" or "show all tags" or "what tags do I have?"
 Execution:

@@ -1,6 +1,6 @@
-# Contributing to Lumina
+# Contributing to Brinsharp
 
-Thank you for your interest in contributing to **Lumina**! Every bug fix, UI refinement, performance improvement, and test helps make Lumina a faster, calmer, local-first workspace.
+Thank you for your interest in contributing to **Brinsharp**! Every bug fix, UI refinement, performance improvement, and test helps make Brinsharp a faster, calmer, local-first workspace.
 
 ---
 
@@ -21,7 +21,7 @@ Pick the area that matches your strengths — you can contribute to one or acros
 
 ## UI Alignment Standards (Required for All UI PRs)
 
-Lumina's interface follows a disciplined **"Precision Paper & Ink"** aesthetic across both **Islands (Modern)** and **Classic** layout modes. All UI contributions **must** follow these rules:
+Brinsharp's interface follows a disciplined **"Precision Paper & Ink"** aesthetic across both **Islands (Modern)** and **Classic** layout modes. All UI contributions **must** follow these rules:
 
 1. **Use Design Tokens, Never Hardcoded Colors**
    - Always use CSS variables from `src/renderer/src/assets/tokens.css` (`--bg-app`, `--bg-editor`, `--bg-sidebar`, `--bg-activitybar`, `--text-main`, `--text-muted`, `--text-accent`, `--border-subtle`, etc.).
@@ -66,7 +66,7 @@ npm run lint
 
 ### 2. End-to-End (E2E) Verification (Required)
 
-Because Lumina combines a React 19 renderer with a native Tauri 2.0 + Rust backend, unit tests alone are not enough. Before opening a PR, run the full app end-to-end:
+Because Brinsharp combines a React 19 renderer with a native Tauri 2.0 + Rust backend, unit tests alone are not enough. Before opening a PR, run the full app end-to-end:
 
 ```bash
 npm run dev
@@ -89,7 +89,7 @@ Verify the full user flow in the running desktop app:
    ```
 2. **Keep PRs Focused**
    - One logical change per PR makes review faster and safer.
-   - Open an [issue](https://github.com/Saboor-Hamedi/lumina/issues) first before starting large architectural changes.
+   - Open an [issue](https://github.com/Saboor-Hamedi/brinsharp/issues) first before starting large architectural changes.
 3. **Commit Messages**
    - Use clear, imperative commit messages (e.g., `fix(editor): preserve scroll position on split`, `feat(themes): upgrade Islands preview cards`).
 4. **Open a Pull Request**
@@ -99,6 +99,6 @@ Verify the full user flow in the running desktop app:
 
 ## Getting Help
 
-- Found a bug? [Open a bug report](https://github.com/Saboor-Hamedi/lumina/issues/new/choose).
-- Have a feature idea? [Open a feature request](https://github.com/Saboor-Hamedi/lumina/issues/new/choose).
+- Found a bug? [Open a bug report](https://github.com/Saboor-Hamedi/brinsharp/issues/new/choose).
+- Have a feature idea? [Open a feature request](https://github.com/Saboor-Hamedi/brinsharp/issues/new/choose).
 - Want to understand the architecture? Start with [`brain/purpose.md`](./brain/purpose.md) and [`brain/lumina.md`](./brain/lumina.md).

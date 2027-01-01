@@ -24,7 +24,7 @@ export const BackdropSettingsSection: React.FC = () => {
         <div className="row-info">
           <div className="row-label">Studio Wallpaper Frame</div>
           <div className="row-hint">
-            Float the entire Lumina window inside a rounded wallpaper stage ({isMac ? '⌘⌥B' : 'Ctrl + Alt + B'}).
+            Float the entire Brinsharp window inside a rounded wallpaper stage ({isMac ? '⌘⌥B' : 'Ctrl + Alt + B'}).
           </div>
         </div>
         <Toggle

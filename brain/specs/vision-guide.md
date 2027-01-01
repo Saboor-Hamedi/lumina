@@ -1,6 +1,6 @@
-# Lumina: Strategic Roadmap & Vision Guide
+# Brinsharp: Strategic Roadmap & Vision Guide
 
-> **Guiding Principle**: Lumina is a local-first, plaintext Markdown workspace. Notes live as ordinary `.md` files and folders on disk rather than inside proprietary databases or closed cloud formats.
+> **Guiding Principle**: Brinsharp is a local-first, plaintext Markdown workspace. Notes live as ordinary `.md` files and folders on disk rather than inside proprietary databases or closed cloud formats.
 
 ---
 

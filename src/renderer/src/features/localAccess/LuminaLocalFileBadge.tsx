@@ -120,7 +120,7 @@ export const LuminaLocalFileBadge: React.FC<{ content: string }> = React.memo(({
     setErrorMsg(null)
     const api = (window as any).api
     if (!api?.localOpenFile) {
-      setErrorMsg('Restart Lumina once to enable opening local files.')
+      setErrorMsg('Restart Brinsharp once to enable opening local files.')
       return
     }
     try {
@@ -135,7 +135,7 @@ export const LuminaLocalFileBadge: React.FC<{ content: string }> = React.memo(({
     setErrorMsg(null)
     const api = (window as any).api
     if (!api?.localRevealInFolder) {
-      setErrorMsg('Restart Lumina once to enable revealing folders.')
+      setErrorMsg('Restart Brinsharp once to enable revealing folders.')
       return
     }
     try {

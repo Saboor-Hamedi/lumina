@@ -396,7 +396,7 @@ export const SettingAssistant: React.FC = () => {
             value={settings.activeProvider || 'deepseek'}
             ariaLabel="Primary AI Brain"
             options={[
-              { value: 'deepseek', label: 'Lumina AI (Built-in)' },
+              { value: 'deepseek', label: 'Brinsharp AI (Built-in)' },
               { value: 'openrouter', label: 'OpenRouter (Free & All Models)' },
               { value: 'openai', label: 'OpenAI' },
               { value: 'anthropic', label: 'Anthropic (Claude)' },

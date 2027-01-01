@@ -90,7 +90,7 @@ export const ACTIVITY_BAR_ITEM_META: Record<ActivityBarItemId, ActivityBarItemMe
     shortcut: (m) => (m ? '⌘⇧R' : 'Ctrl+Shift+R')
   },
   docs: { id: 'docs', label: 'Documentation', shortcut: (m) => (m ? '⌘⌥D' : 'Ctrl+Alt+D') },
-  mail: { id: 'mail', label: 'Lumina Mail' },
+  mail: { id: 'mail', label: 'Brinsharp Mail' },
   settings: { id: 'settings', label: 'Settings', shortcut: (m) => (m ? '⌘,' : 'Ctrl+,') },
   details: { id: 'details', label: 'Note Details' },
   outline: { id: 'outline', label: 'Note Outline' },

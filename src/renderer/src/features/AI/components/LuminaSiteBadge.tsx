@@ -245,7 +245,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
       const api = (window as any).api
       if (!api?.readDemoSiteFiles) {
         setBusy(null)
-        setErrMsg('Restart Lumina to inspect site source files.')
+        setErrMsg('Restart Brinsharp to inspect site source files.')
         return
       }
       Promise.resolve(api.readDemoSiteFiles(data.slug))
@@ -311,7 +311,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
         try {
           const api = (window as any).api
           if (!api?.getDemoSitePreviewUrl) {
-            setErrMsg('Restart Lumina to enable local website preview.')
+            setErrMsg('Restart Brinsharp to enable local website preview.')
             return
           }
           const url = previewUrl || (await api.getDemoSitePreviewUrl(data.slug))
@@ -339,7 +339,7 @@ export const LuminaSiteBadge: React.FC<LuminaSiteBadgeProps> = React.memo(
         try {
           const api = (window as any).api
           if (!api?.downloadDemoSiteZip) {
-            setErrMsg('Restart Lumina to enable ZIP download.')
+            setErrMsg('Restart Brinsharp to enable ZIP download.')
             return
           }
           const res = await api.downloadDemoSiteZip(data.slug)

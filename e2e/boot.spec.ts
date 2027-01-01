@@ -5,7 +5,7 @@ test.describe('app boot', () => {
   test('loads the workspace shell in Chromium', async ({ page }) => {
     await openApp(page)
 
-    await expect(page).toHaveTitle(/Lumina/)
+    await expect(page).toHaveTitle(/Brinsharp/)
   })
 
   test('shows an empty explorer and the status bar on a fresh workspace', async ({ page }) => {

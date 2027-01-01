@@ -533,4 +533,4 @@ export function parseDiagramTextToElements(
     edgeCount: connectorElements.length,
     direction,
   };
-}
+}

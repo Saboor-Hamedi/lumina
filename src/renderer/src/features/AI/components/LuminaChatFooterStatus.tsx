@@ -22,7 +22,7 @@ function formatCleanChatError(
   isApiKeyError: boolean
 ): string {
   if (isApiKeyError) {
-    return 'Subscribe to Lumina Pro or bring your own API key in AI Settings to continue.'
+    return 'Subscribe to Brinsharp Pro or bring your own API key in AI Settings to continue.'
   }
   if (isServerOffline) {
     return 'Unable to reach the AI service right now. Check your connection or AI Settings, then try again.'

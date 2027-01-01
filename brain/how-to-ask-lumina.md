@@ -1,6 +1,6 @@
 # Prompt Engineering
 
-Clear prompts save back-and-forth. Whether you are summarizing a PDF, comparing notes, or generating a `.canvas` diagram, pointing Lumina to specific sources and naming the output format gets better results on the first try.
+Clear prompts save back-and-forth. Whether you are summarizing a PDF, comparing notes, or generating a `.canvas` diagram, pointing Brinsharp to specific sources and naming the output format gets better results on the first try.
 
 ## A Simple Structure That Works
 
@@ -45,22 +45,22 @@ When you want an editable `.canvas` file instead of a text diagram, mention **ca
 - *"Turn `@Neuroscience` into a mindmap canvas diagram with 6 main branches."*
 - *"Read `@paper.pdf` and create a concept-map canvas showing its main modules and data flow."*
 
-You do not need to give coordinates. Lumina calculates spacing, frames, and arrow routing automatically.
+You do not need to give coordinates. Brinsharp calculates spacing, frames, and arrow routing automatically.
 
 ## Drafting & Sending Emails
 
-Lumina can draft and send emails directly from chat using your connected Google account across all modes (Chat, Plan, Research, Creative, Deep, and Code):
+Brinsharp can draft and send emails directly from chat using your connected Google account across all modes (Chat, Plan, Research, Creative, Deep, and Code):
 
 - *"Draft an email to `alex@example.com` summarizing `@Meeting Notes` and asking for feedback by Friday."*
-- *"Write a follow-up email to Sarah about the launch timeline."* (If Sarah's email is saved in Lumina Memory, Lumina fills it in automatically; otherwise provide it once and Lumina remembers it for next time.)
-- Lumina **never** sends an email on its own. It renders an inline email card with a **Send** button. Click the card to open the compose modal, review or edit **From**, **To**, **Subject**, and body, and click **Send** when ready. Markdown formatting is converted to clean HTML for the recipient.
+- *"Write a follow-up email to Sarah about the launch timeline."* (If Sarah's email is saved in Brinsharp Memory, Brinsharp fills it in automatically; otherwise provide it once and Brinsharp remembers it for next time.)
+- Brinsharp **never** sends an email on its own. It renders an inline email card with a **Send** button. Click the card to open the compose modal, review or edit **From**, **To**, **Subject**, and body, and click **Send** when ready. Markdown formatting is converted to clean HTML for the recipient.
 
 ## Modes & Voice Prompts
 
 - **Chat Mode**: Best for Q&A, brainstorming, reviewing notes, drafting emails, and web research without modifying files.
-- **Agent Mode**: Best when you want Lumina to create or edit notes, build `.canvas` files, draft emails, or organize folders.
+- **Agent Mode**: Best when you want Brinsharp to create or edit notes, build `.canvas` files, draft emails, or organize folders.
 - **Voice Dictation (`Shift + Alt + V`)**: Dictate a prompt and press `Enter`. Toggle **Review Voice in Composer** in **Settings -> AI Assistant** if you want to edit the transcript before sending; turn it off to send right away.
-- **Real-Time Live Voice (`Shift + Alt + L`)**: Start hands-free two-way voice chat inside Lumina Chat across all supported AI models (or via the Spotlight floating window). Say *"keep quiet"* or *"just listen"* for Quiet-Listen mode, *"open a note and write whatever we say"* for silent note-capture, and press `Space` anytime to interrupt.
+- **Real-Time Live Voice (`Shift + Alt + L`)**: Start hands-free two-way voice chat inside Brinsharp Chat across all supported AI models (or via the Spotlight floating window). Say *"keep quiet"* or *"just listen"* for Quiet-Listen mode, *"open a note and write whatever we say"* for silent note-capture, and press `Space` anytime to interrupt.
 
 ## Starter Templates
 

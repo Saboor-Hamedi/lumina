@@ -367,7 +367,7 @@ fn oembed_endpoint_for(host: &str, url: &str) -> Option<String> {
 }
 
 fn try_fetch_oembed(endpoint: &str) -> Option<(Option<String>, Option<String>, Option<String>, Option<String>)> {
-    let body = curl_fetch(endpoint, "Mozilla/5.0 (compatible; Lumina/1.5)", "4").ok()?;
+    let body = curl_fetch(endpoint, "Mozilla/5.0 (compatible; Brinsharp/1.5)", "4").ok()?;
     let json: Value = serde_json::from_str(&body).ok()?;
     let title = json
         .get("title")
@@ -434,7 +434,7 @@ struct XPostData {
 /// (with `api.vxtwitter.com` fallback). Zero API key required.
 fn try_fetch_x_post(user: &str, status_id: &str) -> Option<XPostData> {
     let fx_url = format!("https://api.fxtwitter.com/{user}/status/{status_id}");
-    if let Ok(body) = curl_fetch(&fx_url, "Lumina-Desktop/4.0", "6") {
+    if let Ok(body) = curl_fetch(&fx_url, "Brinsharp-Desktop/4.0", "6") {
         if let Ok(json) = serde_json::from_str::<Value>(&body) {
             if let Some(tweet) = json.get("tweet") {
                 let author_name = tweet
@@ -507,7 +507,7 @@ fn try_fetch_x_post(user: &str, status_id: &str) -> Option<XPostData> {
     }
 
     let vx_url = format!("https://api.vxtwitter.com/{user}/status/{status_id}");
-    if let Ok(body) = curl_fetch(&vx_url, "Lumina-Desktop/4.0", "6") {
+    if let Ok(body) = curl_fetch(&vx_url, "Brinsharp-Desktop/4.0", "6") {
         if let Ok(json) = serde_json::from_str::<Value>(&body) {
             let author = json
                 .get("user_name")
@@ -1019,8 +1019,8 @@ pub async fn open_in_app_browser(
     let parsed = Url::parse(&trimmed).map_err(|e| format!("Invalid URL: {}", e))?;
     let host = host_of(&trimmed).unwrap_or_else(|| "Web".to_string());
     let window_title = match title.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        Some(t) => format!("{} — Lumina Browser", t),
-        None => format!("{} — Lumina Browser", host),
+        Some(t) => format!("{} — Brinsharp Browser", t),
+        None => format!("{} — Brinsharp Browser", host),
     };
 
     let (origin, width, height, rel_bounds) = compute_centered_browser_bounds(&app);
@@ -1105,7 +1105,7 @@ pub async fn open_in_app_browser(
 
     let window = builder
         .build()
-        .map_err(|e| format!("Failed to open Lumina Browser: {}", e))?;
+        .map_err(|e| format!("Failed to open Brinsharp Browser: {}", e))?;
 
     let app_handle = app.clone();
     window.on_window_event(move |event| {

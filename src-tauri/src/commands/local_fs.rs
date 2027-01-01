@@ -631,4 +631,4 @@ pub async fn local_reveal_in_folder(path: String) -> Result<(), String> {
         }
     })
     .await
-}
+}"

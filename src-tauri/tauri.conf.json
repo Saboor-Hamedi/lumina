@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Lumina",
+  "productName": "Brinsharp",
   "version": "4.1.4",
   "identifier": "com.lumina.app",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Lumina",
+        "title": "Brinsharp",
         "width": 1280,
         "height": 800,
         "minWidth": 420,

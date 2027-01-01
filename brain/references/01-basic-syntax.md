@@ -100,9 +100,9 @@ Use numbers followed by a period:
 > [!NOTE]
 > Markdown renders ordered lists sequentially even if the raw numbers in the source are out of order.
 
-### Smart List Editing in Lumina
+### Smart List Editing in Brinsharp
 
-Lumina handles common list-editing mechanics automatically:
+Brinsharp handles common list-editing mechanics automatically:
 
 - **Auto-renumbering ordered lists:** Inserting an item in the middle (`Enter`), indenting/outdenting (`Tab` / `Shift + Tab`), moving lines (`Alt + Up / Down`), or duplicating lines (`Shift + Alt + Up / Down`) renumbers sibling items at that level in a single undoable step.
 - **Smart nested exit:** Pressing `Enter` on an indented empty item (`    - `) outdents it one level (`  - `) instead of erasing the whole line. Pressing `Enter` on an empty root item (`- `) exits the list.
@@ -117,7 +117,7 @@ Lumina handles common list-editing mechanics automatically:
 
 ### Inline Links
 ```markdown
-[Lumina Documentation](https://github.com/Saboor-Hamedi/lumina)
+[Brinsharp Documentation](https://github.com/Saboor-Hamedi/brinsharp)
 ```
 
 ### Links with Tooltips
@@ -145,15 +145,15 @@ Lumina handles common list-editing mechanics automatically:
 Images use the same syntax as links, prefixed with `!`:
 
 ```markdown
-![Lumina Logo](./assets/logo.png)
+![Brinsharp Logo](./assets/logo.png)
 ![Screenshot](https://example.com/screenshot.png "Dashboard Overview")
 ```
 
 ### Resized Images
-In Lumina you can resize images directly in Markdown (`![Lumina Logo|400px|center](./assets/logo.png)`), or use standard HTML:
+In Brinsharp you can resize images directly in Markdown (`![Brinsharp Logo|400px|center](./assets/logo.png)`), or use standard HTML:
 
 ```html
-<img src="./assets/logo.png" width="400" alt="Lumina Logo" />
+<img src="./assets/logo.png" width="400" alt="Brinsharp Logo" />
 ```
 
 ---

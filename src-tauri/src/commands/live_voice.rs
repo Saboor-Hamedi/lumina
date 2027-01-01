@@ -205,7 +205,7 @@ fn show_or_create_live_voice_window(
         LIVE_VOICE_WINDOW_LABEL,
         WebviewUrl::App("index.html?mode=live-voice#live-voice".into()),
     )
-    .title("Lumina Live")
+    .title("Brinsharp Live")
     .inner_size(LIVE_VOICE_WIDTH, LIVE_VOICE_HEIGHT)
     .decorations(false)
     .transparent(true)

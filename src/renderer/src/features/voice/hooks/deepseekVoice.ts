@@ -24,7 +24,7 @@ function resolveDeepSeekVoiceTarget(
   if (hasLuminaProAuth()) {
     return { url: proxyUrl, headers: buildLuminaProAuthHeaders(), isProxy: true }
   }
-  throw new Error('Sign in to Lumina Pro or add an API key in Settings > AI Assistant.')
+  throw new Error('Sign in to Brinsharp Pro or add an API key in Settings > AI Assistant.')
 }
 
 export type DeepSeekVoiceId = 'stella' | 'tide'
@@ -323,7 +323,7 @@ export async function transcribeWithDeepSeek(
   )
 
   // If a stale personal key returned 401/403, or the signed-in JWT expired (401/402),
-  // refresh the Supabase session and retry once through the managed Lumina Pro proxy.
+  // refresh the Supabase session and retry once through the managed Brinsharp Pro proxy.
   if (
     (response.status === 401 || response.status === 402 || response.status === 403) &&
     hasLuminaProAuth()
@@ -393,7 +393,7 @@ export async function transcribeWithDeepSeek(
 }
 
 export const VOICE_REFINER_SYSTEM_PROMPT = [
-  'You are a silent voice-transcript editor for Lumina.',
+  'You are a silent voice-transcript editor for Brinsharp.',
   'Fix speech-to-text typos, broken grammar, missing verbs or articles, and punctuation so every sentence reads naturally.',
   'Remove accidental repeated phrases, duplicate clauses, or stutters when clearly said twice.',
   'Use the optional context hints ONLY to recognize misheard names or technical terms — NEVER inject unrelated terms.',
@@ -420,7 +420,7 @@ export async function refineVoiceTranscript(
   const { contextHints = [], signal } = options
   const uniqueHints = Array.from(
     new Set(
-      ['Lumina', 'Markdown', ...contextHints]
+      ['Brinsharp', 'Markdown', ...contextHints]
         .map((h) => h.trim())
         .filter((h) => h.length > 0 && h.length <= 60)
     )
@@ -628,7 +628,7 @@ export async function synthesizeDeepSeekSpeech(
     throw new Error('Nothing to read aloud.')
   }
   if (!apiKey || !apiKey.trim()) {
-    throw new Error('Sign in to Lumina Pro or add an API key in Settings > AI Assistant.')
+    throw new Error('Sign in to Brinsharp Pro or add an API key in Settings > AI Assistant.')
   }
 
   const response = await fetchWithTimeout(

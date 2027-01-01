@@ -152,7 +152,7 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = memo(({ isHid
     [filteredWorkspaces, highlightedIdx, isSwitching, handleSelectRecent]
   )
 
-  const displayName = currentWorkspace?.name || 'Lumina'
+  const displayName = currentWorkspace?.name || 'Brinsharp'
   const currentSource = getWorkspaceSourceLabel(currentWorkspace?.source)
 
   return (
@@ -334,7 +334,7 @@ export const WorkspaceSwitcher: React.FC<WorkspaceSwitcherProps> = memo(({ isHid
               <FolderPlus size={14} className="ws-switcher-action-icon" />
               <span className="ws-switcher-action-text">
                 <span className="ws-switcher-action-title">Open Folder or Vault…</span>
-                <span className="ws-switcher-action-sub">Lumina, Obsidian, or Notion directory</span>
+                <span className="ws-switcher-action-sub">Brinsharp, Obsidian, or Notion directory</span>
               </span>
             </button>
           </div>

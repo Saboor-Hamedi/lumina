@@ -30,7 +30,7 @@ const VIDEO_EXTS: &[&str] = &["mp4", "webm", "mov", "m4v", "ogv"];
 pub(crate) fn list_media_tools_schema(read_only: bool) -> Vec<Value> {
     let mut tools = vec![json!({
         "name": "lumina_read_image",
-        "description": "Read an image from the Lumina workspace (.lumina/assets/) so you can visually inspect it. Returns a native MCP image block (auto-resized if very large for fast transfer).",
+        "description": "Read an image from the Brinsharp workspace (.lumina/assets/) so you can visually inspect it. Returns a native MCP image block (auto-resized if very large for fast transfer).",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -51,7 +51,7 @@ pub(crate) fn list_media_tools_schema(read_only: bool) -> Vec<Value> {
     if !read_only {
         tools.push(json!({
             "name": "lumina_create_gif",
-            "description": "Create an animated looping GIF natively inside Lumina from existing workspace images (.lumina/assets/), save it to .lumina/assets/<name>.gif, and optionally embed it into a note. No manual file attachment required.",
+            "description": "Create an animated looping GIF natively inside Brinsharp from existing workspace images (.lumina/assets/), save it to .lumina/assets/<name>.gif, and optionally embed it into a note. No manual file attachment required.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -101,7 +101,7 @@ pub(crate) fn list_media_tools_schema(read_only: bool) -> Vec<Value> {
 
         tools.push(json!({
             "name": "lumina_save_media",
-            "description": "Save a generated video (.mp4, .webm, .mov, .m4v), animated GIF (.gif), or image (.png, .jpg, .webp, .svg) directly into .lumina/assets/ from base64Data or a local sourceFilePath, and optionally embed it in a Lumina note. Ideal for saving 3D animations, marketing videos, or GIFs.",
+            "description": "Save a generated video (.mp4, .webm, .mov, .m4v), animated GIF (.gif), or image (.png, .jpg, .webp, .svg) directly into .lumina/assets/ from base64Data or a local sourceFilePath, and optionally embed it in a Brinsharp note. Ideal for saving 3D animations, marketing videos, or GIFs.",
             "inputSchema": {
                 "type": "object",
                 "properties": {

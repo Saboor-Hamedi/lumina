@@ -413,7 +413,7 @@ export const BackdropControls: React.FC<BackdropControlsProps> = ({ compact = fa
           <div className="settings-row">
             <div className="row-info">
               <div className="row-label">Frame Padding</div>
-              <div className="row-hint">Outer wallpaper margin around the Lumina window.</div>
+              <div className="row-hint">Outer wallpaper margin around the Brinsharp window.</div>
             </div>
             <div className="range-wrap">
               <LuminaSlider

@@ -65,23 +65,23 @@ function renderHostAppTooltip(app: McpHostAppStatus, readOnly: boolean) {
   const detailsByApp: Record<string, { summary: string; tip: string }> = {
     claude: {
       summary:
-        'Syncs Claude Desktop (Chat) and Claude Code (~/.claude.json) so Claude can read, search, and explore your active Lumina workspace.',
+        'Syncs Claude Desktop (Chat) and Claude Code (~/.claude.json) so Claude can read, search, and explore your active Brinsharp workspace.',
       tip: 'Restart Claude Desktop or open a new chat after connecting. Workspace switches sync live.'
     },
     antigravity: {
       summary:
-        'Registers Lumina in Antigravity MCP config so agents can search notes, inspect tags, and traverse your Knowledge Graph.',
+        'Registers Brinsharp in Antigravity MCP config so agents can search notes, inspect tags, and traverse your Knowledge Graph.',
       tip: 'Start a new Antigravity session after connecting. Workspace switches sync automatically.'
     },
     codex: {
       summary:
-        'Adds [mcp_servers.lumina] to Codex config.toml so Codex CLI and Codex App can query your Lumina workspace directly.',
+        'Adds [mcp_servers.lumina] to Codex config.toml so Codex CLI and Codex App can query your Brinsharp workspace directly.',
       tip: 'Restart Codex or open a new thread after connecting. Workspace switches sync live.'
     }
   }
 
   const info = detailsByApp[app.id] || {
-    summary: `Connects ${app.name} to your active Lumina workspace over local MCP.`,
+    summary: `Connects ${app.name} to your active Brinsharp workspace over local MCP.`,
     tip: 'Restart the app after connecting.'
   }
 

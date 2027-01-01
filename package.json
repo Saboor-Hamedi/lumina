@@ -1,9 +1,9 @@
 {
-  "name": "lumina",
+  "name": "brinsharp",
   "version": "4.1.4",
-  "description": "Lumina - A premium, AI-powered thinking environment.",
+  "description": "Brinsharp - A local-first, AI-powered thinking environment.",
   "author": "Saboor Hamedi",
-  "homepage": "https://github.com/Saboor-Hamedi/lumina",
+  "homepage": "https://github.com/Saboor-Hamedi/brinsharp",
   "scripts": {
     "format": "prettier --write .",
     "lint": "eslint .",

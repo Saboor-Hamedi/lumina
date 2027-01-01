@@ -108,8 +108,8 @@ const InlineLumina: React.FC<InlineLuminaProps> = ({
             className="inline-lumina-input-compact"
             placeholder={
               contextRange && contextRange.isSelection
-                ? 'Ask Lumina to edit selection...'
-                : 'Ask Lumina...'
+                ? 'Ask Brinsharp to edit selection...'
+                : 'Ask Brinsharp...'
             }
             value={query}
             onChange={(e) => setQuery(e.target.value)}

@@ -31,8 +31,8 @@ interface LuminaProSettingsSectionProps {
 }
 
 const LUMINA_MANAGED_MODELS = [
-  { id: 'deepseek-chat', label: 'Lumina Fast (Default)' },
-  { id: 'deepseek-reasoner', label: 'Lumina Reasoning' }
+  { id: 'deepseek-chat', label: 'Brinsharp Fast (Default)' },
+  { id: 'deepseek-reasoner', label: 'Brinsharp Reasoning' }
 ]
 
 /**
@@ -77,7 +77,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
           if (prev) {
             window.dispatchEvent(
               new CustomEvent('show-toast', {
-                detail: { message: 'Lumina Pro activated!', type: 'success', duration: 3000 }
+                detail: { message: 'Brinsharp Pro activated!', type: 'success', duration: 3000 }
               })
             )
           }
@@ -90,7 +90,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
         setErrorMsg(
           toUserFriendlyProError(
             err,
-            'Lumina AI is temporarily unavailable. Please try again in a moment.'
+            'Brinsharp AI is temporarily unavailable. Please try again in a moment.'
           )
         )
       }
@@ -211,7 +211,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
         new CustomEvent('show-toast', {
           detail: {
             message: res.restoredPro
-              ? `Signed in as ${res.email} — Lumina Pro restored`
+              ? `Signed in as ${res.email} — Brinsharp Pro restored`
               : `Signed in as ${res.email}`,
             type: 'success',
             duration: 3000
@@ -241,7 +241,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
     setErrorMsg(null)
     window.dispatchEvent(
       new CustomEvent('show-toast', {
-        detail: { message: 'Signed out of Lumina AI', type: 'info', duration: 2200 }
+        detail: { message: 'Signed out of Brinsharp AI', type: 'info', duration: 2200 }
       })
     )
     await refreshStatus(false)
@@ -267,7 +267,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
 
   return (
     <section style={{ marginTop: '24px', animation: 'fadeIn 0.3s' }}>
-      <h3>Lumina AI (Built-in)</h3>
+      <h3>Brinsharp AI (Built-in)</h3>
 
       {/* Usage Progress Bar + Refresh */}
       <div className="settings-row" style={{ alignItems: 'center' }}>
@@ -305,7 +305,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
             aria-valuenow={percentRemaining}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="Lumina AI remaining usage"
+            aria-label="Brinsharp AI remaining usage"
           >
             <div
               style={{
@@ -329,7 +329,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
             onClick={() => void refreshStatus(false)}
             disabled={loadingStatus}
             className="settings-action-btn"
-            title="Refresh Lumina AI balance"
+            title="Refresh Brinsharp AI balance"
           >
             <RefreshCw size={12} className={loadingStatus ? 'spin' : ''} />
             <span>{loadingStatus ? t('common.checking') : t('common.refresh')}</span>
@@ -596,7 +596,7 @@ export const LuminaProSettingsSection: React.FC<LuminaProSettingsSectionProps> =
         <SettingSelect
           value={normalizedModel}
           onChange={onSelectModel}
-          ariaLabel="Lumina AI model"
+          ariaLabel="Brinsharp AI model"
           options={LUMINA_MANAGED_MODELS.map((m) => ({ value: m.id, label: m.label }))}
         />
       </div>

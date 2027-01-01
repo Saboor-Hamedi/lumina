@@ -15,27 +15,27 @@ export interface StarterNotePayload extends StarterNote {
 export const STARTER_NOTES: StarterNote[] = [
   {
     id: 'starter-welcome',
-    title: 'Welcome to Lumina',
-    fileName: 'Welcome to Lumina.md',
+    title: 'Welcome to Brinsharp',
+    fileName: 'Welcome to Brinsharp.md',
     language: 'markdown',
     tags: 'welcome, guide, getting-started',
     folderId: '',
     code: `---
 id: starter-welcome
-title: Welcome to Lumina
+title: Welcome to Brinsharp
 tags: [welcome, guide, getting-started]
 created: 2026-09-03
 ---
 
-# ✨ Welcome to Lumina
+# ✨ Welcome to Brinsharp
 
-**Lumina** is a lightning-fast, local-first workspace designed for thinking, researching, and writing. Everything you create is stored as pure Markdown on your local machine with zero vendor lock-in.
+**Brinsharp** is a lightning-fast, local-first workspace designed for thinking, researching, and writing. Everything you create is stored as pure Markdown on your local machine with zero vendor lock-in.
 
 ---
 
 ## 🧭 Explore the Interactive Guides
 
-Discover everything Lumina can do with these interactive starter notes:
+Discover everything Brinsharp can do with these interactive starter notes:
 
 - 📝 [[Markdown & Formatting]] — Typography, callouts, task lists, code blocks, and tables.
 - 📐 [[Math & Formulas]] — Real-time KaTeX mathematical notation and equations.
@@ -52,14 +52,14 @@ Discover everything Lumina can do with these interactive starter notes:
 | **Create New Note** | <kbd>Ctrl</kbd> + <kbd>N</kbd> | <kbd>⌘</kbd> + <kbd>N</kbd> |
 | **Toggle Knowledge Graph** | <kbd>Ctrl</kbd> + <kbd>G</kbd> | <kbd>⌘</kbd> + <kbd>G</kbd> |
 | **Toggle Left Sidebar** | <kbd>Ctrl</kbd> + <kbd>B</kbd> | <kbd>⌘</kbd> + <kbd>B</kbd> |
-| **Open Lumina AI Assistant** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>\\</kbd> | <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>\\</kbd> |
+| **Open Brinsharp AI Assistant** | <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>\\</kbd> | <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>\\</kbd> |
 | **Open Preferences / Settings** | <kbd>Ctrl</kbd> + <kbd>,</kbd> | <kbd>⌘</kbd> + <kbd>,</kbd> |
 
 ---
 
 ## 🚀 Quick Start Checklist
 
-- [x] Installed and launched Lumina
+- [x] Installed and launched Brinsharp
 - [ ] Try creating your first note with <kbd>Ctrl</kbd> + <kbd>N</kbd>
 - [ ] Connect two notes using \`[[Wikilinks]]\` syntax
 - [ ] Open the **3D Interactive Graph** to see your thoughts connect
@@ -81,7 +81,7 @@ tags: [formatting, syntax, code]
 
 # 📝 Markdown & Rich Typography
 
-Lumina provides a polished, distraction-free editing canvas powered by CodeMirror 6 with live syntax highlighting and instant preview.
+Brinsharp provides a polished, distraction-free editing canvas powered by CodeMirror 6 with live syntax highlighting and instant preview.
 
 ---
 
@@ -138,7 +138,7 @@ def cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
 ---
 
 ## 🔗 Related Notes
-- Return to [[Welcome to Lumina]]
+- Return to [[Welcome to Brinsharp]]
 - Try math equations in [[Math & Formulas]]
 - View graphics in [[Diagrams & Visuals]]
 `
@@ -158,7 +158,7 @@ tags: [math, katex, formulas]
 
 # 📐 Mathematical Notation with KaTeX
 
-Lumina renders LaTeX formulas instantly using **KaTeX**, making it ideal for scientific, engineering, and mathematical writing.
+Brinsharp renders LaTeX formulas instantly using **KaTeX**, making it ideal for scientific, engineering, and mathematical writing.
 
 ---
 
@@ -194,7 +194,7 @@ $$\\nabla \\times \\mathbf{B} = \\mu_0 \\left(\\mathbf{J} + \\varepsilon_0 \\fra
 ---
 
 ## 🔗 Explore Further
-* Return to [[Welcome to Lumina]]
+* Return to [[Welcome to Brinsharp]]
 * See how to create visuals in [[Diagrams & Visuals]]
 * Connect your knowledge in [[Graph & Wikilinks]]
 `
@@ -214,7 +214,7 @@ tags: [diagrams, mermaid, charts]
 
 # 📊 Interactive Mermaid Diagrams
 
-Render diagrams directly from clean text definitions. Lumina automatically renders them with responsive theme-aware colors.
+Render diagrams directly from clean text definitions. Brinsharp automatically renders them with responsive theme-aware colors.
 
 ---
 
@@ -258,7 +258,7 @@ sequenceDiagram
 
 \`\`\`mermaid
 mindmap
-  root((Lumina))
+  root((Brinsharp))
     Local First
       Zero cloud dependency
       Plain Markdown files
@@ -276,7 +276,7 @@ mindmap
 ---
 
 ## 🔗 Related Notes
-- Return to [[Welcome to Lumina]]
+- Return to [[Welcome to Brinsharp]]
 - Connect ideas in [[Graph & Wikilinks]]
 - Review formatting in [[Markdown & Formatting]]
 `
@@ -296,7 +296,7 @@ tags: [graph, wikilinks, zettelkasten]
 
 # 🕸️ Bi-Directional Linking & Knowledge Graph
 
-Lumina transforms your notes into an associative, interconnected web of thoughts (Zettelkasten).
+Brinsharp transforms your notes into an associative, interconnected web of thoughts (Zettelkasten).
 
 ---
 
@@ -304,7 +304,7 @@ Lumina transforms your notes into an associative, interconnected web of thoughts
 
 Whenever you want to reference another note, simply type \`[[\` and choose the target note from autocomplete:
 
-- Link to [[Welcome to Lumina]]
+- Link to [[Welcome to Brinsharp]]
 - Link to [[Markdown & Formatting]]
 - Link to [[Math & Formulas]]
 - Link to [[Diagrams & Visuals]]

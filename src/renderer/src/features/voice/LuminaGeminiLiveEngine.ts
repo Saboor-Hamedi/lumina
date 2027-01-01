@@ -165,12 +165,12 @@ async function buildGeminiLiveSystemInstruction(): Promise<string> {
     .slice(-6)
     .map((m) => {
       const clean = stripLuminaTags(m.content).slice(0, 400)
-      return `${m.role === 'user' ? 'User' : 'Lumina'}: ${clean}`
+      return `${m.role === 'user' ? 'User' : 'Brinsharp'}: ${clean}`
     })
     .join('\n')
 
   const base =
-    'You are Lumina, a warm, sharp, deeply intelligent real-time voice assistant built directly into the Lumina workspace and notes app. ' +
+    'You are Brinsharp, a warm, sharp, deeply intelligent real-time voice assistant built directly into the Brinsharp workspace and notes app. ' +
     QUIET_LISTEN_LANGUAGE_RULE +
     ' ' +
     'You have live visibility into the user\'s permanent memory (name, role, preferences, learned facts), workspace folders, currently open note or PDF, open tabs, and note index provided below. ' +

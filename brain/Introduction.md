@@ -1,6 +1,6 @@
 # Introduction
 
-Lumina is a local-first workspace for notes, PDFs, diagrams, and research. Everything you write is stored directly on your computer as plain Markdown and `.canvas` files. There is no account requirement, no cloud lock-in, and everything works offline.
+Brinsharp is a local-first workspace for notes, PDFs, diagrams, and research. Everything you write is stored directly on your computer as plain Markdown and `.canvas` files. There is no account requirement, no cloud lock-in, and everything works offline.
 
 ## Core Workspace
 
@@ -19,15 +19,15 @@ Type `[[` anywhere to link one note to another. Open the **Knowledge Graph** (`C
 The sidebar splits your workspace into **Notes** (`.md`), **Canvas** (`.canvas`), **PDF** (`.pdf`), and **Images** tabs, with drag-to-reorder sorting, quick-create buttons, theme-aware Canvas previews, and drag-and-drop straight into the editor.
 
 ### Built-in PDF Reader & Search
-Open PDFs in tabs right beside your notes. Lumina indexes pages locally in the background so you can search across PDFs or reference them in AI chat with page citations.
+Open PDFs in tabs right beside your notes. Brinsharp indexes pages locally in the background so you can search across PDFs or reference them in AI chat with page citations.
 
-### Lumina Canvas Studio
+### Brinsharp Canvas Studio
 Create `.canvas` files for flowcharts, architecture diagrams, mind maps, freehand sketches, and slide decks. Place shapes, sticky notes, knowledge cards, and stickers; draw with Pen, Marker, Crayon, or Magic brushes (with mirror symmetry); embed live canvases in notes via `![[diagram.canvas]]`; present Section Frames as slides; and export to PNG, SVG, Excalidraw, or multi-page landscape PDF.
 
-### Lumina AI, Email Drafting & Live Voice
-- **Side Dock**: Open Lumina AI (`Ctrl + Shift + \`) on the right or left edge, even in Zen Mode. Ask questions about your notes and PDFs using `@mentions`, summarize long documents, or generate editable `.canvas` diagrams.
-- **Email Drafting & Gmail Send**: Ask Lumina to draft an email to any contact. It looks up saved addresses in Memory, renders an inline preview card, and opens an editable compose dialog so you can review and send formatted HTML emails through your signed-in Google account.
-- **Voice Dictation & Live Voice**: Press `Shift + Alt + V` to dictate notes or prompts, or `Shift + Alt + L` for hands-free two-way Live Voice inside Lumina Chat (including Quiet-Listen and silent note-capture modes).
+### Brinsharp AI, Email Drafting & Live Voice
+- **Side Dock**: Open Brinsharp AI (`Ctrl + Shift + \`) on the right or left edge, even in Zen Mode. Ask questions about your notes and PDFs using `@mentions`, summarize long documents, or generate editable `.canvas` diagrams.
+- **Email Drafting & Gmail Send**: Ask Brinsharp to draft an email to any contact. It looks up saved addresses in Memory, renders an inline preview card, and opens an editable compose dialog so you can review and send formatted HTML emails through your signed-in Google account.
+- **Voice Dictation & Live Voice**: Press `Shift + Alt + V` to dictate notes or prompts, or `Shift + Alt + L` for hands-free two-way Live Voice inside Brinsharp Chat (including Quiet-Listen and silent note-capture modes).
 - **Built-In Telegram Bot**: Connect your own `@BotFather` bot in **Settings -> Bot** to manage notes, create `.canvas` diagrams, search local files, confirm destructive actions with inline buttons, and receive scheduled reminders or daily digests. Your bot token is encrypted at rest.
 
 ### Focus, Shortcuts, Themes & Languages

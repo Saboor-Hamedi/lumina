@@ -207,7 +207,7 @@ function buildVaultContext(chatId: number, query: string, limit = 4): string {
     if (activeNote?.title) {
       const activeBody = getNoteText(vs, activeNote).slice(0, 1200)
       sections.push(
-        `Currently open in Lumina editor: "${activeNote.title}"${activeBody ? `\n${activeBody}` : ' (empty)'}`
+        `Currently open in Brinsharp editor: "${activeNote.title}"${activeBody ? `\n${activeBody}` : ' (empty)'}`
       )
     }
 
@@ -279,7 +279,7 @@ function buildVaultContext(chatId: number, query: string, limit = 4): string {
         sections.push(effectiveMatches)
       }
     } else {
-      sections.push('Workspace currently has 0 loaded notes (the user may need to open a workspace in Lumina).')
+      sections.push('Workspace currently has 0 loaded notes (the user may need to open a workspace in Brinsharp).')
     }
 
     return sections.join('\n\n')
@@ -496,7 +496,7 @@ async function askActiveAi(
   const provider = s.activeProvider || 'deepseek'
   const vaultContext = buildVaultContext(chatId, prompt)
   const personality =
-    'You are Lumina — a warm, friendly, capable personal assistant controlling the user\'s private Lumina desktop workspace from Telegram. ' +
+    'You are Brinsharp — a warm, friendly, capable personal assistant controlling the user\'s private Brinsharp desktop workspace from Telegram. ' +
     'Talk like a smart, caring friend: conversational, clear, concise, and helpful. ' +
     'You have real tools to list, read, create, update, clear, rename, move, delete, and open notes, read/set/delete structured note metadata (`get_note_metadata`, `set_note_metadata`, `delete_note_metadata` — e.g. author, status, tags, date, url, priority; `read_note` also returns `metadata`), create real native `.canvas` diagrams (`create_diagram` — pass `embedInNote` if the user wants it embedded in a note), update existing `.canvas` or in-note Mermaid diagrams (`update_diagram`), render and send diagram image previews directly to Telegram (`send_diagram_preview`), send images embedded inside a note (`send_note_images`), search the user\'s computer for PDFs/docs/images (`search_pc_files`), send files/photos from their computer straight to this Telegram chat (`send_pc_file`), schedule/list/cancel Telegram reminders (`schedule_reminder`, `list_reminders`, `cancel_reminder`), open/close sidebars, and toggle Zen Mode. ' +
     'When the user asks to UPDATE, EDIT, ADD TO, or MODIFY an existing diagram (either a `.canvas` file or a Mermaid block inside a note), ALWAYS call `update_diagram` — NEVER just say it is done without calling the tool, and do NOT call `create_diagram` when modifying an existing diagram. ' +
@@ -920,10 +920,10 @@ export async function buildBotResponse(
   if (cmd === '/start' || cmd === '/help') {
     return {
       text: [
-        'Lumina Bot is connected.',
+        'Brinsharp Bot is connected.',
         '',
         'Commands:',
-        '/ping — Check if Lumina is online',
+        '/ping — Check if Brinsharp is online',
         '/status — Show bot & AI status',
         '/id — Show your Telegram User ID',
         '/note <text> — Save a quick note to your vault',
@@ -937,13 +937,13 @@ export async function buildBotResponse(
         'Send any photo, PDF, file, or voice note to save it straight to `.lumina/assets/`.',
         '',
         settings.aiReplies
-          ? 'Send any other message to chat with your active Lumina AI (with full tool support).'
+          ? 'Send any other message to chat with your active Brinsharp AI (with full tool support).'
           : 'AI replies are currently disabled in Settings → Bot.'
       ].join('\n')
     }
   }
 
-  if (cmd === '/ping') return { text: 'Pong! Lumina is online.' }
+  if (cmd === '/ping') return { text: 'Pong! Brinsharp is online.' }
   if (cmd === '/id') return { text: `Your Telegram User ID: ${msg.from?.id ?? 'unknown'}` }
 
   if (cmd === '/status') {
@@ -1332,4 +1332,4 @@ export async function startTelegramBot(settings: TelegramBotSettings): Promise<v
       backoffMs = Math.min(15000, backoffMs * 1.5)
     }
   }
-}
+}

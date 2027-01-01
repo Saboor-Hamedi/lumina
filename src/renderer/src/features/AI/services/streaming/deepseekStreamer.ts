@@ -112,7 +112,7 @@ export const runDeepSeekStream = async ({
   // never need a DeepSeek API key and Guest / Free / Pro / Admin quotas apply automatically.
   const managedDeepSeekFetch: typeof fetch = async (_input, init) => {
     if (isLuminaOffline()) {
-      throw new Error("You're offline. Connect to the internet to use Lumina AI.")
+      throw new Error("You're offline. Connect to the internet to use Brinsharp AI.")
     }
     const buildHeaders = (jwtOverride?: string | null) => {
       const merged = new Headers(init?.headers || {})

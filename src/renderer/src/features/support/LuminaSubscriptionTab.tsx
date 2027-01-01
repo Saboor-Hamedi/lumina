@@ -72,7 +72,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
           if (prev) {
             window.dispatchEvent(
               new CustomEvent('show-toast', {
-                detail: { message: 'Lumina Pro activated!', type: 'success', duration: 3000 }
+                detail: { message: 'Brinsharp Pro activated!', type: 'success', duration: 3000 }
               })
             )
           }
@@ -85,7 +85,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
         setErrorMsg(
           toUserFriendlyProError(
             err,
-            'Lumina AI is temporarily unavailable. Please try again in a moment.'
+            'Brinsharp AI is temporarily unavailable. Please try again in a moment.'
           )
         )
       }
@@ -210,7 +210,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
         new CustomEvent('show-toast', {
           detail: {
             message: res.restoredPro
-              ? `Signed in as ${res.email} — Lumina Pro restored`
+              ? `Signed in as ${res.email} — Brinsharp Pro restored`
               : `Signed in as ${res.email}`,
             type: 'success',
             duration: 3000
@@ -240,7 +240,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
     setErrorMsg(null)
     window.dispatchEvent(
       new CustomEvent('show-toast', {
-        detail: { message: 'Signed out of Lumina AI', type: 'info', duration: 2200 }
+        detail: { message: 'Signed out of Brinsharp AI', type: 'info', duration: 2200 }
       })
     )
     await refreshStatus(false)
@@ -310,7 +310,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                   width="124"
                   height="124"
                   role="img"
-                  aria-label="QR code for Lumina Pro checkout"
+                  aria-label="QR code for Brinsharp Pro checkout"
                 >
                   <rect
                     x="-3"
@@ -412,7 +412,7 @@ export const LuminaSubscriptionTab: React.FC<LuminaSubscriptionTabProps> = ({ on
                 aria-valuenow={percentRemaining}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label="Lumina AI remaining capacity"
+                aria-label="Brinsharp AI remaining capacity"
               >
                 <div
                   className="sub-progress-fill"

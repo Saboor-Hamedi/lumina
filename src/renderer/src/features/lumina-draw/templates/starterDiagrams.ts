@@ -202,7 +202,7 @@ export const STARTER_TEMPLATES: DiagramTemplate[] = [
   {
     id: 'lumina-rag',
     label: 'Hybrid RAG Pipeline',
-    category: 'Lumina Core',
+    category: 'Brinsharp Core',
     description: 'BM25 + pgvector retrieval, RRF fusion, AI Judge & cited reply',
     createElements: () => {
       const fRetrieve = makeFrame(260, 26, 446, 286, '01. Local Hybrid Retrieval (PostgreSQL)', '#ccfbf1', '#0f766e');
@@ -310,7 +310,7 @@ export const STARTER_TEMPLATES: DiagramTemplate[] = [
         216,
         220,
         104,
-        'Actionable takeaway:\nTest this method inside Lumina Search Lab.',
+        'Actionable takeaway:\nTest this method inside Brinsharp Search Lab.',
         '#ccfbf1'
       );
 

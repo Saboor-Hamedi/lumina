@@ -73,7 +73,7 @@ export function formatCanvasForPrompt(title: string, rawCode: string): string {
   const boardName = (title || 'Untitled Canvas').replace(/\.canvas$/i, '').trim() || 'Untitled Canvas'
   const trimmed = (rawCode || '').trim()
   if (!trimmed) {
-    return `Lumina Canvas "${boardName}" is currently empty (0 elements).`
+    return `Brinsharp Canvas "${boardName}" is currently empty (0 elements).`
   }
 
   let elements: DrawElement[] = []
@@ -82,11 +82,11 @@ export function formatCanvasForPrompt(title: string, rawCode: string): string {
     const parsed = parseSceneJson(normalized)
     elements = parsed.elements.filter((el) => !el.isHidden)
   } catch {
-    return `Lumina Canvas "${boardName}" (unparsed content, ${trimmed.length} bytes).`
+    return `Brinsharp Canvas "${boardName}" (unparsed content, ${trimmed.length} bytes).`
   }
 
   if (elements.length === 0) {
-    return `Lumina Canvas "${boardName}" is currently empty (0 visible elements).`
+    return `Brinsharp Canvas "${boardName}" is currently empty (0 visible elements).`
   }
 
   const frames = elements.filter((el) => el.type === 'frame')
@@ -99,7 +99,7 @@ export function formatCanvasForPrompt(title: string, rawCode: string): string {
   const lines: string[] = []
 
   lines.push(
-    `Lumina Canvas "${boardName}" — ${elements.length} total elements (${nodes.length} nodes/items, ${frames.length} section frames, ${connectors.length} connections).`
+    `Brinsharp Canvas "${boardName}" — ${elements.length} total elements (${nodes.length} nodes/items, ${frames.length} section frames, ${connectors.length} connections).`
   )
 
   // 1. Section Frames & contained members

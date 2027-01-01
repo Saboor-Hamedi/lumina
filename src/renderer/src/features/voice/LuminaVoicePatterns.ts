@@ -189,7 +189,7 @@ export function normalizeApiKey(raw: string | null | undefined): string {
 }
 
 /**
- * Strips Lumina custom XML cards and `<think>` blocks from text for compact context.
+ * Strips Brinsharp custom XML cards and `<think>` blocks from text for compact context.
  */
 export function stripLuminaTags(raw: string): string {
   if (!raw) return ''
@@ -217,7 +217,7 @@ export function isWorkspaceVoiceQuery(text: string): boolean {
 }
 
 /**
- * Strips markdown, fenced code blocks, `<think>` blocks, and Lumina custom XML cards
+ * Strips markdown, fenced code blocks, `<think>` blocks, and Brinsharp custom XML cards
  * so TTS reads clean, natural spoken prose instead of raw syntax.
  */
 export function sanitizeTextForSpeech(raw: string, isFinal: boolean): string {

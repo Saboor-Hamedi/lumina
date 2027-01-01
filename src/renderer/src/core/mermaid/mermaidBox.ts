@@ -305,7 +305,7 @@ export function openMermaidLightbox(
       console.error('Failed to copy mermaid diagram', err)
     }
   })
-  const canvasBtn = makeBtn(ICONS.canvas, 'Open in Lumina Canvas', () => {
+  const canvasBtn = makeBtn(ICONS.canvas, 'Open in Brinsharp Canvas', () => {
     const code = slides[activeIndex].code
     if (!code) return
     close()

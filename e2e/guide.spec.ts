@@ -7,7 +7,7 @@ test.describe('interactive guide', () => {
 
     await page.getByText('Interactive Guide').click()
     await expect(page.getByText('Step 1 of 6')).toBeVisible()
-    await expect(page.getByText('Welcome to Lumina')).toBeVisible()
+    await expect(page.getByText('Welcome to Brinsharp')).toBeVisible()
 
     await page.getByRole('button', { name: 'Next' }).first().click()
     await expect(page.getByText('Step 2 of 6')).toBeVisible()

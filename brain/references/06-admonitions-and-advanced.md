@@ -1,6 +1,6 @@
 # Callouts & Advanced Markdown
 
-Lumina supports callout boxes, YAML front matter, footnotes, emoji shortcodes, and character escaping.
+Brinsharp supports callout boxes, YAML front matter, footnotes, emoji shortcodes, and character escaping.
 
 ---
 
@@ -47,7 +47,7 @@ Place structured YAML metadata at the very top of a note:
 ```yaml
 ---
 title: Advanced Markdown Guide
-author: Lumina Core Team
+author: Brinsharp Core Team
 date: 2026-09-01
 tags:
   - documentation
@@ -64,7 +64,7 @@ status: published
 Attach footnotes with numeric or named anchors:
 
 ```markdown
-Lumina stores documents locally on your filesystem.[^local-first]
+Brinsharp stores documents locally on your filesystem.[^local-first]
 
 [^local-first]: Local-first storage avoids cloud lock-in and keeps your notes private.
 ```
@@ -73,7 +73,7 @@ Lumina stores documents locally on your filesystem.[^local-first]
 
 ## Shortcodes
 
-Lumina supports GitHub-style shortcodes inside notes:
+Brinsharp supports GitHub-style shortcodes inside notes:
 
 ```markdown
 :rocket:

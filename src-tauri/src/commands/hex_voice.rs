@@ -276,7 +276,7 @@ pub async fn hex_voice_install(app: AppHandle) -> Result<HexVoiceStatus, String>
             .args([
                 "-fsSL",
                 "-H",
-                "User-Agent: Lumina-Desktop",
+                "User-Agent: Brinsharp-Desktop",
                 "-H",
                 "Accept: application/vnd.github+json",
                 "--connect-timeout",
@@ -305,7 +305,7 @@ pub async fn hex_voice_install(app: AppHandle) -> Result<HexVoiceStatus, String>
             .parent()
             .ok_or_else(|| "Invalid Hex install path".to_string())?;
         fs::create_dir_all(bin_dir)
-            .map_err(|e| format!("Could not create Lumina Hex directory: {e}"))?;
+            .map_err(|e| format!("Could not create Brinsharp Hex directory: {e}"))?;
         let _ = fs::create_dir_all(hex_data_dir());
 
         let tmp_path = bin_dir.join(format!("download-{}.tmp", now_epoch_ms()));
@@ -322,7 +322,7 @@ pub async fn hex_voice_install(app: AppHandle) -> Result<HexVoiceStatus, String>
             .args([
                 "-fsSL",
                 "-H",
-                "User-Agent: Lumina-Desktop",
+                "User-Agent: Brinsharp-Desktop",
                 "--connect-timeout",
                 "20",
                 "--max-time",
@@ -405,7 +405,7 @@ pub async fn hex_voice_install(app: AppHandle) -> Result<HexVoiceStatus, String>
 
         let _ = app.emit("hex-voice-progress", serde_json::json!({
             "stage": "ready",
-            "message": "Hex is installed and isolated inside Lumina."
+            "message": "Hex is installed and isolated inside Brinsharp."
         }));
 
         Ok(compute_hex_status())
@@ -419,7 +419,7 @@ pub async fn hex_voice_uninstall() -> Result<HexVoiceStatus, String> {
         let root = hex_root_dir();
         if root.exists() {
             fs::remove_dir_all(&root)
-                .map_err(|e| format!("Failed to remove Lumina Hex files: {e}"))?;
+                .map_err(|e| format!("Failed to remove Brinsharp Hex files: {e}"))?;
         }
         // Best-effort cleanup of any leftover Lumina Hex temp audio files
         if let Ok(entries) = fs::read_dir(std::env::temp_dir()) {

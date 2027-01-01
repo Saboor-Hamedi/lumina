@@ -1,10 +1,10 @@
-# Smart PDFs & Lumina Canvas
+# Smart PDFs & Brinsharp Canvas
 
-Lumina indexes PDFs locally on your machine and includes **Lumina Canvas** for diagrams, visual notes, freehand drawing, and slide presentations.
+Brinsharp indexes PDFs locally on your machine and includes **Brinsharp Canvas** for diagrams, visual notes, freehand drawing, and slide presentations.
 
 ## Local PDF Indexing
 
-When you open or drop a PDF into Lumina, it indexes the file in the background with no cloud upload or extra setup:
+When you open or drop a PDF into Brinsharp, it indexes the file in the background with no cloud upload or extra setup:
 
 1. **Page text extraction**: Text is extracted page by page so exact terms, table numbers (`Table 3`), and equations (`Eq. 4.2`) are searchable right away.
 2. **Semantic index**: A compact local embedding model runs in the background so conceptual questions also find the right pages.
@@ -14,13 +14,13 @@ The status pill in the bottom-right corner of the PDF viewer shows when indexing
 
 ### Referencing PDFs in Chat
 
-- Type `@` in Lumina AI and pick a PDF, or drag a PDF from the Explorer into the composer.
+- Type `@` in Brinsharp AI and pick a PDF, or drag a PDF from the Explorer into the composer.
 - If a PDF is open in your active tab, you can ask questions about it directly.
 - Answers include page references like `[p. 4]` so you can verify the source quickly.
 
 ---
 
-## Lumina Canvas
+## Brinsharp Canvas
 
 Create `.canvas` files from the Explorer's **Canvas** tab (`+` on hover) or with `Ctrl + Shift + ;`. Canvases auto-save just like your Markdown notes.
 
@@ -30,7 +30,7 @@ Create `.canvas` files from the Explorer's **Canvas** tab (`+` on hover) or with
 - **Smart Connectors & Ports**: Hover any shape to reveal magnetic ports. Drag from a port to draw a connected arrow with obstacle-aware elbow routing, curved arches, and centered labels.
 - **Section Frames & Grouping**: Organize regions with **Section Frames** (`F`). Frames move freely by default without trapping drawings; select a frame and click **Group** (or press `Ctrl + G`) to bind shapes together.
 - **Auto-Layout & Alignment**: One-click **Left -> Right** or **Top -> Bottom** tidy-up, alignment guides, distribute/pack tools, and **Reset align & tidy**.
-- **Live Note Embeds (`![[My Canvas]]` or `![[My Canvas.canvas]]`)**: Embed any canvas inside a Markdown note on its own line. It renders as a full-width preview with a hover-only header, tracks your active Lumina theme and per-canvas Paper Tint, and uses lazy offscreen rendering with LRU SVG caching so multiple embeds stay fast. Hover and click **Open** to open the canvas in a tab, or click **Edit** (or move your cursor onto the line) to edit the wikilink.
+- **Live Note Embeds (`![[My Canvas]]` or `![[My Canvas.canvas]]`)**: Embed any canvas inside a Markdown note on its own line. It renders as a full-width preview with a hover-only header, tracks your active Brinsharp theme and per-canvas Paper Tint, and uses lazy offscreen rendering with LRU SVG caching so multiple embeds stay fast. Hover and click **Open** to open the canvas in a tab, or click **Edit** (or move your cursor onto the line) to edit the wikilink.
 - **One-Click Mermaid to Canvas**: Click **Open in Canvas** on any Mermaid diagram in your notes or AI chat to turn it into an editable `.canvas` board.
 
 ### Brush Studio & Freehand Drawing
@@ -58,7 +58,7 @@ Create `.canvas` files from the Explorer's **Canvas** tab (`+` on hover) or with
 
 ## Generating `.canvas` Diagrams with AI & MCP
 
-Ask Lumina AI (or any connected MCP client via `lumina_create_diagram`) to diagram a note, folder, or PDF and it creates a native `.canvas` file styled to match your active theme. Lumina AI also reads your open `.canvas` tab so you can ask it to explain, critique, or expand a diagram you are looking at.
+Ask Brinsharp AI (or any connected MCP client via `lumina_create_diagram`) to diagram a note, folder, or PDF and it creates a native `.canvas` file styled to match your active theme. Brinsharp AI also reads your open `.canvas` tab so you can ask it to explain, critique, or expand a diagram you are looking at.
 
 ### Supported Layouts
 

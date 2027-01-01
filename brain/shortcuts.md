@@ -1,6 +1,6 @@
 # Keyboard Shortcuts
 
-Most actions in Lumina have a keyboard shortcut, and you can rebind any of them in **Settings -> Keyboard Shortcuts** (`Ctrl + ,`).
+Most actions in Brinsharp have a keyboard shortcut, and you can rebind any of them in **Settings -> Keyboard Shortcuts** (`Ctrl + ,`).
 
 > On macOS, replace `Ctrl` with `Cmd`.
 
@@ -45,7 +45,7 @@ Most actions in Lumina have a keyboard shortcut, and you can rebind any of them 
 | `Win + Shift + .` | Change note or tab icon |
 | `Ctrl + Shift + D` | Delete note |
 | `Ctrl + Shift + W` | Close window |
-| `Ctrl + Q` | Quit Lumina |
+| `Ctrl + Q` | Quit Brinsharp |
 
 ## Editing & Selection
 
@@ -93,7 +93,7 @@ All formatting shortcuts work in the Editor (and inline marks also work inside t
 
 | Shortcut | Action |
 | :--- | :--- |
-| `Ctrl + Shift + \` | Open Lumina AI chat |
+| `Ctrl + Shift + \` | Open Brinsharp AI chat |
 | `Shift + Alt + L` | Toggle Real-Time Live Voice |
 | `Shift + Alt + V` | Start voice dictation (`Enter` to transcribe, `Esc` to cancel) |
 | `Ctrl + K` | Open Inline AI at cursor |
@@ -101,7 +101,7 @@ All formatting shortcuts work in the Editor (and inline marks also work inside t
 | `Ctrl + ,` | Open Settings |
 | `Ctrl + /` | Open shortcuts overview |
 
-## Lumina Canvas
+## Brinsharp Canvas
 
 All 28 Canvas shortcuts can be customized in **Settings -> Keyboard Shortcuts -> Canvas**.
 

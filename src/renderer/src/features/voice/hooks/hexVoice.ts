@@ -227,7 +227,7 @@ export const useHexVoiceStore = create<HexVoiceStoreState>((set, get) => {
         if (typeof window !== 'undefined') {
           window.dispatchEvent(
             new CustomEvent('show-toast', {
-              detail: { message: 'Removed from Lumina', type: 'success', duration: 2000 }
+              detail: { message: 'Removed from Brinsharp', type: 'success', duration: 2000 }
             })
           )
         }

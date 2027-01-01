@@ -76,7 +76,7 @@ export const getToolStatusDescription = (toolName: string, args: Record<string, 
       return `🧠 *Removing from memory...*`
     case 'diagnoseSystem':
     case 'luminaDiagnoseSystem':
-      return `🩺 *Checking Lumina health & testing lumina-health.md...*`
+      return `🩺 *Checking Brinsharp health & testing lumina-health.md...*`
     case 'auditWikilinks':
       return `🔗 *Auditing workspace links & orphan notes...*`
     case 'luminaQueryIndex':
@@ -111,7 +111,7 @@ export const getToolInputStartStatus = (toolName?: string): string => {
   switch (toolName) {
     case 'diagnoseSystem':
     case 'luminaDiagnoseSystem':
-      return 'Checking Lumina health...'
+      return 'Checking Brinsharp health...'
     case 'auditWikilinks':
       return 'Auditing workspace links & orphan notes...'
     case 'luminaQueryIndex':
@@ -387,4 +387,4 @@ export const buildRealtimeDisplay = ({
   }
 
   return blocks.join('\n\n')
-}
+}

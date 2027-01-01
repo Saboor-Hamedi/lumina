@@ -1,6 +1,6 @@
 # Best Practices & Markdown Cheat Sheet
 
-Clean, consistent Markdown keeps your notes readable in both Lumina and any plain-text editor.
+Clean, consistent Markdown keeps your notes readable in both Brinsharp and any plain-text editor.
 
 ---
 
@@ -32,7 +32,7 @@ Here is the paragraph.
 
 ### 3. Write Descriptive Link Text
 Describe where a link goes instead of using generic labels:
-- **Good**: [Read the Lumina Architecture Guide](../purpose.md)
+- **Good**: [Read the Brinsharp Architecture Guide](../purpose.md)
 - **Bad**: [Click here](../purpose.md)
 
 ---

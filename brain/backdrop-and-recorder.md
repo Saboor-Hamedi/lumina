@@ -1,6 +1,6 @@
 # App Backdrop Frame & Screen Recorder
 
-Lumina includes an **App Backdrop Frame** for framing your workspace with a wallpaper and a built-in **Screen Recorder** for capturing walkthroughs without third-party tools.
+Brinsharp includes an **App Backdrop Frame** for framing your workspace with a wallpaper and a built-in **Screen Recorder** for capturing walkthroughs without third-party tools.
 
 ## App Backdrop Frame
 
@@ -12,5 +12,5 @@ Lumina includes an **App Backdrop Frame** for framing your workspace with a wall
 
 - **Open from the ActivityBar**: Click the **Screen Recorder** icon on the left ActivityBar or press `Ctrl + Shift + R` (`Cmd + Shift + R` on macOS).
 - **Capture Options**: Toggle **Voice Mic** narration, **App Audio**, **Backdrop Frame** (reuses your active App Backdrop), live **Keystrokes** overlay, and **Video Quality** (`1080p`, `1440p`, or `Native`).
-- **Recording & Saving**: Confirm in the capture dialog, control the session from the floating bar (timer, mic meter, mute, pause/resume, stop), wait for the brief processing bar, and pick a save location in your OS file dialog. Lumina saves **MP4** when supported by your system (with automatic **WebM** fallback), uses a pinned Web Audio graph so audio stays intact on long recordings, and writes chunks to disk to keep memory usage steady.
+- **Recording & Saving**: Confirm in the capture dialog, control the session from the floating bar (timer, mic meter, mute, pause/resume, stop), wait for the brief processing bar, and pick a save location in your OS file dialog. Brinsharp saves **MP4** when supported by your system (with automatic **WebM** fallback), uses a pinned Web Audio graph so audio stays intact on long recordings, and writes chunks to disk to keep memory usage steady.
 - **Escape & Zen Mode**: Pressing `Escape` closes the topmost recorder or backdrop popover without leaving Zen Mode.

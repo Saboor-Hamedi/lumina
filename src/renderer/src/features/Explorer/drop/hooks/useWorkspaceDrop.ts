@@ -581,7 +581,7 @@ export function useWorkspaceDrop(): {
 
   const label = useMemo(() => {
     if (dropState.isExternal) {
-      return 'Drop files to import into Lumina'
+      return 'Drop files to import into Brinsharp'
     }
     if (dropState.count > 1) {
       return 'Open notes in tabs'

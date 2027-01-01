@@ -1,10 +1,10 @@
 [package]
 name = "app"
 version = "4.1.4"
-description = "Lumina - A premium, AI-powered thinking environment."
+description = "Brinsharp - A local-first, AI-powered thinking environment."
 authors = ["Saboor Hamedi"]
 license = "MIT"
-repository = "https://github.com/Saboor-Hamedi/lumina"
+repository = "https://github.com/Saboor-Hamedi/brinsharp"
 edition = "2024"
 rust-version = "1.90"
 

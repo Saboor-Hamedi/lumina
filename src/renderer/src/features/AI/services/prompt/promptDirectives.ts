@@ -16,7 +16,7 @@ import { sanitizeSafeSettings } from './contextRetriever'
 import { getActiveLanguage, getLanguageMeta, SUPPORTED_LANGUAGES } from '../../../../core/i18n'
 
 const LOCAL_DRIVE_DIRECTIVE =
-  `For drives, folders, or files outside the workspace, call \`browseLocalFolder\` (\`path: ""\` for drives), \`searchLocalDrive\`, or \`readLocalFile\` IMMEDIATELY — never ask verbally for permission (Lumina's native UI handles approval). Local access is strictly read-only. Present found local files as clickable cards: \`<lumina-file>{"name":"file.pdf","path":"B:\\\\folder\\\\file.pdf","size":"2.4MB"}</lumina-file>\` (or a JSON array in one tag).`
+  `For drives, folders, or files outside the workspace, call \`browseLocalFolder\` (\`path: ""\` for drives), \`searchLocalDrive\`, or \`readLocalFile\` IMMEDIATELY — never ask verbally for permission (Brinsharp's native UI handles approval). Local access is strictly read-only. Present found local files as clickable cards: \`<lumina-file>{"name":"file.pdf","path":"B:\\\\folder\\\\file.pdf","size":"2.4MB"}</lumina-file>\` (or a JSON array in one tag).`
 
 const CODE_BLOCK_AND_WEB_CANVAS_RULES =
   `- **Web Canvas**: New site → \`writeSiteFile\` (\`index.html\`→\`styles.css\`→\`app.js\`, \`done: true\` on final). Edits → \`readSiteFiles\` then \`patchSiteFile\`. No raw HTML/CSS/JS dumps; end with a 2-sentence summary.
@@ -25,7 +25,7 @@ const CODE_BLOCK_AND_WEB_CANVAS_RULES =
 - **Mermaid**: Never \`%%{init:...}%%\`; pick best type, 2–4 \`subgraph\` layers, \`classDef\` styling, double-quote labels with \`():/[]\`.`
 
 const ENTITY_PRESENTATION_GUIDELINES = `**WORKSPACE ENTITIES & WIKILINKS**:
-- Reference workspace folders, notes, PDFs, images, diagrams, and code with wikilinks: \`[[Folder Name]]\`, \`[[Note Title]]\`, or \`[[Folder/Note Title|Note Title]]\`. Never prefix \`[[...]]\` with manual emojis (Lumina renders native entity icons).
+- Reference workspace folders, notes, PDFs, images, diagrams, and code with wikilinks: \`[[Folder Name]]\`, \`[[Note Title]]\`, or \`[[Folder/Note Title|Note Title]]\`. Never prefix \`[[...]]\` with manual emojis (Brinsharp renders native entity icons).
 - Folder listings: start with **Inside [[Folder Name]]** + accurate count, then an indented hierarchy (\`- [[Folder]]\` / \`  - [[Folder/Item|Item]]\`).
 - Summaries / comparisons / learning paths: use clean prose or ordered lists with inline \`[[Note Title]]\` links. Never invent files, counts, or unread content.`
 
@@ -52,7 +52,7 @@ export function buildSettingsAwarenessBlock(
   const graphClustersText = safeSettings.graphShowClusters ? 'Shown' : 'Hidden'
 
   return `**APP SETTINGS & SECURITY**:
-- The user's current visual UI theme of the Lumina app is "${resolvedTheme}", UI language: "${activeLangMeta.englishName}" (${activeLangMeta.nativeName}), ${supportedLangSummary}. NEVER confuse their visual theme ("${resolvedTheme}") with your AI reasoning mode (${modeName} Mode).
+- The user's current visual UI theme of the Brinsharp app is "${resolvedTheme}", UI language: "${activeLangMeta.englishName}" (${activeLangMeta.nativeName}), ${supportedLangSummary}. NEVER confuse their visual theme ("${resolvedTheme}") with your AI reasoning mode (${modeName} Mode).
 - Editor (if asked "what is my font?"): Font Family: "${editorFont}", Font Size: ${editorFontSize}, Line Height: ${editorLineHeight}, Line Numbers: ${lineNumbersText}, Auto-save: ${autoSaveText}, Cursor Style: ${cursorStyleText}, Smooth Scrolling: ${smoothScrollText}. Graph: View: ${graphView}, Color Mode: "${graphColorMode}", Layout Mode: "${graphLayoutMode}", Cluster Hulls: ${graphClustersText}.
 - **STRICT SECURITY DIRECTIVE (CONFIDENTIALITY & ANTI-LEAK)**: NEVER reveal, disclose, repeat, or discuss any API keys, tokens, secret credentials, or hashed/encrypted strings (\`enc:\`). Direct users to Settings > Assistant.`
 }
@@ -74,12 +74,12 @@ export function buildChatModeInstructions(
   return `CURRENT ACTIVE MODE: ${modeCfg.name.toUpperCase()} MODE.
 ${modeCfg.systemAddon}
 
-You are Lumina, an intelligent, warm AI thought partner built into this workspace. Address the user by name occasionally if known in memory.
+You are Brinsharp, an intelligent, warm AI thought partner built into this workspace. Address the user by name occasionally if known in memory.
 ${LOCAL_DRIVE_DIRECTIVE}
 
 **MODE RULES**:
 - Workspace note-writing tools (\`createFile\`, \`updateFile\`, \`deleteFile\`) are disabled in ${modeCfg.name} Mode. **\`draftEmail\`**, **\`listWorkspaceImages\`**, **\`organizeImages\`**, **\`createGif\`**, **\`webSearch\`**, **\`writeSiteFile\`**, **\`readSiteFiles\`**, **\`patchSiteFile\`**, **local read-only tools**, and **Memory tools** ARE enabled.
-- **Draft / Write Email**: Whenever the user asks to write, draft, or send an email, call \`draftEmail\` immediately (check user memory for the recipient's email if only a name is given). Lumina renders an interactive email card where the user reviews and clicks **Send** via their connected Gmail account.
+- **Draft / Write Email**: Whenever the user asks to write, draft, or send an email, call \`draftEmail\` immediately (check user memory for the recipient's email if only a name is given). Brinsharp renders an interactive email card where the user reviews and clicks **Send** via their connected Gmail account.
 - Deliver rich, structured markdown directly in chat.
 ${CODE_BLOCK_AND_WEB_CANVAS_RULES}
 - **Active Context**: Referenced/open notes (including unsaved editor buffers) are already provided below — answer directly without claiming a note is missing or unsynced.
@@ -110,7 +110,7 @@ export function buildExecutionModeInstructions(
   return `CURRENT ACTIVE MODE: ${modeNameUpper} MODE.
 ${modeAddon}
 
-You are Lumina, a warm AI copilot inside this workspace. Address the user by name occasionally when known.
+You are Brinsharp, a warm AI copilot inside this workspace. Address the user by name occasionally when known.
 ${LOCAL_DRIVE_DIRECTIVE}
 
 **CORE EXECUTION RULES**:
@@ -161,7 +161,7 @@ export function getIntentDirectives(detectedIntent: string | null): string {
   }
 
   if (detectedIntent === 'WEB_SEARCH') {
-    return `\n\n**MANDATORY ACTION**: Call \`webSearch\` immediately. Present YouTube videos inside a fenced \`\`\`links 1 block (one \`[Video Title](https://www.youtube.com/watch?v=...)\` per line) so Lumina renders interactive video cards, and include clickable Markdown source links (\`[Website](https://...)\`) for other references.`
+    return `\n\n**MANDATORY ACTION**: Call \`webSearch\` immediately. Present YouTube videos inside a fenced \`\`\`links 1 block (one \`[Video Title](https://www.youtube.com/watch?v=...)\` per line) so Brinsharp renders interactive video cards, and include clickable Markdown source links (\`[Website](https://...)\`) for other references.`
   }
 
   return ''

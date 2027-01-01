@@ -43,11 +43,11 @@ interface WindowApiWithWorkspace {
 }
 
 export function getWorkspaceBasename(path?: string | null): string {
-  if (!path) return 'Lumina'
+  if (!path) return 'Brinsharp'
   const cleaned = path.trim().replace(/[\\/]+$/, '')
-  if (!cleaned) return 'Lumina'
+  if (!cleaned) return 'Brinsharp'
   const parts = cleaned.split(/[\\/]/)
-  return parts[parts.length - 1] || 'Lumina'
+  return parts[parts.length - 1] || 'Brinsharp'
 }
 
 export function formatWorkspacePath(path?: string | null, maxLen = 44): string {
@@ -65,7 +65,7 @@ export function formatWorkspacePath(path?: string | null, maxLen = 44): string {
 export function getWorkspaceSourceLabel(source?: WorkspaceSource): string | null {
   if (source === 'obsidian') return 'Obsidian'
   if (source === 'notion') return 'Notion'
-  if (source === 'lumina') return 'Lumina'
+  if (source === 'lumina') return 'Brinsharp'
   return null
 }
 

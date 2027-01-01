@@ -573,7 +573,7 @@ export function exportToPngBlob(
 export function getAskLuminaPromptHint(mode: AskLuminaMode): string {
   switch (mode) {
     case 'implement':
-      return 'Turn this Lumina Canvas architecture into clean, runnable code (or SQL/pipeline steps) matching each stage:';
+      return 'Turn this Brinsharp Canvas architecture into clean, runnable code (or SQL/pipeline steps) matching each stage:';
     case 'papers':
       return 'Search our knowledge corpus and suggest relevant research papers, methods, or citations for the concepts in this board:';
     case 'analyze':
@@ -626,7 +626,7 @@ export function buildDiagramChatSummary(elements: DrawElement[], boardName: stri
     frames.length > 0
       ? `\nSections: ${frames.map((f) => f.text?.trim() || 'Untitled Frame').join(', ')}`
       : '';
-  const stats = `Lumina Canvas "${boardName}" (${elements.length} elements: ${nodes.length} nodes/cards/notes, ${frames.length} sections, ${arrows.length} connectors)${sectionsNote}`;
+  const stats = `Brinsharp Canvas "${boardName}" (${elements.length} elements: ${nodes.length} nodes/cards/notes, ${frames.length} sections, ${arrows.length} connectors)${sectionsNote}`;
   if (nodeLines.length > 0) {
     return `${stats}\n\n\`\`\`mermaid\nflowchart LR\n${nodeLines.join('\n')}${edgeLines.length ? `\n${edgeLines.join('\n')}` : ''}\n\`\`\``;
   }
@@ -672,8 +672,8 @@ function inferExportDialogMeta(filename: string, options?: SaveExportDialogOptio
     };
   }
   return {
-    title: options?.title ?? 'Save Lumina Canvas',
-    filterName: options?.filterName ?? 'Lumina Canvas JSON',
+    title: options?.title ?? 'Save Brinsharp Canvas',
+    filterName: options?.filterName ?? 'Brinsharp Canvas JSON',
     extensions: options?.extensions ?? ['json'],
     isBinary: false,
   };
@@ -729,4 +729,4 @@ export function triggerFileDownload(
   options?: SaveExportDialogOptions
 ): Promise<SaveExportResult> {
   return saveExportedFileWithDialog(blob, filename, options);
-}
+}

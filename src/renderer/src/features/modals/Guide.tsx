@@ -137,7 +137,7 @@ const PreviewAI: React.FC = memo(() => (
       <div className="preview-dot red" />
       <div className="preview-dot yellow" />
       <div className="preview-dot green" />
-      <span className="preview-top-title">Lumina AI Copilot</span>
+      <span className="preview-top-title">Brinsharp AI Copilot</span>
     </div>
     <div className="preview-step-3">
       <div className="chat-bubble-user">
@@ -163,12 +163,12 @@ const PreviewMailCanvas: React.FC = memo(() => (
       <div className="preview-dot red" />
       <div className="preview-dot yellow" />
       <div className="preview-dot green" />
-      <span className="preview-top-title">Lumina Mail & Spatial Canvas</span>
+      <span className="preview-top-title">Brinsharp Mail & Spatial Canvas</span>
     </div>
     <div className="preview-step-3" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       <div style={{ background: 'rgba(255, 255, 255, 0.04)', borderRadius: '6px', padding: '8px 10px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-main)' }}>Lumina Mail Client</span>
+          <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-main)' }}>Brinsharp Mail Client</span>
           <span style={{ fontSize: '9.5px', color: 'var(--text-accent, #40bafa)', fontWeight: 600 }}>Gmail API</span>
         </div>
         <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
@@ -218,7 +218,7 @@ const GUIDE_STEPS: readonly GuideStep[] = [
   {
     badge: 'Philosophy',
     badgeIcon: ShieldCheck,
-    title: 'Welcome to Lumina',
+    title: 'Welcome to Brinsharp',
     subtitle: 'A local-first, distraction-free workspace for thinking, writing, and building connections.',
     features: [
       {
@@ -290,13 +290,13 @@ const GUIDE_STEPS: readonly GuideStep[] = [
   {
     badge: 'AI Assistant',
     badgeIcon: Bot,
-    title: 'Lumina AI Copilot & Voice',
+    title: 'Brinsharp AI Copilot & Voice',
     subtitle: 'Your personal research partner with local vector indexing and real-time speech dictation.',
     features: [
       {
         icon: Bot,
         title: 'Workspace-Aware Assistant',
-        text: 'Lumina reads your notes using local semantic search to synthesize summaries and answer questions.'
+        text: 'Brinsharp reads your notes using local semantic search to synthesize summaries and answer questions.'
       },
       {
         icon: Mic,
@@ -306,7 +306,7 @@ const GUIDE_STEPS: readonly GuideStep[] = [
       {
         icon: Terminal,
         title: 'Instant Shortcut (Ctrl+Shift+\\)',
-        text: 'Summon the Lumina AI modal or docked sidebar anytime from anywhere in the app.'
+        text: 'Summon the Brinsharp AI modal or docked sidebar anytime from anywhere in the app.'
       }
     ],
     preview: PreviewAI
@@ -324,7 +324,7 @@ const GUIDE_STEPS: readonly GuideStep[] = [
       },
       {
         icon: FileText,
-        title: 'Lumina Mail Client',
+        title: 'Brinsharp Mail Client',
         text: 'Search, read, star, and reply to Gmail messages with rich HTML rendering in a draggable window.'
       },
       {
@@ -338,7 +338,7 @@ const GUIDE_STEPS: readonly GuideStep[] = [
   {
     badge: 'Ready to Start',
     badgeIcon: CheckCircle2,
-    title: 'Get Started with Lumina',
+    title: 'Get Started with Brinsharp',
     subtitle: 'Start with a clean blank canvas, explore documentation, or load interactive sample notes.',
     features: [
       {
@@ -461,7 +461,7 @@ const Guide: React.FC<GuideProps> = memo(({ isOpen, onClose, onLoadStarterNotes,
                 padding: 0
               }}
             >
-              Lumina Guide
+              Brinsharp Guide
             </span>
             <span style={{ opacity: 0.35, color: 'var(--text-muted)', fontSize: '12px' }}>/</span>
             <span

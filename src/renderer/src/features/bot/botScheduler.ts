@@ -174,7 +174,7 @@ export function buildDailyDigestText(
     .slice(0, 6)
 
   const lines: string[] = [
-    `**Daily Lumina Digest**`,
+    `**Daily Brinsharp Digest**`,
     `Total notes in workspace: **${notes.length}**`
   ]
 

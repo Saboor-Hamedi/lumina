@@ -23,7 +23,7 @@ describe('buildSettingsAwarenessBlock', () => {
   it('renders defaults for editor and graph settings', () => {
     const block = buildSettingsAwarenessBlock()
     expect(block).toContain('**APP SETTINGS & SECURITY**')
-    expect(block).toContain('theme of the Lumina app is "Porcelain"')
+    expect(block).toContain('theme of the Brinsharp app is "Porcelain"')
     expect(block).toContain('Font Family: "Inter"')
     expect(block).toContain('Font Size: 16px')
     expect(block).toContain('Line Height: 1.6')
@@ -55,7 +55,7 @@ describe('buildSettingsAwarenessBlock', () => {
       modeCfg({ name: 'Code' }),
       'Rose Pine'
     )
-    expect(block).toContain('theme of the Lumina app is "Rose Pine"')
+    expect(block).toContain('theme of the Brinsharp app is "Rose Pine"')
     expect(block).toContain('Code Mode')
     expect(block).toContain('Font Family: "Fira Code"')
     expect(block).toContain('Font Size: 14px')

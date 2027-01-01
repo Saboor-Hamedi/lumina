@@ -359,8 +359,8 @@ export function signOutLuminaAccount(): void {
 
 export function buildLuminaProAuthHeaders(supabaseJwt?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
-    'X-Lumina-Device-Id': getOrCreateDeviceId(),
-    'X-Lumina-Guest-Id': getOrCreateGuestId()
+    'X-Brinsharp-Device-Id': getOrCreateDeviceId(),
+    'X-Brinsharp-Guest-Id': getOrCreateGuestId()
   }
   const bearer = supabaseJwt?.trim() || getStoredAuthToken() || getStoredDeviceToken()
   if (bearer) {
@@ -401,7 +401,7 @@ export async function fetchLuminaProStatus(
   })
 
   if (!res.ok) {
-    throw new Error('Lumina AI is temporarily unavailable. Please try again in a moment.')
+    throw new Error('Brinsharp AI is temporarily unavailable. Please try again in a moment.')
   }
 
   let data = (await res.json()) as LuminaProStatus

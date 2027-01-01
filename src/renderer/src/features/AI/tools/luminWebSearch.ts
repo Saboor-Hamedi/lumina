@@ -112,7 +112,7 @@ export const luminWebSearchTool = aiSdk.tool({
       query: {
         type: 'string',
         description:
-          'The search query (e.g. "Retrieval Augmented Generation RAG", "saboor-hamedi/lumina", "transformer attention paper scholar", "Tauri v2 tutorial video").'
+          'The search query (e.g. "Retrieval Augmented Generation RAG", "Saboor-Hamedi/brinsharp", "transformer attention paper scholar", "Tauri v2 tutorial video").'
       },
       maxResults: {
         type: 'number',
@@ -150,8 +150,8 @@ export const luminWebSearchTool = aiSdk.tool({
             ? `Live search results (${payload.source}) for "${payload.query}":\n\n${formatted}`
             : `No live web results were returned for "${payload.query}".`,
         instruction_to_ai: hasYouTubeVideos
-          ? 'Present the found YouTube videos inside a fenced ```links 1 code block (one `[Video Title](https://www.youtube.com/watch?v=...)` per line) so Lumina renders rich interactive YouTube video cards with thumbnails and in-app playback! Add a brief helpful summary above or below the cards.'
-          : 'Synthesize a rich, clear, well-structured answer using these live search results — just like Claude AI / Codex. For YouTube videos or curated URL lists, wrap them in a fenced ```links 1 block (one `[Title](https://...)` per line) so Lumina renders interactive preview cards, and always include clickable Markdown links for references.'
+          ? 'Present the found YouTube videos inside a fenced ```links 1 code block (one `[Video Title](https://www.youtube.com/watch?v=...)` per line) so Brinsharp renders rich interactive YouTube video cards with thumbnails and in-app playback! Add a brief helpful summary above or below the cards.'
+          : 'Synthesize a rich, clear, well-structured answer using these live search results — just like Claude AI / Codex. For YouTube videos or curated URL lists, wrap them in a fenced ```links 1 block (one `[Title](https://...)` per line) so Brinsharp renders interactive preview cards, and always include clickable Markdown links for references.'
       }
     } catch (err: any) {
       return {

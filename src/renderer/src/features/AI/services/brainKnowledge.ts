@@ -235,7 +235,7 @@ export const retrieveRelevantKnowledge = async (
           name: r.docTitle || (r.relPath ? r.relPath.replace(/\.md$/, '').split('/').pop() : 'Guide'),
           fileName: r.relPath ? r.relPath.split('/').pop() : 'doc.md',
           folder: (r.relPath || '').includes('/') ? (r.relPath || '').split('/').slice(0, -1).join('/') : '',
-          title: r.docTitle ? `${r.docTitle} > ${r.heading}` : r.heading || 'Lumina Knowledge',
+          title: r.docTitle ? `${r.docTitle} > ${r.heading}` : r.heading || 'Brinsharp Knowledge',
           heading: r.heading,
           breadcrumb: r.breadcrumb,
           code: r.text,

@@ -668,4 +668,4 @@ export const drawNode = (
   if (trackPerf) {
     ;(window as any)._luminaNodesRenderTime += performance.now() - start
   }
-}
+}

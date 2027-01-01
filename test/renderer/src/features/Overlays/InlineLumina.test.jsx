@@ -113,20 +113,20 @@ describe('InlineLumina', () => {
 
     it('renders the modal and input when open', () => {
       renderOpen()
-      expect(screen.getByPlaceholderText('Ask Lumina...')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('Ask Brinsharp...')).toBeInTheDocument()
       expect(screen.getByText(/to close/)).toBeInTheDocument()
     })
 
     it('shows selection-specific placeholder when text is selected', () => {
       const view = makeEditorView({ docText: 'hello world', selection: { from: 0, to: 5 } })
       renderOpen({ editorView: view })
-      expect(screen.getByPlaceholderText('Ask Lumina to edit selection...')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('Ask Brinsharp to edit selection...')).toBeInTheDocument()
     })
 
     it('shows "Ask Lumina..." placeholder when no selection', () => {
       const view = makeEditorView()
       renderOpen({ editorView: view })
-      expect(screen.getByPlaceholderText('Ask Lumina...')).toBeInTheDocument()
+      expect(screen.getByPlaceholderText('Ask Brinsharp...')).toBeInTheDocument()
     })
   })
 
@@ -139,7 +139,7 @@ describe('InlineLumina', () => {
 
     it('submit button is enabled after typing', async () => {
       renderOpen()
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       await userEvent.type(input, 'expand this')
       expect(screen.getByTitle('Send (Enter)')).toBeEnabled()
     })
@@ -154,7 +154,7 @@ describe('InlineLumina', () => {
         }
       })
       renderOpen()
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       await userEvent.type(input, 'expand this')
       await userEvent.keyboard('{Enter}')
 
@@ -170,7 +170,7 @@ describe('InlineLumina', () => {
       mockStreamingResponse([makeDelta('Hello '), makeDelta('world')])
 
       renderOpen()
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       await userEvent.type(input, 'expand this')
       await userEvent.keyboard('{Enter}')
 
@@ -192,7 +192,7 @@ describe('InlineLumina', () => {
         .mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) })
 
       renderOpen()
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       await userEvent.type(input, 'expand this')
       await userEvent.keyboard('{Enter}')
 
@@ -211,7 +211,7 @@ describe('InlineLumina', () => {
       const onInsert = vi.fn()
 
       renderOpen({ onInsert })
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       await userEvent.type(input, 'expand this')
       await userEvent.keyboard('{Enter}')
 
@@ -230,7 +230,7 @@ describe('InlineLumina', () => {
       const onInsert = vi.fn()
 
       renderOpen({ onInsert, editorView: view })
-      const input = screen.getByPlaceholderText('Ask Lumina to edit selection...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp to edit selection...')
       await userEvent.type(input, 'replace')
       await userEvent.keyboard('{Enter}')
 
@@ -247,7 +247,7 @@ describe('InlineLumina', () => {
       mockStreamingResponse([makeDelta('Copyable text')])
 
       renderOpen()
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       await userEvent.type(input, 'expand this')
       await userEvent.keyboard('{Enter}')
 
@@ -266,7 +266,7 @@ describe('InlineLumina', () => {
       const onClose = vi.fn()
 
       renderOpen({ onClose })
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       await userEvent.type(input, 'expand this')
       await userEvent.keyboard('{Enter}')
 
@@ -280,7 +280,7 @@ describe('InlineLumina', () => {
       const onClose = vi.fn()
       renderOpen({ onClose })
 
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       input.focus()
       fireEvent.keyDown(input, { key: 'Escape' })
       expect(onClose).toHaveBeenCalled()
@@ -306,7 +306,7 @@ describe('InlineLumina', () => {
 
       const onClose = vi.fn()
       const { rerender } = render(<InlineLumina isOpen onClose={onClose} onInsert={vi.fn()} />)
-      const input = screen.getByPlaceholderText('Ask Lumina...')
+      const input = screen.getByPlaceholderText('Ask Brinsharp...')
       await userEvent.type(input, 'expand this')
       await userEvent.keyboard('{Enter}')
 

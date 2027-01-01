@@ -1,4 +1,4 @@
-<h1 align="center">Lumina</h1>
+<h1 align="center">Brinsharp</h1>
 
 <p align="center">
   <b>Local-first Markdown, Infinite Canvas, AI Copilot, and a Real Terminal.</b><br>
@@ -6,19 +6,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest"><img src="https://img.shields.io/github/v/release/Saboor-Hamedi/lumina?label=release&color=2f6feb" alt="Latest release"></a>
-  <a href="https://github.com/Saboor-Hamedi/lumina/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Saboor-Hamedi/lumina/ci.yml?branch=main&label=CI" alt="CI status"></a>
+  <a href="https://github.com/Saboor-Hamedi/brinsharp/releases/latest"><img src="https://img.shields.io/github/v/release/Saboor-Hamedi/brinsharp?label=release&color=2f6feb" alt="Latest release"></a>
+  <a href="https://github.com/Saboor-Hamedi/brinsharp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Saboor-Hamedi/brinsharp/ci.yml?branch=main&label=CI" alt="CI status"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows and Linux">
   <img src="https://img.shields.io/badge/built%20with-Tauri%202.0%20%2B%20Rust-dea584?logo=rust" alt="Built with Tauri 2.0 and Rust">
-  <a href="LICENSE.md"><img src="https://img.shields.io/github/license/Saboor-Hamedi/lumina?color=green" alt="MIT license"></a>
+  <a href="LICENSE.md"><img src="https://img.shields.io/github/license/Saboor-Hamedi/brinsharp?color=green" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  <a href="https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-macos-universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  <a href="https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-linux-amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
 </p>
 
 <p align="center">
@@ -28,17 +28,17 @@
   <a href="#essential-shortcuts">Shortcuts</a> ·
   <a href="#build-from-source">Build</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
-  <a href="#support-lumina"><b>Donate</b></a>
+  <a href="#support-brinsharp"><b>Donate</b></a>
 </p>
 
 https://github.com/user-attachments/assets/50015363-b006-4625-9a17-5aaf11207f27
 
 > [!NOTE]
-> Lumina is actively developed and open source under MIT. If you hit a bug or want to help build a feature, please [open an issue](https://github.com/Saboor-Hamedi/lumina/issues) or read [CONTRIBUTING.md](CONTRIBUTING.md) to submit a pull request.
+> Brinsharp is actively developed and open source under MIT. If you hit a bug or want to help build a feature, please [open an issue](https://github.com/Saboor-Hamedi/brinsharp/issues) or read [CONTRIBUTING.md](CONTRIBUTING.md) to submit a pull request.
 
-## Why Lumina
+## Why Brinsharp
 
-**Lumina** is built for developers, researchers, and writers who are tired of bouncing between Obsidian, VS Code, a whiteboard app, and an external terminal.
+**Brinsharp** is built for developers, researchers, and writers who are tired of bouncing between Obsidian, VS Code, a whiteboard app, and an external terminal.
 
 - **Your notes are just files.** Everything lives on your disk as **100% plain-text `.md` and `.canvas` files**. Sync with Git, iCloud, Syncthing, or anything you like — zero lock-in, full privacy.
 - **Native Rust speed.** Powered by a native **Tauri 2.0 + Rust** backend directly linked with `crates/lumina_core` for multithreaded Rayon vault indexing, sub-millisecond fuzzy search, and a real **ConPTY/PTY terminal engine**.
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/50015363-b006-4625-9a17-5aaf11207f27
 
 ### 3-Column Thinking Workspace — Jump & Resize with Keyboard
 
-Keep **Notes (Editor)**, **Lumina AI**, and the **Native Embedded Browser** side by side. Jump focus across columns while preserving your cursor (`Alt + ← / →`) and resize any docked panel smoothly (`Alt + Shift + ← / →`):
+Keep **Notes (Editor)**, **Brinsharp AI**, and the **Native Embedded Browser** side by side. Jump focus across columns while preserving your cursor (`Alt + ← / →`) and resize any docked panel smoothly (`Alt + Shift + ← / →`):
 
 https://github.com/user-attachments/assets/6fe7e3b2-79f2-449e-95fe-7fec76b085bb
 
@@ -83,23 +83,23 @@ https://github.com/user-attachments/assets/297c2621-7f88-49aa-bc24-e190fd62955e
 ## Download
 
 <p align="center">
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  <a href="https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-macos-universal.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  <a href="https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
   &nbsp;
-  <a href="https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-linux-amd64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
 </p>
 
-Download the installer for your platform from the [Latest GitHub Release](https://github.com/Saboor-Hamedi/lumina/releases/latest):
+Download the installer for your platform from the [Latest GitHub Release](https://github.com/Saboor-Hamedi/brinsharp/releases/latest):
 
 | Platform | Installer | Notes |
 | --- | --- | --- |
-| **macOS** (Apple Silicon & Intel) | [Lumina-macos-universal.dmg](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-macos-universal.dmg) | Drag **Lumina.app** to **Applications**. Because builds are not yet Apple-notarized, run `xattr -cr /Applications/Lumina.app` once in Terminal if Gatekeeper blocks opening. |
-| **Windows** (x64) | [Lumina-windows-x64-setup.exe](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-windows-x64-setup.exe) | If Windows SmartScreen appears on first launch, click **More info → Run anyway**. (`.msi` also available on Releases.) |
-| **Linux** (Portable) | [Lumina-linux-amd64.AppImage](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.AppImage) | Make executable via `chmod +x Lumina-linux-amd64.AppImage` and run. |
-| **Linux** (Debian / Ubuntu) | [Lumina-linux-amd64.deb](https://github.com/Saboor-Hamedi/lumina/releases/latest/download/Lumina-linux-amd64.deb) | Install via `sudo apt install ./Lumina-linux-amd64.deb` |
+| **macOS** (Apple Silicon & Intel) | [Brinsharp-macos-universal.dmg](https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-macos-universal.dmg) | Drag **Brinsharp.app** to **Applications**. Because builds are not yet Apple-notarized, run `xattr -cr /Applications/Brinsharp.app` once in Terminal if Gatekeeper blocks opening. |
+| **Windows** (x64) | [Brinsharp-windows-x64-setup.exe](https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-windows-x64-setup.exe) | If Windows SmartScreen appears on first launch, click **More info → Run anyway**. (`.msi` also available on Releases.) |
+| **Linux** (Portable) | [Brinsharp-linux-amd64.AppImage](https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-linux-amd64.AppImage) | Make executable via `chmod +x Brinsharp-linux-amd64.AppImage` and run. |
+| **Linux** (Debian / Ubuntu) | [Brinsharp-linux-amd64.deb](https://github.com/Saboor-Hamedi/brinsharp/releases/latest/download/Brinsharp-linux-amd64.deb) | Install via `sudo apt install ./Brinsharp-linux-amd64.deb` |
 
-Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releases](https://github.com/Saboor-Hamedi/lumina/releases).
+Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releases](https://github.com/Saboor-Hamedi/brinsharp/releases).
 
 ---
 
@@ -116,8 +116,8 @@ Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releas
 | `Ctrl + B` | Toggle Left Sidebar |
 | `Ctrl + \` | Split editor right |
 | `Ctrl + Alt + \` | Split editor down |
-| `Alt + ← / →` | Switch focus across Editor, Lumina AI, and Browser (preserves cursor) |
-| `Alt + Shift + ← / →` | Smoothly resize active Lumina AI or Browser column |
+| `Alt + ← / →` | Switch focus across Editor, Brinsharp AI, and Browser (preserves cursor) |
+| `Alt + Shift + ← / →` | Smoothly resize active Brinsharp AI or Browser column |
 | `Ctrl + K` | Inline AI edit / prompt inside editor |
 | `F2` / `Ctrl + R` | Rename active note or folder |
 | `Ctrl + W` | Close active tab |
@@ -138,7 +138,7 @@ Every release and its `SHA256SUMS.txt` checksums are published on [GitHub Releas
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Saboor-Hamedi/lumina.git
+git clone https://github.com/Saboor-Hamedi/brinsharp.git
 cd lumina
 
 # 2. Install frontend dependencies
@@ -163,7 +163,7 @@ npm run build:linux  # Linux (AppImage / .deb)
 
 ## Migrated from Electron to Tauri 2.0
 
-Lumina moved off Electron + N-API onto **Tauri 2.0** to keep the app lean, native, and responsive:
+Brinsharp moved off Electron + N-API onto **Tauri 2.0** to keep the app lean, native, and responsive:
 
 - **OS Native WebView** — Renders via WebView2 on Windows and WebKit on macOS/Linux instead of bundling Chromium and Node.js.
 - **Direct Rust Linking** — `crates/lumina_core` compiles straight into `src-tauri` with zero Node.js runtime or N-API bridge overhead.
@@ -194,7 +194,7 @@ lumina/
 
 ## Testing
 
-Lumina requires passing TypeScript checks, Vitest unit/integration tests, Rust core tests, and end-to-end verification before merging any PR:
+Brinsharp requires passing TypeScript checks, Vitest unit/integration tests, Rust core tests, and end-to-end verification before merging any PR:
 
 ```bash
 npm run test:all    # Run typecheck, Rust core tests, and Vitest suite
@@ -219,7 +219,7 @@ We welcome contributors across every part of the stack! Whether you enjoy crafti
 
 ### Before Opening a Pull Request
 
-1. **UI must align with Lumina's design language** — Reuse existing CSS tokens (`tokens.css`) and primitives (`src/renderer/src/ui/`), and verify both **Islands (Modern)** and **Classic** layouts across **Dark** and **Light** themes.
+1. **UI must align with Brinsharp's design language** — Reuse existing CSS tokens (`tokens.css`) and primitives (`src/renderer/src/ui/`), and verify both **Islands (Modern)** and **Classic** layouts across **Dark** and **Light** themes.
 2. **Run unit tests** — `npm run test:all` (TypeScript typecheck + Rust `lumina_core` tests + Vitest suite) must pass with zero failures, and new behavior should include unit tests.
 3. **Run E2E verification** — Launch the app (`npm run dev`), exercise your feature end-to-end (keyboard shortcuts, theme switching, edge cases, and persistence), and document your E2E verification steps in the PR description.
 
@@ -244,18 +244,18 @@ Released under the [MIT License](./LICENSE.md).
 
 ## Star History
 
-<a href="https://www.star-history.com/#Saboor-Hamedi/lumina&type=date">
+<a href="https://www.star-history.com/#Saboor-Hamedi/brinsharp&type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Saboor-Hamedi/lumina&type=date&theme=dark" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Saboor-Hamedi/lumina&type=date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Saboor-Hamedi/brinsharp&type=date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Saboor-Hamedi/brinsharp&type=date" />
   </picture>
 </a>
 
 ---
 
-## Support Lumina
+## Support Brinsharp
 
-Lumina is free, open source, and local-first with zero subscriptions or cloud lock-in. If Lumina helps your daily workflow, consider supporting ongoing updates, new features, and maintenance:
+Brinsharp is free, open source, and local-first with zero subscriptions or cloud lock-in. If Brinsharp helps your daily workflow, consider supporting ongoing updates, new features, and maintenance:
 
 <p align="center">
   <a href="https://paypal.me/saboor10"><img src="docs/images/donate-paypal.svg" height="36" alt="Donate via PayPal"></a>

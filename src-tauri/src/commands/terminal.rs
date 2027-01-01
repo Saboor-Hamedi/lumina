@@ -159,7 +159,7 @@ pub async fn terminal_spawn(
         }
         cmd.env("TERM", "xterm-256color");
         cmd.env("COLORTERM", "truecolor");
-        cmd.env("TERM_PROGRAM", "Lumina");
+        cmd.env("TERM_PROGRAM", "Brinsharp");
         #[cfg(target_os = "windows")]
         {
             cmd.env("MSYSTEM", "MINGW64");

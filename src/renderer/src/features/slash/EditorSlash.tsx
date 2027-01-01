@@ -206,4 +206,4 @@ export const EditorSlash: React.FC<EditorSlashProps> = ({
   )
 }
 
-export default EditorSlash
+export default EditorSlash

@@ -23,7 +23,7 @@ describe('SettingUpdate', () => {
   it('renders the update header and hero card', async () => {
     await renderUpdate()
     expect(screen.getByRole('heading', { level: 2, name: 'Updates' })).toBeInTheDocument()
-    expect(screen.getByText('Lumina Desktop')).toBeInTheDocument()
+    expect(screen.getByText('Brinsharp Desktop')).toBeInTheDocument()
     expect(screen.getByText('Check for Updates')).toBeInTheDocument()
   })
 

@@ -27,7 +27,7 @@ const NERD_AND_LIGATURE_MONO_FONTS = [
 ]
 
 const TERMINAL_EMOJI_FALLBACK = [
-  '"Lumina Terminal Emoji"'
+  '"Brinsharp Terminal Emoji"'
 ]
 
 export const TERMINAL_FONT = [

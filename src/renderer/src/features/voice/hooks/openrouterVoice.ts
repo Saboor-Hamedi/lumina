@@ -33,7 +33,7 @@ async function streamOpenAICompatibleSpeechPcm(
   if (!cleanText) return
   const key = apiKey.trim()
   if (!key) {
-    throw new Error('Sign in to Lumina AI or add an API key in Settings > AI Assistant.')
+    throw new Error('Sign in to Brinsharp AI or add an API key in Settings > AI Assistant.')
   }
 
   const controller = new AbortController()
@@ -70,10 +70,10 @@ async function streamOpenAICompatibleSpeechPcm(
   }
 
   if (!response.ok) {
-    throw new Error(`Lumina AI voice failed (HTTP ${response.status})`)
+    throw new Error(`Brinsharp AI voice failed (HTTP ${response.status})`)
   }
   if (!response.body) {
-    throw new Error('Lumina AI voice returned empty stream')
+    throw new Error('Brinsharp AI voice returned empty stream')
   }
 
   const reader = response.body.getReader()
@@ -131,7 +131,7 @@ export function streamOpenRouterSpeechPcm(
     apiKey,
     voiceId,
     onChunk,
-    { 'HTTP-Referer': 'https://lumina.app', 'X-Title': 'Lumina' },
+    { 'HTTP-Referer': 'https://lumina.app', 'X-Title': 'Brinsharp' },
     signal
   )
 }

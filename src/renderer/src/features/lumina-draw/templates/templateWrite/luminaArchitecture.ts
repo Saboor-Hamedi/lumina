@@ -8,7 +8,7 @@ import { arrow, card, frame, shape } from './builders';
  */
 export const luminaArchitectureTemplate: DiagramTemplate = {
   id: 'lumina-architecture',
-  label: 'Lumina Architecture',
+  label: 'Brinsharp Architecture',
   category: 'System',
   description: 'Complete 5-layer Tauri v2, React 19, CM6, Canvas, AI/Voice, Telegram Bot & Rust architecture',
   createElements: () => {
@@ -16,7 +16,7 @@ export const luminaArchitectureTemplate: DiagramTemplate = {
     const fUi = frame(24, 24, 1132, 146, '1 · Desktop Shell & Surfaces (React 19 + Tailwind + Tauri v2)', '#dbeafe', '#2563eb');
     const explorer = shape('rectangle', 48, 72, 200, 74, 'File Explorer & Tabs\nDrag · Sort · Metadata', '#eff6ff', '#2563eb');
     const editor = shape('rectangle', 270, 72, 208, 74, 'Markdown Editor (CM6)\nImages · Audio · Mermaid · Tables', '#ede9fe', '#6d28d9');
-    const canvas = shape('rectangle', 500, 72, 208, 74, 'Lumina Canvas\nDraw · Templates · Slides · Lock', '#fef3c7', '#d97706');
+    const canvas = shape('rectangle', 500, 72, 208, 74, 'Brinsharp Canvas\nDraw · Templates · Slides · Lock', '#fef3c7', '#d97706');
     const browser = shape('rectangle', 730, 72, 198, 74, 'Embedded Browser\nChild WebView2 Tabs', '#e0f2fe', '#0284c7');
     const spotlight = shape('rectangle', 950, 72, 182, 74, 'Spotlight Voice\nWave Overlay (Ctrl+Space)', '#fce7f3', '#db2777');
 

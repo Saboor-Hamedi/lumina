@@ -12,8 +12,8 @@ describe('deepseekVoice service', () => {
 
   it('throws when DeepSeek API key is missing', async () => {
     const dummyBlob = new Blob([new Uint8Array(2000)], { type: 'audio/webm' })
-    await expect(transcribeWithDeepSeek(dummyBlob, '')).rejects.toThrow(/Lumina Pro|API key/i)
-    await expect(transcribeWithDeepSeek(dummyBlob, '   ')).rejects.toThrow(/Lumina Pro|API key/i)
+    await expect(transcribeWithDeepSeek(dummyBlob, '')).rejects.toThrow(/Brinsharp Pro|API key/i)
+    await expect(transcribeWithDeepSeek(dummyBlob, '   ')).rejects.toThrow(/Brinsharp Pro|API key/i)
   })
 
   it('returns empty string for tiny silent blobs without calling API', async () => {

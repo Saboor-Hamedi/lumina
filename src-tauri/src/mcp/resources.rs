@@ -72,7 +72,7 @@ pub(crate) fn validate_vault_canvas_path(vault_path: &Path, rel: &str) -> Result
         .map(|s| s.to_ascii_lowercase())
         .unwrap_or_default();
     if ext != "canvas" {
-        return Err("Only Lumina Canvas files (.canvas) can be created with this tool".to_string());
+        return Err("Only Brinsharp Canvas files (.canvas) can be created with this tool".to_string());
     }
 
     Ok(target)
@@ -302,7 +302,7 @@ pub(crate) fn handle_resources_list(options: &McpServerOptions) -> Value {
     let mut resources = vec![json!({
         "uri": "lumina://vault/summary",
         "name": "Workspace Summary",
-        "description": "Overview of notes and folders in the active Lumina workspace",
+        "description": "Overview of notes and folders in the active Brinsharp workspace",
         "mimeType": "text/plain"
     })];
 
@@ -336,9 +336,9 @@ pub(crate) fn handle_resources_read(
             .file_name()
             .and_then(|n| n.to_str())
             .filter(|s| !s.trim().is_empty())
-            .unwrap_or("Lumina");
+            .unwrap_or("Brinsharp");
         let text = format!(
-            "Lumina Workspace: {}\nNotes: {}\nFolders: {}",
+            "Brinsharp Workspace: {}\nNotes: {}\nFolders: {}",
             workspace_name,
             scan.notes.len(),
             scan.folders.len()

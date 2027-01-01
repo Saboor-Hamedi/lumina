@@ -219,7 +219,7 @@ export function createSystemBridge({ updateListeners, notifyUpdateStatus }: Syst
             const fallbackUrl =
               latestReleaseInfo?.assetUrl ||
               latestReleaseInfo?.url ||
-              'https://github.com/Saboor-Hamedi/lumina/releases'
+              'https://github.com/Saboor-Hamedi/brinsharp/releases'
             try {
               await invoke('open_path_in_os', { path: fallbackUrl })
             } catch {
@@ -244,7 +244,7 @@ export function createSystemBridge({ updateListeners, notifyUpdateStatus }: Syst
       const targetUrl =
         latestReleaseInfo?.assetUrl ||
         latestReleaseInfo?.url ||
-        'https://github.com/Saboor-Hamedi/lumina/releases'
+        'https://github.com/Saboor-Hamedi/brinsharp/releases'
       try {
         await invoke('open_path_in_os', { path: targetUrl })
       } catch {
@@ -410,7 +410,7 @@ export function createSystemBridge({ updateListeners, notifyUpdateStatus }: Syst
       }
       const currentVer = await getAppVersion()
       const res = await fetch(
-        'https://api.github.com/repos/Saboor-Hamedi/lumina/releases?per_page=25',
+        'https://api.github.com/repos/Saboor-Hamedi/brinsharp/releases?per_page=25',
         { headers: { Accept: 'application/vnd.github+json' } }
       )
       if (!res.ok) return null
@@ -424,9 +424,9 @@ export function createSystemBridge({ updateListeners, notifyUpdateStatus }: Syst
             id: Number(r.id) || idx + 1,
             tagName: String(r.tag_name),
             version: ver,
-            name: String(r.name || `Lumina v${ver}`),
+            name: String(r.name || `Brinsharp v${ver}`),
             body: String(r.body || ''),
-            htmlUrl: String(r.html_url || 'https://github.com/Saboor-Hamedi/lumina/releases'),
+            htmlUrl: String(r.html_url || 'https://github.com/Saboor-Hamedi/brinsharp/releases'),
             publishedAt: r.published_at || null,
             prerelease: Boolean(r.prerelease),
             isLatest: idx === 0,
@@ -481,7 +481,7 @@ export function createSystemBridge({ updateListeners, notifyUpdateStatus }: Syst
               ? (AbortSignal as any).timeout(8000)
               : undefined
           const res = await fetch(
-            'https://api.github.com/repos/Saboor-Hamedi/lumina/releases/latest',
+            'https://api.github.com/repos/Saboor-Hamedi/brinsharp/releases/latest',
             { headers: { Accept: 'application/vnd.github+json' }, signal }
           )
           if (res.ok) {
@@ -507,7 +507,7 @@ export function createSystemBridge({ updateListeners, notifyUpdateStatus }: Syst
             url: String(
               latestRelease?.htmlUrl ||
                 latestRelease?.html_url ||
-                'https://github.com/Saboor-Hamedi/lumina/releases'
+                'https://github.com/Saboor-Hamedi/brinsharp/releases'
             ),
             assetUrl: asset?.url,
             assetName: asset?.name,
@@ -555,7 +555,7 @@ export function createSystemBridge({ updateListeners, notifyUpdateStatus }: Syst
       const targetUrl =
         latestReleaseInfo?.assetUrl ||
         latestReleaseInfo?.url ||
-        'https://github.com/Saboor-Hamedi/lumina/releases'
+        'https://github.com/Saboor-Hamedi/brinsharp/releases'
       await invoke('open_path_in_os', { path: targetUrl })
     },
     onUpdateStatus: (cb: (payload: { status: string; data?: any }) => void) => {

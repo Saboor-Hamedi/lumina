@@ -1,6 +1,6 @@
 # Smart Links, Hover Previews, Grids & Cinema Player
 
-Lumina turns external URLs (websites, YouTube videos, Pinterest pins, X/Twitter posts, Reddit threads, TikToks, Spotify tracks, GitHub repos, and more) into fast interactive previews right inside your notes.
+Brinsharp turns external URLs (websites, YouTube videos, Pinterest pins, X/Twitter posts, Reddit threads, TikToks, Spotify tracks, GitHub repos, and more) into fast interactive previews right inside your notes.
 
 ---
 
@@ -67,7 +67,7 @@ Any valid YouTube URL works (`youtube.com/watch?v=`, `youtu.be/`, `/shorts/`, `/
 
 ## 5. Supported Social & Media Platforms
 
-Lumina fetches metadata natively in Rust (avoiding browser CORS limits) using official oEmbed endpoints and OpenGraph preview headers:
+Brinsharp fetches metadata natively in Rust (avoiding browser CORS limits) using official oEmbed endpoints and OpenGraph preview headers:
 
 | Platform | Metadata & Preview |
 | :--- | :--- |

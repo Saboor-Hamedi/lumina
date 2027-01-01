@@ -426,7 +426,7 @@ export const BatchExportDialog: React.FC<BatchExportDialogProps> = ({
         includeTitle,
         title: payloadNotes.length === 1 ? payloadNotes[0].title || folderName || 'Untitled' : folderName,
         compressZip: isZip,
-        archiveTitle: (payloadNotes.length === 1 ? payloadNotes[0].title : folderName) || 'Lumina-Notes',
+        archiveTitle: (payloadNotes.length === 1 ? payloadNotes[0].title : folderName) || 'Brinsharp-Notes',
         theme: readThemeTokens()
       })
       if (res?.canceled) {

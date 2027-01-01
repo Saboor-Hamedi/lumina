@@ -232,7 +232,7 @@ export const buildSystemPrompt = async ({
           `\n\n**🎯 CURRENTLY OPEN ACTIVE LUMINA CANVAS: [Canvas: ${selectedSnippet.title}]**\n` +
           `${truncateForContext(formattedCanvas, 25000)}\n\n` +
           `CRITICAL DIRECTIVE:\n` +
-          `1. The user is currently viewing and editing this live Lumina Canvas diagram (auto-saved in real time).\n` +
+          `1. The user is currently viewing and editing this live Brinsharp Canvas diagram (auto-saved in real time).\n` +
           `2. When they ask about "this canvas", "my diagram", "what do you see", "explain this", "what's missing", or ask to review/improve it, answer directly and thoroughly from the semantic sections, elements, and connections above without calling readFile.\n` +
           `3. If the user asks you to update, expand, or redesign this active canvas, call \`createCanvasDiagram\` with \`title: "${selectedSnippet.title}"\` and \`ifExists: "upsert"\`.\n`
       } else {
@@ -276,11 +276,11 @@ export const buildSystemPrompt = async ({
     const topics = getBrainSummaryList()
     systemPrompt +=
       `\n\n**LUMINA BUILT-IN KNOWLEDGE BASE (RAG)**:\n` +
-      `You have comprehensive built-in knowledge about Lumina (product vision, philosophy, keyboard shortcuts, markdown features like mermaid diagrams, LaTeX math, tables, callouts, and design specifications).\n` +
+      `You have comprehensive built-in knowledge about Brinsharp (product vision, philosophy, keyboard shortcuts, markdown features like mermaid diagrams, LaTeX math, tables, callouts, and design specifications).\n` +
       `Documented Topics Available in Knowledge Base:\n${topics}\n` +
       `CRITICAL PRESENTATION RULES:\n` +
       `- This is your native knowledge base. NEVER mention internal backend folders, paths like "brain/", "backend directory", or filesystem locations to the user.\n` +
-      `- When the user asks about Lumina (e.g., "tell me about lumina documentation", "how do shortcuts work?", "what is lumina's vision?"), synthesize the information directly, warmly, and authoritatively from a user perspective.\n`
+      `- When the user asks about Brinsharp (e.g., "tell me about lumina documentation", "how do shortcuts work?", "what is lumina's vision?"), synthesize the information directly, warmly, and authoritatively from a user perspective.\n`
 
     if (requestedBrainDocs.length > 0) {
       systemPrompt += '\n\n**Retrieved Documentation Context (ALREADY PROVIDED FOR IMMEDIATE USE):**\n'

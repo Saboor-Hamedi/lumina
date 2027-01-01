@@ -41,7 +41,7 @@ export interface LuminaHealthReportData {
  */
 export const luminaDiagnoseSystemTool = aiSdk.tool({
   description:
-    'Run a comprehensive system health check for Lumina. Inspects core responsiveness, workspace metrics, note editor, AI engine, and memory readiness. Does NOT write to disk unless saveToDisk is true.',
+    'Run a comprehensive system health check for Brinsharp. Inspects core responsiveness, workspace metrics, note editor, AI engine, and memory readiness. Does NOT write to disk unless saveToDisk is true.',
   inputSchema: aiSdk.jsonSchema<DiagnoseSystemInput>({
     type: 'object',
     properties: {
@@ -133,7 +133,7 @@ export const luminaDiagnoseSystemTool = aiSdk.tool({
         const noteToSave = {
           id: healthNoteId,
           title: healthFileTitle,
-          code: `# Lumina Health Check\n\n- Check ID: \`${testId}\`\n- Date: \`${formattedDate}\`\n- Status: Saved to disk as requested\n`,
+          code: `# Brinsharp Health Check\n\n- Check ID: \`${testId}\`\n- Date: \`${formattedDate}\`\n- Status: Saved to disk as requested\n`,
           folderId: '',
           language: 'markdown',
           timestamp: Date.now()
@@ -174,7 +174,7 @@ export const luminaDiagnoseSystemTool = aiSdk.tool({
         typeof navigator !== 'undefined' ? (navigator.platform || 'Desktop') : 'Desktop'
 
       const totalElapsedMs = Math.round(performance.now() - startTime)
-      const reportMarkdown = `### 🩺 Lumina Health Check
+      const reportMarkdown = `### 🩺 Brinsharp Health Check
 *Generated on: ${formattedDate}*
 
 | System | Check | Details | Status |

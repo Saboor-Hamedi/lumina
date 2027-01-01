@@ -20,7 +20,7 @@ export interface CreateCanvasDiagramInput extends CanvasDiagramSpec {
  */
 export const createCanvasDiagramTool = aiSdk.tool({
   description:
-    'Create an interactive native Lumina `.canvas` visual diagram (flowchart, system architecture, mindmap, concept-map, or timeline) from semantic nodes, edges, and optional groups. Do NOT compute pixel coordinates — Lumina automatically computes a clean, non-overlapping native layout with smart edge routing and opens the canvas.',
+    'Create an interactive native Brinsharp `.canvas` visual diagram (flowchart, system architecture, mindmap, concept-map, or timeline) from semantic nodes, edges, and optional groups. Do NOT compute pixel coordinates — Brinsharp automatically computes a clean, non-overlapping native layout with smart edge routing and opens the canvas.',
   inputSchema: aiSdk.jsonSchema<CreateCanvasDiagramInput>({
     type: 'object',
     properties: {

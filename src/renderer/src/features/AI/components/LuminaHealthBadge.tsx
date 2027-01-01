@@ -162,7 +162,7 @@ export const LuminaHealthBadge: React.FC<LuminaHealthBadgeProps> = React.memo(
               className={`lumina-health-icon ${isChecking ? 'heartbeat-pulse' : ''}`}
             />
             <span className="lumina-health-main-title">
-              {isChecking ? 'Diagnosing Lumina systems...' : 'Lumina System Diagnostics'}
+              {isChecking ? 'Diagnosing Brinsharp systems...' : 'Brinsharp System Diagnostics'}
             </span>
             <span className="lumina-health-stats">
               {isChecking ? (

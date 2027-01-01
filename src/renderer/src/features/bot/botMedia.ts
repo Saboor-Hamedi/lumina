@@ -109,7 +109,7 @@ export function extractImagePathsFromMarkdown(md: string): Array<{ alt: string; 
     }
   }
 
-  // Obsidian/Lumina wiki embeds: ![[image.png|300]]
+  // Obsidian/Brinsharp wiki embeds: ![[image.png|300]]
   const wikiRe = /!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g
   for (const m of md.matchAll(wikiRe)) {
     const rawPath = (m[1] || '').trim()
@@ -375,4 +375,4 @@ export async function rasterizeSvgToPngBytes(
   } finally {
     URL.revokeObjectURL(url)
   }
-}
+}

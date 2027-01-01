@@ -30,7 +30,7 @@ export async function exportBatch(payload: BatchExportPayload): Promise<ExportRe
   if (notes.length === 0) throw new Error('No notes selected')
 
   if (isZip) {
-    const archiveBase = safeFileName(payload?.archiveTitle || 'Lumina-Notes')
+    const archiveBase = safeFileName(payload?.archiveTitle || 'Brinsharp-Notes')
     const filePath =
       payload?.filePath ||
       (await pickSavePath('Save ZIP Archive', `${archiveBase}.zip`, 'ZIP Archive', ['zip']))
