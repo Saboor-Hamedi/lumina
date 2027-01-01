@@ -46,8 +46,10 @@ Create `.canvas` files for flowcharts, architecture diagrams, mind maps, freehan
 
 ## Next
 
+- [Installation](installation.md)
 - [Keyboard Shortcuts](shortcuts.md)
 - [Prompt Engineering](how-to-ask-lumina.md)
-- [Terminal](terminal.md)
+- [Smart PDFs & Canvas](pdf-and-ai-canvas.md)
+- [Knowledge Graph](knowledge-graph.md)
 - [Telegram Bot Integration](telegram-bot.md)
 - [Markdown Syntax Reference](references/01-basic-syntax.md)

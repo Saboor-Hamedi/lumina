@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
-import { Book, Search, FileText, ChevronDown, Folder, X, Keyboard, Code2, Sparkles, Layers } from 'lucide-react'
+import { Book, Search, FileText, ChevronDown, Folder, X, Keyboard, Code2, Sparkles, Layers, Download } from 'lucide-react'
 
 interface DocItem {
   path: string
@@ -17,13 +17,19 @@ export interface DocSidebarProps {
 const formatDocTitle = (name: string): string => {
   const customTitles: Record<string, string> = {
     introduction: 'Introduction',
+    installation: 'Installation',
     shortcuts: 'Keyboard Shortcuts',
     'how-to-ask-lumina': 'Prompt Engineering',
-    terminal: 'Terminal',
-    'pdf-and-ai-canvas': 'Smart PDFs & AI Canvas',
+    'pdf-and-ai-canvas': 'Smart PDFs & Canvas',
+    'knowledge-graph': 'Knowledge Graph',
+    'images-and-media': 'Images & Media',
+    links: 'Smart Links & Previews',
     'zen-mode-and-command-palette': 'Zen Mode & Command Palette',
-    links: 'Links & Wikilinks',
-    purpose: 'Purpose & Architecture',
+    'backdrop-and-recorder': 'Backdrop & Screen Recorder',
+    'telegram-bot': 'Telegram Bot',
+    terminal: 'Terminal',
+    language: 'Multi-Language Support',
+    purpose: 'About Brinsharp',
     'quick-start': 'Quick Start Guide',
     '01-basic-syntax': '1. Basic Syntax',
     '02-code-and-syntax': '2. Code & Syntax Highlighting',
@@ -62,6 +68,9 @@ const formatFolderName = (folder: string): string => {
 
 const getDocIcon = (path: string, name: string): React.ReactElement => {
   const lower = name.toLowerCase()
+  if (lower === 'installation') {
+    return <Download size={13} style={{ marginRight: '8px', opacity: 0.85, color: 'var(--text-accent)' }} />
+  }
   if (lower.includes('how-to-ask-lumina')) {
     return <Sparkles size={13} style={{ marginRight: '8px', opacity: 0.85, color: 'var(--text-accent)' }} />
   }
@@ -84,12 +93,18 @@ const FOLDER_ORDER = ['technical', 'references', 'reference', 'guides', 'tutoria
 
 const GENERAL_DOC_ORDER = [
   'introduction',
+  'installation',
   'shortcuts',
   'how-to-ask-lumina',
-  'terminal',
   'pdf-and-ai-canvas',
+  'knowledge-graph',
+  'images-and-media',
+  'links',
   'zen-mode-and-command-palette',
-  'links'
+  'backdrop-and-recorder',
+  'telegram-bot',
+  'terminal',
+  'language'
 ]
 
 const getGeneralDocRank = (name: string): number => {
@@ -130,7 +145,7 @@ const DocSidebar: React.FC<DocSidebarProps> = ({ docs, selectedDoc, setSelectedD
     const general: DocItem[] = []
     const sections: Record<string, DocItem[]> = {}
     const query = searchQuery.toLowerCase().trim()
-    const ignoredFiles = ['refrences.md', 'lumina.md', 'scope.md', 'changelog.md', 'purpose.md']
+    const ignoredFiles = ['refrences.md', 'lumina.md', 'scope.md', 'changelog.md', 'purpose.md', 'skill.md']
 
     Object.keys(docs)
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))

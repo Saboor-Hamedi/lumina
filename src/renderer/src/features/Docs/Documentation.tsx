@@ -42,13 +42,19 @@ const markdownFiles = import.meta.glob('../../../../../brain/**/*.md', {
 
 const CUSTOM_DOC_TITLES: Record<string, string> = {
   introduction: 'Introduction',
+  installation: 'Installation',
   shortcuts: 'Keyboard Shortcuts',
   'how-to-ask-lumina': 'Prompt Engineering',
-  terminal: 'Terminal',
-  'pdf-and-ai-canvas': 'Smart PDFs & AI Canvas',
+  'pdf-and-ai-canvas': 'Smart PDFs & Canvas',
+  'knowledge-graph': 'Knowledge Graph',
+  'images-and-media': 'Images & Media',
+  links: 'Smart Links & Previews',
   'zen-mode-and-command-palette': 'Zen Mode & Command Palette',
-  links: 'Links & Wikilinks',
-  purpose: 'Purpose & Architecture',
+  'backdrop-and-recorder': 'Backdrop & Screen Recorder',
+  'telegram-bot': 'Telegram Bot',
+  terminal: 'Terminal',
+  language: 'Multi-Language Support',
+  purpose: 'About Brinsharp',
   'quick-start': 'Quick Start Guide',
   '01-basic-syntax': '1. Basic Syntax',
   '02-code-and-syntax': '2. Code & Syntax Highlighting',
@@ -61,12 +67,18 @@ const CUSTOM_DOC_TITLES: Record<string, string> = {
 
 const GENERAL_DOC_ORDER = [
   'introduction',
+  'installation',
   'shortcuts',
   'how-to-ask-lumina',
-  'terminal',
   'pdf-and-ai-canvas',
+  'knowledge-graph',
+  'images-and-media',
+  'links',
   'zen-mode-and-command-palette',
-  'links'
+  'backdrop-and-recorder',
+  'telegram-bot',
+  'terminal',
+  'language'
 ]
 
 const formatDocTitle = (name: string): string => {
@@ -196,7 +208,7 @@ const INITIAL_DEFAULT_DOC: string | null =
   Object.keys(INITIAL_DOCS)[0] ||
   null
 
-const IGNORED_DOCS = new Set(['refrences.md', 'lumina.md', 'scope.md', 'changelog.md', 'purpose.md'])
+const IGNORED_DOCS = new Set(['refrences.md', 'lumina.md', 'scope.md', 'changelog.md', 'purpose.md', 'skill.md'])
 
 const Documentation: React.FC<DocumentationProps> = ({ isOpen, onClose }) => {
   const [docs] = useState<DocsMap>(INITIAL_DOCS)
