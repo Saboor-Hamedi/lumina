@@ -32,7 +32,7 @@ Here is the paragraph.
 
 ### 3. Write Descriptive Link Text
 Describe where a link goes instead of using generic labels:
-- **Good**: [Read the Brinsharp Architecture Guide](../purpose.md)
+- **Good**: [Read About Brinsharp](../purpose.md)
 - **Bad**: [Click here](../purpose.md)
 
 ---

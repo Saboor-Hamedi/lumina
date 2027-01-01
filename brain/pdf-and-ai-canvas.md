@@ -30,7 +30,7 @@ Create `.canvas` files from the Explorer's **Canvas** tab (`+` on hover) or with
 - **Smart Connectors & Ports**: Hover any shape to reveal magnetic ports. Drag from a port to draw a connected arrow with obstacle-aware elbow routing, curved arches, and centered labels.
 - **Section Frames & Grouping**: Organize regions with **Section Frames** (`F`). Frames move freely by default without trapping drawings; select a frame and click **Group** (or press `Ctrl + G`) to bind shapes together.
 - **Auto-Layout & Alignment**: One-click **Left -> Right** or **Top -> Bottom** tidy-up, alignment guides, distribute/pack tools, and **Reset align & tidy**.
-- **Live Note Embeds (`![[My Canvas]]` or `![[My Canvas.canvas]]`)**: Embed any canvas inside a Markdown note on its own line. It renders as a full-width preview with a hover-only header, tracks your active Brinsharp theme and per-canvas Paper Tint, and uses lazy offscreen rendering with LRU SVG caching so multiple embeds stay fast. Hover and click **Open** to open the canvas in a tab, or click **Edit** (or move your cursor onto the line) to edit the wikilink.
+- **Live Note Embeds (`![[My Canvas]]` or `![[My Canvas.canvas]]`)**: Embed any canvas inside a Markdown note on its own line. It renders as a full-width preview with a hover-only header and matches your active Brinsharp theme and per-canvas Paper Tint. Hover and click **Open** to open the canvas in a tab, or click **Edit** (or move your cursor onto the line) to edit the wikilink.
 - **One-Click Mermaid to Canvas**: Click **Open in Canvas** on any Mermaid diagram in your notes or AI chat to turn it into an editable `.canvas` board.
 
 ### Brush Studio & Freehand Drawing
@@ -43,7 +43,7 @@ Create `.canvas` files from the Explorer's **Canvas** tab (`+` on hover) or with
 
 ### Paper Surfaces, Paper Tint & Focus Mode
 
-- **Surface Grid Modes**: Starts on a clean whiteboard and cycles through **Dots -> Lines -> Ruled Notebook Paper -> Clean** (saved in `settings.json`).
+- **Surface Grid Modes**: Starts on a clean whiteboard and cycles through **Dots -> Lines -> Ruled Notebook Paper -> Clean** (remembered automatically).
 - **Per-Canvas Paper Tint**: Choose a per-board background (**Auto**, **Warm Cream**, **Soft Sky**, **Mint Paper**, **Chalkboard**, or **Midnight**) from the top-left menu. The tint is saved inside the `.canvas` file and preserved in PNG, SVG, and PDF exports.
 - **Canvas Command Palette (`Ctrl + K` / `/`)**: Fuzzy-search any canvas action, template, or element on the board.
 - **Focus Mode (`Shift + F`) & Undo Clear Guard**: Hide all toolbars while drawing, and recover with the one-click **Undo** banner if you accidentally clear a board.
@@ -52,13 +52,13 @@ Create `.canvas` files from the Explorer's **Canvas** tab (`+` on hover) or with
 
 - **Present Slides**: Draw **Section Frames** (`F`) around each part of your canvas (auto-ordered top-to-bottom, left-to-right), then choose **Present slides** from the top-left menu. Step with Left/Right arrows or `Space`, and press `Esc` to exit.
 - **Export Slides to PDF**: Choose **Export slides (PDF)** from the top-left menu (or click **PDF** on the floating slide HUD) to save each Section Frame, or the full board, as a landscape vector PDF.
-- **All Export Formats**: Native file-picker exports for **PNG (2x)**, **Selection-Only PNG/SVG**, **Copy PNG to clipboard**, **Vector SVG**, **`.lumina.json`**, and **`.excalidraw`** (import and export).
+- **All Export Formats**: Save as **PNG (2x)**, **Selection-Only PNG/SVG**, **Copy PNG to clipboard**, **Vector SVG**, or **`.excalidraw`** (import and export).
 
 ---
 
-## Generating `.canvas` Diagrams with AI & MCP
+## Generating `.canvas` Diagrams with AI
 
-Ask Brinsharp AI (or any connected MCP client via `lumina_create_diagram`) to diagram a note, folder, or PDF and it creates a native `.canvas` file styled to match your active theme. Brinsharp AI also reads your open `.canvas` tab so you can ask it to explain, critique, or expand a diagram you are looking at.
+Ask Brinsharp AI to diagram a note, folder, or PDF and it creates a native `.canvas` file styled to match your active theme. Brinsharp AI also reads your open `.canvas` tab so you can ask it to explain, critique, or expand a diagram you are looking at.
 
 ### Supported Layouts
 

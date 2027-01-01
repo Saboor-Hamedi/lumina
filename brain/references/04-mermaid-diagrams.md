@@ -52,17 +52,14 @@ graph TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User
-    participant App as Brinsharp UI
-    participant Vault as VaultStore
-    participant FS as Local Filesystem
+    actor Reader
+    participant App as Brinsharp
+    participant Workspace as Workspace Folder
 
-    User->>App: Open Note (Ctrl+P)
-    App->>Vault: Query Note by Title
-    Vault->>FS: Read Markdown Source
-    FS-->>Vault: Raw Markdown Content
-    Vault-->>App: Parse & Render AST
-    App-->>User: Display Note in Editor
+    Reader->>App: Open Note (Ctrl+P)
+    App->>Workspace: Find Note by Title
+    Workspace-->>App: Return Note Content
+    App-->>Reader: Display Note in Editor
 ```
 ````
 
@@ -74,21 +71,19 @@ sequenceDiagram
 ```mermaid
 classDiagram
     class Note {
-        +String id
         +String title
-        +String code
-        +Number updatedAt
-        +save() Boolean
+        +String content
+        +Date updatedAt
+        +save()
     }
 
-    class VaultStore {
-        +List~Note~ snippets
-        +Note activeSnippet
-        +selectNote(id)
-        +deleteNote(id)
+    class Folder {
+        +String name
+        +List~Note~ notes
+        +addNote()
     }
 
-    VaultStore "1" *-- "*" Note : manages
+    Folder "1" *-- "*" Note : contains
 ```
 ````
 
@@ -99,12 +94,11 @@ classDiagram
 ````markdown
 ```mermaid
 stateDiagram-v2
-    [*] --> Idle
-    Idle --> Editing : User types
-    Editing --> Saving : Debounce timer expires
-    Saving --> Idle : Save acknowledged
-    Saving --> Error : Write failure
-    Error --> Idle : Retry
+    [*] --> Draft
+    Draft --> Review : Share for feedback
+    Review --> Draft : Request edits
+    Review --> Published : Approve
+    Published --> [*]
 ```
 ````
 
@@ -115,14 +109,14 @@ stateDiagram-v2
 ````markdown
 ```mermaid
 gantt
-    title Brinsharp Polish Roadmap
+    title Project Launch Schedule
     dateFormat  YYYY-MM-DD
-    section Core Hooks
-    Modular Extractions   :done,    des1, 2026-08-30, 2026-08-31
-    Unit Test Coverage    :done,    des2, 2026-08-31, 2026-09-01
-    section Features
-    Documentation Engine  :active,  des3, 2026-09-01, 2d
-    Graph Optimization    :         des4, after des3, 3d
+    section Planning
+    Research & Outline    :done,    des1, 2026-08-30, 2026-08-31
+    Draft Content         :done,    des2, 2026-08-31, 2026-09-01
+    section Review
+    Team Feedback         :active,  des3, 2026-09-01, 2d
+    Final Polish          :         des4, after des3, 3d
 ```
 ````
 

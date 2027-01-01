@@ -1,139 +1,91 @@
 # Telegram Bot Integration
 
-Brinsharp Desktop includes a built-in, private **Telegram Bot** so you can chat with your workspace, create or edit notes, generate `.canvas` diagrams, search and download local files, control the Brinsharp UI, and receive scheduled reminders or daily digests from your phone.
+Brinsharp includes a built-in, private **Telegram Bot** so you can message your workspace from your phone, create or edit notes, generate diagrams, search and retrieve files, control the app, and receive scheduled reminders or daily digests.
 
-Configure it in **Settings -> Bot** (`src/renderer/src/features/Settings/SettingBot.tsx`).
+Set it up in **Settings -> Bot**.
 
 ---
 
 ## How It Works
 
-- **Free long-polling (no server or webhook needed)**: Brinsharp connects directly to `https://api.telegram.org` via `getUpdates` (`allowed_updates: ['message', 'callback_query']`) while the desktop app is running.
-- **Headless runner**: `BotRunner.tsx` mounts in `App.tsx` and automatically starts or stops polling based on `settings.telegramBot.enabled` and `settings.telegramBot.token`.
-- **Encrypted token at rest**: The bot token is saved in `app_config.json` under `settings.telegramBot.token` (never `localStorage`) and encrypted/decrypted automatically by `lumina_core::secrets` with `enc:v1:` authenticated encryption. Legacy plaintext tokens load cleanly and are encrypted on the next save.
-- **Privacy lock (Allowed User IDs)**: Restrict access by entering comma-separated numeric Telegram User IDs. Send `/id` to your bot to find yours. Unauthorized senders are blocked and logged.
-- **Desktop requirement**: Because polling runs inside the desktop app, the bot is only online while Brinsharp is open and your PC is awake.
+- **No server setup required**: Brinsharp connects directly to Telegram while the desktop app is open.
+- **Automatic start and stop**: Once enabled with your bot token, Brinsharp starts and stops the connection automatically when you toggle it on or off.
+- **Protected bot token**: Your bot token is saved securely and encrypted on your device.
+- **Private access (Allowed User IDs)**: Restrict the bot to your own account by adding your numeric Telegram User ID (send `/id` to your bot to see it). Anyone not on your list is blocked.
+- **Desktop app required**: Because the bot runs directly from your computer, it stays online while Brinsharp is open and your computer is awake.
 
 ---
 
-## Architecture & File Map
+## Quick Setup
 
-| File | Responsibility |
-| :--- | :--- |
-| `src/renderer/src/features/bot/botTypes.ts` | `TelegramBotSettings`, `DEFAULT_TELEGRAM_BOT_SETTINGS`, `BotReminder`, `TelegramUpdate`, `TelegramCallbackQuery`, `TelegramInlineKeyboardMarkup`. |
-| `src/renderer/src/features/bot/telegramApi.ts` | Bot API HTTP helpers (`getMe`, `getUpdates`, `sendMessage`, `editMessageText`, `answerCallbackQuery`, `sendChatAction`, `sendDocument`), allowlist parsing, `markdownToTelegramHtml()`, and code-fence-safe `splitMessageForTelegram()`. |
-| `src/renderer/src/features/bot/botStore.ts` | Zustand runtime store (`status`, `botUsername`, `botName`, `lastError`, capped 40-entry `logs`). |
-| `src/renderer/src/features/bot/botScheduler.ts` | Pure reminder and digest helpers (`parseWhenExpression`, `parseReminderCommand`, `getDueReminders`, `isDailyDigestDue`, `buildDailyDigestText`). |
-| `src/renderer/src/features/bot/botMedia.ts` | Media and diagram preview helpers (`extractImagePathsFromMarkdown`, `extractMermaidBlocksFromMarkdown`, `upsertMermaidBlockInMarkdown`, `resolveVaultAssetPath`, `rasterizeSvgToPngBytes`). |
-| `src/renderer/src/features/bot/botTools.ts` | `BOT_TOOLS` function definitions (20 tools), `executeBotTool()`, and the 5-minute `pendingActions` confirmation queue for destructive actions. |
-| `src/renderer/src/features/bot/botService.ts` | Long-polling loop, retry backoff, shared multi-provider `runToolCallingLoop()`, slash command router, `callback_query` handler, live vault context builder (reads `drafts[id]` first), and 30-second scheduler tick. |
-| `src/renderer/src/features/bot/BotRunner.tsx` | Headless React component mounted in `App.tsx` that starts/stops the bot automatically. |
-| `src/renderer/src/features/Settings/SettingBot.tsx` | **Settings -> Bot** UI (status badge, enable toggle, encrypted token input, Allowed User IDs, AI Replies toggle, Daily Digest toggle + time picker, Test Connection, Connect Now / Stop Bot, command reference, Activity Log). |
-| `src-tauri/src/commands/local_fs.rs` | `local_read_file_base64(path)` command (25 MB upload cap and `is_blocked_secret_path()` security denylist). |
-| `crates/lumina_core/src/secrets.rs` | Encrypts/decrypts `telegramBot.token` with `enc:v1:` authenticated encryption. |
+1. Open Telegram, search for **@BotFather**, and run `/newbot` to create a private bot and get your bot token.
+2. Open Brinsharp and go to **Settings -> Bot**.
+3. Paste your bot token, click **Test Connection**, and turn the bot on.
+4. Send `/id` to your bot in Telegram, then paste your numeric ID into **Allowed User IDs** so only you can use it.
+5. Enable **AI Replies** if you want to chat with your workspace assistant through Telegram, and optionally turn on **Daily Digest** with your preferred time.
 
 ---
 
 ## Slash Commands
 
-| Command | Description |
+| Command | What It Does |
 | :--- | :--- |
-| `/start` or `/help` | Show available commands and AI reply status. |
-| `/ping` | Check if Brinsharp is online (`Pong! Brinsharp is online.`). |
-| `/status` | Show online status, active AI provider, AI Replies state, active reminder count, and Daily Digest schedule. |
-| `/id` | Print your numeric Telegram User ID for the privacy lock. |
-| `/note <text>` | Save a quick Markdown note straight into your workspace. |
-| `/search <query>` | Search note titles, folders, and live draft content (top 8 matches). |
-| `/remind <when> <msg>` | Schedule a reminder: supports `10m`, `2h`, `3d`, `in 15 min`, `09:00`, and `daily 09:00`. |
-| `/reminders` | List all active scheduled reminders with IDs and timestamps. |
-| `/digest` | Send today's workspace digest (total notes, updated in last 24h, upcoming reminders) immediately. |
-| `/clear` | Reset per-chat conversation history and sticky matched note context. |
+| `/start` or `/help` | Shows available commands and whether AI replies are enabled. |
+| `/ping` | Checks whether Brinsharp is online and responding. |
+| `/status` | Shows online status, active AI provider, AI reply state, active reminders, and your Daily Digest schedule. |
+| `/id` | Displays your numeric Telegram User ID for the privacy allowlist. |
+| `/note <text>` | Saves a quick note directly into your workspace. |
+| `/search <query>` | Searches your note titles, folders, and current drafts. |
+| `/remind <when> <msg>` | Schedules a reminder (supports times like `10m`, `2h`, `3d`, `in 15 min`, `09:00`, and `daily 09:00`). |
+| `/reminders` | Lists all active scheduled reminders. |
+| `/digest` | Sends today's workspace summary right away (total notes, recent updates, and upcoming reminders). |
+| `/clear` | Clears the current Telegram chat history and starts fresh. |
 
-Any other message is sent to your active AI provider (when **AI Replies** is enabled) with live workspace context and tool calling.
+Any regular message (without a slash) is sent to your active AI provider when **AI Replies** is enabled, using your live workspace notes for context.
 
 ---
 
-## Available AI Tools (`BOT_TOOLS`)
+## What You Can Ask the Bot to Do
 
-The bot runs a shared **6-step tool-calling loop** (`runToolCallingLoop()`) across all supported providers:
-- **Brinsharp AI (`deepseek`)**: Routed through `getLuminaProChatUrl()` with `buildLuminaProAuthHeaders()` and automatic 401/402 session refresh retry.
-- **OpenAI (`openai`)**: `https://api.openai.com/v1/chat/completions`
-- **OpenRouter (`openrouter`)**: `https://openrouter.ai/api/v1/chat/completions`
-- **Ollama (`ollama`)**: `/api/chat` (supports object `arguments` as well as JSON strings)
+When **AI Replies** is turned on, you can chat naturally with your bot to manage your workspace:
 
-If a model rejects `tools` with HTTP 400, the loop retries once as plain chat without tools.
-
-| Tool | What It Does |
-| :--- | :--- |
-| `list_notes(folder?)` | Lists notes, folders, and file types (`note` or `canvas`). |
-| `read_note(title)` | Reads live content (`drafts[id]` first, then saved `code`) up to 10,000 chars. |
-| `create_note(title, content, folder?)` | Creates a new Markdown note and emits `ai-saved-note` / `ai-saved-snippet`. |
-| `update_note(title, content)` | Replaces an existing note's content in both disk storage and `drafts[id]`. |
-| `clear_note(title)` | Empties an existing note (**requires confirmation** when triggered from Telegram). |
-| `rename_note(oldTitle, newTitle)` | Renames a note and syncs live drafts. |
-| `move_note(title, folder)` | Moves a note into another folder (or root when empty). |
-| `delete_note(title)` | Deletes a note and cleans up its draft entry (**requires confirmation** when triggered from Telegram). |
-| `open_note(title)` | Opens the matching note inside the Brinsharp Editor window. |
-| `create_diagram(title, content, folder?, embedInNote?, openInApp?)` | Creates a native `.canvas` diagram using `buildCanvasSceneFromText()`. Optionally embeds `![[Title.canvas]]` into an existing note. |
-| `update_diagram(title, content, mode?, openInApp?)` | Updates an existing `.canvas` diagram (`replace` or `append`) or replaces/appends a fenced ```` ```mermaid ```` block inside an existing Markdown note. |
-| `send_diagram_preview(title, caption?, theme?)` | Renders an existing `.canvas` diagram (via `exportToSvgString`) or in-note Mermaid block to PNG (`rasterizeSvgToPngBytes`) and sends it to Telegram via `sendPhoto`. |
-| `send_note_images(title, query?, limit?)` | Extracts embedded note images (`.lumina/assets/...` or `![[image.png]]`), reads them from disk, and sends them as inline Telegram photos via `sendPhoto`. |
-| `toggle_sidebar(side, open)` | Opens or closes the `left` (File Explorer) or `right` (AI dock) sidebar. |
-| `toggle_zen_mode(enabled)` | Enters or exits Zen Mode. |
-| `search_pc_files(query, root?)` | Searches local drives/folders via `local_list_drives` + `local_search_files`. |
-| `send_pc_file(path, caption?)` | Uploads a local file (up to 25 MB, blocked secret paths excluded) to Telegram: uses `sendPhoto` for images so they render inline, and `sendDocument` for PDFs, docs, and other files. |
-| `schedule_reminder(message, when, recurrence?)` | Schedules a one-time or daily reminder persisted in `app_config.json`. |
-| `list_reminders()` | Lists all active scheduled reminders. |
-| `cancel_reminder(query)` | Cancels reminders matching an ID or message keyword. |
+- **Read and browse notes**: List notes in your workspace or in a specific folder, search for topics, and read note contents (including unsaved drafts).
+- **Create and organize notes**: Create new notes, update existing ones, rename notes, move them between folders, clear a note, or delete a note.
+- **Open notes in Brinsharp**: Ask the bot to open any note right in the Brinsharp editor on your computer.
+- **Create and preview diagrams**: Generate new Canvas boards or update existing diagrams and Mermaid charts, and send a preview image back to your Telegram chat.
+- **Retrieve images and files**: Pull embedded images from a note, search files on your computer, and have photos or documents (up to 25 MB) sent straight to your Telegram chat. Sensitive system and credential files are automatically protected and never shared.
+- **Control the workspace**: Open or close sidebars or toggle Zen Mode remotely.
+- **Manage reminders**: Create one-time or recurring daily reminders, check upcoming reminders, or cancel them by keyword.
 
 ---
 
 ## Safety Confirmations for Destructive Actions
 
-When the AI calls `delete_note` or `clear_note` during a Telegram chat:
-1. `executeBotTool` verifies the note exists and queues a `PendingBotAction` (expires after **5 minutes**) instead of executing right away.
-2. Brinsharp sends a Telegram prompt with **inline keyboard buttons**:
-   - **Yes, delete** / **Yes, clear** (`callback_data: "confirm:<id>"`)
-   - **Cancel** (`callback_data: "cancel:<id>"`)
-3. Tapping a button triggers a `callback_query` (checked against `allowedUserIds`), runs or cancels the action, answers the callback, and edits the message to remove the buttons.
-4. Plain-text `yes`/`confirm` or `no`/`cancel` replies also work as a fallback when a pending action exists for that chat.
+Deleting or clearing a note from Telegram never happens without your approval:
+
+1. When you ask the bot to delete or clear a note, Brinsharp pauses and sends a confirmation prompt with **Yes, delete / Yes, clear** and **Cancel** buttons.
+2. Tap a button (or reply `yes` / `no`) within **5 minutes** to confirm or cancel.
+3. Once you respond, Brinsharp completes or cancels the request and updates the message.
 
 ---
 
-## Proactive Reminders & Daily Workspace Digest
+## Reminders & Daily Workspace Digest
 
-- A **30-second timer** inside `startTelegramBot()` checks:
-  - **Reminders (`settings.telegramBot.reminders`)**: One-time reminders fire once and are removed. Daily reminders fire once per local date (`YYYY-MM-DD`, tracked via `lastFiredDate`) and roll forward to the next day.
-  - **Daily Digest (`dailyDigestEnabled`, `dailyDigestTime`, `lastDigestDate`)**: Captures `dailyDigestChatId` automatically from your first authorized message. Sends a daily summary of total notes, notes updated in the last 24 hours, and upcoming reminders.
-- All reminder and digest state is persisted in `app_config.json` (never `localStorage`).
+- **One-time and daily reminders**: One-time reminders notify you once and clear automatically. Daily reminders repeat once each day at your chosen time.
+- **Daily Digest**: Turn on **Daily Digest** and pick a time in **Settings -> Bot**. Brinsharp sends a daily summary of your total notes, notes updated in the last 24 hours, and upcoming reminders.
 
 ---
 
-## Rich Markdown Rendering & Safe Splitting
+## Formatting & Long Replies
 
-- `markdownToTelegramHtml()` converts Markdown into Telegram-safe HTML (`parse_mode: 'HTML'` with plain-text fallback on parse errors):
-  - Bold (`**`/`__`), italic (`*`/`_`), strikethrough (`~~`), headings (`#` -> bold), bullet lists.
-  - Inline code (`` ` ``) and fenced code blocks (```` ``` ```` -> `<pre>`).
-  - **Tables** -> aligned monospace `<pre>` blocks.
-  - **Blockquotes** (`>`) -> `<blockquote>`.
-  - **Safe links** (`[label](url)`) -> `<a href="...">` (only `http://`, `https://`, and `mailto:`; unsafe `javascript:` links are ignored).
-- `splitMessageForTelegram()` splits messages longer than 4,000 characters on line or word boundaries and closes/reopens triple-backtick code fences across chunks so formatting never breaks mid-block.
+Replies from your workspace keep their formatting in Telegram, including bold, italics, headings, lists, blockquotes, tables, code blocks, and safe links. Long replies are automatically split into clean parts so formatting and code blocks stay intact.
 
 ---
 
-## Known Limitations
+## Things to Keep in Mind
 
-- Requires Brinsharp Desktop to stay open (there is no hosted 24/7 cloud runner).
-- Leaving **Allowed User IDs** empty allows any Telegram user who finds your bot username to message it. Always set your numeric ID.
-- File uploads from PC are capped at **25 MB**, and secret/credential files are blocked by `is_blocked_secret_path()`.
-- Incoming attachments (photos, voice notes, PDFs sent from Telegram to Brinsharp) are not yet processed; only text messages and inline button callbacks are handled.
-- Per-chat conversation history (`chatHistoryMap`) and `lastUpdateOffset` live in memory and reset when Brinsharp restarts.
-
----
-
-## Unit Tests & Verification
-
-- `test/renderer/src/features/bot/telegramApi.test.ts` - allowlist, fence-safe chunking, rich Markdown HTML, unsafe-link blocking, `getMe`/`sendMessage` payloads.
-- `test/renderer/src/features/bot/botTools.test.ts` - live draft reads, update/clear/rename/move/delete, native `.canvas` creation, destructive confirmation queue, reminder CRUD.
-- `test/renderer/src/features/bot/botScheduler.test.ts` - relative/clock/daily parsing, one-time vs. daily rollover, daily digest timing & deduplication, digest formatting.
-- `crates/lumina_core/src/secrets.rs` - authenticated `enc:v1:` encrypt/decrypt roundtrip for `telegramBot.token`.
+- Brinsharp needs to remain open on your computer for the bot to stay online.
+- Always add your numeric Telegram ID to **Allowed User IDs** so strangers cannot message your bot.
+- File uploads from your computer are limited to **25 MB**, and sensitive credential files are always blocked.
+- The bot currently responds to text messages and button taps; incoming voice notes or file uploads from Telegram to Brinsharp are not yet supported.
+- Chat history with the bot resets when Brinsharp restarts.

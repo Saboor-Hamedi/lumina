@@ -54,8 +54,8 @@ When Markdown syntax alone is not enough, you can use standard HTML elements dir
 
 ```html
 <details>
-  <summary>Click to view system specifications</summary>
-  <p>Brinsharp v4.1.4 runs on Tauri 2 with React 19 and CodeMirror 6.</p>
+  <summary>Click to view meeting summary</summary>
+  <p>We agreed to finalize the project outline by Friday and review slides next Monday.</p>
 </details>
 ```
 

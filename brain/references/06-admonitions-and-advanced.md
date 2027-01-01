@@ -35,7 +35,7 @@ Use blockquote syntax with a `[!TYPE]` header to create styled callout boxes:
 ### Caution
 ```markdown
 > [!CAUTION]
-> Editing raw configuration JSON files directly can cause sync or startup issues.
+> Permanent deletion removes a note from your computer and cannot be undone unless you have a backup.
 ```
 
 ---
@@ -64,7 +64,7 @@ status: published
 Attach footnotes with numeric or named anchors:
 
 ```markdown
-Brinsharp stores documents locally on your filesystem.[^local-first]
+Brinsharp stores documents locally on your computer.[^local-first]
 
 [^local-first]: Local-first storage avoids cloud lock-in and keeps your notes private.
 ```

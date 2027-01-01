@@ -65,7 +65,7 @@ Press `Ctrl + G` to open your notes as a visual map in its own tab.
 
 - Each note appears as a node, with lines showing links between them.
 - **Independent Split-View Panes**: Split the Graph into multiple panes (`Ctrl + \` or `Ctrl + Alt + \`) and switch any pane between 2D and 3D or toggle its sidebar independently.
-- Search by title or tag to jump to a note quickly, and check live FPS and node/link counts in the Graph sidebar.
+- Search by title or tag to jump to a note quickly, and check live node and link counts in the Graph sidebar.
 - Export the map as a PNG image or a scalable SVG vector when you want to share it.
 
 ---

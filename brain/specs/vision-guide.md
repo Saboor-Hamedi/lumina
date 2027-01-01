@@ -1,69 +1,63 @@
-# Brinsharp: Strategic Roadmap & Vision Guide
+# Brinsharp: Vision & Long-Term Direction
 
-> **Guiding Principle**: Brinsharp is a local-first, plaintext Markdown workspace. Notes live as ordinary `.md` files and folders on disk rather than inside proprietary databases or closed cloud formats.
+> **Guiding Principle**: Brinsharp is a local-first Markdown workspace. Your notes live as ordinary `.md` files and folders on your computer rather than inside closed cloud formats.
 
 ---
 
-## 1. Local AI & Filesystem Indexing
+## 1. Local Search & Connected Thinking
 
-### A. In-Memory Index & Hybrid Search
-- **In-Memory Indexing**: Build an inverted index on vault load and update it incrementally as files change on disk.
-- **BM25 + Fuzzy Matching**: Combine fuzzy title search with BM25 term weighting across note bodies for fast retrieval.
-- **Local Dense Embeddings**: Store on-device embeddings locally in `.lumina/cache/` without external databases or required cloud servers.
+### Fast Local Search
+- **Instant Results**: Search across note titles, headings, and full text right on your computer without sending data to a server.
+- **Meaning-Based Search**: Find related ideas even when you use different wording than the original note.
 
-### B. Contextual Connections & Unlinked Mentions
-- **Unlinked References**: Scan open documents for plain-text mentions of existing note titles that are not yet linked with `[[wikilinks]]`.
-- **Related Notes**: Use local embeddings to surface related notes in the right inspector alongside Suggested Bridges in the Knowledge Graph.
-- **Backlink Aggregator**: Show incoming links with surrounding context and one-click link insertion.
+### Automatic Connections & Unlinked Mentions
+- **Unlinked References**: Spot places where you mentioned another note's title without turning it into a `[[wikilink]]` yet.
+- **Related Notes**: Surface closely related notes in the right sidebar alongside Suggested Bridges in the Knowledge Graph.
+- **Backlink Context**: See incoming links with the surrounding paragraph so you remember why two notes connect.
 
-### C. In-Document AI Workflows
-- **Task Extraction**: Scan headings and checklists across folders into a consolidated task view.
-- **Study Flashcards**: Generate Q&A cards formatted as clean Markdown callouts.
-- **Summaries**: Generate brief top-of-note summaries for long research notes.
-- **Diagram Extraction**: Turn written notes into Mermaid or native `.canvas` diagrams.
+### In-Document AI Workflows
+- **Task Rollup**: Gather checklists across project folders into one clear list.
+- **Study Flashcards**: Turn dense notes into clean Q&A study cards.
+- **Quick Summaries**: Generate concise summaries at the top of long research notes.
+- **Diagram Extraction**: Turn written steps and ideas into Mermaid or `.canvas` diagrams.
 
 ---
 
 ## 2. Knowledge Graph & Spatial Thinking
 
-### A. Infinite Canvas (`.canvas`) — Shipped
-- **Visual Workspace**: Boundless 2D board for notes, geometric shapes, sticky notes, PDFs, and images.
-- **Vector Shapes & Markdown**: Built-in shapes (rectangles, diamonds, cylinders, actors, clouds, stars, callouts) with live Markdown editing.
-- **Smart Connectors**: Magnetic ports with obstacle-avoiding orthogonal elbows, Bezier curves, and straight arrows.
-- **Cards, Sticky Notes & Minimap**: Embedded Markdown cards with "Open in Tab", sticky notes, freehand brushes, slide decks, and an overview minimap.
-- **Open Format**: Saved as readable `.canvas` JSON next to your notes.
+### Infinite Canvas (`.canvas`) — Shipped
+- **Visual Board**: Open 2D space for notes, shapes, sticky notes, PDFs, and images.
+- **Smart Connectors**: Arrows that snap to shapes and route cleanly around cards.
+- **Present & Export**: Present Section Frames as slides and export to PNG, SVG, PDF, or Excalidraw.
 
-### B. Graph Clustering & Timeline
-- **Community Detection**: Off-thread clustering in `physics.worker.ts` powers color-coded topic islands and cluster hulls.
-- **Timeline & Timelapse**: Replay how a vault grew over time and filter by 1-hop or 2-hop neighborhoods (`Alt + Click`).
+### Graph Clustering & Timeline
+- **Topic Islands**: Automatic cluster detection groups related notes into labeled regions.
+- **Timeline & Timelapse**: Replay how your workspace evolved over time and isolate focused neighborhoods with `Alt + Click`.
 
 ---
 
-## 3. Writing & Reading Experience
+## 3. Calm Writing & Reading
 
-### A. Zen Mode (`Ctrl + .`)
-- **Distraction-Free View**: Hides sidebars, tabs, title bar, status bar, and breadcrumbs immediately while keeping Command Palette panel toggles available.
-- **Typewriter Scrolling** (Planned): Keep the active line centered vertically during long writing sessions.
+### Zen Mode (`Ctrl + .`)
+- **Distraction-Free View**: Clears sidebars, tabs, title bar, and status bar immediately while still letting you toggle any panel from the Command Palette.
+- **Typewriter Scrolling** (Planned): Keep the active line centered comfortably during long writing sessions.
 - **Quiet Metrics**: Subtle word count and reading time in the status bar.
 
-### B. Split Panes
-- **Vertical & Horizontal Splits**: Edit or read two views side by side (`Ctrl + \` and `Ctrl + Alt + \`), including independent 2D/3D graph panes.
-- **Linked Scrolling** (Planned): Optional synchronized scrolling between a source note and a translation or summary.
+### Split Panes
+- **Side-by-Side Workspace**: Edit or read multiple notes, PDFs, canvases, or 2D/3D graphs side by side (`Ctrl + \` and `Ctrl + Alt + \`).
+- **Linked Scrolling** (Planned): Optional synchronized scrolling between a note and a translation or summary.
 
-### C. PDF & EPUB Annotation
-- **Built-In PDF Reader**: Shipped with local full-text and semantic indexing plus `[p. X]` AI citations.
-- **Deep Quote Links** (Planned): Highlight passages in PDFs or EPUBs and insert deep links (`[[file.pdf#page=12]]`) directly into notes.
+### PDF & Reading Notes
+- **Built-In PDF Reader**: Shipped with local search and `[p. X]` citations in AI chat.
+- **Deep Quote Links** (Planned): Highlight passages in PDFs and insert direct page links (`[[file.pdf#page=12]]`) into your notes.
 
 ---
 
-## 4. Portability, Publishing & Extensibility
+## 4. Portability & Publishing
 
-### A. File-Level Encrypted Sync
-- **Standard Sync Targets**: Optional encrypted sync over WebDAV, Git, or S3-compatible storage while keeping your real folder tree intact.
-- **Conflict Handling**: Clear diff banners when external edits happen at the same time.
+### Flexible Sync & Backup
+- **Keep Your Folder Structure**: Back up to Google Drive today, with planned support for additional encrypted sync options that keep your real folders intact.
+- **Clear Conflict Handling**: Friendly side-by-side comparison if a note is edited in two places at once.
 
-### B. Static Site & Digital Garden Export
-- **Web Publishing**: Export selected folders or tags into a static documentation site with preserved theme styling, KaTeX math, syntax highlighting, and diagrams.
-
-### C. Lightweight Plugin Hooks
-- **Safe Extensibility**: Expose renderer hooks for custom themes, slash commands, and AI prompt templates without modifying core code.
+### Static Site Publishing
+- **Share Cleanly**: Export selected folders or tags into a standalone website that preserves your theme, math equations, syntax highlighting, and diagrams.

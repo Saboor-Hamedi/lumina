@@ -51,12 +51,12 @@ Set column alignment with colons (`:`) in the separator row:
 Table cells support **bold**, *italic*, ~~strikethrough~~, ==highlight==, `inline code`, wikilinks, external links, inline images, and multi-line breaks (`<br>`):
 
 ```markdown
-| Component | Status | Details |
-|-----------|--------|---------|
-| `useHighlight.ts` | ==Active== | Highlighting & inline comments |
-| `useQuote.ts` | **Active** | Collapsible blockquotes |
-| `useCallout.ts` | **Active** | Admonitions & Callout cards |
-| [[Architecture]] | *Reviewed* | System overview |
+| Note | Status | Details |
+|------|--------|---------|
+| `Project Plan` | ==Active== | Q3 milestones and deliverables |
+| `Design Notes` | **Done** | Layout sketches and color palette |
+| `Reading List` | **Active** | Articles and book summaries |
+| [[About Brinsharp]] | *Reviewed* | Workspace overview |
 ```
 
 ### Interactive Table Editing in Brinsharp
@@ -75,22 +75,22 @@ Table cells support **bold**, *italic*, ~~strikethrough~~, ==highlight==, `inlin
 Create interactive checklists with `- [ ]` and `- [x]`:
 
 ```markdown
-- [x] Complete modular hook extractions
-- [x] Integrate Markdown Reference Guide into Documentation
-- [ ] Implement table sorting
-- [ ] Export note as PDF
-  - [x] Generate print stylesheet
-  - [ ] Add header/footer pagination
+- [x] Outline chapter notes
+- [x] Organize reference links
+- [ ] Review draft with team
+- [ ] Export final report as PDF
+  - [x] Pick theme and layout
+  - [ ] Proofread summary section
 ```
 
 ### Renders As:
 
-- [x] Complete modular hook extractions
-- [x] Integrate Markdown Reference Guide into Documentation
-- [ ] Implement table sorting
-- [ ] Export note as PDF
-  - [x] Generate print stylesheet
-  - [ ] Add header/footer pagination
+- [x] Outline chapter notes
+- [x] Organize reference links
+- [ ] Review draft with team
+- [ ] Export final report as PDF
+  - [x] Pick theme and layout
+  - [ ] Proofread summary section
 
 ### Smart Task Editing in Brinsharp
 

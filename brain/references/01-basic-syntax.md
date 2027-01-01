@@ -134,7 +134,7 @@ Brinsharp handles common list-editing mechanics automatically:
 
 ### Internal / Relative Links
 ```markdown
-[Architecture Guide](../purpose.md)
+[About Brinsharp](../purpose.md)
 [Code Reference](../references/02-code-and-syntax.md)
 ```
 

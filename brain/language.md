@@ -1,19 +1,19 @@
 ---
-title: Brinsharp Multi-Language & Internationalization (i18n)
-category: Features & Architecture
+title: Multi-Language Support in Brinsharp
+category: Features
 ---
 
 # Multi-Language Support in Brinsharp
 
-Brinsharp ships with **28 interface languages** out of the box, with live switching (no restart required), country flag icons, OS-native script font fallbacks, and full bidirectional (LTR and RTL) text support.
+Brinsharp ships with **28 interface languages** out of the box, with instant switching (no restart required), country flag icons, clean native typography, and full left-to-right (LTR) and right-to-left (RTL) text support.
 
 ## Your Notes Are Never Translated
 
-Changing Brinsharp's app language **only changes the interface** (title bar, sidebar tabs, status bar, settings panels, modals, recorder controls, account screens, and table menus).
+Changing Brinsharp's app language **only changes the interface** (title bar, sidebar tabs, status bar, settings panels, dialogs, recorder controls, account screens, and table menus).
 
-- Your notes, Markdown files, folders, titles, and code blocks are never modified or translated.
+- Your notes, folders, titles, and code blocks are never modified or translated.
 - If you write notes in English and switch the interface to Persian (or write in Persian and switch to English), your note text stays exactly as you wrote it.
-- Editor lines use per-line `unicode-bidi: plaintext` so mixed LTR and RTL paragraphs align naturally without shifting code blocks (`direction: ltr`) or breaking CodeMirror and Canvas coordinates.
+- Mixed-direction notes align naturally paragraph by paragraph, while code blocks always stay left-to-right.
 
 ## Supported Languages (28 Total)
 
@@ -50,15 +50,6 @@ Changing Brinsharp's app language **only changes the interface** (title bar, sid
 
 ## Switching Languages
 
-1. **Title Bar Language Switcher**: Click the flag + language code button (`DR`, `EN`, `ID`, `FA`, etc.) in the Title Bar to open a searchable dropdown of all 28 languages. Clicking a language or pressing `Enter` switches immediately while keeping the dropdown open so you can preview languages quickly (`Esc` or clicking outside closes it).
+1. **Title Bar Language Switcher**: Click the flag + language code button (`DR`, `EN`, `ID`, `FA`, etc.) in the Title Bar to open a searchable list of all 28 languages. Clicking a language or pressing `Enter` switches immediately while keeping the menu open so you can preview languages quickly (`Esc` or clicking outside closes it).
 2. **Settings -> Look & Feel -> Theme & Accent**: Choose any language from the **Language** dropdown.
-3. **Persistence**: The selected language is saved globally in `app_config.json` (`language` in `APP_CONFIG_ONLY_KEYS`), so it persists across restarts and workspaces without touching vault files.
-
-## Architecture (Developer Reference)
-
-Brinsharp's i18n engine lives in `src/renderer/src/core/i18n/`:
-
-- `core/i18n/index.ts` lazy-loads locale bundles on demand with an in-memory LRU cache and retry backoff, keeping initial startup light instead of eagerly bundling all 28 dictionaries.
-- `core/i18n/locales/en.ts` is the TypeScript source of truth (`TranslationKey` and `TranslationDictionary`) and serves as the fallback dictionary.
-- Adding a new language means creating one file in `core/i18n/locales/<code>.ts` exporting `meta: LanguageMeta` and `messages: TranslationDictionary`. TypeScript and `test/renderer/src/core/i18n/i18n.test.tsx` enforce 100% key parity across every locale.
-- React components use `useI18n()` (`{ t, language, setLanguage, dir }`); imperative DOM widgets (CodeMirror tables and toolbars) call `t(key, vars)`.
+3. **Saved Across Workspaces**: Your chosen language is remembered globally across restarts and workspaces without touching your notes.

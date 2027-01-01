@@ -46,7 +46,7 @@ Brinsharp's AI panel (`Ctrl + Shift + \`) docks on the right or left edge of you
 - **Persistent Memory**: Remembers your name, contacts, goals, writing style, and project details so you do not have to repeat background context every session.
 - **Draft & Send Emails via Gmail**: Ask Brinsharp to draft an email to any contact. It looks up saved addresses in Memory, renders an inline preview card, and opens an editable compose modal (From, To, Subject, and HTML body) so you always review before sending through your connected Google account.
 - **Workspace Indexing (`/index`)**: Query notes by tag, folder, or link with clickable results.
-- **Diagnostics (`/doctor`)**: Run a quick health check on your workspace database, storage, and sync.
+- **Diagnostics (`/doctor`)**: Run a quick health check on your workspace, storage, and sync.
 - **Inline Editing (`Ctrl + K`)**: Highlight any paragraph and ask the AI to expand, shorten, or tighten it right in place.
 
 ---
@@ -81,7 +81,7 @@ Keep a personal backup without giving up local files:
 ---
 
 ### Themes, Languages & Customization
-- **18 Built-In Themes (`Ctrl + T`)**: Light, dark, and warm themes (including Parchment, Cozy Slate, Catppuccin Mocha, Tokyo Night, Nord, Dracula, Gruvbox, Obsidian, Minimal Light, and Porcelain) with consistent layered surfaces.
+- **18 Built-In Themes (`Ctrl + T`)**: Light, dark, and warm themes (including Parchment, Cozy Slate, Catppuccin Mocha, Tokyo Night, Nord, Dracula, Gruvbox, Obsidian, Minimal Light, and Nordic Mist) with consistent layered surfaces.
 - **28 Interface Languages**: Switch the UI language live from the Title Bar without ever altering your notes.
 - **ActivityBar & Mail**: Quick access to Notes, Daily Notes, Knowledge Graph, Canvas, App Backdrop, Screen Recorder, and the draggable Brinsharp Mail window.
 - **Quiet Status Bar**: Shows word count, reading time, and cursor position without clutter, plus a subtle Caps Lock indicator and non-blocking diagnostics popover.
