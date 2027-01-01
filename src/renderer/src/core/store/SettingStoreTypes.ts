@@ -67,7 +67,18 @@ export type NotificationPosition =
 export type NotificationDuration = 'short' | 'medium' | 'long'
 
 export interface Settings {
-  editorScrollPositions?: Record<string, { top: number; left: number; anchor: number; offset: number; updatedAt: number }>
+  editorScrollPositions?: Record<
+    string,
+    {
+      top: number
+      left: number
+      anchor: number
+      offset: number
+      selAnchor?: number
+      selHead?: number
+      updatedAt: number
+    }
+  >
   /** Active Lumina interface language (persisted globally in app_config.json; never alters user note text). */
   language?: AppLanguage
   theme: string
@@ -82,6 +93,8 @@ export interface Settings {
   cursorStyle: string
   cursor?: { [key: string]: any }
   smoothScrolling: boolean
+  /** Enables subtle GPU-composited 3D logo motion on the screen loader and title bar. */
+  animatedBrandLogo?: boolean
   /** Lumina Canvas grid surface mode persisted in OS app-data settings.json. */
   drawGridMode?: 'dots' | 'lines' | 'ruled' | 'clean'
   /** Reserved editor keymap mode slot (`'default'` | `'vim'`). Vim mode wired later. */

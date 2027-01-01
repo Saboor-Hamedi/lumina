@@ -24,7 +24,6 @@ import Confirm from '../modals/Confirm'
 import Rename from '../modals/Rename'
 import ToastNotification from '../../core/notification'
 import Indexing from '../../components/Indexing'
-import { VoiceCapsule } from '../voice'
 
 import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 import { useLuminaDockStore } from '../AI/store/luminaDockStore'
@@ -32,9 +31,6 @@ import { useSettingsStore } from '../../core/store/SettingStore'
 import { useWorkspaceStore } from '../../core/store/workspaceStore'
 import { renameNote, renameFolderItem } from '../../core/hooks/renameNote'
 import { openSidebarView, clearModalActivityItem } from '../Navigation/sidebarViewStore'
-import Settings from '../Settings/Settings'
-import { CommandPalette } from '../commandpalette/CommandPalette'
-import Documentation from '../Docs/Documentation'
 
 
 // Helper to retry dynamic imports if Vite dev server is still starting/recompiling
@@ -52,7 +48,14 @@ const lazyWithRetry = <T extends React.ComponentType<any>>(
     }
   })
 
+import Settings from '../Settings/Settings'
+import { CommandPalette } from '../commandpalette/CommandPalette'
 import IconPicker from '../Icons/IconPicker'
+
+const Documentation = lazyWithRetry(() => import('../Docs/Documentation'))
+const VoiceCapsule = lazyWithRetry(() =>
+  import('../voice/VoiceCapsule').then((m) => ({ default: m.VoiceCapsule }))
+)
 
 // Lazy-load secondary modals to keep initial bundle focused while core modals open instantly
 const LuminaChat = lazyWithRetry(() => import('../AI/Lumina'))
@@ -299,7 +302,9 @@ export const AppModals: React.FC<AppModalsProps> = ({
       <Indexing />
 
       {/* Voice Capsule Recording Assistant */}
-      <VoiceCapsule />
+      <React.Suspense fallback={null}>
+        <VoiceCapsule />
+      </React.Suspense>
     </>
   )
 }

@@ -1,0 +1,91 @@
+/* ============================================================
+ * STANDALONE ROTATING BRAND LOGO
+ * Clean, shadow-free, smooth click spin; pauses cleanly via
+ * data-logo-motion="off" or prefers-reduced-motion: reduce.
+ * ============================================================ */
+
+.brinsharp-logo-3d {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+  flex-shrink: 0;
+  transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brinsharp-logo-3d--loader {
+  width: 104px;
+  height: 104px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.brinsharp-logo-3d--titlebar {
+  width: 21px;
+  height: 21px;
+}
+
+.brinsharp-logo-3d-spinner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brinsharp-logo-3d--loader .brinsharp-logo-3d-spinner {
+  animation: brinsharpLogoRotate 16s linear infinite;
+  will-change: transform;
+}
+
+.brinsharp-logo-3d--loader:hover .brinsharp-logo-3d-img {
+  transform: scale(1.04);
+}
+
+.brinsharp-logo-3d--loader:active .brinsharp-logo-3d-img {
+  transform: scale(0.95);
+}
+
+.brinsharp-logo-3d--titlebar .brinsharp-logo-3d-spinner {
+  animation: brinsharpLogoRotate 24s linear infinite;
+}
+
+.brinsharp-logo-3d--titlebar:hover .brinsharp-logo-3d-spinner {
+  animation-duration: 4s;
+}
+
+.brinsharp-logo-3d-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 22%;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brinsharp-logo-3d.is-static .brinsharp-logo-3d-spinner,
+html[data-logo-motion='off'] .brinsharp-logo-3d-spinner {
+  animation: none !important;
+  will-change: auto;
+}
+
+@keyframes brinsharpLogoRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brinsharp-logo-3d,
+  .brinsharp-logo-3d-spinner {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    will-change: auto;
+  }
+}

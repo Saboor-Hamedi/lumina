@@ -489,6 +489,21 @@ export const SETTINGS_REGISTRY: LuminaSettingDefinition[] = [
     formatValue: (val) => (val ? 'Enabled' : 'Disabled')
   },
   {
+    id: 'appearance.animatedBrandLogo',
+    key: 'animatedBrandLogo',
+    title: 'Appearance: Animated Logo',
+    description: 'Smoothly rotate the logo on the loading screen and title bar.',
+    category: 'Appearance',
+    keywords: ['3d logo', 'logo animation', 'motion', 'screen loader', 'titlebar'],
+    type: 'boolean',
+    settingsTab: 'lookAndFeel',
+    getValue: (s) => s.animatedBrandLogo !== false,
+    setValue: async (val) => {
+      await useSettingsStore.getState().updateSetting('animatedBrandLogo', Boolean(val))
+    },
+    formatValue: (val) => (val ? 'Enabled' : 'Disabled')
+  },
+  {
     id: 'workspace.storageLocation',
     key: 'workspacePath',
     title: 'Workspace: Storage Directory',
@@ -497,7 +512,7 @@ export const SETTINGS_REGISTRY: LuminaSettingDefinition[] = [
     keywords: ['workspace path', 'vault path', 'storage directory', 'change folder'],
     type: 'action',
     settingsTab: 'workspace',
-    getValue: (s) => s.workspacePath || s.vaultPath || 'Default Documents/lumina',
+    getValue: (s) => s.workspacePath || s.vaultPath || 'Default Documents/brinsharp',
     setValue: async () => {
       const api = (window as any).api
       if (api?.selectWorkspace) {

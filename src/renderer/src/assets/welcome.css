@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Minimal 3D Watermark Welcome Screen (`welcome.css`)
-   Pure CSS GPU-composited transforms (no JS animation loops, zero perf hit).
+   Minimal Clean Welcome Screen (`welcome.css`)
+   Zero glows, zero muddy watermarks, crisp BrandLogo3D above quiet actions.
    ========================================================================== */
 
 .welcome-page {
@@ -19,101 +19,28 @@
   contain: layout paint style;
 }
 
-/* Subtle radial depth vignette so the 3D watermark reads cleanly on any theme */
-.welcome-page::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    ellipse 62% 58% at 50% 48%,
-    color-mix(in srgb, var(--text-accent, #8b5cf6) 7%, transparent) 0%,
-    transparent 70%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* Centered 3D logo watermark behind the interactive actions */
-.welcome-watermark-stage {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 0;
-  perspective: 1200px;
-}
-
-.welcome-watermark-glow {
-  position: absolute;
-  width: clamp(320px, 56vmin, 580px);
-  height: clamp(320px, 56vmin, 580px);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--text-accent, #8b5cf6) 13%, transparent) 0%,
-    color-mix(in srgb, var(--text-accent, #8b5cf6) 4%, transparent) 44%,
-    transparent 72%
-  );
-  opacity: 0.72;
-}
-
-.welcome-watermark-logo {
-  width: clamp(290px, 48vmin, 500px);
-  height: clamp(290px, 48vmin, 500px);
-  object-fit: contain;
-  border-radius: 22%;
-  opacity: 0.19;
-  transform: perspective(1200px) rotateX(14deg) rotateY(-14deg) rotateZ(-4deg) translateZ(0);
-  filter:
-    drop-shadow(0 42px 52px rgba(0, 0, 0, 0.42))
-    drop-shadow(0 14px 22px color-mix(in srgb, var(--text-accent, #8b5cf6) 24%, transparent));
-  animation: welcomeWatermarkFloat 10s ease-in-out infinite;
-  will-change: transform;
-}
-
-[data-theme='light'] .welcome-watermark-logo,
-[data-theme='porcelain'] .welcome-watermark-logo,
-[data-theme='parchment'] .welcome-watermark-logo,
-[data-theme='rosePineDawn'] .welcome-watermark-logo {
-  opacity: 0.14;
-  filter:
-    drop-shadow(0 36px 46px rgba(15, 23, 42, 0.22))
-    drop-shadow(0 12px 20px color-mix(in srgb, var(--text-accent, #6366f1) 18%, transparent));
-}
-
-@keyframes welcomeWatermarkFloat {
-  0%,
-  100% {
-    transform: perspective(1200px) rotateX(14deg) rotateY(-14deg) rotateZ(-4deg) translateY(0px);
-  }
-  50% {
-    transform: perspective(1200px) rotateX(10deg) rotateY(-8deg) rotateZ(-2deg) translateY(-8px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .welcome-watermark-logo {
-    animation: none;
-  }
-}
-
 .welcome-center {
   position: relative;
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 24px;
   width: 100%;
-  max-width: 286px;
+  max-width: 268px;
   text-align: center;
+}
+
+.welcome-logo-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .welcome-actions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
 }
 
@@ -122,28 +49,28 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 9px 13px;
-  border: 1px solid color-mix(in srgb, var(--border-subtle, var(--border-dim)) 82%, transparent);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--bg-surface, var(--bg-app)) 76%, transparent);
-  color: var(--text-main);
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
 }
 
 .welcome-action-row:hover {
-  background: color-mix(in srgb, var(--bg-surface, var(--bg-app)) 94%, var(--text-main) 5%);
-  border-color: color-mix(in srgb, var(--text-accent, #8b5cf6) 40%, var(--border-dim));
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--text-main) 5%, transparent);
+  border-color: var(--border-dim);
+  color: var(--text-main);
 }
 
 .welcome-action-row:active {
-  transform: translateY(0) scale(0.985);
+  background: color-mix(in srgb, var(--text-main) 8%, transparent);
 }
 
 .welcome-action-left {
@@ -155,6 +82,5 @@
 .welcome-action-kbd {
   font-family: var(--font-mono, monospace);
   font-size: 10.5px;
-  color: var(--text-muted);
-  opacity: 0.78;
+  color: var(--text-faint, var(--text-muted));
 }

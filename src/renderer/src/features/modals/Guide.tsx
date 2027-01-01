@@ -54,7 +54,7 @@ const PreviewWelcome: React.FC = memo(() => (
       <div className="preview-dot red" />
       <div className="preview-dot yellow" />
       <div className="preview-dot green" />
-      <span className="preview-top-title">workspace/documents/lumina</span>
+      <span className="preview-top-title">workspace/documents/brinsharp</span>
     </div>
     <div className="preview-step-0">
       <div className="preview-file-item">

@@ -176,12 +176,12 @@ pub fn start_workspace_watcher(app: AppHandle) {
 
 pub(crate) fn get_app_data_dir() -> PathBuf {
     if let Ok(appdata) = std::env::var("APPDATA") {
-        let p = PathBuf::from(appdata).join("lumina");
+        let p = PathBuf::from(appdata).join("brinsharp");
         let _ = fs::create_dir_all(&p);
         return p;
     }
     if let Ok(home) = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")) {
-        let p = PathBuf::from(home).join(".config").join("lumina");
+        let p = PathBuf::from(home).join(".config").join("brinsharp");
         let _ = fs::create_dir_all(&p);
         return p;
     }
@@ -192,9 +192,19 @@ fn get_default_workspace_dir() -> PathBuf {
     let base = std::env::var("USERPROFILE")
         .or_else(|_| std::env::var("HOME"))
         .unwrap_or_else(|_| ".".to_string());
-    let ws = PathBuf::from(base).join("Documents").join("lumina");
-    let _ = fs::create_dir_all(&ws);
-    ws
+    let local_ws = PathBuf::from(&base).join("Documents").join("brinsharp");
+
+    if let Ok(onedrive) = std::env::var("OneDrive") {
+        let od_docs = PathBuf::from(onedrive).join("Documents");
+        let od_ws = od_docs.join("brinsharp");
+        if od_ws.is_dir() || (od_docs.is_dir() && !local_ws.is_dir()) {
+            let _ = fs::create_dir_all(&od_ws);
+            return od_ws;
+        }
+    }
+
+    let _ = fs::create_dir_all(&local_ws);
+    local_ws
 }
 
 fn strip_json_comments(input: &str) -> String {
@@ -269,8 +279,9 @@ pub fn resolve_workspace_path() -> PathBuf {
     if let Some(p) = candidate {
         if !p.trim().is_empty() {
             let pb = PathBuf::from(p);
-            let _ = fs::create_dir_all(&pb);
-            return pb;
+            if pb.exists() {
+                return pb;
+            }
         }
     }
     get_default_workspace_dir()

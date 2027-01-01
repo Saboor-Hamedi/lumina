@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
-import { MainLayout, TitleBar } from './features/Layout'
+import { Suspense, lazy, useEffect } from 'react'
+import { MainLayout } from './features/Layout/MainLayout'
+import { TitleBar } from './features/Layout/TitleBar'
 import { applyTheme } from './features/theme/hooks/themeDefinitions'
 import GlobalErrorHandler from './components/GlobalErrorHandler'
 import { useErrorStore } from './core/store/errorStore'
@@ -7,13 +8,20 @@ import { hideScreenLoader } from './components/screenLoader'
 import { useSettingsStore } from './core/store/SettingStore'
 import { useZenWindowDrag } from './core/hooks/useZenWindowDrag'
 import { markWindowResizing } from './core/tauriBridge'
-import { LuminaLiveVoiceBar } from './features/voice'
 import { AppBackdrop } from './features/backdrop'
-import { LuminaRecordingDock } from './features/recorder'
-import { BotRunner } from './features/bot'
 import { LuminaTooltipDelegate } from './components/atoms/LuminaTooltipDelegate'
 import { ConfirmHost } from './features/modals/Confirm'
 import './assets/globalErrorHandler.css'
+
+const LuminaLiveVoiceBar = lazy(() =>
+  import('./features/voice/LuminaLiveVoiceBar').then((m) => ({ default: m.LuminaLiveVoiceBar }))
+)
+const LuminaRecordingDock = lazy(() =>
+  import('./features/recorder/LuminaRecordingDock').then((m) => ({ default: m.LuminaRecordingDock }))
+)
+const BotRunner = lazy(() =>
+  import('./features/bot/BotRunner').then((m) => ({ default: m.BotRunner }))
+)
 
 interface AppErrorData {
   message?: string
@@ -111,9 +119,11 @@ function App() {
           <GlobalErrorHandler>
             <MainLayout />
           </GlobalErrorHandler>
-          <LuminaLiveVoiceBar />
-          <LuminaRecordingDock />
-          <BotRunner />
+          <Suspense fallback={null}>
+            <LuminaLiveVoiceBar />
+            <LuminaRecordingDock />
+            <BotRunner />
+          </Suspense>
         </div>
       </AppBackdrop>
       <LuminaTooltipDelegate />

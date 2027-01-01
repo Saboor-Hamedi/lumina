@@ -3,26 +3,26 @@ import { ThemeDefinition } from '../themeDefinitions'
 export const rosePine: ThemeDefinition = {
   id: 'rosePine',
   name: 'Rosé Pine',
-  description: 'All natural warm pine, faux fur and cozy soho vibes',
+  description: 'Velvet midnight plum with soft rose-gold and pine highlights',
   colors: {
-    '--bg-app': '#191724',
-    '--bg-sidebar': '#151320',
-    '--bg-activitybar': '#100e19',
-    '--bg-panel': '#211f30',
-    '--bg-editor': '#191724',
-    '--bg-active': 'rgba(235, 188, 186, 0.17)',
-    '--bg-card': '#28253a',
-    '--text-main': '#e0def4',
-    '--text-muted': '#928eac',
-    '--text-faint': '#706c88',
+    '--bg-app': '#171522',
+    '--bg-sidebar': '#13111d',
+    '--bg-activitybar': '#0e0c16',
+    '--bg-panel': '#211e31',
+    '--bg-editor': '#1b1928',
+    '--bg-active': 'rgba(235, 188, 186, 0.15)',
+    '--bg-card': '#27243a',
+    '--text-main': '#e6e3f7',
+    '--text-muted': '#9894b3',
+    '--text-faint': '#6b6787',
     '--text-accent': '#ebbcba',
     '--text-accent-rgb': '235, 188, 186',
-    '--border-dim': '#232033',
-    '--border-subtle': '#2d2a42',
-    '--border-main': '#403d58',
-    '--border-card': '#2d2a42',
-    '--scroll-thumb': '#403d58',
-    '--scroll-track': '#151320',
+    '--border-dim': '#232034',
+    '--border-subtle': '#2f2b45',
+    '--border-main': '#433f5e',
+    '--border-card': '#2f2b45',
+    '--scroll-thumb': '#3e3a57',
+    '--scroll-track': '#13111d',
     '--icon-primary': '#ebbcba',
     '--icon-secondary': '#9ccfd8',
     '--icon-tertiary': '#f6c177',
@@ -31,9 +31,9 @@ export const rosePine: ThemeDefinition = {
     '--caret-width': '2px',
     '--caret-color': '#ebbcba',
     '--folder-color': '#ea9a97',
-    '--shadow-soft': 'rgba(0, 0, 0, 0.35)',
-    '--glow-accent': 'rgba(235, 188, 186, 0.15)'
+    '--shadow-soft': 'rgba(0, 0, 0, 0.36)',
+    '--glow-accent': 'rgba(235, 188, 186, 0.14)'
   }
 }
 
-export default rosePine;
+export default rosePine

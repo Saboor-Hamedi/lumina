@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useDraggableSurface } from './useDraggableSurface'
 
@@ -34,6 +34,33 @@ export const Dialog: React.FC<DialogProps> = ({
   children
 }) => {
   const { surfaceRef, handleDragStart, resetPosition } = useDraggableSurface<HTMLDivElement>()
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const wasInEditorRef = useRef(false)
+  const wasOpenRef = useRef(false)
+
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      const active = document.activeElement as HTMLElement | null
+      previousFocusRef.current = active
+      wasInEditorRef.current = Boolean(active?.closest?.('.cm-editor'))
+    } else if (!isOpen && wasOpenRef.current) {
+      const prev = previousFocusRef.current
+      const returnToEditor = wasInEditorRef.current
+      previousFocusRef.current = null
+      wasInEditorRef.current = false
+      requestAnimationFrame(() => {
+        if (prev && prev.isConnected && prev !== document.body) {
+          prev.focus({ preventScroll: true })
+          return
+        }
+        if (returnToEditor) {
+          const cmContent = document.querySelector<HTMLElement>('.cm-editor .cm-content')
+          cmContent?.focus({ preventScroll: true })
+        }
+      })
+    }
+    wasOpenRef.current = isOpen
+  }, [isOpen])
 
   useEffect(() => {
     if (isOpen && draggable) {

@@ -119,7 +119,7 @@ export const LuminaHealthBadge: React.FC<LuminaHealthBadgeProps> = React.memo(
         const { useWorkspaceStore } = await import('../../../core/store/workspaceStore')
         const vs = (useWorkspaceStore as any).getState()
         const formattedDate = new Date().toLocaleString()
-        const reportMarkdown = `# Lumina Health Check\n\n- Date: \`${formattedDate}\`\n- Status: All 8 systems running smoothly\n- Response Speed: \`${healthData.ipcLatencyMs}ms\`\n- Workspace Notes: \`${healthData.totalNotes}\`\n- Active Model: \`${healthData.activeModel}\`\n\n> This note was saved to your workspace on demand from the in-app health check.`
+        const reportMarkdown = `# Brinsharp Health Check\n\n- Date: \`${formattedDate}\`\n- Status: All 8 systems running smoothly\n- Response Speed: \`${healthData.ipcLatencyMs}ms\`\n- Workspace Notes: \`${healthData.totalNotes}\`\n- Active Model: \`${healthData.activeModel}\`\n\n> This note was saved to your workspace on demand from the in-app health check.`
 
         const healthNote = {
           id: crypto.randomUUID(),

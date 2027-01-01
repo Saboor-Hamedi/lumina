@@ -105,6 +105,17 @@ function applySettingDomSideEffects(keys: string[], settings: Settings): void {
   if (keySet.has('modernUi')) {
     root.setAttribute('data-modern-ui', String(Boolean(settings.modernUi)))
   }
+  if (keySet.has('animatedBrandLogo')) {
+    const enabled = settings.animatedBrandLogo !== false
+    root.setAttribute('data-logo-motion', enabled ? 'on' : 'off')
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('lumina_logo_motion', enabled ? 'on' : 'off')
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }
   if (keySet.has('fontFamily') && settings.fontFamily) {
     root.style.setProperty('--font-editor', buildFontFamilyStack(settings.fontFamily, false))
   }
@@ -164,8 +175,16 @@ export function createSettingPersistenceSlice(set: SettingStoreSet, get: Setting
             applyTheme(activeTheme)
             applyLinkCardDomAttributes(mergedSettings)
             root.setAttribute('data-modern-ui', String(Boolean(mergedSettings.modernUi)))
-            root.style.setProperty('--font-editor', buildFontFamilyStack(mergedSettings.fontFamily, false))
-            root.style.setProperty('--font-size-editor', `${mergedSettings.fontSize}px`)
+            root.setAttribute('data-logo-motion', mergedSettings.animatedBrandLogo === false ? 'off' : 'on')
+            const resolvedFont = mergedSettings.cursor?.editorFontFamily || mergedSettings.fontFamily
+            const resolvedSize = mergedSettings.cursor?.editorFontSize ?? mergedSettings.fontSize
+            if (resolvedFont) {
+              const isMono = /mono|code/i.test(String(resolvedFont))
+              root.style.setProperty('--font-editor', buildFontFamilyStack(resolvedFont, isMono))
+            }
+            if (resolvedSize !== undefined && resolvedSize !== null && !isNaN(Number(resolvedSize))) {
+              root.style.setProperty('--font-size-editor', `${Number(resolvedSize)}px`)
+            }
             applyAgentTypographyDomAttributes(mergedSettings)
             applyCaretDomAttributes(mergedSettings)
             applyLanguageDomAttributes(mergedSettings.language)
@@ -180,20 +199,52 @@ export function createSettingPersistenceSlice(set: SettingStoreSet, get: Setting
                   set({ settings: updatedParams })
                   if (newSettings.sidebar || newSettings.rightSidebar) syncSidebarWidthsToStorage(updatedParams)
 
-                  if (typeof document !== 'undefined') {
+                  if (typeof document !== 'undefined' && newSettings && typeof newSettings === 'object') {
                     const root = document.documentElement
+                    const changedKeys = Object.keys(newSettings)
                     if (newSettings.theme && newSettings.theme !== 'default') {
                       applyTheme(newSettings.theme)
-                    } else if (updatedParams.theme) {
+                    } else if ('theme' in newSettings && updatedParams.theme) {
                       root.setAttribute('data-theme', updatedParams.theme)
                     }
-                    root.setAttribute('data-modern-ui', String(Boolean(updatedParams.modernUi)))
-                    applyLinkCardDomAttributes(updatedParams)
-                    root.style.setProperty('--font-editor', buildFontFamilyStack(updatedParams.fontFamily, false))
-                    root.style.setProperty('--font-size-editor', `${updatedParams.fontSize}px`)
-                    applyAgentTypographyDomAttributes(updatedParams)
-                    applyCaretDomAttributes(updatedParams)
-                    applyLanguageDomAttributes(updatedParams.language)
+                    if ('modernUi' in newSettings) {
+                      root.setAttribute('data-modern-ui', String(Boolean(updatedParams.modernUi)))
+                    }
+                    if ('animatedBrandLogo' in newSettings) {
+                      const enabled = updatedParams.animatedBrandLogo !== false
+                      root.setAttribute('data-logo-motion', enabled ? 'on' : 'off')
+                    }
+                    if (changedKeys.some((k) => LINK_CARD_SETTING_KEYS.has(k))) {
+                      applyLinkCardDomAttributes(updatedParams)
+                    }
+                    const incomingCursor =
+                      newSettings.cursor && typeof newSettings.cursor === 'object' ? newSettings.cursor : null
+                    if ('fontFamily' in newSettings || (incomingCursor && 'editorFontFamily' in incomingCursor)) {
+                      const nextFont = incomingCursor?.editorFontFamily || updatedParams.fontFamily
+                      if (nextFont) {
+                        const isMono = /mono|code/i.test(String(nextFont))
+                        root.style.setProperty('--font-editor', buildFontFamilyStack(nextFont, isMono))
+                      }
+                    }
+                    if ('fontSize' in newSettings || (incomingCursor && 'editorFontSize' in incomingCursor)) {
+                      const nextSize = incomingCursor?.editorFontSize ?? updatedParams.fontSize
+                      if (nextSize !== undefined && nextSize !== null && !isNaN(Number(nextSize))) {
+                        root.style.setProperty('--font-size-editor', `${Number(nextSize)}px`)
+                      }
+                    }
+                    if (
+                      'agentFontFamily' in newSettings ||
+                      'agentFontSize' in newSettings ||
+                      'agentLineHeight' in newSettings
+                    ) {
+                      applyAgentTypographyDomAttributes(updatedParams)
+                    }
+                    if ('cursor' in newSettings || 'cursorStyle' in newSettings || 'caretWidth' in newSettings) {
+                      applyCaretDomAttributes(updatedParams)
+                    }
+                    if ('language' in newSettings) {
+                      applyLanguageDomAttributes(updatedParams.language)
+                    }
                   }
                 } catch (err) {
                   console.error('[SettingStore] Error applying external settings:', err)
@@ -226,6 +277,7 @@ export function createSettingPersistenceSlice(set: SettingStoreSet, get: Setting
                 const root = document.documentElement
                 root.setAttribute('data-theme', mergedSettings.theme)
                 root.setAttribute('data-modern-ui', String(Boolean(mergedSettings.modernUi)))
+            root.setAttribute('data-logo-motion', mergedSettings.animatedBrandLogo === false ? 'off' : 'on')
                 root.style.setProperty('--font-editor', buildFontFamilyStack(mergedSettings.fontFamily, false))
                 root.style.setProperty('--font-size-editor', `${mergedSettings.fontSize}px`)
                 applyCaretDomAttributes(mergedSettings)

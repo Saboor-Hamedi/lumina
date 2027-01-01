@@ -1,6 +1,6 @@
 import React from 'react'
 import { FilePlus, BookOpen, Compass, FolderPlus } from 'lucide-react'
-import luminaLogo from './assets/logo.png'
+import { BrandLogo3D } from './components/BrandLogo3D'
 import './assets/welcome.css'
 
 export interface WelcomeProps {
@@ -8,9 +8,9 @@ export interface WelcomeProps {
   onNew?: () => void
   /** Callback triggered to open the documentation panel or view */
   onOpenDocs?: () => void
-  /** Callback triggered to open the Lumina interactive guide */
+  /** Callback triggered to open the Brinsharp interactive guide */
   onOpenGuide?: () => void
-  /** Callback triggered to toggle open/close the Lumina AI chat dock */
+  /** Callback triggered to toggle open/close the Brinsharp AI chat dock */
   onToggleAIChat?: () => void
   /** Callback to load starter notes */
   onLoadStarterWorkspace?: () => void
@@ -27,19 +27,11 @@ export const Welcome: React.FC<WelcomeProps> = ({
 
   return (
     <div className="welcome-page" data-testid="welcome-page">
-      {/* Large 3D Lumina watermark behind the actions */}
-      <div className="welcome-watermark-stage" aria-hidden="true">
-        <div className="welcome-watermark-glow" />
-        <img
-          src={luminaLogo}
-          alt=""
-          className="welcome-watermark-logo"
-          decoding="async"
-          draggable={false}
-        />
-      </div>
-
       <div className="welcome-center">
+        <div className="welcome-logo-wrap">
+          <BrandLogo3D />
+        </div>
+
         <div className="welcome-actions">
           {onNew && (
             <button type="button" className="welcome-action-row" onClick={onNew}>

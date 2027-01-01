@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Brinsharp",
   "version": "4.1.4",
-  "identifier": "com.lumina.app",
+  "identifier": "com.brinsharp.app",
   "build": {
     "beforeDevCommand": "npm run dev:renderer",
     "beforeBuildCommand": "npm run build:renderer",

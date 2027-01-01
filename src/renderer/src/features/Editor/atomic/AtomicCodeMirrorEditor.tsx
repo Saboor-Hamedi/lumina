@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react'
-import { savedEditorPosition, trackEditorPosition } from './editorScrollPosition'
+import { recordEditorSelection, savedEditorPosition, trackEditorPosition } from './editorScrollPosition'
 import PulseLoader from '../../../components/PulseLoader'
 import {
   Decoration,
@@ -117,11 +117,24 @@ export function AtomicCodeMirrorEditor({
     const mountEditor = () => {
       if (cancelled || !rootRef.current) return
 
+      const savedPos = !initialRevealText && !initialSearchText ? savedEditorPosition(documentId) : undefined
+      const initialSelection =
+        savedPos && typeof savedPos.selAnchor === 'number'
+          ? {
+              anchor: Math.max(0, Math.min(markdownSource.length, savedPos.selAnchor)),
+              head: Math.max(
+                0,
+                Math.min(markdownSource.length, typeof savedPos.selHead === 'number' ? savedPos.selHead : savedPos.selAnchor)
+              )
+            }
+          : undefined
+
       const view = new EditorView({
         parent: rootRef.current,
         dispatchTransactions: dispatchWithStableHistory,
         state: EditorState.create({
           doc: markdownSource,
+          selection: initialSelection,
           extensions: [
             highlightSpecialChars(),
             history({ minDepth: 200, newGroupDelay: 350 }),
@@ -171,6 +184,9 @@ export function AtomicCodeMirrorEditor({
               onLinkClick: (url: string) => onLinkClickRef.current?.(url)
             }),
             EditorView.updateListener.of((update) => {
+              if (update.selectionSet || update.docChanged) {
+                recordEditorSelection(update.view, documentId)
+              }
               if (!update.docChanged) return
               onMarkdownChangeRef.current?.(update.state.doc.toString())
             }),

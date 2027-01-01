@@ -27,9 +27,9 @@ import GlobalErrorHandler from '../../components/GlobalErrorHandler'
 import { useWorkspaceStore, type WorkspacePaneId } from '../../core/store/workspaceStore'
 import { countExplorerPerfRender, markExplorerPerf } from '../Explorer/utils/explorerPerf'
 import Editor from '../Editor/Editor'
-import ImageViewerTab from '../media/ImageViewerTab'
-import PDFViewerTab from '../media/PDFViewerTab'
-import CanvasTabPane from '../canvas/CanvasTabPane'
+const ImageViewerTab = React.lazy(() => import('../media/ImageViewerTab'))
+const PDFViewerTab = React.lazy(() => import('../media/PDFViewerTab'))
+const CanvasTabPane = React.lazy(() => import('../canvas/CanvasTabPane'))
 
 export interface TabContentPaneProps {
   /** Which split pane this content belongs to */
@@ -122,13 +122,19 @@ export const TabContentPane: React.FC<TabContentPaneProps> = React.memo(
 
     const paneContent =
       snippet.type === 'image' ? (
-        <ImageViewerTab snippet={snippet} />
+        <React.Suspense fallback={null}>
+          <ImageViewerTab snippet={snippet} />
+        </React.Suspense>
       ) : snippet.type === 'pdf' ? (
-        <PDFViewerTab snippet={snippet} />
+        <React.Suspense fallback={null}>
+          <PDFViewerTab snippet={snippet} />
+        </React.Suspense>
       ) : snippet.type === 'canvas' ||
         snippet.language === 'canvas' ||
         snippet.fileName?.endsWith('.canvas') ? (
-        <CanvasTabPane {...({ snippet, onSave, isSelected } as any)} />
+        <React.Suspense fallback={null}>
+          <CanvasTabPane {...({ snippet, onSave, isSelected } as any)} />
+        </React.Suspense>
       ) : (
         <Editor
           snippet={snippet as any}

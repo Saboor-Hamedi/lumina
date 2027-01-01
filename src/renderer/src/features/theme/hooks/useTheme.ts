@@ -116,9 +116,6 @@ export const useTheme = (): UseThemeReturn => {
       try {
         useSettingStore.getState().updateSetting('theme', target).catch(() => {})
         const api = (window as any).api
-        if (api?.saveTheme) {
-          api.saveTheme(target).catch(() => {})
-        }
         api?.getSetting?.('cursor')
           .then((currCursor: any) => {
             if (currCursor && typeof currCursor === 'object' && currCursor.themeAccentColor) {

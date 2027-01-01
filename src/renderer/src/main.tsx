@@ -7,6 +7,7 @@ import { LuminaLiveVoiceWindow } from './features/voice/LuminaLiveVoiceWindow'
 import { initScreenLoader } from './components/screenLoader'
 import GlobalErrorHandler from './components/GlobalErrorHandler'
 import { initDomTooltips } from './components/atoms/domTooltip'
+import { applyTheme } from './features/theme/hooks/themeDefinitions'
 
 const LazyApp = lazy(() => import('./App'))
 
@@ -73,15 +74,7 @@ const bootTheme = (): void => {
     const themeId = localStorage.getItem('theme-id') || 'dark'
     document.documentElement.setAttribute('data-theme', themeId)
     if (isLiveVoiceStandalone) return
-    // Apply basic theme colors immediately to prevent flash
-    const root = document.documentElement
-    if (themeId === 'dark') {
-      root.style.setProperty('--bg-app', '#1e1e1e')
-      root.style.setProperty('--text-main', '#dfdfdf')
-    } else if (themeId === 'light') {
-      root.style.setProperty('--bg-app', '#ffffff')
-      root.style.setProperty('--text-main', '#1a1a1a')
-    }
+    applyTheme(themeId, false, false)
   } catch {
     document.documentElement.setAttribute('data-theme', 'dark')
   }

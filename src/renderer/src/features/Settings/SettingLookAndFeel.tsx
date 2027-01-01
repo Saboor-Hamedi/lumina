@@ -280,6 +280,20 @@ export const SettingLookAndFeel: React.FC<SettingLookAndFeelProps> = ({ onOpenTh
               />
             </div>
           </div>
+
+          <div className="settings-row">
+            <div className="row-info">
+              <div className="row-label">Animated Logo</div>
+              <div className="row-hint">
+                Smoothly rotate the logo on the loading screen and title bar.
+              </div>
+            </div>
+            <Toggle
+              checked={settings.animatedBrandLogo !== false}
+              onCheckedChange={(checked) => void updateSetting('animatedBrandLogo', checked)}
+              ariaLabel="Animated Logo"
+            />
+          </div>
         </section>
       </div>
 

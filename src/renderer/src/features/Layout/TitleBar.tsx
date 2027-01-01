@@ -26,7 +26,7 @@ import { CalendarToggle } from '../calendar'
 import LanguageSwitcher from './LanguageSwitcher'
 import { useI18n } from '../../core/i18n'
 import { minimizeWindow, toggleMaximizeWindow, closeWindow } from '../../core/tauriBridge'
-import luminaLogo from '../../assets/logo.png'
+import { BrandLogo3D } from '../../components/BrandLogo3D'
 import '../../assets/titlebar.css'
 
 export interface TitleBarProps {
@@ -124,14 +124,12 @@ export const TitleBar: React.FC<TitleBarProps> = memo(({ isHidden = false }) => 
               aria-label={isLeftSidebarOpen ? t('titlebar.closeSidebar') : t('titlebar.openSidebar')}
               aria-expanded={isLeftSidebarOpen}
             >
-              <img
-                src={luminaLogo}
-                width={21}
-                height={21}
+              <BrandLogo3D
+                size={21}
+                variant="titlebar"
+                interactive={false}
                 alt="Brinsharp"
                 className="titlebar-app-logo-img"
-                decoding="async"
-                draggable={false}
               />
             </button>
           </ToolTip>

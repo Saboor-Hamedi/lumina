@@ -14,7 +14,7 @@
  */
 
 import { WidgetType, type EditorView } from '@codemirror/view'
-import { openImageLightbox } from '../../../core/mermaid'
+import { openImageLightbox } from '../../../core/mermaid/imageLightbox'
 import { requestConfirm } from '../../modals/Confirm'
 import { copyImageToClipboard } from './imageClipboard'
 import { decodeAssetPath, encodeMarkdownImageUrl } from '../utils/assetUrl'

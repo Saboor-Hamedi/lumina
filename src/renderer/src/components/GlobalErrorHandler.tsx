@@ -92,6 +92,9 @@ export class GlobalErrorHandler extends Component<
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
+    if (this.props.isRoot && typeof document !== 'undefined') {
+      document.getElementById('screen-loader')?.remove()
+    }
     const isChunk = isChunkLoadError(error)
 
     if (isChunk && tryAutoRecoverChunkError()) {

@@ -126,20 +126,32 @@ export const runDeepSeekStream = async ({
       return merged
     }
 
-    let res = await fetch(getLuminaProChatUrl(), {
-      ...init,
-      headers: buildHeaders()
-    })
+    const primaryUrl = getLuminaProChatUrl()
+    const doFetch = async (jwtOverride?: string | null): Promise<Response> => {
+      const reqInit: RequestInit = {
+        ...init,
+        headers: buildHeaders(jwtOverride)
+      }
+      try {
+        return await fetch(primaryUrl, reqInit)
+      } catch (err: any) {
+        // In Vite dev mode, if the local `/api/pro/chat` proxy drops or refuses the connection,
+        // fall back directly to the hosted proxy endpoint (allowed by CSP).
+        if (primaryUrl.startsWith('/') && err?.name !== 'AbortError') {
+          return await fetch('https://share.luminatabula.com/api/pro/chat', reqInit)
+        }
+        throw err
+      }
+    }
+
+    let res = await doFetch()
 
     // If the 1-hour Supabase JWT expired mid-session, transparently refresh it once and retry
     // so Pro / Admin / Free users never fall back to Guest or hit a false auth/quota error.
     if ((res.status === 401 || res.status === 402) && getStoredRefreshToken()) {
       const refreshedToken = await refreshLuminaAuthSession()
       if (refreshedToken) {
-        res = await fetch(getLuminaProChatUrl(), {
-          ...init,
-          headers: buildHeaders(refreshedToken)
-        })
+        res = await doFetch(refreshedToken)
       }
     }
 

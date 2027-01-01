@@ -1,5 +1,6 @@
 import luminaLogo from '../assets/logo.png'
 import { t } from '../core/i18n'
+import { bindBrandLogo3DClick, getBrandLogo3DMarkup } from './BrandLogo3D'
 
 /**
  * Lumina Screen Loader Controller
@@ -42,9 +43,29 @@ const stopGlobalInlineTimer = (): void => {
 /**
  * Returns minimal monochrome SVG emblem markup for the subtle screen loader
  */
-export const getEmblemSvgMarkup = (): string => `
-  <img src="${luminaLogo}" alt="" aria-hidden="true" decoding="async" draggable="false" class="screen-loader-watermark-logo" />
-`
+export const getEmblemSvgMarkup = (): string => getBrandLogo3DMarkup(luminaLogo)
+
+const bindLoaderWindowGestures = (el: HTMLElement): void => {
+  if (el.dataset.loaderGesturesBound === '1') return
+  el.dataset.loaderGesturesBound = '1'
+
+  el.addEventListener('mousedown', (e: MouseEvent) => {
+    if (e.button !== 0 || !e.altKey) return
+    e.preventDefault()
+    void import('@tauri-apps/api/window')
+      .then(({ getCurrentWindow }) => getCurrentWindow().startDragging())
+      .catch(() => {})
+  })
+
+  el.addEventListener('dblclick', (e: MouseEvent) => {
+    if (e.button !== 0) return
+    if ((e.target as HTMLElement | null)?.closest('[data-brand-logo-3d]')) return
+    e.preventDefault()
+    void import('@tauri-apps/api/window')
+      .then(({ getCurrentWindow }) => getCurrentWindow().toggleMaximize())
+      .catch(() => {})
+  })
+}
 
 /**
  * Ensures references to DOM elements are cached and valid
@@ -65,6 +86,8 @@ const ensureElements = (): boolean => {
   }
 
   if (loaderElement) {
+    bindLoaderWindowGestures(loaderElement)
+    bindBrandLogo3DClick(loaderElement)
     barFillElement = document.getElementById('screen-loader-bar-fill')
     statusElement = document.getElementById('screen-loader-status')
     percentElement = document.getElementById('screen-loader-percent')
@@ -194,17 +217,16 @@ export const initScreenLoader = (options?: ScreenLoaderOptions): HTMLElement | n
   loaderElement.setAttribute('aria-live', 'polite')
 
   loaderElement.innerHTML = `
-    <div class="screen-loader-watermark-stage" aria-hidden="true">
-      <div class="screen-loader-watermark-glow"></div>
-      ${getEmblemSvgMarkup()}
-    </div>
     <div class="screen-loader-content">
-      <div class="lumina-pulse-loader size-lg" aria-hidden="true">
-        <span class="lumina-pulse-emblem">
-          <span class="lumina-pulse-ring ring-1"></span>
-          <span class="lumina-pulse-ring ring-2"></span>
-          <span class="lumina-pulse-dot"></span>
-        </span>
+      ${getEmblemSvgMarkup()}
+      <div class="screen-loader-pulse-slot">
+        <div class="lumina-pulse-loader size-md" aria-hidden="true">
+          <span class="lumina-pulse-emblem">
+            <span class="lumina-pulse-ring ring-1"></span>
+            <span class="lumina-pulse-ring ring-2"></span>
+            <span class="lumina-pulse-dot"></span>
+          </span>
+        </div>
       </div>
       <div class="screen-loader-bar-container" style="display: none" aria-hidden="true">
         <div class="screen-loader-bar-fill" id="screen-loader-bar-fill" style="width: 18%"></div>

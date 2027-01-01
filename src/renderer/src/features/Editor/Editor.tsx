@@ -17,8 +17,8 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react'
 import ToastNotification from '../../core/notification'
 import OverwriteModal from '../modals/OverwriteModal'
-import InlineLumina from '../AI/InlineLumina'
 import { LuminaSelectionToolbar } from '../AI/dictionary/LuminaSelectionToolbar'
+const InlineLumina = React.lazy(() => import('../AI/InlineLumina'))
 import RulerScrollbar from './RulerScrollbar'
 import Find from './components/Find'
 import { EditorCanvas } from './EditorCanvas'
@@ -472,15 +472,17 @@ export const Editor: React.FC<EditorProps> = memo(
 
         <div className="editor-scroller" ref={scrollerRef}>
           {isInlineAIOpen && (
-            <InlineLumina
-              isOpen={isInlineAIOpen}
-              onClose={handleCloseInlineAI}
-              onInsert={handleInlineAIInsert}
-              cursorPosition={realViewRef.current?.state.selection.main.head}
-              editorView={realViewRef.current}
-              anchorRect={inlineAIAnchorRect}
-              title={title}
-            />
+            <React.Suspense fallback={null}>
+              <InlineLumina
+                isOpen={isInlineAIOpen}
+                onClose={handleCloseInlineAI}
+                onInsert={handleInlineAIInsert}
+                cursorPosition={realViewRef.current?.state.selection.main.head}
+                editorView={realViewRef.current}
+                anchorRect={inlineAIAnchorRect}
+                title={title}
+              />
+            </React.Suspense>
           )}
 
           <LuminaSelectionToolbar scope="editor" active={isActive && !isInlineAIOpen} />

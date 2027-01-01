@@ -186,6 +186,10 @@ export function createInitialSettings(): Settings {
       previewFontSize: 12
     },
     smoothScrolling: true,
+    animatedBrandLogo:
+      typeof localStorage !== 'undefined' && localStorage.getItem('lumina_logo_motion') === 'off'
+        ? false
+        : true,
     sidebarCollapsedSections: {
       pinned: false,
       recent: false,

@@ -42,7 +42,26 @@ export default defineConfig(({ mode }) => ({
       'ai',
       '@ai-sdk/deepseek',
       'highlight.js',
-      'katex'
+      'katex',
+      'codemirror',
+      '@codemirror/view',
+      '@codemirror/state',
+      '@codemirror/commands',
+      '@codemirror/language',
+      '@codemirror/lang-markdown',
+      '@codemirror/language-data',
+      '@codemirror/autocomplete',
+      '@codemirror/search',
+      '@codemirror/theme-one-dark',
+      '@lezer/highlight',
+      '@atomic-editor/editor',
+      '@dnd-kit/core',
+      '@dnd-kit/sortable',
+      '@dnd-kit/utilities',
+      '@dnd-kit/modifiers',
+      '@tauri-apps/api/core',
+      '@tauri-apps/api/window',
+      '@tauri-apps/api/event'
     ]
   },
   server: {

@@ -16,7 +16,7 @@ describe('AI Theme Awareness & Visual Theme Disambiguation', () => {
 
     // Confirms visual theme is explicitly named
     expect(prompt).toContain('Porcelain')
-    expect(prompt).toContain('The user\'s current visual UI theme of the Lumina app is "Porcelain"')
+    expect(prompt).toContain('The user\'s current visual UI theme of the Brinsharp app is "Porcelain"')
 
     // Confirms disambiguation directive between visual theme and operational mode
     expect(prompt).toContain('NEVER confuse their visual theme ("Porcelain") with your AI reasoning mode (Research & Analysis Mode)')
@@ -30,12 +30,12 @@ describe('AI Theme Awareness & Visual Theme Disambiguation', () => {
     })
 
     expect(prompt).toContain('Dracula')
-    expect(prompt).toContain('The user\'s current visual UI theme of the Lumina app is "Dracula"')
+    expect(prompt).toContain('The user\'s current visual UI theme of the Brinsharp app is "Dracula"')
     expect(prompt).toContain('NEVER confuse their visual theme ("Dracula") with your AI reasoning mode (Planning & Strategy Mode)')
   })
 
   it('resolves theme friendly names dynamically via getTheme()', () => {
-    expect(getTheme('porcelain')?.name).toBe('Porcelain')
+    expect(getTheme('porcelain')?.name).toBe('Nordic Mist')
     expect(getTheme('solarized_dark')?.name).toBe('Solarized Dark')
     expect(getTheme('catppuccin')?.name).toBe('Catppuccin Mocha')
     expect(getTheme('nord')?.name).toBe('Nord Frost')

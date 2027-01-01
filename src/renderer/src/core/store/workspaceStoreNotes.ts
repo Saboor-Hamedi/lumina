@@ -9,6 +9,7 @@
  */
 
 import { useSettingsStore } from './SettingStore'
+import { migrateEditorPosition } from '../../features/Editor/atomic/editorScrollPosition'
 import { removeLeafFromTree } from './splitTree'
 import {
   isVirtualTabId,
@@ -441,6 +442,7 @@ export const createWorkspaceNotesSlice = (set: WorkspaceStoreSet, get: Workspace
 
         let migratedFields: Partial<WorkspaceStoreState> = {}
         if (idChanged) {
+          migrateEditorPosition(note.id, updatedNote.id, true)
           const nextPanes: Record<WorkspacePaneId, PaneState> = {}
           Object.entries(state.panes).forEach(([pid, pane]) => {
             nextPanes[pid] = {

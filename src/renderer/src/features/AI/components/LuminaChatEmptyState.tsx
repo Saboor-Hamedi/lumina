@@ -1,7 +1,13 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { FileText, Link2, LayoutGrid, Sparkles } from 'lucide-react'
 import { useWorkspaceStore } from '../../../core/store/workspaceStore'
-import luminaLogo from '../../../assets/logo.png'
+import { useSettingsStore } from '../../../core/store/SettingStore'
+import {
+  getCachedLuminaProStatus,
+  getStoredAuthEmail,
+  LUMINA_PRO_STATUS_EVENT
+} from '../../../core/luminaProClient'
+import { BrandLogo3D } from '../../../components/BrandLogo3D'
 
 export interface ChatEmptyProps {
   onSendPrompt?: (prompt: string) => void
@@ -12,6 +18,59 @@ interface StarterPrompt {
   title: string
   subtitle: string
   prompt: string
+}
+
+export function getTimeOfDayGreeting(hour = new Date().getHours()): string {
+  if (hour >= 5 && hour < 12) return 'Good morning'
+  if (hour >= 12 && hour < 17) return 'Good afternoon'
+  if (hour >= 17 && hour < 21) return 'Good evening'
+  return 'Good night'
+}
+
+export function extractCleanFirstName(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  const base = trimmed.includes('@') ? trimmed.split('@')[0] : trimmed
+  const parts = base.split(/[\s._\-+]+/).filter(Boolean)
+  for (const part of parts) {
+    const lettersOnly = part.replace(/[^\p{L}]/gu, '')
+    if (lettersOnly.length >= 2) {
+      return lettersOnly.charAt(0).toUpperCase() + lettersOnly.slice(1).toLowerCase()
+    }
+  }
+  return null
+}
+
+function useWorkspaceGreeting(): string {
+  const googleUser = useSettingsStore((s: any) => s.settings?.googleUser)
+  const [proEmail, setProEmail] = useState<string | null>(
+    () => getStoredAuthEmail() || getCachedLuminaProStatus()?.email || null
+  )
+  const [hour, setHour] = useState<number>(() => new Date().getHours())
+
+  useEffect(() => {
+    const refresh = () => {
+      setProEmail(getStoredAuthEmail() || getCachedLuminaProStatus()?.email || null)
+      setHour(new Date().getHours())
+    }
+    window.addEventListener(LUMINA_PRO_STATUS_EVENT, refresh)
+    window.addEventListener('focus', refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.removeEventListener(LUMINA_PRO_STATUS_EVENT, refresh)
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [])
+
+  const greeting = getTimeOfDayGreeting(hour)
+  const firstName =
+    extractCleanFirstName(proEmail) ||
+    extractCleanFirstName(googleUser?.name) ||
+    extractCleanFirstName(googleUser?.email)
+
+  return firstName ? `${greeting}, ${firstName}` : greeting
 }
 
 const useStarterPrompts = (): StarterPrompt[] => {
@@ -49,31 +108,18 @@ const useStarterPrompts = (): StarterPrompt[] => {
 }
 
 /**
- * Quiet greeting with subtle 3D Brinsharp watermark above the composer.
+ * Centered Brinsharp logo + personalized time-of-day greeting above the composer.
  */
-export const ChatEmptyHero: React.FC = React.memo(() => (
-  <div className="chat-empty-hero chat-welcome-h1-hero">
-    <h1 className="chat-welcome-h1">How can I help with your workspace?</h1>
-  </div>
-))
+export const ChatEmptyHero: React.FC = React.memo(() => {
+  const greeting = useWorkspaceGreeting()
+  return (
+    <div className="chat-empty-hero chat-welcome-h1-hero">
+      <BrandLogo3D />
+      <h1 className="chat-welcome-h1">{greeting}</h1>
+    </div>
+  )
+})
 ChatEmptyHero.displayName = 'ChatEmptyHero'
-
-/**
- * Centered 3D Brinsharp watermark positioned behind the empty-state Composer.
- */
-export const ChatWelcomeWatermark: React.FC = React.memo(() => (
-  <div className="chat-welcome-watermark-stage is-centered-backdrop" aria-hidden="true">
-    <div className="chat-welcome-watermark-glow" />
-    <img
-      src={luminaLogo}
-      alt=""
-      className="chat-welcome-watermark-logo"
-      decoding="async"
-      draggable={false}
-    />
-  </div>
-))
-ChatWelcomeWatermark.displayName = 'ChatWelcomeWatermark'
 
 /**
  * Minimal, subtle single-line starter chips displayed beneath the Composer.
@@ -107,25 +153,19 @@ ChatWelcomeShortcuts.displayName = 'ChatWelcomeShortcuts'
 /**
  * Compact empty state screen used when Brinsharp Chat is docked in the narrow sidebar.
  */
-export const ChatEmptyState: React.FC<ChatEmptyProps> = React.memo(({ onSendPrompt }) => (
-  <div className="chat-empty lumina-chat-empty-modern">
-    <div className="chat-welcome-watermark-stage is-compact" aria-hidden="true">
-      <div className="chat-welcome-watermark-glow" />
-      <img
-        src={luminaLogo}
-        alt=""
-        className="chat-welcome-watermark-logo"
-        decoding="async"
-        draggable={false}
-      />
-    </div>
-    <div className="chat-empty-hero">
-      <h1 className="chat-empty-title">How can I help?</h1>
-    </div>
+export const ChatEmptyState: React.FC<ChatEmptyProps> = React.memo(({ onSendPrompt }) => {
+  const greeting = useWorkspaceGreeting()
+  return (
+    <div className="chat-empty lumina-chat-empty-modern">
+      <div className="chat-empty-hero">
+        <BrandLogo3D size={76} />
+        <h1 className="chat-empty-title">{greeting}</h1>
+      </div>
 
-    <ChatWelcomeShortcuts onSendPrompt={onSendPrompt} />
-  </div>
-))
+      <ChatWelcomeShortcuts onSendPrompt={onSendPrompt} />
+    </div>
+  )
+})
 ChatEmptyState.displayName = 'ChatEmptyState'
 
-export default ChatEmptyState
+export default ChatEmptyState

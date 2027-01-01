@@ -21,7 +21,7 @@ describe('ScreenLoader Component', () => {
     render(<ScreenLoader />)
 
     expect(screen.getByTestId('screen-loader')).toBeInTheDocument()
-    expect(screen.getByText('Lumina')).toBeInTheDocument()
+    expect(screen.getByText('Brinsharp')).toBeInTheDocument()
     expect(screen.getByText('Loading notes & folders…')).toBeInTheDocument()
     expect(screen.getByTestId('screen-loader-progressbar')).toBeInTheDocument()
     expect(screen.getByTestId('screen-loader-spinner')).toBeInTheDocument()

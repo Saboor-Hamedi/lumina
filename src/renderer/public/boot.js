@@ -19,6 +19,9 @@
     // Apply cached UI language & direction immediately before React mounts
     var bootLang = localStorage.getItem('lumina-boot-lang')
     var bootDir = localStorage.getItem('lumina-boot-dir')
+    if (localStorage.getItem('lumina_logo_motion') === 'off') {
+      document.documentElement.setAttribute('data-logo-motion', 'off')
+    }
     if (bootLang) {
       document.documentElement.lang = bootLang
       document.documentElement.setAttribute('data-language', bootLang)
@@ -42,6 +45,7 @@
       var activeColors = JSON.parse(activeColorsRaw)
       var bootVars = [
         '--bg-app',
+        '--bg-editor',
         '--bg-sidebar',
         '--text-main',
         '--text-muted',
@@ -70,19 +74,31 @@
 
   if (isLiveVoiceWindow) return
 
-  // Localize the initial screen loader text from the cached boot language
+  // Localize the initial screen loader text & bind early click-to-spin on the logo
   try {
     var bootLoaderStatus = localStorage.getItem('lumina-boot-loader-status')
-    if (bootLoaderStatus) {
-      var applyLoaderStatus = function () {
+    var initEarlyLoaderUi = function () {
+      if (bootLoaderStatus) {
         var statusEl = document.getElementById('screen-loader-status')
         if (statusEl) statusEl.textContent = bootLoaderStatus
       }
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', applyLoaderStatus, { once: true })
-      } else {
-        applyLoaderStatus()
+      var logoEl = document.querySelector('[data-brand-logo-3d]')
+      if (logoEl && logoEl.dataset.logoClickBound !== '1') {
+        logoEl.dataset.logoClickBound = '1'
+        var extraDeg = 0
+        logoEl.addEventListener('click', function (e) {
+          if (e.altKey) return
+          e.stopPropagation()
+          if (document.documentElement.getAttribute('data-logo-motion') === 'off') return
+          extraDeg += 360
+          logoEl.style.transform = 'rotate(' + extraDeg + 'deg)'
+        })
       }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initEarlyLoaderUi, { once: true })
+    } else {
+      initEarlyLoaderUi()
     }
   } catch (_e) {}
 

@@ -359,8 +359,8 @@ export function signOutLuminaAccount(): void {
 
 export function buildLuminaProAuthHeaders(supabaseJwt?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
-    'X-Brinsharp-Device-Id': getOrCreateDeviceId(),
-    'X-Brinsharp-Guest-Id': getOrCreateGuestId()
+    'X-Lumina-Device-Id': getOrCreateDeviceId(),
+    'X-Lumina-Guest-Id': getOrCreateGuestId()
   }
   const bearer = supabaseJwt?.trim() || getStoredAuthToken() || getStoredDeviceToken()
   if (bearer) {

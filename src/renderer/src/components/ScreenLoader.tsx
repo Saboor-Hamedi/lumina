@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import luminaLogo from '../assets/logo.png'
 import { useI18n } from '../core/i18n'
+import { BrandLogo3D } from './BrandLogo3D'
 
 export interface ScreenLoaderProps {
   /**
@@ -147,6 +147,27 @@ export function ScreenLoader({
   const activeStatus = isExplicit ? resolvedDefaultStatus : dynamicStatus
   const activeSubStatus = subStatus
 
+  const handleLoaderMouseDown = fullscreen
+    ? (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.button !== 0 || !e.altKey) return
+        e.preventDefault()
+        void import('@tauri-apps/api/window')
+          .then(({ getCurrentWindow }) => getCurrentWindow().startDragging())
+          .catch(() => {})
+      }
+    : undefined
+
+  const handleLoaderDoubleClick = fullscreen
+    ? (e: React.MouseEvent<HTMLDivElement>) => {
+        if (e.button !== 0) return
+        if ((e.target as HTMLElement | null)?.closest('[data-brand-logo-3d]')) return
+        e.preventDefault()
+        void import('@tauri-apps/api/window')
+          .then(({ getCurrentWindow }) => getCurrentWindow().toggleMaximize())
+          .catch(() => {})
+      }
+    : undefined
+
   return (
     <div
       className={`screen-loader-overlay ${fullscreen ? '' : 'inline-loader'} ${className}`.trim()}
@@ -155,7 +176,8 @@ export function ScreenLoader({
       aria-live="polite"
       aria-label={`${title} Loading: ${activeStatus}`}
       data-testid="screen-loader"
-      data-tauri-drag-region={fullscreen ? '' : undefined}
+      onMouseDown={handleLoaderMouseDown}
+      onDoubleClick={handleLoaderDoubleClick}
     >
       {/* Ambient background glow */}
       <div className="screen-loader-ambient" aria-hidden="true" />
@@ -174,15 +196,7 @@ export function ScreenLoader({
         )}
 
         <div className="screen-loader-emblem" aria-hidden="true">
-          <img
-            src={luminaLogo}
-            width={48}
-            height={48}
-            alt=""
-            decoding="async"
-            draggable={false}
-            style={{ display: 'block', objectFit: 'contain', borderRadius: 12 }}
-          />
+          <BrandLogo3D alt="" />
         </div>
       </div>
 

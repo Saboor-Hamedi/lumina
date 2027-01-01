@@ -7,6 +7,7 @@
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="stylesheet" href="/src/assets/screenLoader.css" />
     <link rel="stylesheet" href="/src/components/pulseLoader.css" />
+    <link rel="stylesheet" href="/src/components/brandLogo3D.css" />
     <script src="/boot.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,18 +26,21 @@
   </head>
 
   <body>
-    <div id="screen-loader" class="screen-loader-overlay" role="status" aria-live="polite" data-tauri-drag-region>
-      <div class="screen-loader-watermark-stage" aria-hidden="true">
-        <div class="screen-loader-watermark-glow"></div>
-        <img src="/logo.png" alt="" aria-hidden="true" decoding="async" draggable="false" class="screen-loader-watermark-logo" />
-      </div>
+    <div id="screen-loader" class="screen-loader-overlay" role="status" aria-live="polite">
       <div class="screen-loader-content">
-        <div class="lumina-pulse-loader size-lg" aria-hidden="true">
-          <span class="lumina-pulse-emblem">
-            <span class="lumina-pulse-ring ring-1"></span>
-            <span class="lumina-pulse-ring ring-2"></span>
-            <span class="lumina-pulse-dot"></span>
+        <span class="brinsharp-logo-3d brinsharp-logo-3d--loader" data-brand-logo-3d style="width:104px;height:104px">
+          <span class="brinsharp-logo-3d-spinner">
+            <img src="/logo.png" width="104" height="104" alt="" aria-hidden="true" decoding="async" draggable="false" class="brinsharp-logo-3d-img" />
           </span>
+        </span>
+        <div class="screen-loader-pulse-slot">
+          <div class="lumina-pulse-loader size-md" aria-hidden="true">
+            <span class="lumina-pulse-emblem">
+              <span class="lumina-pulse-ring ring-1"></span>
+              <span class="lumina-pulse-ring ring-2"></span>
+              <span class="lumina-pulse-dot"></span>
+            </span>
+          </div>
         </div>
         <div class="screen-loader-footer">
           <span class="screen-loader-status" id="screen-loader-status">Opening workspace…</span>
