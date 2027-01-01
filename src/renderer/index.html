@@ -27,12 +27,14 @@
 
   <body>
     <div id="screen-loader" class="screen-loader-overlay" role="status" aria-live="polite">
-      <div class="screen-loader-content">
-        <span class="brinsharp-logo-3d brinsharp-logo-3d--loader" data-brand-logo-3d style="width:104px;height:104px">
+      <div class="brinsharp-logo-backdrop" aria-hidden="true">
+        <span class="brinsharp-logo-3d brinsharp-logo-3d--backdrop" data-brand-logo-3d>
           <span class="brinsharp-logo-3d-spinner">
-            <img src="/logo.png" width="104" height="104" alt="" aria-hidden="true" decoding="async" draggable="false" class="brinsharp-logo-3d-img" />
+            <img src="/logo.png" alt="" aria-hidden="true" decoding="async" draggable="false" class="brinsharp-logo-3d-img" />
           </span>
         </span>
+      </div>
+      <div class="screen-loader-content">
         <div class="screen-loader-pulse-slot">
           <div class="lumina-pulse-loader size-md" aria-hidden="true">
             <span class="lumina-pulse-emblem">

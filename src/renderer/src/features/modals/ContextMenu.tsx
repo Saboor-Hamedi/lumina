@@ -105,6 +105,8 @@ const MenuItem: React.FC<MenuItemProps> = ({ opt, onClose }) => {
         setIsHovered(false)
       }}
       onMouseDown={(e) => {
+        // Allow interactive controls inside submenus (e.g. ColorPicker pad / hex input) to focus & drag
+        if ((e.target as HTMLElement | null)?.closest('[data-color-picker], input, textarea')) return
         // Prevent stealing focus or collapsing editor selection before the menu action runs
         e.preventDefault()
       }}

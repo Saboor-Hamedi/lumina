@@ -1,0 +1,112 @@
+/* ============================================================
+ * UNIFIED LIGHTWEIGHT COLOR PICKER (`colorPicker.css`)
+ * Slim, fast, menu-weight picker shared across the app.
+ * ============================================================ */
+
+.unified-color-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 162px;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.unified-color-picker.is-compact {
+  width: 176px;
+  padding: 6px;
+  gap: 6px;
+}
+
+.unified-color-picker [aria-label='Color saturation and brightness'] {
+  height: 76px !important;
+  border-radius: 6px !important;
+}
+
+.unified-color-picker [role='slider'],
+.unified-color-picker [role='slider']:focus,
+.unified-color-picker [role='slider']:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.unified-color-footer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.unified-color-hex-box {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  background: var(--bg-input, color-mix(in srgb, var(--text-main) 4%, transparent));
+  border: 1px solid var(--border-color, var(--border-dim));
+  border-radius: 5px;
+  box-sizing: border-box;
+}
+
+.unified-color-hex-box:focus-within {
+  border-color: var(--text-accent);
+}
+
+.unified-color-hex-prefix {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-faint, var(--text-muted));
+  user-select: none;
+}
+
+.unified-color-hex-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  color: var(--text-main);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0;
+}
+
+.unified-color-hex-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong, var(--border-subtle));
+  flex-shrink: 0;
+}
+
+.unified-color-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-color, var(--border-dim));
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.unified-color-reset-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+  border-color: var(--border-strong, var(--border-subtle));
+}

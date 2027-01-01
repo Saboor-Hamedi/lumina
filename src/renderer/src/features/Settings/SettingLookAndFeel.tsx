@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react'
-import { Palette, Type, MousePointer, Check, RotateCcw } from 'lucide-react'
+import React, { useState } from 'react'
+import { Palette, Type, MousePointer, RotateCcw } from 'lucide-react'
 import { getTheme } from '../theme/hooks/themeDefinitions'
 import { useSettingsStore } from '../../core/store/SettingStore'
 import { useFontSettings } from '../../core/hooks/useFontSettings'
 import { SUPPORTED_LANGUAGES, useI18n, type AppLanguage } from '../../core/i18n'
 import Toggle from '../../components/toggle'
 import { LuminaSlider } from '../../components/atoms/LuminaSlider'
+import { ColorPicker } from '../../components/ColorPicker'
 import SettingSelect, { type SettingSelectOption } from './components/SettingSelect'
 import { BackdropSettingsSection } from '../backdrop'
 
@@ -29,29 +30,6 @@ const LANGUAGE_OPTIONS: SettingSelectOption[] = SUPPORTED_LANGUAGES.map((l) => (
   label: l.nativeName === l.englishName ? l.nativeName : `${l.nativeName} (${l.englishName})`
 }))
 
-const PRESET_PALETTE: readonly string[] = [
-  '#2563eb',
-  '#0284c7',
-  '#0891b2',
-  '#0d9488',
-  '#059669',
-  '#10b981',
-  '#65a30d',
-  '#ca8a04',
-  '#d97706',
-  '#ea580c',
-  '#e11d48',
-  '#f43f5e',
-  '#db2777',
-  '#c026d3',
-  '#9333ea',
-  '#7c3aed',
-  '#6366f1',
-  '#4f46e5',
-  '#c2410c',
-  '#475569'
-]
-
 export interface InlineColorPickerProps {
   value?: string
   defaultColor: string
@@ -66,79 +44,17 @@ export const InlineColorPicker: React.FC<InlineColorPickerProps> = ({
   onChange,
   onReset,
   ariaLabel
-}) => {
-  const displayColor = value
-    ? value.startsWith('#')
-      ? value
-      : `#${value}`
-    : ''
-  const activeColor = displayColor || defaultColor
-  const [hexLocal, setHexLocal] = useState(displayColor)
-
-  useEffect(() => {
-    setHexLocal(displayColor)
-  }, [displayColor])
-
-  return (
-    <div className="inline-color-picker" role="group" aria-label={ariaLabel}>
-      <div className="inline-color-swatches">
-        {PRESET_PALETTE.map((preset) => {
-          const isSelected = displayColor.toLowerCase() === preset.toLowerCase()
-          return (
-            <button
-              key={preset}
-              type="button"
-              className={`inline-color-swatch${isSelected ? ' selected' : ''}`}
-              style={{ backgroundColor: preset }}
-              onClick={() => onChange(preset)}
-              title={preset}
-              aria-label={`Select ${preset}`}
-            >
-              {isSelected && (
-                <span className="inline-color-swatch-badge">
-                  <Check size={8} color="#ffffff" strokeWidth={3.5} />
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-      <div className="inline-color-hex-row" title="Custom color (hex code, e.g. #ffffff)">
-        <input
-          className="inline-color-hex-input"
-          type="text"
-          spellCheck={false}
-          maxLength={7}
-          placeholder="#ffffff"
-          value={hexLocal}
-          aria-label={ariaLabel}
-          onChange={(e) => {
-            let clean = e.target.value.replace(/[^0-9A-Fa-f#]/g, '').slice(0, 7)
-            if (clean && !clean.startsWith('#')) clean = `#${clean}`
-            setHexLocal(clean)
-            const hex = clean.replace('#', '')
-            if (hex.length === 3 || hex.length === 6) {
-              onChange(clean)
-            }
-          }}
-        />
-        <div
-          className="inline-color-hex-preview"
-          style={{ backgroundColor: activeColor }}
-        />
-        <button
-          type="button"
-          className="inline-color-reset"
-          onClick={onReset}
-          title="Reset to theme default"
-          aria-label="Reset to theme default"
-        >
-          Reset
-        </button>
-      </div>
-    </div>
-  )
-}
+}) => (
+  <div style={{ width: '204px' }}>
+    <ColorPicker
+      value={value}
+      defaultColor={defaultColor}
+      onCommit={onChange}
+      onReset={onReset}
+      ariaLabel={ariaLabel}
+    />
+  </div>
+)
 
 export interface SettingLookAndFeelProps {
   onOpenTheme?: () => void

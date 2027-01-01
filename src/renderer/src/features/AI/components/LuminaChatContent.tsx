@@ -8,6 +8,7 @@ import { ChatMessageRow } from './LuminaChatMessageRow'
 import { LuminaSession } from './LuminaSession'
 import { ChatFooterStatus } from './LuminaChatFooterStatus'
 import { ChatEmptyState, ChatEmptyHero, ChatWelcomeShortcuts } from './LuminaChatEmptyState'
+import { BrandLogo3D } from '../../../components/BrandLogo3D'
 import { LuminaAnalyticsDropdown } from './LuminaAnalyticsDropdown'
 import { LuminaAgentUsageView } from './LuminaAgentUsageView'
 import { LuminaAgentSettingsMenu } from './LuminaAgentSettingsMenu'
@@ -478,6 +479,8 @@ export const LuminaChatContent: React.FC<LuminaChatContentProps> = React.memo(
               if (isSidebar && showSessions) setShowSessions(false)
             }}
           >
+            {isCenteredWelcome && <BrandLogo3D variant="backdrop" />}
+
             <div
               className={`chat-messages ${isCenteredWelcome ? 'is-centered-welcome' : ''}${
                 visibleMessages.length > 0 ? ' is-virtualized' : ''

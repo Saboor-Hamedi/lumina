@@ -217,8 +217,8 @@ export const initScreenLoader = (options?: ScreenLoaderOptions): HTMLElement | n
   loaderElement.setAttribute('aria-live', 'polite')
 
   loaderElement.innerHTML = `
+    ${getEmblemSvgMarkup()}
     <div class="screen-loader-content">
-      ${getEmblemSvgMarkup()}
       <div class="screen-loader-pulse-slot">
         <div class="lumina-pulse-loader size-md" aria-hidden="true">
           <span class="lumina-pulse-emblem">

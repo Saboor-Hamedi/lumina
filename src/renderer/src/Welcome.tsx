@@ -27,11 +27,9 @@ export const Welcome: React.FC<WelcomeProps> = ({
 
   return (
     <div className="welcome-page" data-testid="welcome-page">
-      <div className="welcome-center">
-        <div className="welcome-logo-wrap">
-          <BrandLogo3D />
-        </div>
+      <BrandLogo3D variant="backdrop" />
 
+      <div className="welcome-center">
         <div className="welcome-actions">
           {onNew && (
             <button type="button" className="welcome-action-row" onClick={onNew}>

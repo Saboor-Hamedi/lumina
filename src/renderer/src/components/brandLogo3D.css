@@ -15,6 +15,39 @@
   transition: transform 0.78s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.brinsharp-logo-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.brinsharp-logo-3d--backdrop {
+  width: min(56%, 280px);
+  aspect-ratio: 1;
+  height: auto;
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+[data-theme='light'] .brinsharp-logo-3d--backdrop,
+[data-theme='porcelain'] .brinsharp-logo-3d--backdrop,
+[data-theme='parchment'] .brinsharp-logo-3d--backdrop,
+[data-theme='rosePineDawn'] .brinsharp-logo-3d--backdrop {
+  opacity: 0.10;
+}
+
+.brinsharp-logo-3d--backdrop .brinsharp-logo-3d-spinner {
+  animation: brinsharpLogoRotate 32s linear infinite;
+  will-change: transform;
+}
+
 .brinsharp-logo-3d--loader {
   width: 104px;
   height: 104px;

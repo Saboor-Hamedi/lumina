@@ -260,25 +260,17 @@
   position: fixed;
   top: 38px;
   right: 10px;
-  width: 260px;
+  width: 214px;
   background: var(--bg-editor, var(--bg-surface, var(--bg-panel)));
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   border: 1px solid var(--border-color, var(--border-strong, var(--border-subtle)));
-  border-radius: var(--island-radius, 10px);
-  box-shadow:
-    0 14px 36px rgba(0, 0, 0, 0.38),
-    0 2px 8px rgba(0, 0, 0, 0.18),
-    inset 0 1px 0 color-mix(in srgb, var(--text-main) 5%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
   z-index: 100000;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 12px;
-  gap: 10px;
-  transform: translateZ(0);
-  will-change: transform, opacity;
-  animation: fadeIn 0.1s ease-out;
+  padding: 8px;
+  gap: 6px;
 }
 
 .accent-dropdown-header {
@@ -345,7 +337,7 @@
 .quick-controls-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 4px;
   width: 100%;
 }
 
@@ -354,14 +346,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 4px;
+  gap: 4px;
+  padding: 5px 3px;
   background: color-mix(in srgb, var(--bg-panel) 55%, var(--bg-surface));
   border: 1px solid var(--border-color, var(--border-dim));
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
   user-select: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
   box-sizing: border-box;
 }
 
@@ -388,9 +379,14 @@
 /* Palette with Vertical Opacity Slider */
 .accent-palette-with-slider {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: stretch;
+  gap: 7px;
   width: 100%;
+}
+
+.accent-picker-embed {
+  flex: 1;
+  min-width: 0;
 }
 
 .accent-vertical-slider-track-wrap {
@@ -398,8 +394,8 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  min-height: 110px;
-  padding: 2px 2px;
+  min-height: 76px;
+  padding: 1px 0;
   flex-shrink: 0;
 }
 
@@ -409,7 +405,7 @@
   writing-mode: vertical-lr;
   direction: rtl;
   width: 4px;
-  height: 110px;
+  height: 76px;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--text-main) 18%, var(--bg-surface));
   outline: none !important;

@@ -1,23 +1,8 @@
-import { LuminaSlider } from '../../components/atoms/LuminaSlider'
-/**
- * =========================================================================
- * AccentColor Component (`AccentColor.tsx`)
- * =========================================================================
- *
- * Ultra-fast, lightweight Accent Color & Appearance quick-control interface.
- * Supports both TitleBar dropdown and standalone modal variants.
- *
- * Engineering Optimizations:
- * - 100% strict TypeScript types and clean interfaces
- * - Lifted heavy DOMs: isolated child modules prevent unnecessary parent re-renders
- * - Zero first-shot delay: pure CSS styling with no backdrop blur filter shader stall
- * - Super snappy transparency slider: direct synchronous CSS var updates + throttled IPC
- * =========================================================================
- */
-
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
+import { LuminaSlider } from '../../components/atoms/LuminaSlider'
+import { ColorPicker } from '../../components/ColorPicker'
 import Profile from '../profile/Profile'
 import ModalHeader from '../modals/ModalHeader'
 import { useDraggableModal } from './utils/useDraggableModal'
@@ -39,75 +24,8 @@ export interface AccentColorProps {
   variant?: 'modal' | 'dropdown'
 }
 
-const PRESET_PALETTE: readonly string[] = [
-  '#2563eb', // Royal Cobalt
-  '#0284c7', // Sky Azure
-  '#0891b2', // Pacific Cyan
-  '#0d9488', // Teal Aegean
-  '#059669', // Emerald Jade
-  '#10b981', // Fresh Mint
-  '#65a30d', // Olive Meadow
-  '#ca8a04', // Antique Brass
-  '#d97706', // Honey Amber
-  '#ea580c', // Tangerine
-  '#e11d48', // Crimson Rose
-  '#f43f5e', // Coral Flame
-  '#db2777', // Blossom Pink
-  '#c026d3', // Fuchsia Orchid
-  '#9333ea', // Amethyst Purple
-  '#7c3aed', // Lumina Violet
-  '#6366f1', // Iris Indigo
-  '#4f46e5', // Deep Twilight
-  '#c2410c', // Warm Terracotta
-  '#475569'  // Slate Steel
-]
-
-interface PresetSwatchProps {
-  preset: string
-  isSelected: boolean
-  isFocused: boolean
-  onClick: () => void
-}
-
-const PresetSwatch: React.FC<PresetSwatchProps> = React.memo(({ preset, isSelected, isFocused, onClick }) => {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`color-picker-preset-item ${isSelected ? 'selected' : ''} ${isFocused ? 'focused' : ''}`.trim()}
-      style={{
-        backgroundColor: preset,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center'
-      }}
-      title={preset}
-      aria-label={`Select color ${preset}`}
-    >
-      {isSelected && (
-        <span
-          style={{
-            width: '12px',
-            height: '12px',
-            borderRadius: '50%',
-            backgroundColor: '#22c55e',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 1px 3px rgba(0, 0, 0, 0.45)',
-            flexShrink: 0
-          }}
-        >
-          <Check size={8} color="#ffffff" strokeWidth={3.5} />
-        </span>
-      )}
-    </button>
-  )
-})
-PresetSwatch.displayName = 'PresetSwatch'
-
 /**
- * Autonomous, super snappy vertical opacity slider.
+ * Autonomous vertical opacity slider.
  * Self-contained so sliding does NOT trigger re-renders in AccentColor.
  */
 const VerticalOpacitySlider: React.FC = React.memo(() => {
@@ -121,7 +39,6 @@ const VerticalOpacitySlider: React.FC = React.memo(() => {
   const handleInput = (e: React.FormEvent<HTMLInputElement>) => {
     const next = parseInt(e.currentTarget.value, 10)
     setLocalVal(next)
-    // Synchronously apply CSS variable for instantaneous 0ms feedback
     if (typeof document !== 'undefined') {
       document.documentElement.style.setProperty('--app-opacity', String(next / 100))
     }
@@ -146,8 +63,7 @@ const VerticalOpacitySlider: React.FC = React.memo(() => {
 VerticalOpacitySlider.displayName = 'VerticalOpacitySlider'
 
 /**
- * Autonomous Quick Controls component.
- * Directly reads setting store so parent AccentColor stays lightweight.
+ * Autonomous Quick Controls section.
  */
 const QuickControls: React.FC = React.memo(() => {
   const enableDevTools = useSettingStore((s) => s.settings?.enableDevTools ?? true)
@@ -180,14 +96,14 @@ const QuickControls: React.FC = React.memo(() => {
         <div className="quick-control-col" onClick={() => handleToggleDevTools()}>
           <span className="quick-control-label">DevTools</span>
           <span onClick={(e) => e.stopPropagation()}>
-            <Toggle checked={enableDevTools} onChange={(e: any) => handleToggleDevTools(e.target.checked)} />
+            <Toggle checked={enableDevTools} onCheckedChange={handleToggleDevTools} />
           </span>
         </div>
 
         <div className="quick-control-col" onClick={() => handleToggleStartup()}>
           <span className="quick-control-label">Startup</span>
           <span onClick={(e) => e.stopPropagation()}>
-            <Toggle checked={launchOnStartup} onChange={(e: any) => handleToggleStartup(e.target.checked)} />
+            <Toggle checked={launchOnStartup} onCheckedChange={handleToggleStartup} />
           </span>
         </div>
 
@@ -198,7 +114,7 @@ const QuickControls: React.FC = React.memo(() => {
         >
           <span className="quick-control-label">{modernUi ? 'Island' : 'Normal'}</span>
           <span onClick={(e) => e.stopPropagation()}>
-            <Toggle checked={modernUi} onChange={(e: any) => handleToggleModernUi(e.target.checked)} />
+            <Toggle checked={modernUi} onCheckedChange={handleToggleModernUi} />
           </span>
         </div>
       </div>
@@ -230,15 +146,10 @@ export const AccentColor: React.FC<AccentColorProps> = ({
     [initialColor, activeThemeAccent]
   )
 
-  const [localColor, setLocalColor] = useState<string>(() => {
-    return startColor.startsWith('#') ? startColor : `#${startColor}`
-  })
+  const [localColor, setLocalColor] = useState<string>(() =>
+    startColor.startsWith('#') ? startColor : `#${startColor}`
+  )
   const [dropdownCoords, setDropdownCoords] = useState<{ top: number; right: number } | null>(null)
-  const [focusedIndex, setFocusedIndex] = useState<number>(() => {
-    const col = startColor
-    const idx = PRESET_PALETTE.findIndex((p) => p.toLowerCase() === col.toLowerCase())
-    return idx !== -1 ? idx : 0
-  })
 
   const localColorRef = useRef<string>(localColor)
   const initialColorRef = useRef<string>(localColor)
@@ -248,7 +159,7 @@ export const AccentColor: React.FC<AccentColorProps> = ({
   const isModal = variant === 'modal'
   const { style: dragStyle, handleDragStart } = useDraggableModal()
 
-  const syncRootAccentVariables = useCallback((colorHex: string) => {
+  const syncRootAccentVariables = useCallback((colorHex: string, broadcast = false) => {
     const root = document.documentElement
     root.style.setProperty('--text-accent', colorHex)
     root.style.setProperty('--accent-color', colorHex)
@@ -274,7 +185,9 @@ export const AccentColor: React.FC<AccentColorProps> = ({
         root.style.setProperty('--text-accent-rgb', `${r}, ${g}, ${b}`)
       }
     }
-    window.dispatchEvent(new CustomEvent('theme-accent-changed', { detail: { color: colorHex } }))
+    if (broadcast) {
+      window.dispatchEvent(new CustomEvent('theme-accent-changed', { detail: { color: colorHex } }))
+    }
   }, [])
 
   const handleCancel = useCallback(() => {
@@ -302,12 +215,9 @@ export const AccentColor: React.FC<AccentColorProps> = ({
     setLocalColor(formatted)
     localColorRef.current = formatted
     initialColorRef.current = formatted
-
-    const idx = PRESET_PALETTE.findIndex((p) => p.toLowerCase() === formatted.toLowerCase())
-    setFocusedIndex(idx !== -1 ? idx : 0)
   }, [isOpen, initialColor, activeThemeAccent])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isOpen || variant !== 'dropdown') {
       setDropdownCoords(null)
       return
@@ -352,7 +262,7 @@ export const AccentColor: React.FC<AccentColorProps> = ({
           const fallback = activeThemeAccent
           document.documentElement.style.setProperty(previewProperty, fallback)
           if (previewProperty === '--text-accent') {
-            syncRootAccentVariables(fallback)
+            syncRootAccentVariables(fallback, true)
           }
         }
         if (persist) {
@@ -361,15 +271,15 @@ export const AccentColor: React.FC<AccentColorProps> = ({
         return
       }
 
-      setLocalColor(hex)
       localColorRef.current = hex
       if (previewProperty && hex) {
         document.documentElement.style.setProperty(previewProperty, hex)
         if (previewProperty === '--text-accent') {
-          syncRootAccentVariables(hex)
+          syncRootAccentVariables(hex, persist)
         }
       }
       if (persist) {
+        setLocalColor(hex)
         onSelect?.(hex)
       }
     },
@@ -378,77 +288,16 @@ export const AccentColor: React.FC<AccentColorProps> = ({
 
   useEffect(() => {
     if (!isOpen) return
-
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (document.activeElement === hexInputRef.current) {
-        if (e.key === 'Escape' || e.key === 'Esc') {
-          e.preventDefault()
-          e.stopPropagation()
-          handleEscape()
-        }
-        return
-      }
-
       if (e.key === 'Escape' || e.key === 'Esc') {
         e.preventDefault()
         e.stopPropagation()
         handleEscape()
-        return
-      }
-
-      const total = PRESET_PALETTE.length
-      const cols = 5
-
-      if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        e.stopPropagation()
-        setFocusedIndex((prev) => (prev + 1) % total)
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        e.stopPropagation()
-        setFocusedIndex((prev) => (prev - 1 + total) % total)
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault()
-        e.stopPropagation()
-        setFocusedIndex((prev) => (prev + cols) % total)
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault()
-        e.stopPropagation()
-        setFocusedIndex((prev) => (prev - cols + total) % total)
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        e.stopPropagation()
-        if (focusedIndex >= 0 && focusedIndex < total) {
-          const selectedPreset = PRESET_PALETTE[focusedIndex]
-          const isDropdown = variant === 'dropdown'
-          applyColor(selectedPreset, isDropdown)
-        }
       }
     }
-
     window.addEventListener('keydown', handleKeyDown, true)
     return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [isOpen, handleEscape, focusedIndex, variant, applyColor])
-
-  const renderedPresets = useMemo(() => {
-    const isDropdown = variant === 'dropdown'
-    return PRESET_PALETTE.map((preset, index) => {
-      const isSelected = localColor.toLowerCase() === preset.toLowerCase()
-      const isFocused = focusedIndex === index
-      return (
-        <PresetSwatch
-          key={preset}
-          preset={preset}
-          isSelected={isSelected}
-          isFocused={isFocused}
-          onClick={() => {
-            setFocusedIndex(index)
-            applyColor(preset, isDropdown)
-          }}
-        />
-      )
-    })
-  }, [localColor, applyColor, variant, focusedIndex])
+  }, [isOpen, handleEscape])
 
   if (!isOpen) return null
 
@@ -474,14 +323,14 @@ export const AccentColor: React.FC<AccentColorProps> = ({
                 top: `${dropdownCoords.top}px`,
                 right: `${dropdownCoords.right}px`
               }
-            : undefined
+            : { visibility: 'hidden' }
         }
       >
         <Profile
           accentColor={localColor || defaultColor}
           showVersion={false}
           onActionComplete={onClose}
-          style={{ border: 'none', background: 'transparent', height: '32px' }}
+          style={{ border: 'none', background: 'transparent', height: '26px' }}
         />
 
         <div className="accent-dropdown-divider" />
@@ -500,36 +349,20 @@ export const AccentColor: React.FC<AccentColorProps> = ({
         </div>
 
         <div className="accent-palette-with-slider">
-          <div className="color-picker-presets-grid">
-            {renderedPresets}
+          <div className="accent-picker-embed">
+            <ColorPicker
+              value={localColor}
+              defaultColor={activeThemeAccent}
+              onChange={(hex) => {
+                localColorRef.current = hex
+              }}
+              onCommit={(hex) => applyColor(hex, true)}
+              showReset={false}
+              hexInputRef={hexInputRef}
+              ariaLabel={title}
+            />
           </div>
           <VerticalOpacitySlider />
-        </div>
-
-        <div className="color-picker-hex-wrapper">
-          <span className="color-picker-hex-prefix">#</span>
-          <input
-            ref={hexInputRef}
-            type="text"
-            className="color-picker-hex-input"
-            value={localColor.replace('#', '')}
-            onChange={(e) => {
-              const clean = e.target.value.replace(/[^0-9A-Fa-f]/g, '').slice(0, 6)
-              const formatted = clean ? `#${clean}` : ''
-              setLocalColor(formatted)
-              localColorRef.current = formatted
-              if (clean.length === 6 || clean.length === 3) {
-                applyColor(formatted, true)
-              }
-            }}
-            maxLength={6}
-            placeholder="40BAFA"
-            spellCheck={false}
-          />
-          <div
-            className="color-picker-hex-preview"
-            style={{ backgroundColor: localColor || activeThemeAccent }}
-          />
         </div>
 
         <div className="accent-dropdown-divider" />
@@ -542,7 +375,11 @@ export const AccentColor: React.FC<AccentColorProps> = ({
 
   return createPortal(
     <div className="modal-overlay color-modal-overlay" onClick={handleCancel}>
-      <div className="color-modal-container" onClick={(e) => e.stopPropagation()} style={isModal ? (dragStyle as React.CSSProperties) : undefined}>
+      <div
+        className="color-modal-container"
+        onClick={(e) => e.stopPropagation()}
+        style={isModal ? (dragStyle as React.CSSProperties) : undefined}
+      >
         <ModalHeader
           title={title || 'Select Color'}
           onClose={handleCancel}
@@ -551,40 +388,16 @@ export const AccentColor: React.FC<AccentColorProps> = ({
         />
 
         <div className="color-modal-body">
-          <div className="color-modal-section">
-            <div className="color-modal-section-title">CURATED PALETTE</div>
-            <div className="color-picker-presets-grid">
-              {renderedPresets}
-            </div>
-          </div>
-
-          <div className="color-modal-section">
-            <div className="color-modal-section-title">HEX COLOR CODE</div>
-            <div className="color-picker-hex-wrapper">
-              <span className="color-picker-hex-prefix">#</span>
-              <input
-                type="text"
-                className="color-picker-hex-input"
-                value={localColor.replace('#', '')}
-                onChange={(e) => {
-                  const clean = e.target.value.replace(/[^0-9A-Fa-f]/g, '').slice(0, 6)
-                  const formatted = clean ? `#${clean}` : ''
-                  setLocalColor(formatted)
-                  localColorRef.current = formatted
-                  if (clean.length === 6 || clean.length === 3) {
-                    applyColor(formatted, false)
-                  }
-                }}
-                maxLength={6}
-                placeholder="40BAFA"
-                spellCheck={false}
-              />
-              <div
-                className="color-picker-hex-preview"
-                style={{ backgroundColor: localColor || activeThemeAccent }}
-              />
-            </div>
-          </div>
+          <ColorPicker
+            value={localColor}
+            defaultColor={activeThemeAccent}
+            onChange={(hex) => {
+              localColorRef.current = hex
+            }}
+            onCommit={(hex) => applyColor(hex, false)}
+            showReset={false}
+            ariaLabel={title || 'Select Color'}
+          />
 
           <div className="color-picker-modal-actions" style={{ display: 'flex', gap: '8px' }}>
             <button
@@ -592,7 +405,16 @@ export const AccentColor: React.FC<AccentColorProps> = ({
               className="btn btn-secondary"
               onClick={handleReset}
               title="Reset accent to match current theme"
-              style={{ flex: 1, fontSize: '12px', padding: '7px 0', fontWeight: '500', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
+              style={{
+                flex: 1,
+                fontSize: '12px',
+                padding: '7px 0',
+                fontWeight: '500',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px'
+              }}
             >
               <RotateCcw size={12} />
               <span>Theme Default</span>

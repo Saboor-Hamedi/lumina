@@ -27,6 +27,7 @@ import { useWorkspaceStore } from '../../../core/store/workspaceStore'
 import { useSettingsStore } from '../../../core/store/SettingStore'
 import { useShallow } from 'zustand/react/shallow'
 import { summarizeNotes } from '../../AI/services/summarizeNotes'
+import { ColorPicker } from '../../../components/ColorPicker'
 
 export interface ContextMenuCallbacks {
   onOpen?: () => void
@@ -349,47 +350,37 @@ export function useContextMenu({ item, type, callbacks }: UseContextMenuProps) {
       currentCol = folderColors[item] || null
     }
 
-    const colors = [
-      {
-        id: null,
-        bg: 'var(--bg-panel)',
-        border: '1px dashed var(--border-main)',
-        title: 'Default (Reset)'
-      },
-      { id: '#60a5fa', bg: '#60a5fa', title: 'Blue' },
-      { id: '#c084fc', bg: '#c084fc', title: 'Purple' },
-      { id: '#f87171', bg: '#f87171', title: 'Red' },
-      { id: '#4ade80', bg: '#4ade80', title: 'Green' },
-      { id: '#fb923c', bg: '#fb923c', title: 'Orange' }
-    ]
+    const applyColor = (nextColor: string | null) => {
+      if (effectiveType === 'file' && item) {
+        void saveSnippet({ ...item, color: nextColor })
+      } else if (effectiveType === 'folder' && item) {
+        setFolderColor(item, nextColor)
+      }
+    }
 
     return {
-      label: 'Background',
+      label: 'Color',
       icon: <Palette size={14} />,
-      children: colors.map((c) => ({
-        id: c.id || 'default',
-        label: c.title,
-        icon: (
-          <div
-            style={{
-              width: '10px',
-              height: '10px',
-              borderRadius: '50%',
-              background: c.bg,
-              border: c.border || '1px solid rgba(255, 255, 255, 0.1)'
-            }}
-          />
-        ),
-        isActive: () => currentCol === c.id,
-        onClick: async () => {
-          if (effectiveType === 'file' && item) {
-            await saveSnippet({ ...item, color: c.id })
-          } else if (effectiveType === 'folder' && item) {
-            setFolderColor(item, c.id)
-          }
-          callbacks.onClose?.()
+      children: [
+        {
+          id: 'color-picker',
+          type: 'custom',
+          render: (closeMenu: () => void) => (
+            <ColorPicker
+              compact
+              value={currentCol}
+              defaultColor="#60a5fa"
+              ariaLabel={effectiveType === 'folder' ? 'Folder color picker' : 'Note color picker'}
+              onCommit={(hex) => applyColor(hex)}
+              onReset={() => {
+                applyColor(null)
+                closeMenu()
+                callbacks.onClose?.()
+              }}
+            />
+          )
         }
-      }))
+      ]
     }
   }, [effectiveType, item, folderColors, saveSnippet, setFolderColor, callbacks])
 

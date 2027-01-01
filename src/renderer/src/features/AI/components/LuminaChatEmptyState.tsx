@@ -108,13 +108,12 @@ const useStarterPrompts = (): StarterPrompt[] => {
 }
 
 /**
- * Centered Brinsharp logo + personalized time-of-day greeting above the composer.
+ * Quiet personalized time-of-day greeting above the composer.
  */
 export const ChatEmptyHero: React.FC = React.memo(() => {
   const greeting = useWorkspaceGreeting()
   return (
     <div className="chat-empty-hero chat-welcome-h1-hero">
-      <BrandLogo3D />
       <h1 className="chat-welcome-h1">{greeting}</h1>
     </div>
   )
@@ -156,9 +155,9 @@ ChatWelcomeShortcuts.displayName = 'ChatWelcomeShortcuts'
 export const ChatEmptyState: React.FC<ChatEmptyProps> = React.memo(({ onSendPrompt }) => {
   const greeting = useWorkspaceGreeting()
   return (
-    <div className="chat-empty lumina-chat-empty-modern">
-      <div className="chat-empty-hero">
-        <BrandLogo3D size={76} />
+    <div className="chat-empty lumina-chat-empty-modern" style={{ position: 'relative' }}>
+      <BrandLogo3D variant="backdrop" />
+      <div className="chat-empty-hero" style={{ position: 'relative', zIndex: 1 }}>
         <h1 className="chat-empty-title">{greeting}</h1>
       </div>
 

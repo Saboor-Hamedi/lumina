@@ -179,8 +179,8 @@ export function ScreenLoader({
       onMouseDown={handleLoaderMouseDown}
       onDoubleClick={handleLoaderDoubleClick}
     >
-      {/* Ambient background glow */}
-      <div className="screen-loader-ambient" aria-hidden="true" />
+      {/* Centered background logo watermark */}
+      <BrandLogo3D variant="backdrop" />
 
       {/* Emblem with pulse rings and circular spinner */}
       <div className="screen-loader-emblem-wrap">
@@ -194,10 +194,6 @@ export function ScreenLoader({
         {showSpinner && (
           <div className="screen-loader-spinner-ring" aria-hidden="true" data-testid="screen-loader-spinner" />
         )}
-
-        <div className="screen-loader-emblem" aria-hidden="true">
-          <BrandLogo3D alt="" />
-        </div>
       </div>
 
       {/* Brand title - high-contrast solid crisp typography */}

@@ -4,7 +4,7 @@ import './brandLogo3D.css'
 
 export interface BrandLogo3DProps {
   size?: number
-  variant?: 'loader' | 'titlebar'
+  variant?: 'backdrop' | 'loader' | 'titlebar'
   animated?: boolean
   interactive?: boolean
   alt?: string
@@ -13,16 +13,18 @@ export interface BrandLogo3DProps {
 }
 
 /**
- * Shared HTML markup builder so imperative DOM loaders (`screenLoader.ts`)
- * render the exact same rotating logo without duplicating CSS or structure.
+ * Shared HTML markup builder so imperative DOM loaders (`index.html`, `screenLoader.ts`)
+ * render the exact same centered background logo watermark without duplicating CSS or structure.
  */
-export function getBrandLogo3DMarkup(src = brandLogoSrc, size = 104): string {
+export function getBrandLogo3DMarkup(src = brandLogoSrc): string {
   return `
-    <span class="brinsharp-logo-3d brinsharp-logo-3d--loader" data-brand-logo-3d style="width:${size}px;height:${size}px">
-      <span class="brinsharp-logo-3d-spinner">
-        <img src="${src}" width="${size}" height="${size}" alt="" aria-hidden="true" decoding="async" draggable="false" class="brinsharp-logo-3d-img" />
+    <div class="brinsharp-logo-backdrop" aria-hidden="true">
+      <span class="brinsharp-logo-3d brinsharp-logo-3d--backdrop" data-brand-logo-3d>
+        <span class="brinsharp-logo-3d-spinner">
+          <img src="${src}" alt="" aria-hidden="true" decoding="async" draggable="false" class="brinsharp-logo-3d-img" />
+        </span>
       </span>
-    </span>
+    </div>
   `
 }
 
@@ -65,6 +67,31 @@ export const BrandLogo3D: React.FC<BrandLogo3DProps> = React.memo(
       },
       [interactive, animated, onClick]
     )
+
+    if (variant === 'backdrop') {
+      return (
+        <div
+          className={`brinsharp-logo-backdrop${className ? ` ${className}` : ''}`}
+          aria-hidden="true"
+        >
+          <span
+            data-brand-logo-3d
+            className={`brinsharp-logo-3d brinsharp-logo-3d--backdrop${animated ? '' : ' is-static'}`}
+          >
+            <span className="brinsharp-logo-3d-spinner">
+              <img
+                src={brandLogoSrc}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                draggable={false}
+                className="brinsharp-logo-3d-img"
+              />
+            </span>
+          </span>
+        </div>
+      )
+    }
 
     return (
       <span

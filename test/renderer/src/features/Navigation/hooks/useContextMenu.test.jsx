@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { render, screen, fireEvent, renderHook } from '@testing-library/react'
 import { useContextMenu } from '../../../../../../src/renderer/src/features/Navigation/hooks/useContextMenu'
 import { useWorkspaceStore } from '../../../../../../src/renderer/src/core/store/workspaceStore'
 import { useSettingsStore } from '../../../../../../src/renderer/src/core/store/SettingStore'
@@ -32,7 +32,7 @@ describe('useContextMenu', () => {
     expect(labels).toContain('Cut')
     expect(labels).toContain('Paste')
     expect(labels).toContain('Delete')
-    expect(labels).toContain('Background')
+    expect(labels).toContain('Color')
     expect(labels).toContain('Close')
   })
 
@@ -119,7 +119,7 @@ describe('useContextMenu', () => {
     expect(labels).toContain('Rename')
     expect(labels).toContain('Paste')
     expect(labels).toContain('Delete')
-    expect(labels).toContain('Background')
+    expect(labels).toContain('Color')
   })
 
   it('returns body options (no item) without Rename/Delete for folder', () => {
@@ -127,7 +127,7 @@ describe('useContextMenu', () => {
     const labels = result.current.map((o) => o.label)
     expect(labels).not.toContain('Rename')
     expect(labels).not.toContain('Delete')
-    expect(labels).not.toContain('Background')
+    expect(labels).not.toContain('Color')
   })
 
   it('Delete calls onDelete for file', () => {
@@ -145,15 +145,19 @@ describe('useContextMenu', () => {
     expect(result.current).toEqual([])
   })
 
-  it('color picker saves snippet color', async () => {
+  it('color submenu renders unified ColorPicker and saves snippet color', () => {
     const item = { id: '1', title: 'Note', fileName: 'n.md', color: null }
     const saveSnippet = vi.fn().mockResolvedValue(undefined)
     useWorkspaceStore.setState({ saveSnippet, saveNote: saveSnippet })
     const { result } = setup({}, item, 'file')
 
-    const bg = result.current.find((o) => o.label === 'Background')
-    const blue = bg.children.find((c) => c.label === 'Blue')
-    await blue.onClick()
+    const colorMenu = result.current.find((o) => o.label === 'Color')
+    expect(colorMenu.children).toHaveLength(1)
+    expect(colorMenu.children[0].type).toBe('custom')
+
+    render(colorMenu.children[0].render(vi.fn()))
+    const hexInput = screen.getByLabelText('Note color picker hex code')
+    fireEvent.change(hexInput, { target: { value: '60a5fa' } })
     expect(saveSnippet).toHaveBeenCalledWith({ ...item, color: '#60a5fa' })
   })
 
