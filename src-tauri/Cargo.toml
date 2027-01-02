@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "4.1.4"
+version = "4.1.5"
 description = "Brinsharp - A local-first, AI-powered thinking environment."
 authors = ["Saboor Hamedi"]
 license = "MIT"
