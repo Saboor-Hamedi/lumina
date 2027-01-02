@@ -19,7 +19,7 @@ describe('Brain Knowledge Service (Renderer)', () => {
 
     const purposeDoc = docs.find((d) => d.name.toLowerCase() === 'purpose')
     expect(purposeDoc).toBeDefined()
-    expect(purposeDoc?.content).toContain('Lumina')
+    expect(purposeDoc?.content).toContain('Brinsharp')
   })
 
   it('retrieves brain file by filename or path', () => {

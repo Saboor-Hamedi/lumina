@@ -341,7 +341,7 @@ test('Knowledge Card text commit splits title/body and v2 JSON round-trip preser
   assert.equal(parsed.elements[0].cardSource, 'arXiv:2401.12345');
 
   const summary = buildDiagramChatSummary([updatedCard], 'Research Map');
-  assert.ok(summary.includes('Lumina Canvas "Research Map"'));
+  assert.ok(summary.includes('Brinsharp Canvas "Research Map"'));
   assert.ok(summary.includes('Hybrid RRF improves recall'));
   assert.ok(summary.includes('arXiv:2401.12345'));
 });
@@ -804,7 +804,7 @@ test('formatCanvasForPrompt summarizes active canvas sections, elements, and con
   const json = serializeScene([frame, api, db, edge], true, false, 'dots');
   const briefing = formatCanvasForPrompt('System Arch', json);
 
-  assert.ok(briefing.includes('Lumina Canvas "System Arch"'));
+  assert.ok(briefing.includes('Brinsharp Canvas "System Arch"'));
   assert.ok(briefing.includes('Backend: contains API Gateway, Postgres'));
   assert.ok(briefing.includes('API Gateway --> [SQL] Postgres'));
   assert.ok(briefing.includes('```mermaid'));

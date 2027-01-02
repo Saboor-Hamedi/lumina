@@ -295,7 +295,7 @@ describe('createSystemBridge updater', () => {
 
     const data = await bridge.getGithubReleases()
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.github.com/repos/Saboor-Hamedi/lumina/releases?per_page=25',
+      'https://api.github.com/repos/Saboor-Hamedi/brinsharp/releases?per_page=25',
       { headers: { Accept: 'application/vnd.github+json' } }
     )
     expect(data).toMatchObject({
@@ -402,7 +402,7 @@ describe('createSystemBridge updater', () => {
     const { bridge, notifyUpdateStatus } = makeBridge()
     await bridge.downloadUpdate()
     expect(hoisted.invoke).toHaveBeenCalledWith('open_path_in_os', {
-      path: 'https://github.com/Saboor-Hamedi/lumina/releases'
+      path: 'https://github.com/Saboor-Hamedi/brinsharp/releases'
     })
     expect(notifyUpdateStatus).toHaveBeenCalledWith('not-available')
   })
@@ -411,7 +411,7 @@ describe('createSystemBridge updater', () => {
     const { bridge } = makeBridge()
     await bridge.quitAndInstall()
     expect(hoisted.invoke).toHaveBeenCalledWith('open_path_in_os', {
-      path: 'https://github.com/Saboor-Hamedi/lumina/releases'
+      path: 'https://github.com/Saboor-Hamedi/brinsharp/releases'
     })
   })
 

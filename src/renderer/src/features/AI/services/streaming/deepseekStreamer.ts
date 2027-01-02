@@ -115,9 +115,9 @@ export const runDeepSeekStream = async ({
       throw new Error("You're offline. Connect to the internet to use Brinsharp AI.")
     }
     const buildHeaders = (jwtOverride?: string | null) => {
-      const merged = new Headers(init?.headers || {})
-      merged.delete('authorization')
-      merged.delete('Authorization')
+      // Only send headers explicitly allowed by share.luminatabula.com's CORS policy
+      // so cross-origin fallback requests are never blocked by preflight checks.
+      const merged = new Headers()
       const proHeaders = buildLuminaProAuthHeaders(jwtOverride)
       for (const [k, v] of Object.entries(proHeaders)) {
         merged.set(k, v)
